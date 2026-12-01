@@ -1,0 +1,22 @@
+{
+  "name": "affiliate-marketing-android",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Arabic affiliate marketing studio packaged for Android with Capacitor 8",
+  "scripts": {
+    "build:web": "node scripts/build-web.mjs && esbuild src/secure-bridge.js --bundle --format=iife --platform=browser --target=es2020 --outfile=www/secure-bridge.js --minify && esbuild src/runtime-enhancements.js --bundle --format=iife --platform=browser --target=es2020 --outfile=www/runtime-enhancements.js --minify",
+    "prepare:android": "node scripts/prepare-android.mjs",
+    "build:android": "npm run build:web && npm run prepare:android && npx cap sync android",
+    "android:debug": "npm run build:android && cd android && ./gradlew --no-daemon assembleDebug"
+  },
+  "dependencies": {
+    "@capacitor/android": "^8.0.0",
+    "@capacitor/core": "^8.0.0"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^8.0.0",
+    "esbuild": "^0.25.0",
+    "sharp": "^0.34.0"
+  }
+}

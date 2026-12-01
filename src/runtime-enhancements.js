@@ -1,0 +1,345 @@
+(function(){
+'use strict';
+
+function delay(ms){return new Promise(function(resolve){setTimeout(resolve,ms)})}
+function isNativeAndroid(){
+  return !!(window.WolfNativePlatform&&window.WolfNativePlatform.isNative&&window.WolfNativePlatform.platform==='android');
+}
+
+/* Gemini: three attempts on the selected model, then a supported light fallback. */
+var originalGem=window.gem;
+function isCapacityError(error){
+  var status=Number(error&&error.status)||0;
+  var message=String(error&&error.message||'').toLowerCase();
+  return status===429||status===500||status===503||
+    /high demand|overload|overloaded|resource[_ ]exhausted|capacity|temporarily unavailable|server busy|try again later/.test(message);
+}
+if(typeof originalGem==='function'){
+  window.gem=function(settings,prompt,schema){
+    var selected=(settings&&settings.model)||'gemini-3.1-flash-lite';
+    var fallback=selected==='gemini-3.1-flash-lite'?'gemini-3.5-flash-lite':'gemini-3.1-flash-lite';
+    return (async function(){
+      var lastError=null;
+      for(var attempt=0;attempt<3;attempt++){
+        try{
+          return await originalGem.call(this,Object.assign({},settings,{model:selected}),prompt,schema);
+        }catch(error){
+          lastError=error;
+          if(!isCapacityError(error))throw error;
+          if(attempt<2)await delay(750*Math.pow(2,attempt));
+        }
+      }
+      if(typeof window.toast==='function')window.toast('النموذج مشغول؛ جارٍ التحويل تلقائياً إلى '+fallback,'');
+      for(var retry=0;retry<2;retry++){
+        try{
+          return await originalGem.call(this,Object.assign({},settings,{model:fallback}),prompt,schema);
+        }catch(error){
+          lastError=error;
+          if(!isCapacityError(error)||retry===1)throw error;
+          await delay(1100);
+        }
+      }
+      throw lastError||new Error('Gemini is temporarily unavailable');
+    })();
+  };
+}
+
+/* Egyptian speech dictionary. User entries take precedence over built-ins. */
+var BUILTIN_PRONUNCIATION=[
+  ['قميص','أميص'],['قطعة','أتعة'],['قطن','أُطن'],['قماش','أُماش'],['قوي','أوي'],['قوية','أوية'],['وقت','وأت'],['سوق','سوء'],['قرب','أرب'],['قريب','أريب'],['قيمة','أيمة'],['قديم','أديم'],['قليل','أليل'],['كبير','كبير'],['قلب','ألب'],['قفل','أفل'],['قاطع','أاطع'],
+  ['ثلاثة','تلاتة'],['ثلاث','تلات'],['ثلاجة','تلاجة'],['كثير','كتير'],['ثمن','تمن'],['مثلاً','مسلاً'],['مثلا','مسلا'],['ثواني','سواني'],['ثانية','تانية'],['حديث','حديث'],['أثاث','أَساس'],
+  ['ذكي','زكي'],['ذكية','زكية'],['ذهب','دهب'],['هذا','هازا'],['هذه','هازي'],['ذلك','زالك'],['كذاب','كداب'],['مذاق','مَزاق'],
+  ['نظارة','نضارة'],['ظبط','ظبّط'],['عظيم','عضيم'],['محفظة','محفضة'],['ظريف','ضريف'],
+  ['Tuya','تويا'],['Smart','سمارت'],['Life','لايف'],['WiFi','واي فاي'],['Wifi','واي فاي'],['Sensor','سينسور'],['Hub','هاب'],['Zigbee','زيجبي'],['Switch','سويتش'],['Plug','بلاج'],['IR','آي آر'],['Bluetooth','بلوتوث'],['USB','يو إس بي'],['Type','تايب'],['C','سي'],['Watt','وات'],['Volt','فولت'],
+  ['Discount','ديسكاونت'],['Offer','أوفر'],['Affiliate','أفلييت'],['Link','لينك'],['Comment','كومنت'],['Pro','برو'],['Plus','بلس'],
+  ['ملاية','مِلاية'],['ملايه','مِلاية'],['لحاف','لِحاف'],['فوطة','فوطة'],['فوطه','فوطة'],['بشكير','بَشكير'],['كوفرتة','كوفِرتة'],['كوفرته','كوفِرتة'],['دفاية','دَفّاية'],['بطانية','بَطّانية'],['بطانيه','بَطّانية'],['مفرش','مَفرش'],['مخدة','مِخَدّة'],['مخده','مِخَدّة'],['خددية','خُدّادية'],['خدادية','خُدّادية'],['كوشن','كوشِن'],['ستارة','سِتارة'],['ستاره','سِتارة'],['سجاد','سِجّاد'],['مشاية','مَشّاية'],['مشايه','مَشّاية'],['فايبر','فايبر'],['مايكروفايبر','مايكروفايبر'],['جاكار','جاكار'],['جوبلان','جوبلان'],['ستان','سَتان'],['مخمل','مَخمَل'],['قطيفة','أَطيفة'],['قطيفه','أَطيفة'],['سوستة','سُوستة'],['سوسته','سُوستة'],['استك','أَستِك'],['مقاس','مَآس'],['كينج','كينج'],['مفرد','مُفرَد'],['مجوز','مِجوِز']
+];
+var originalGetDict=window.getDict;
+function speechKey(word){
+  return window.TTS&&typeof window.TTS.keyOf==='function'?window.TTS.keyOf(word):String(word).toLowerCase();
+}
+function mergePronunciationDictionary(userEntries){
+  var merged=new Map();
+  BUILTIN_PRONUNCIATION.forEach(function(item){merged.set(speechKey(item[0]),{w:item[0],p:item[1]})});
+  (userEntries||[]).forEach(function(item){
+    if(item&&item.w&&item.p)merged.set(speechKey(item.w),{w:item.w,p:item.p});
+  });
+  return Array.from(merged.values());
+}
+
+/* Fade scene edges very briefly to remove clicks at speech joins. */
+if(window.TTS&&typeof window.TTS.synthScenes==='function'){
+  var originalSynthScenes=window.TTS.synthScenes;
+  window.TTS.synthScenes=function(texts,options){
+    options=Object.assign({},options||{});
+    options.dict=mergePronunciationDictionary(options.dict||((typeof originalGetDict==='function'&&originalGetDict())||[]));
+    var result=originalSynthScenes.call(this,texts,options);
+    if(result&&result.samples&&result.sr&&Array.isArray(result.scenes)){
+      var samples=result.samples,rate=result.sr,edge=Math.max(1,Math.round(rate*0.012));
+      result.scenes.forEach(function(scene){
+        var start=Math.max(0,Math.round(scene.start*rate));
+        var end=Math.min(samples.length,Math.round(scene.end*rate));
+        for(var i=0;i<edge&&start+i<end;i++){
+          var inGain=Math.sin((i/edge)*Math.PI/2);
+          var outGain=Math.cos((i/edge)*Math.PI/2);
+          samples[start+i]*=inGain;
+          samples[end-1-i]*=outGain;
+        }
+      });
+    }
+    return result;
+  };
+}
+
+/* Second clean-up stage: high-pass, mains-hum notch, low-pass, compression and de-click. */
+var originalFxVoice=window.fxVoice;
+if(typeof originalFxVoice==='function'&&typeof window.newOAC==='function'&&typeof window.renderOAC==='function'){
+  window.fxVoice=function(buffer,mode){
+    return originalFxVoice.call(this,buffer,mode).then(function(filtered){
+      var sampleRate=44100,frames=Math.max(1,Math.ceil(filtered.duration*sampleRate));
+      var context=window.newOAC(1,frames,sampleRate),source=context.createBufferSource();
+      source.buffer=filtered;
+      var node=source;
+      function filter(type,frequency,q){
+        var f=context.createBiquadFilter();f.type=type;f.frequency.value=frequency;
+        if(q)f.Q.value=q;node.connect(f);node=f;return f;
+      }
+      filter('highpass',105,0.75);
+      filter('notch',60,5);
+      filter('lowpass',7600,0.72);
+      var fade=context.createGain();node.connect(fade);
+      var fadeIn=Math.min(0.02,filtered.duration*0.15);
+      var fadeOut=Math.max(fadeIn,filtered.duration-Math.min(0.025,filtered.duration*0.15));
+      fade.gain.setValueAtTime(0.0001,0);
+      fade.gain.linearRampToValueAtTime(1,fadeIn);
+      fade.gain.setValueAtTime(1,fadeOut);
+      fade.gain.linearRampToValueAtTime(0.0001,filtered.duration);
+      node=fade;
+      var compressor=context.createDynamicsCompressor();
+      compressor.threshold.value=-24;compressor.knee.value=10;compressor.ratio.value=2.8;
+      compressor.attack.value=0.008;compressor.release.value=0.16;
+      node.connect(compressor);compressor.connect(context.destination);
+      source.start(0);
+      return window.renderOAC(context).then(function(clean){
+        var peak=window.bufPeak?window.bufPeak(clean):0;
+        if(peak>0&&window.bufScale)window.bufScale(clean,Math.min(1,0.88/peak));
+        return clean;
+      });
+    });
+  };
+}
+
+/* Continuous non-musical psychological audio bed, calibrated against active speech RMS. */
+var originalBuildSoundtrack=window.buildSoundtrack;
+if(typeof originalBuildSoundtrack==='function'&&typeof window.newOAC==='function'&&typeof window.renderOAC==='function'){
+  window.buildSoundtrack=function(voice,lead,bounds,total,sfxEnabled,sfxVolume){
+    return originalBuildSoundtrack.call(this,voice,lead,bounds,total,false,0).then(function(base){
+      if(!sfxEnabled)return base;
+      var slider=Number(sfxVolume),level=slider<=0?0:(0.8+Math.min(1,slider)*0.2);
+      if(level<=0)return base;
+      var rate=44100,frames=Math.max(1,Math.ceil(total*rate));
+      var context=window.newOAC(2,frames,rate),source=context.createBufferSource();
+      source.buffer=base;
+      var mix=context.createGain(),master=context.createDynamicsCompressor();
+      master.threshold.value=-9;master.knee.value=8;master.ratio.value=2.2;
+      master.attack.value=0.015;master.release.value=0.24;
+      source.connect(mix);mix.connect(master);master.connect(context.destination);
+
+      function activeRms(buffer){
+        if(!buffer)return 0.028;
+        var peak=0,sum=0,count=0;
+        for(var c=0;c<buffer.numberOfChannels;c++){
+          var samples=buffer.getChannelData(c);
+          for(var i=0;i<samples.length;i++)peak=Math.max(peak,Math.abs(samples[i]));
+        }
+        var gate=Math.max(0.003,peak*0.07);
+        for(var ch=0;ch<buffer.numberOfChannels;ch++){
+          var data=buffer.getChannelData(ch);
+          for(var j=0;j<data.length;j++){
+            var value=data[j];if(Math.abs(value)>=gate){sum+=value*value;count++}
+          }
+        }
+        return count?Math.sqrt(sum/count):0.028;
+      }
+      var speechRms=activeRms(voice||base);
+      var bedRms=Math.max(0.002,speechRms*0.45*level);
+      var bedPeak=bedRms*Math.SQRT2;
+      var ctaStart=Math.max(4,total-5);
+
+      /* Hook: continuous rising curiosity frequencies from the first frame. */
+      var osc=context.createOscillator(),sub=context.createOscillator();
+      var filter=context.createBiquadFilter(),bedGain=context.createGain();
+      var lfo=context.createOscillator(),lfoDepth=context.createGain();
+      osc.type='sine';osc.frequency.setValueAtTime(54,0);
+      osc.frequency.linearRampToValueAtTime(72,Math.min(4,total));
+      osc.frequency.setValueAtTime(72,Math.min(4,total));
+      osc.frequency.linearRampToValueAtTime(66,total);
+      sub.type='sine';sub.frequency.setValueAtTime(38,0);
+      sub.frequency.linearRampToValueAtTime(46,Math.min(4,total));
+      sub.frequency.linearRampToValueAtTime(42,total);
+      filter.type='lowpass';filter.frequency.value=138;filter.Q.value=0.6;
+
+      bedGain.gain.setValueAtTime(0.0001,0);
+      bedGain.gain.linearRampToValueAtTime(bedPeak*0.84,Math.min(4,total*0.45));
+      if(ctaStart>4)bedGain.gain.setValueAtTime(bedPeak*0.84,ctaStart);
+      bedGain.gain.linearRampToValueAtTime(bedPeak*0.98,total);
+
+      /* Middle: continuous low pulse; CTA: progressively accelerating pulse rate. */
+      lfo.type='sine';lfo.frequency.setValueAtTime(2.8,0);
+      lfo.frequency.linearRampToValueAtTime(4.0,Math.min(4,total));
+      if(ctaStart>0)lfo.frequency.setValueAtTime(4.0,ctaStart);
+      lfo.frequency.linearRampToValueAtTime(5.6,total);
+      lfoDepth.gain.setValueAtTime(bedPeak*0.10,0);
+      lfoDepth.gain.linearRampToValueAtTime(bedPeak*0.13,Math.min(4,total));
+      if(ctaStart>0)lfoDepth.gain.setValueAtTime(bedPeak*0.13,ctaStart);
+      lfoDepth.gain.linearRampToValueAtTime(bedPeak*0.16,total);
+
+      lfo.connect(lfoDepth);lfoDepth.connect(bedGain.gain);
+      osc.connect(filter);sub.connect(filter);filter.connect(bedGain);bedGain.connect(mix);
+      osc.start(0);sub.start(0);lfo.start(0);
+      osc.stop(total);sub.stop(total);lfo.stop(total);
+      source.start(0);
+
+      return window.renderOAC(context).then(function(output){
+        var peak=window.bufPeak?window.bufPeak(output):0;
+        var ceiling=0.72;
+        if(peak>ceiling&&window.bufScale)window.bufScale(output,ceiling/peak);
+        return output;
+      });
+    });
+  };
+}/* Gentle Ken Burns zoom and compact price / CTA overlays. */
+var originalDrawItem=window.drawItem;
+if(typeof originalDrawItem==='function'){
+  window.drawItem=function(ctx,width,height,item,local,index,time){
+    var progress=Math.max(0,Math.min(1,local/9));
+    var zoom=1+0.018*progress;
+    ctx.save();ctx.translate(width/2,height/2);ctx.scale(zoom,zoom);ctx.translate(-width/2,-height/2);
+    originalDrawItem.call(this,ctx,width,height,item,local,index,time);
+    ctx.restore();
+  };
+}
+var originalKinetic=window.kinetic;
+if(typeof originalKinetic==='function'){
+  window.kinetic=function(ctx,width,height,text,local,y,size,fill,stroke,shake){
+    return originalKinetic.call(this,ctx,width,height,text,local,y,size*0.82,fill,stroke,shake);
+  };
+}
+var originalDrawMascot=window.drawMascot;
+if(typeof originalDrawMascot==='function'){
+  window.drawMascot=function(ctx,pose,x,y,scale,time,right){
+    return originalDrawMascot.call(this,ctx,pose,x,y,scale*0.60,time,right);
+  };
+}
+var originalRenderFrame=window.renderFrame;
+if(typeof originalRenderFrame==='function'&&typeof window.pill==='function'){
+  window.renderFrame=function(ctx,width,height,time,model){
+    /* Move the original animated price badge to the upper-right safe area, away from CTA text. */
+    var savedPill=window.pill,activePrice=String(model&&model.price||'').trim();
+    if(typeof savedPill==='function'&&activePrice){
+      window.pill=function(c,w,h,label,x,y,size,bg,fg,scale){
+        if(String(label)===activePrice&&Math.abs(y-h*0.62)<h*0.04){
+          x=w*0.80;y=h*0.15;size*=0.88;
+        }
+        return savedPill.call(this,c,w,h,label,x,y,size,bg,fg,scale);
+      };
+    }
+    try{originalRenderFrame.call(this,ctx,width,height,time,model);}
+    finally{if(savedPill)window.pill=savedPill;}
+    var scale=width/720;
+    var remaining=(Number(model&&model.total)||0)-time;
+    if(remaining>=0&&remaining<4){
+      var alpha=Math.max(0,Math.min(1,(4-remaining)/0.35));
+      ctx.save();ctx.globalAlpha=alpha;
+      var ctaText=model&&model.ctaMode==='message'?'اكتبي تم في التعليقات':'الرابط في أول تعليق';
+      window.pill(ctx,width,height,ctaText,width/2,height*0.66,23*scale,'#0a6a56','#ffffff',1);
+      var x=width/2,y=height*0.75+Math.sin(time*5)*2*scale;
+      ctx.strokeStyle='#ffc928';ctx.fillStyle='#ffc928';ctx.lineWidth=4*scale;ctx.lineCap='round';
+      ctx.beginPath();ctx.moveTo(x,y-11*scale);ctx.lineTo(x,y+12*scale);ctx.stroke();
+      ctx.beginPath();ctx.moveTo(x-10*scale,y+4*scale);ctx.lineTo(x,y+15*scale);ctx.lineTo(x+10*scale,y+4*scale);ctx.closePath();ctx.fill();
+      ctx.restore();
+    }
+  };
+}
+
+/* Stream the Blob to native MediaStore in small chunks; do not base64-encode the full video. */
+window.saveVideoToPhone=async function(blob,expectedDurationMs){
+  if(!isNativeAndroid())return null;
+  if(!(blob instanceof Blob)||!blob.size)throw new Error('ملف الفيديو فارغ أو غير صالح');
+  expectedDurationMs=Math.round(Number(expectedDurationMs)||Number(window.V&&window.V.expectedDurationMs)||0);
+  if(!Number.isFinite(expectedDurationMs)||expectedDurationMs<1000)throw new Error('مدة الفيديو الأصلية غير صالحة للتحويل والنشر');
+  if(window.V&&window.V.savedUri&&window.V.savedBlob===blob){
+    return {uri:window.V.savedUri,fileName:window.V.savedFileName,relativePath:window.V.savedPath,mimeType:window.V.savedMimeType,bytesWritten:window.V.savedBytesWritten||0,sourceBytesWritten:blob.size,durationMs:window.V.savedDurationMs||expectedDurationMs};
+  }
+  if(window.V&&window.V.savePromise)return window.V.savePromise;
+  var mime=(blob.type||'').toLowerCase().indexOf('video/mp4')===0?'video/mp4':'video/webm';
+  var extension=mime==='video/mp4'?'mp4':'webm';
+  var stamp=new Date().toISOString().replace(/[:.]/g,'-');
+  var session=null;
+  var operation=(async function(){
+    try{
+      if(!window.WolfMediaSaver)throw new Error('إضافة MediaStore الأصلية غير متاحة داخل Android');
+      var status=document.getElementById('v-status');
+      if(status)status.textContent='جارٍ إنشاء ملف المعرض...';
+      var begun=await window.WolfMediaSaver.beginSave({fileName:'wolf-video-'+stamp+'.mp4',mimeType:mime,expectedDurationMs:expectedDurationMs});
+      if(!begun||!begun.sessionId)throw new Error('Android لم ينشئ جلسة حفظ صالحة');
+      session=begun.sessionId;
+      var chunkSize=96*1024,totalChunks=Math.ceil(blob.size/chunkSize),writtenTotal=0;
+      for(var offset=0,index=0;offset<blob.size;offset+=chunkSize,index++){
+        var bytes=new Uint8Array(await blob.slice(offset,Math.min(blob.size,offset+chunkSize)).arrayBuffer());
+        var binary='';
+        for(var i=0;i<bytes.length;i++)binary+=String.fromCharCode(bytes[i]);
+        var result=await window.WolfMediaSaver.appendChunk({sessionId:session,base64:btoa(binary)});
+        var written=Number(result&&result.bytesWritten)||0;
+        if(written!==bytes.length)throw new Error('لم تُكتب كتلة الفيديو كاملة في المعرض');
+        writtenTotal+=written;
+        if(status)status.textContent='جارٍ حفظ الفيديو في المعرض... '+Math.min(100,Math.round((index+1)*100/totalChunks))+'%';
+      }
+      if(writtenTotal!==blob.size)throw new Error('حجم الفيديو المكتوب لا يطابق حجم الملف الأصلي');
+      var statusAfterUpload=document.getElementById('v-status');
+      if(statusAfterUpload)statusAfterUpload.textContent='تم رفع التسجيل. جارٍ تحويله إلى MP4 قياسي وفحص مدة الفيديو...';
+      var saved=await window.WolfMediaSaver.finishSave({sessionId:session});
+      session=null;
+      if(!saved||!saved.uri||saved.mimeType!=='video/mp4')throw new Error('لم يُنتج Android ملف MP4 قياسياً صالحاً للنشر');
+      if(Number(saved.sourceBytesWritten)!==blob.size||Number(saved.bytesWritten)<=0||Number(saved.publishedSize)!==Number(saved.bytesWritten))throw new Error('حجم ملف MP4 النهائي لا يطابق البيانات المنشورة في المعرض');
+      var durationTolerance=Math.max(2500,expectedDurationMs*0.05);
+      if(!Number(saved.durationMs)||Math.abs(Number(saved.durationMs)-expectedDurationMs)>durationTolerance)throw new Error('مدة MP4 النهائية لا تطابق مدة الفيديو الأصلية');
+      if(window.V){
+        window.V.savedUri=saved.uri;window.V.savedPath=saved.relativePath;
+        window.V.savedMimeType='video/mp4';window.V.savedFileName=saved.fileName;
+        window.V.savedBlob=blob;window.V.savedBytesWritten=Number(saved.bytesWritten);
+        window.V.savedDurationMs=Number(saved.durationMs);
+      }
+      var shareButton=document.getElementById('v-share');
+      if(shareButton){shareButton.hidden=false;shareButton.title='مشاركة الفيديو المحفوظ في المعرض'}
+      if(status)status.textContent='تم تحويل الفيديو والتحقق من مدته '+(Number(saved.durationMs)/1000).toFixed(2)+' ثانية، ثم حفظ MP4 القياسي ('+Number(saved.bytesWritten)+' بايت) في '+saved.relativePath;
+      return saved;
+    }catch(error){
+      if(session){try{await window.WolfMediaSaver.abortSave({sessionId:session})}catch(ignore){}}
+      if(window.V){window.V.savedUri='';window.V.savedPath='';window.V.savedMimeType='';window.V.savedBlob=null;window.V.savedBytesWritten=0;window.V.savedDurationMs=0}
+      if(typeof window.logEvent==='function')window.logEvent('error',error&&error.message||error,'media-store-save');
+      throw error;
+    }
+  })();
+  if(window.V)window.V.savePromise=operation;
+  try{return await operation}
+  finally{if(window.V&&window.V.savePromise===operation)window.V.savePromise=null}
+};
+
+var originalCanShareFile=window.canShareFile;
+if(typeof originalCanShareFile==='function'){
+  window.canShareFile=function(file){
+    if(isNativeAndroid())return !!(window.V&&window.V.savedUri);
+    return originalCanShareFile.call(this,file);
+  };
+}
+var originalShareFile=window.shareFile;
+if(typeof originalShareFile==='function'){
+  window.shareFile=function(file,title){
+    if(isNativeAndroid()&&window.V&&window.V.savedUri&&window.WolfMediaSaver){
+      return window.WolfMediaSaver.share({uri:window.V.savedUri,mimeType:window.V.savedMimeType||'video/mp4'});
+    }
+    return originalShareFile.call(this,file,title);
+  };
+}
+})();

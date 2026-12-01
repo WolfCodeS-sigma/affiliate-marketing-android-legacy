@@ -1,0 +1,183 @@
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import { existsSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import sharp from 'sharp';
+
+const root=process.cwd();
+const androidDir=path.join(root,'android');
+const appId='com.wolfcodes.affiliatemarketing';
+const appJavaDir=path.join(androidDir,'app/src/main/java',...appId.split('.'));
+const pluginSource=path.join(root,'native/android/src/main/java/com/wolfcodes/affiliatemarketing/WolfSecureStorePlugin.java');
+const mediaPluginSource=path.join(root,'native/android/src/main/java/com/wolfcodes/affiliatemarketing/WolfMediaSaverPlugin.java');
+const ttsPluginSource=path.join(root,'native/android/src/main/java/com/wolfcodes/affiliatemarketing/WolfNativeTtsPlugin.java');
+const generatedRes=path.join(root,'assets/generated-android-res');
+
+function run(command,args){
+  const executable=process.platform==='win32'&&command==='npx'?'npx.cmd':command;
+  const result=spawnSync(executable,args,{cwd:root,stdio:'inherit',shell:false,env:process.env});
+  if(result.error)throw result.error;
+  if(result.status!==0)throw new Error(command+' '+args.join(' ')+' exited with '+result.status);
+}
+
+if(!existsSync(path.join(androidDir,'gradlew'))){
+  if(existsSync(androidDir))await fs.rm(androidDir,{recursive:true,force:true});
+  run('npx',['cap','add','android']);
+}
+
+const varsPath=path.join(androidDir,'variables.gradle');
+let vars=await fs.readFile(varsPath,'utf8');
+for(const entry of [['minSdkVersion',24],['compileSdkVersion',36],['targetSdkVersion',36]]){
+  const re=new RegExp('('+entry[0]+'\\s*=\\s*)\\d+');
+  if(!re.test(vars))throw new Error('Could not set '+entry[0]+' in variables.gradle');
+  vars=vars.replace(re,'$1'+entry[1]);
+}
+await fs.writeFile(varsPath,vars);
+
+await fs.mkdir(appJavaDir,{recursive:true});
+await fs.copyFile(pluginSource,path.join(appJavaDir,'WolfSecureStorePlugin.java'));
+await fs.copyFile(mediaPluginSource,path.join(appJavaDir,'WolfMediaSaverPlugin.java'));
+await fs.copyFile(ttsPluginSource,path.join(appJavaDir,'WolfNativeTtsPlugin.java'));
+await fs.writeFile(path.join(appJavaDir,'MainActivity.java'),
+  'package '+appId+';\n\nimport android.os.Bundle;\nimport com.getcapacitor.BridgeActivity;\n\n'+
+  'public class MainActivity extends BridgeActivity {\n'+
+  '    @Override\n    public void onCreate(Bundle savedInstanceState) {\n'+
+  '        // Capacitor 8 BridgeWebChromeClient handles onPermissionRequest() for microphone.\n'+
+  '        registerPlugin(WolfSecureStorePlugin.class);\n        registerPlugin(WolfMediaSaverPlugin.class);\n        registerPlugin(WolfNativeTtsPlugin.class);\n        super.onCreate(savedInstanceState);\n'+
+  '    }\n}\n');
+
+const iconSvg=await fs.readFile(path.join(root,'assets/app-icon.svg'));
+const foregroundSvg=await fs.readFile(path.join(root,'assets/icon-foreground.svg'));
+await sharp(iconSvg).resize(1024,1024).png({compressionLevel:9,adaptiveFiltering:true}).toFile(path.join(root,'assets/app-icon.png'));
+const resDir=path.join(generatedRes);
+const legacy={mdpi:48,hdpi:72,xhdpi:96,xxhdpi:144,xxxhdpi:192};
+const adaptive={mdpi:108,hdpi:162,xhdpi:216,xxhdpi:324,xxxhdpi:432};
+for(const [density,size] of Object.entries(legacy)){
+  const dir=path.join(resDir,'mipmap-'+density);await fs.mkdir(dir,{recursive:true});
+  await sharp(iconSvg).resize(size,size).png({compressionLevel:9}).toFile(path.join(dir,'ic_launcher.png'));
+  await sharp(iconSvg).resize(size,size).png({compressionLevel:9}).toFile(path.join(dir,'ic_launcher_round.png'));
+}
+for(const [density,size] of Object.entries(adaptive)){
+  const dir=path.join(resDir,'mipmap-'+density);await fs.mkdir(dir,{recursive:true});
+  const fgSize=Math.round(size*0.64);
+  const fgBuffer=await sharp(foregroundSvg).resize(fgSize,fgSize).png().toBuffer();
+  await sharp({create:{width:size,height:size,channels:4,background:{r:0,g:0,b:0,alpha:0}}})
+    .composite([{input:fgBuffer,left:Math.round((size-fgSize)/2),top:Math.round((size-fgSize)/2)}])
+    .png({compressionLevel:9}).toFile(path.join(dir,'ic_launcher_foreground.png'));
+}
+const anydpi=path.join(resDir,'mipmap-anydpi-v26');await fs.mkdir(anydpi,{recursive:true});
+const adaptiveXml='<?xml version="1.0" encoding="utf-8"?>\n<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android"><background android:drawable="@color/ic_launcher_background"/><foreground android:drawable="@mipmap/ic_launcher_foreground"/></adaptive-icon>\n';
+await fs.writeFile(path.join(anydpi,'ic_launcher.xml'),adaptiveXml);
+await fs.writeFile(path.join(anydpi,'ic_launcher_round.xml'),adaptiveXml);
+const genValues=path.join(resDir,'values');await fs.mkdir(genValues,{recursive:true});
+await fs.writeFile(path.join(genValues,'ic_launcher_background.xml'),'<?xml version="1.0" encoding="utf-8"?>\n<resources><color name="ic_launcher_background">#064B3F</color></resources>\n');
+const valuesDir=path.join(androidDir,'app/src/main/res/values');await fs.mkdir(valuesDir,{recursive:true});
+const stringsPath=path.join(valuesDir,'strings.xml');
+let strings=existsSync(stringsPath)?await fs.readFile(stringsPath,'utf8'):await fs.readFile(path.join(root,'native/android/src/main/res/values/strings.xml'),'utf8');
+if(/<string\s+name="app_name"/.test(strings))strings=strings.replace(/<string\s+name="app_name"[^>]*>[\s\S]*?<\/string>/,'<string name="app_name">مساعد التسويق</string>');
+else strings=strings.replace('</resources>','    <string name="app_name">مساعد التسويق</string>\n</resources>');
+await fs.writeFile(stringsPath,strings);
+
+const manifestPath=path.join(androidDir,'app/src/main/AndroidManifest.xml');
+let manifest=await fs.readFile(manifestPath,'utf8');
+manifest=manifest.replace(/<application\b([^>]*)>/,(_m,attrs)=>{
+  const next=attrs.replace(/\s+android:label="[^"]*"/,'').replace(/\s+android:allowBackup="[^"]*"/,'');
+  return '<application'+next+' android:label="@string/app_name" android:allowBackup="false">';
+});
+const manifestStart=manifest.indexOf('<manifest');
+const manifestEnd=manifest.indexOf('>',manifestStart);
+const manifestRoot=manifestStart>=0&&manifestEnd>=0?[manifest.slice(manifestStart,manifestEnd+1)]:null;
+if(!manifestRoot)throw new Error('AndroidManifest.xml has no <manifest> root');
+if(!manifest.includes('<queries>')){
+  const applicationStart=manifest.indexOf('<application');
+  if(applicationStart<0)throw new Error('AndroidManifest.xml has no <application> root');
+  manifest=manifest.slice(0,applicationStart)+'<queries><package android:name="com.google.android.tts" /></queries>\n'+manifest.slice(applicationStart);
+}
+const requiredPermissions=[
+  ['android.permission.INTERNET',null],
+  ['android.permission.RECORD_AUDIO',null],
+  ['android.permission.MODIFY_AUDIO_SETTINGS',null],
+  ['android.permission.READ_EXTERNAL_STORAGE',32],
+  ['android.permission.WRITE_EXTERNAL_STORAGE',29],
+  ['android.permission.READ_MEDIA_IMAGES',null],
+  ['android.permission.READ_MEDIA_VIDEO',null]
+];
+for(const [permission,maxSdk] of requiredPermissions){
+  const marker='android:name="'+permission+'"';
+  const exists=manifest.split('>').some(function(part){return part.includes(marker)&&part.includes('<uses-permission')});
+  if(!exists){
+    const max=maxSdk===null?'':' android:maxSdkVersion="'+maxSdk+'"';
+    manifest=manifest.replace(manifestRoot[0],manifestRoot[0]+'\n    <uses-permission android:name="'+permission+'"'+max+' />');
+  }else if(maxSdk!==null){
+    const lines=manifest.split('\n');
+    for(let i=0;i<lines.length;i++){
+      if(lines[i].includes('<uses-permission')&&lines[i].includes(marker)){
+        if(lines[i].includes('android:maxSdkVersion='))lines[i]=lines[i].replace(/android:maxSdkVersion="[^"]*"/,'android:maxSdkVersion="'+maxSdk+'"');
+        else lines[i]=lines[i].replace('/>','android:maxSdkVersion="'+maxSdk+'" />');
+      }
+    }
+    manifest=lines.join('\n');
+  }
+}
+await fs.writeFile(manifestPath,manifest);
+await fs.cp(generatedRes,path.join(androidDir,'app/src/main/res'),{recursive:true,force:true});
+
+const appGradlePath=path.join(androidDir,'app/build.gradle');
+let appGradle=await fs.readFile(appGradlePath,'utf8');
+if(!appGradle.includes('androidx.media3:media3-transformer')){
+  const dependenciesMarker='dependencies {';
+  const dependenciesAt=appGradle.indexOf(dependenciesMarker);
+  if(dependenciesAt<0)throw new Error('Could not locate dependencies block for AndroidX Media3 Transformer');
+  appGradle=appGradle.slice(0,dependenciesAt)+
+    dependenciesMarker+'\n    implementation "androidx.media3:media3-transformer:1.11.1"'+
+    appGradle.slice(dependenciesAt+dependenciesMarker.length);
+}
+const stableSigningBlock=[
+  "// WOLF_STABLE_DEBUG_SIGNING",
+  "def wolfStableStoreFile = System.getenv('WOLF_SIGNING_STORE_FILE')",
+  "def wolfStableStorePassword = System.getenv('WOLF_SIGNING_STORE_PASSWORD')",
+  "def wolfStableKeyAlias = System.getenv('WOLF_SIGNING_KEY_ALIAS')",
+  "def wolfStableKeyPassword = System.getenv('WOLF_SIGNING_KEY_PASSWORD')",
+  "def wolfStableSigningReady = wolfStableStoreFile && wolfStableStorePassword && wolfStableKeyAlias && wolfStableKeyPassword",
+  ""
+].join('\n');
+if(!appGradle.includes('// WOLF_STABLE_DEBUG_SIGNING')){
+  if(!appGradle.includes('android {'))throw new Error('Could not locate android block in app/build.gradle');
+  appGradle=appGradle.replace('android {',stableSigningBlock+'\nandroid {');
+}
+if(!appGradle.includes('wolfStableDebug {')){
+  const signingConfigs=[
+    "    signingConfigs {",
+    "        if (wolfStableSigningReady) {",
+    "            wolfStableDebug {",
+    "                storeFile file(wolfStableStoreFile)",
+    "                storePassword wolfStableStorePassword",
+    "                keyAlias wolfStableKeyAlias",
+    "                keyPassword wolfStableKeyPassword",
+    "            }",
+    "        }",
+    "    }",
+    ""
+  ].join('\n');
+  const buildTypesStart='    buildTypes {';
+  if(!appGradle.includes(buildTypesStart))throw new Error('Could not locate buildTypes in app/build.gradle');
+  const debugBlock=[
+    "    buildTypes {",
+    "        debug {",
+    "            if (wolfStableSigningReady) {",
+    "                signingConfig signingConfigs.wolfStableDebug",
+    "            }",
+    "        }"
+  ].join('\n');
+  appGradle=appGradle.replace(buildTypesStart,signingConfigs+debugBlock);
+}
+await fs.writeFile(appGradlePath,appGradle);
+
+const gradleProps=path.join(androidDir,'gradle.properties');
+let gp=await fs.readFile(gradleProps,'utf8');
+function setProp(text,key,value){const re=new RegExp('^'+key+'=.*$','m');return re.test(text)?text.replace(re,key+'='+value):text.trimEnd()+'\n'+key+'='+value+'\n'}
+gp=setProp(gp,'org.gradle.jvmargs','-Xmx4096m -XX:MaxMetaspaceSize=1024m -Dfile.encoding=UTF-8');
+gp=setProp(gp,'android.useAndroidX','true');
+gp=setProp(gp,'org.gradle.caching','true');
+await fs.writeFile(gradleProps,gp);
+console.log('Android project ready: minSdk 24, compileSdk/targetSdk 36, Arabic app label, adaptive icons, Android Keystore storage.');

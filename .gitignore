@@ -1,0 +1,57 @@
+# Gradle
+.gradle/
+**/build/
+!gradle/wrapper/gradle-wrapper.jar
+
+# Android Studio / IntelliJ
+.idea/
+*.iml
+*.ipr
+*.iws
+
+# Local machine configuration
+local.properties
+
+# Android build outputs and tooling
+/captures/
+.externalNativeBuild/
+.cxx/
+*.apk
+*.aab
+*.ap_
+*.dex
+
+# Kotlin / compiler caches
+.kotlin/
+
+# Signing material and private configuration
+*.jks
+*.keystore
+*.p12
+*.pfx
+*.pem
+*.key
+key.properties
+keystore.properties
+secrets.properties
+
+# Environment files (keep an example template if needed)
+.env
+.env.*
+!.env.example
+
+# Google/Firebase project config
+google-services.json
+
+# OS-generated files
+*.log
+*.tmp
+.DS_Store
+Thumbs.db
+
+# Node / Capacitor generated files
+node_modules/
+/android/
+www/secure-bridge.js
+assets/generated-android-res/
+www/runtime-enhancements.js

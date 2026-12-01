@@ -1,0 +1,9 @@
+{
+  "appId": "com.wolfcodes.affiliatemarketing",
+  "appName": "مساعد التسويق",
+  "webDir": "www",
+  "android": {
+    "allowMixedContent": false,
+    "webContentsDebuggingEnabled": false
+  }
+}
