@@ -1,6 +1,6 @@
 {
-  "appId": "com.wolfcodes.affiliatemarketing",
-  "appName": "مساعد التسويق",
+  "appId": "com.wolfcodes.fullstackmarketer",
+  "appName": "مسوّق شامل | Full-Stack Marketer",
   "webDir": "www",
   "android": {
     "allowMixedContent": false,
