@@ -1,4 +1,4 @@
-package com.wolfcodes.affiliatemarketing;
+package com.wolfcodes.fullstackmarketer;
 
 import android.content.ContentValues;
 import android.content.Intent;

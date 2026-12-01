@@ -1,0 +1,233 @@
+{
+  "schemaVersion": 1,
+  "characterId": "wolf-code-s-character-001",
+  "displayName": "Character 001",
+  "sourceReference": "assets/characters/wolf-code-s-character-001.webp",
+  "sourceReferenceNote": "Current source is a five-panel low-resolution composite (one full-body view and four portrait angles). User confirmed it appears in the installed test app but is heavily pixelated; no separate original image is available. Use it only as a provisional identity reference and do not invent fine facial detail.",
+  "status": "BODY_PROFILE_DEFINED_SOURCE_ART_TOO_LOW_RESOLUTION_FOR_IDENTITY_SAFE_LAYER_EXTRACTION",
+  "visualIdentityLocks": [
+    "face proportions",
+    "hair shape and color",
+    "beard and moustache shape, color and density",
+    "skin tone",
+    "black/red WOLF CODE S outfit"
+  ],
+  "layers": [
+    {
+      "id": "back_hair",
+      "z": 10,
+      "asset": "layers/back-hair.png",
+      "anchor": "head"
+    },
+    {
+      "id": "torso",
+      "z": 20,
+      "asset": "layers/torso.png",
+      "anchor": "shoulders"
+    },
+    {
+      "id": "neck",
+      "z": 25,
+      "asset": "layers/neck.png",
+      "anchor": "neck"
+    },
+    {
+      "id": "left_upper_arm",
+      "z": 30,
+      "asset": "layers/left-upper-arm.png",
+      "anchor": "left_shoulder"
+    },
+    {
+      "id": "right_upper_arm",
+      "z": 31,
+      "asset": "layers/right-upper-arm.png",
+      "anchor": "right_shoulder"
+    },
+    {
+      "id": "left_forearm",
+      "z": 40,
+      "asset": "layers/left-forearm.png",
+      "anchor": "left_elbow"
+    },
+    {
+      "id": "right_forearm",
+      "z": 41,
+      "asset": "layers/right-forearm.png",
+      "anchor": "right_elbow"
+    },
+    {
+      "id": "left_hand",
+      "z": 50,
+      "asset": "layers/left-hand.png",
+      "anchor": "left_wrist"
+    },
+    {
+      "id": "right_hand",
+      "z": 51,
+      "asset": "layers/right-hand.png",
+      "anchor": "right_wrist"
+    },
+    {
+      "id": "head_base",
+      "z": 60,
+      "asset": "layers/head-base.png",
+      "anchor": "neck"
+    },
+    {
+      "id": "ears",
+      "z": 61,
+      "asset": "layers/ears.png",
+      "anchor": "head"
+    },
+    {
+      "id": "eyes",
+      "z": 70,
+      "asset": "layers/eyes.png",
+      "anchor": "eye_line"
+    },
+    {
+      "id": "eyebrows",
+      "z": 71,
+      "asset": "layers/eyebrows.png",
+      "anchor": "brow_line"
+    },
+    {
+      "id": "nose",
+      "z": 72,
+      "asset": "layers/nose.png",
+      "anchor": "face"
+    },
+    {
+      "id": "mouth_visemes",
+      "z": 73,
+      "asset": "layers/mouth-visemes.png",
+      "anchor": "mouth"
+    },
+    {
+      "id": "beard_moustache",
+      "z": 74,
+      "asset": "layers/beard-moustache.png",
+      "anchor": "jaw"
+    },
+    {
+      "id": "front_hair",
+      "z": 80,
+      "asset": "layers/front-hair.png",
+      "anchor": "forehead"
+    }
+  ],
+  "facialExpressionCount": 28,
+  "bodyPoseCount": 26,
+  "visemes": [
+    "REST",
+    "MBP",
+    "FV",
+    "TH",
+    "DENTAL",
+    "SIBILANT",
+    "OPEN",
+    "WIDE"
+  ],
+  "motionChannels": [
+    "head_rotation",
+    "head_nod",
+    "head_turn",
+    "eye_gaze_x",
+    "eye_gaze_y",
+    "blink",
+    "brow",
+    "mouth_expression",
+    "mouth_viseme",
+    "shoulder_sway",
+    "left_arm",
+    "right_arm",
+    "left_forearm",
+    "right_forearm",
+    "left_hand",
+    "right_hand",
+    "idle_breathing"
+  ],
+  "poseIds": [
+    "neutral",
+    "presentLeft",
+    "presentRight",
+    "pointLeft",
+    "pointRight",
+    "openPalms",
+    "explaining",
+    "counting",
+    "thumbsUp",
+    "armsCrossed",
+    "thinking",
+    "wave",
+    "celebrate",
+    "shrug",
+    "concerned",
+    "stop",
+    "invite",
+    "holdProduct",
+    "holdPhone",
+    "holdBox",
+    "twoHandsEmphasis",
+    "leanForward",
+    "nod",
+    "shakeHead",
+    "handsOnWaist",
+    "rest"
+  ],
+  "acceptance": {
+    "preserveIdentity": true,
+    "noBeardRedesign": true,
+    "fullBodyBaseRequired": true,
+    "expressionStatesMinimum": 21,
+    "bodyPosesMinimum": 21,
+    "speechLipSyncRequired": true,
+    "videoPreviewRequired": true,
+    "phoneVerificationRequired": true
+  },
+  "pending": [
+    "establish an approved face reconstruction method that does not claim photographic identity recovery from the 240x263 composite",
+    "create a clean full-body character illustration using the approved 172 cm / 65 kg lean-athletic proportions and black/red outfit",
+    "separate and validate transparent art layers for torso, arms, forearms, hands, head, facial features, beard and hair",
+    "calibrate normalized pivot coordinates against final layered art",
+    "connect renderer to the 26 body poses, 28 expressions, eye/head motion and Arabic viseme controller",
+    "render and inspect a 20+ pose contact sheet and spoken video sample"
+  ],
+  "bodyProfile": {
+    "source": "user-provided physical description, 2026-12-01",
+    "heightCm": 172,
+    "weightKg": 65,
+    "build": "lean_athletic",
+    "musculature": "naturally_defined_moderate_not_bodybuilder",
+    "bodyFatAppearance": "low_body_fat_no_soft_or_heavy_silhouette",
+    "proportions": [
+      "balanced shoulders and chest",
+      "defined but not oversized arms",
+      "natural waist with a lean torso",
+      "balanced legs consistent with full-body athletic build"
+    ],
+    "constraints": [
+      "do not infer exact circumference measurements from height and weight",
+      "do not exaggerate muscle size or vascularity",
+      "preserve approved face, hair, beard, beard color and outfit",
+      "use current low-resolution composite only as a provisional visual reference; do not claim facial-detail restoration"
+    ]
+  },
+  "sourceQuality": {
+    "format": "WebP lossy",
+    "measuredCanvasPixels": {
+      "width": 240,
+      "height": 263
+    },
+    "panelLayout": "five-panel composite: one full-body panel plus four portrait angles",
+    "measuredFrom": "WebP VP8 frame header",
+    "implications": [
+      "The entire composite is only 240x263 pixels; the full-body panel and each portrait are substantially smaller.",
+      "Upscaling can enlarge pixels but cannot recover missing facial, beard, clothing or limb detail.",
+      "Accurate transparent separation of facial features, beard, hands and articulated limbs is not technically reliable from this source.",
+      "Do not label interpolated/upscaled pixels as restored detail or use them as final animation layers."
+    ],
+    "approvedUse": "temporary layout and color reference only",
+    "finalArtStatus": "BLOCKED_ON_FACE_IDENTITY_SOURCE_OR_EXPLICIT_RECONSTRUCTION_APPROVAL"
+  }
+}

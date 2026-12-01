@@ -7,12 +7,12 @@ function patch(needle,replacement,label){
   if(i<0)throw new Error('Missing source fragment: '+label);
   html=html.slice(0,i)+replacement+html.slice(i+needle.length);
 }
-html=html.replace('<title>مساعد العمولة الذكي</title>','<title>مساعد التسويق</title>');
+html=html.replace('<title>مساعد العمولة الذكي</title>','<title>مسوّق شامل | Full-Stack Marketer</title>');
 html=html.replace('تُحفظ كل البيانات في متصفحك فقط (LocalStorage) ولا تُرسل إلا إلى Google Gemini عند التحليل.','على Android يُحفظ مفتاح Gemini مشفراً في Android Keystore، وتُحفظ بقية البيانات محلياً. في المتصفح العادي يُحفظ المفتاح محلياً دون تشفير أصلي. لا يُرسل المفتاح إلا إلى Google Gemini عند الطلب.');
 html=html.replace('<datalist id="models"><option value="gemini-2.5-flash"><option value="gemini-2.5-flash-lite"><option value="gemini-2.5-pro"><option value="gemini-2.0-flash"></datalist>','<datalist id="models"><option value="gemini-3.1-flash-lite"><option value="gemini-3.5-flash-lite"><option value="gemini-3.8-flash"><option value="gemini-3.6-flash"></datalist>');
 html=html.replace("var DEF={key:'',model:'gemini-2.5-flash',","var DEF={key:'',model:'gemini-3.1-flash-lite',");
 html=html.replace('<button class="btn" id="v-share" type="button" hidden><span class="ico" data-i="send"></span> مشاركة / حفظ في المعرض</button>','<button class="btn" id="v-share" type="button" hidden><span class="ico" data-i="send"></span> مشاركة الفيديو المحفوظ</button>');
-html=html.replace("name:'مساعد العمولة الذكي',short_name:'مساعد العمولة'","name:'مساعد التسويق',short_name:'مساعد التسويق'");
+html=html.replace("name:'مساعد العمولة الذكي',short_name:'مساعد العمولة'","name:'مسوّق شامل | Full-Stack Marketer',short_name:'مسوّق شامل'");
 patch("var store={mem:{},get:function(k,d){try{var v=localStorage.getItem(k);if(v!==null)return JSON.parse(v)}catch(e){}return (k in this.mem)?this.mem[k]:d},set:function(k,v){this.mem[k]=v;try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}}};",
 "var store={mem:{},get:function(k,d){try{var v=localStorage.getItem(k);if(v!==null)return JSON.parse(v)}catch(e){}return (k in this.mem)?this.mem[k]:d},set:function(k,v){this.mem[k]=v;try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}}};\nvar secureApiKey='';\nfunction isNativeAndroid(){var p=window.WolfNativePlatform;return !!(p&&p.isNative&&p.platform==='android')}\n","native key state");
 patch("function getS(){var s=store.get('aff_settings',{}),o={};for(var k in DEF)o[k]=(s&&s[k]!=null&&s[k]!=='')?s[k]:DEF[k];return o}",
@@ -40,3 +40,5 @@ const runtimeTag='<script src="./runtime-enhancements.js"></script>';
 if(!html.includes(runtimeTag))html=html.replace('</body>',runtimeTag+'\n</body>');
 await fs.mkdir('www',{recursive:true});
 await fs.writeFile('www/index.html',html,'utf8');
+await fs.mkdir('www/assets/characters',{recursive:true});
+await fs.copyFile(path.join(root,'assets','characters','wolf-code-s-character-001.webp'),'www/assets/characters/wolf-code-s-character-001.webp');

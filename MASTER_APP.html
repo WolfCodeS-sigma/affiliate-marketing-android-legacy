@@ -477,6 +477,19 @@ details.card>summary::-webkit-details-marker{display:none}
         </details>
       </div>
 
+      <div class="card" id="character-preview-001">
+        <div class="card-h">
+          <h3>الشخصية 001 · WOLF CODE S</h3>
+          <span class="chip warm">معتمدة من المستخدم</span>
+        </div>
+        <p class="sub">المعاينة الرسمية للتصميم الأول: الملامح المعتمدة، الشعر الداكن الكثيف المموج، اللحية، الزي والإكسسوارات والشعار.</p>
+        <img src="./assets/characters/wolf-code-s-character-001.webp"
+             alt="التصميم المعتمد للشخصية الأولى في WOLF CODE S"
+             loading="lazy"
+             style="display:block;width:100%;max-height:680px;object-fit:contain;background:#10090d;border:1px solid rgba(255,255,255,.12);border-radius:14px">
+        <p class="hint">هذه بطاقة معاينة للتصميم المعتمد كي تراجعه داخل التطبيق. لم تُحوّل لوحة التصميم بعد إلى ملفات منفصلة للتعابير أو التحريك، لذلك لا تُدرج تلقائياً في الفيديو حالياً.</p>
+      </div>
+
       <div class="card" id="c-make">
         <div class="step-h"><span class="step-n">4</span><h2>إنشاء الفيديو</h2></div>
         <div class="est" id="v-est">أضف صوتاً وصوراً لتظهر المدة المتوقعة.</div>
@@ -1942,7 +1955,11 @@ function nativeTtsScenes(texts){
       buffers.forEach(function(buffer,index){
         var start=position/rate;
         if(buffer){var data=bufMono(buffer);out.set(data,position);position+=data.length}
-        marks.push({start:start,end:position/rate});
+        var clip=clips[index]||{},sampleRateHz=Number(clip.sampleRateHz)||rate;
+        var ranges=Array.isArray(clip.ranges)?clip.ranges.map(function(mark){
+          return {start:Number(mark.start)||0,end:Number(mark.end)||0,frame:Number(mark.frame)||0,time:(Number(mark.frame)||0)/sampleRateHz};
+        }).filter(function(mark){return mark.end>mark.start}):[];
+        marks.push({start:start,end:position/rate,text:texts[index]||'',ranges:ranges,sampleRateHz:sampleRateHz});
         if(index<buffers.length-1)position+=gap;
       });
       var words=texts.join(' ').split(/\s+/).filter(Boolean).length;

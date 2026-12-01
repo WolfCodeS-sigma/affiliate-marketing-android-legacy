@@ -1,4 +1,4 @@
-package com.wolfcodes.affiliatemarketing;
+package com.wolfcodes.fullstackmarketer;
 
 import android.content.Context;
 import android.content.SharedPreferences;
@@ -21,7 +21,7 @@ import javax.crypto.spec.GCMParameterSpec;
 @CapacitorPlugin(name = "WolfSecureStore")
 public class WolfSecureStorePlugin extends Plugin {
     private static final String PREFS = "wolf_secure_store_v1";
-    private static final String KEY_ALIAS = "com.wolfcodes.affiliatemarketing.gemini.aes.v1";
+    private static final String KEY_ALIAS = "com.wolfcodes.fullstackmarketer.gemini.aes.v1";
     private static final int IV_LENGTH = 12;
 
     @PluginMethod

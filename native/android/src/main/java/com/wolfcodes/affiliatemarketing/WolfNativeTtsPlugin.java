@@ -1,4 +1,4 @@
-package com.wolfcodes.affiliatemarketing;
+package com.wolfcodes.fullstackmarketer;
 
 import android.os.Bundle;
 import android.speech.tts.TextToSpeech;
@@ -18,6 +18,7 @@ import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
@@ -216,8 +217,18 @@ public class WolfNativeTtsPlugin extends Plugin {
 
         final String utteranceId = "wolf-tts-" + UUID.randomUUID();
         final File file = new File(getContext().getCacheDir(),utteranceId+".wav");
+        final List<int[]> rangeMarks = Collections.synchronizedList(new ArrayList<>());
+        final int[] sampleRateHz = new int[] {22050};
         engine.setOnUtteranceProgressListener(new UtteranceProgressListener() {
             @Override public void onStart(String id) {}
+            @Override public void onBeginSynthesis(String id, int sampleRate, int audioFormat, int channelCount) {
+                if (!utteranceId.equals(id)) return;
+                if (sampleRate > 0) sampleRateHz[0] = sampleRate;
+            }
+            @Override public void onRangeStart(String id, int start, int end, int frame) {
+                if (!utteranceId.equals(id) || start < 0 || end <= start || frame < 0) return;
+                rangeMarks.add(new int[] {start, end, frame});
+            }
             @Override public void onDone(String id) {
                 if (!utteranceId.equals(id)) return;
                 try {
@@ -226,6 +237,19 @@ public class WolfNativeTtsPlugin extends Plugin {
                     JSObject clip = new JSObject();
                     clip.put("base64",Base64.encodeToString(data,Base64.NO_WRAP));
                     clip.put("scene",index);
+                    clip.put("sampleRateHz",sampleRateHz[0]);
+                    clip.put("textLength",text.length());
+                    JSArray ranges = new JSArray();
+                    synchronized (rangeMarks) {
+                        for (int[] mark : rangeMarks) {
+                            JSObject timing = new JSObject();
+                            timing.put("start",mark[0]);
+                            timing.put("end",mark[1]);
+                            timing.put("frame",mark[2]);
+                            ranges.put(timing);
+                        }
+                    }
+                    clip.put("ranges",ranges);
                     clips.put(clip);
                     file.delete();
                     synthesizeSceneAt(engine,call,scenes,clips,locale,voiceName,engineName,index+1);

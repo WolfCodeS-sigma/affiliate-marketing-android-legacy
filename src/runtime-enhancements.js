@@ -342,4 +342,424 @@ if(typeof originalShareFile==='function'){
     return originalShareFile.call(this,file,title);
   };
 }
+
+/* Character 001 animation foundation.
+   This data layer deliberately does not deform the single flat reference image.
+   A layered, approved rig must consume these poses before this can be shown as the
+   user's character in rendered video. */
+var CHARACTER_001_EXPRESSIONS={
+  neutral:{brow:0,eye:1,mouth:0,open:0,cheek:0,head:0},
+  happy:{brow:0.15,eye:0.92,mouth:0.9,open:0.12,cheek:0.35,head:-2},
+  excited:{brow:0.65,eye:1.18,mouth:1,open:0.75,cheek:0.5,head:3},
+  laugh:{brow:0.2,eye:0.45,mouth:1,open:0.9,cheek:0.75,head:4},
+  sad:{brow:-0.7,eye:0.72,mouth:-0.75,open:0,cheek:0,head:4},
+  crying:{brow:-0.85,eye:0.42,mouth:-0.55,open:0.18,cheek:0,head:7},
+  angry:{brow:-1,eye:0.78,mouth:-0.35,open:0.08,cheek:0,head:-4},
+  furious:{brow:-1.2,eye:0.92,mouth:-0.2,open:0.82,cheek:0,head:-7},
+  surprised:{brow:1,eye:1.3,mouth:0.1,open:1,cheek:0,head:-3},
+  shocked:{brow:1.15,eye:1.35,mouth:-0.1,open:1,cheek:0,head:5},
+  scared:{brow:0.95,eye:1.18,mouth:-0.65,open:0.55,cheek:0,head:8},
+  suspicious:{brow:-0.25,eye:0.62,mouth:-0.15,open:0,cheek:0,head:-8},
+  confused:{brow:0.45,eye:0.9,mouth:-0.25,open:0.12,cheek:0,head:9},
+  thinking:{brow:0.25,eye:0.7,mouth:0,open:0,cheek:0,head:6},
+  confident:{brow:0.35,eye:0.88,mouth:0.5,open:0,cheek:0.1,head:-3},
+  smug:{brow:-0.1,eye:0.55,mouth:0.7,open:0,cheek:0.2,head:-6},
+  disgusted:{brow:-0.55,eye:0.7,mouth:-0.8,open:0.12,cheek:-0.2,head:5},
+  worried:{brow:0.75,eye:0.85,mouth:-0.45,open:0,cheek:0,head:3},
+  whisper:{brow:0.1,eye:0.8,mouth:0.1,open:0.12,cheek:0,head:2},
+  determined:{brow:-0.65,eye:0.92,mouth:-0.05,open:0,cheek:0,head:-5},
+  curious:{brow:0.55,eye:1.12,mouth:0.12,open:0.08,cheek:0,head:7},
+  proud:{brow:0.3,eye:0.92,mouth:0.62,open:0,cheek:0.22,head:-4},
+  embarrassed:{brow:0.25,eye:0.62,mouth:-0.12,open:0,cheek:0.85,head:8},
+  playful:{brow:0.35,eye:0.82,mouth:0.78,open:0.08,cheek:0.35,head:-7},
+  sleepy:{brow:-0.15,eye:0.22,mouth:0.08,open:0.04,cheek:0,head:5},
+  relieved:{brow:-0.12,eye:0.78,mouth:0.68,open:0.02,cheek:0.3,head:2},
+  pleading:{brow:0.88,eye:1.05,mouth:-0.38,open:0.14,cheek:0,head:5},
+  bored:{brow:-0.18,eye:0.48,mouth:-0.18,open:0,cheek:0,head:3}
+};
+var ARABIC_VISEME={
+  /* Closed lips */
+  'ب':'MBP','م':'MBP','و':'MBP',
+  /* Teeth on lip */
+  'ف':'FV','ڤ':'FV',
+  /* Tongue / dental */
+  'ث':'TH','ذ':'TH','ظ':'TH',
+  /* Tongue tip and alveolar family */
+  'ت':'DENTAL','د':'DENTAL','ط':'DENTAL','ض':'DENTAL','ل':'DENTAL','ن':'DENTAL','ر':'DENTAL',
+  /* Sibilants */
+  'س':'SIBILANT','ز':'SIBILANT','ص':'SIBILANT','ش':'SIBILANT',
+  /* Back / open mouth vowels and consonants */
+  'ا':'OPEN','أ':'OPEN','إ':'OPEN','آ':'OPEN','ع':'OPEN','ح':'OPEN','ه':'OPEN','خ':'OPEN','غ':'OPEN',
+  'ق':'WIDE','ك':'WIDE','ج':'WIDE','ي':'WIDE','ى':'WIDE',
+  'ء':'OPEN','ؤ':'MBP','ئ':'WIDE'
+};
+function character001VisemeForChar(character){
+  if(!character||/\s|[\u064B-\u065F\u0670\u0640]/.test(character))return 'REST';
+  return ARABIC_VISEME[character]||'OPEN';
+}
+function character001BuildSpeechTimeline(scene){
+  if(!scene||!Array.isArray(scene.ranges))return [];
+  var text=String(scene.text||''),rate=Math.max(1,Number(scene.sampleRateHz)||44100);
+  var ranges=scene.ranges.slice().sort(function(a,b){return Number(a.frame)-Number(b.frame)});
+  return ranges.map(function(range,index){
+    var start=Number(range.frame)/rate;
+    var next=ranges[index+1],end=next?Number(next.frame)/rate:Number(scene.end)||start+0.09;
+    var from=Math.max(0,Math.min(text.length,Number(range.start)||0));
+    var to=Math.max(from+1,Math.min(text.length,Number(range.end)||from+1));
+    var sample=text.slice(from,to).replace(/\s/g,'');
+    var character=sample.charAt(0)||'';
+    return {start:start,end:Math.max(start+0.035,end),text:sample,character:character,viseme:character001VisemeForChar(character)};
+  }).filter(function(item){return item.end>item.start});
+}
+function character001Ease(value){
+  value=Math.max(0,Math.min(1,value));
+  return value*value*(3-2*value);
+}
+function character001InterpolatePose(name,time,previousName,transitionStart,transitionDuration){
+  var target=CHARACTER_001_EXPRESSIONS[name]||CHARACTER_001_EXPRESSIONS.neutral;
+  var previous=CHARACTER_001_EXPRESSIONS[previousName]||CHARACTER_001_EXPRESSIONS.neutral;
+  var duration=Math.max(0.001,Number(transitionDuration)||0.18);
+  var blend=character001Ease((Number(time)-Number(transitionStart||0))/duration);
+  var pose={};
+  Object.keys(target).forEach(function(key){pose[key]=(Number(previous[key])||0)+((Number(target[key])||0)-(Number(previous[key])||0))*blend});
+  pose.expression=name in CHARACTER_001_EXPRESSIONS?name:'neutral';
+  return pose;
+}
+function character001SampleViseme(timeline,time){
+  if(!Array.isArray(timeline)||!timeline.length)return 'REST';
+  for(var i=0;i<timeline.length;i++){
+    var item=timeline[i];
+    if(time>=item.start&&time<item.end)return item.viseme;
+  }
+  return 'REST';
+}
+var CHARACTER_001_BODY_POSES={
+  "neutral": {
+    "head": 0,
+    "gazeX": 0,
+    "gazeY": 0,
+    "torso": 0,
+    "leftArm": -8,
+    "rightArm": 8,
+    "leftForearm": 0,
+    "rightForearm": 0,
+    "leftHand": "relaxed",
+    "rightHand": "relaxed"
+  },
+  "presentLeft": {
+    "head": -3,
+    "gazeX": -0.35,
+    "gazeY": 0,
+    "torso": -2,
+    "leftArm": -38,
+    "rightArm": 8,
+    "leftForearm": -22,
+    "rightForearm": 0,
+    "leftHand": "open",
+    "rightHand": "relaxed"
+  },
+  "presentRight": {
+    "head": 3,
+    "gazeX": 0.35,
+    "gazeY": 0,
+    "torso": 2,
+    "leftArm": -8,
+    "rightArm": 38,
+    "leftForearm": 0,
+    "rightForearm": 22,
+    "leftHand": "relaxed",
+    "rightHand": "open"
+  },
+  "pointLeft": {
+    "head": -5,
+    "gazeX": -0.5,
+    "gazeY": 0,
+    "torso": -2,
+    "leftArm": -55,
+    "rightArm": 6,
+    "leftForearm": -12,
+    "rightForearm": 0,
+    "leftHand": "point",
+    "rightHand": "relaxed"
+  },
+  "pointRight": {
+    "head": 5,
+    "gazeX": 0.5,
+    "gazeY": 0,
+    "torso": 2,
+    "leftArm": -6,
+    "rightArm": 55,
+    "leftForearm": 0,
+    "rightForearm": 12,
+    "leftHand": "relaxed",
+    "rightHand": "point"
+  },
+  "openPalms": {
+    "head": 0,
+    "gazeX": 0,
+    "gazeY": 0,
+    "torso": 0,
+    "leftArm": -42,
+    "rightArm": 42,
+    "leftForearm": -18,
+    "rightForearm": 18,
+    "leftHand": "open",
+    "rightHand": "open"
+  },
+  "explaining": {
+    "head": 2,
+    "gazeX": 0.1,
+    "gazeY": 0,
+    "torso": 1,
+    "leftArm": -28,
+    "rightArm": 24,
+    "leftForearm": -35,
+    "rightForearm": 28,
+    "leftHand": "open",
+    "rightHand": "count"
+  },
+  "counting": {
+    "head": 0,
+    "gazeX": 0,
+    "gazeY": -0.1,
+    "torso": 0,
+    "leftArm": -8,
+    "rightArm": 32,
+    "leftForearm": 0,
+    "rightForearm": -48,
+    "leftHand": "relaxed",
+    "rightHand": "count"
+  },
+  "thumbsUp": {
+    "head": -2,
+    "gazeX": 0,
+    "gazeY": 0,
+    "torso": 0,
+    "leftArm": -8,
+    "rightArm": 28,
+    "leftForearm": 0,
+    "rightForearm": -35,
+    "leftHand": "relaxed",
+    "rightHand": "thumbsUp"
+  },
+  "armsCrossed": {
+    "head": -2,
+    "gazeX": 0,
+    "gazeY": 0,
+    "torso": 0,
+    "leftArm": -42,
+    "rightArm": 42,
+    "leftForearm": 72,
+    "rightForearm": -72,
+    "leftHand": "relaxed",
+    "rightHand": "relaxed"
+  },
+  "thinking": {
+    "head": 8,
+    "gazeX": -0.18,
+    "gazeY": -0.2,
+    "torso": 0,
+    "leftArm": 4,
+    "rightArm": 25,
+    "leftForearm": 0,
+    "rightForearm": -65,
+    "leftHand": "relaxed",
+    "rightHand": "chin"
+  },
+  "wave": {
+    "head": 4,
+    "gazeX": 0.1,
+    "gazeY": 0,
+    "torso": 0,
+    "leftArm": -8,
+    "rightArm": 68,
+    "leftForearm": 0,
+    "rightForearm": -25,
+    "leftHand": "open",
+    "rightHand": "open"
+  },
+  "celebrate": {
+    "head": -4,
+    "gazeX": 0,
+    "gazeY": 0,
+    "torso": -2,
+    "leftArm": -72,
+    "rightArm": 72,
+    "leftForearm": -15,
+    "rightForearm": 15,
+    "leftHand": "fist",
+    "rightHand": "fist"
+  },
+  "shrug": {
+    "head": 5,
+    "gazeX": 0,
+    "gazeY": 0,
+    "torso": 0,
+    "leftArm": -30,
+    "rightArm": 30,
+    "leftForearm": -25,
+    "rightForearm": 25,
+    "leftHand": "open",
+    "rightHand": "open"
+  },
+  "concerned": {
+    "head": 4,
+    "gazeX": 0,
+    "gazeY": 0.12,
+    "torso": 2,
+    "leftArm": 8,
+    "rightArm": 18,
+    "leftForearm": -18,
+    "rightForearm": -35,
+    "leftHand": "open",
+    "rightHand": "relaxed"
+  },
+  "stop": {
+    "head": -2,
+    "gazeX": 0,
+    "gazeY": 0,
+    "torso": 0,
+    "leftArm": -8,
+    "rightArm": 45,
+    "leftForearm": 0,
+    "rightForearm": -12,
+    "leftHand": "relaxed",
+    "rightHand": "stop"
+  },
+  "invite": {
+    "head": 2,
+    "gazeX": 0.1,
+    "gazeY": 0,
+    "torso": 1,
+    "leftArm": -35,
+    "rightArm": 35,
+    "leftForearm": -15,
+    "rightForearm": 15,
+    "leftHand": "open",
+    "rightHand": "open"
+  },
+  "holdProduct": {
+    "head": -1,
+    "gazeX": 0,
+    "gazeY": -0.08,
+    "torso": 0,
+    "leftArm": -28,
+    "rightArm": 28,
+    "leftForearm": 35,
+    "rightForearm": -35,
+    "leftHand": "support",
+    "rightHand": "support"
+  },
+  "holdPhone": {
+    "head": 7,
+    "gazeX": 0.1,
+    "gazeY": -0.22,
+    "torso": 1,
+    "leftArm": 5,
+    "rightArm": 24,
+    "leftForearm": 0,
+    "rightForearm": -55,
+    "leftHand": "relaxed",
+    "rightHand": "phone"
+  },
+  "holdBox": {
+    "head": 0,
+    "gazeX": 0,
+    "gazeY": 0,
+    "torso": 0,
+    "leftArm": -24,
+    "rightArm": 24,
+    "leftForearm": 25,
+    "rightForearm": -25,
+    "leftHand": "support",
+    "rightHand": "support"
+  },
+  "twoHandsEmphasis": {
+    "head": 0,
+    "gazeX": 0,
+    "gazeY": 0,
+    "torso": 0,
+    "leftArm": -20,
+    "rightArm": 20,
+    "leftForearm": -30,
+    "rightForearm": 30,
+    "leftHand": "open",
+    "rightHand": "open"
+  },
+  "leanForward": {
+    "head": 3,
+    "gazeX": 0,
+    "gazeY": 0.08,
+    "torso": 5,
+    "leftArm": -12,
+    "rightArm": 12,
+    "leftForearm": 0,
+    "rightForearm": 0,
+    "leftHand": "relaxed",
+    "rightHand": "relaxed"
+  },
+  "nod": {
+    "head": 4,
+    "gazeX": 0,
+    "gazeY": 0,
+    "torso": 0,
+    "leftArm": -8,
+    "rightArm": 8,
+    "leftForearm": 0,
+    "rightForearm": 0,
+    "leftHand": "relaxed",
+    "rightHand": "relaxed"
+  },
+  "shakeHead": {
+    "head": -5,
+    "gazeX": 0,
+    "gazeY": 0,
+    "torso": 0,
+    "leftArm": -8,
+    "rightArm": 8,
+    "leftForearm": 0,
+    "rightForearm": 0,
+    "leftHand": "relaxed",
+    "rightHand": "relaxed"
+  },
+  "handsOnWaist": {
+    "head": -2,
+    "gazeX": 0,
+    "gazeY": 0,
+    "torso": 0,
+    "leftArm": -32,
+    "rightArm": 32,
+    "leftForearm": 65,
+    "rightForearm": -65,
+    "leftHand": "waist",
+    "rightHand": "waist"
+  },
+  "rest": {
+    "head": 0,
+    "gazeX": 0,
+    "gazeY": 0,
+    "torso": 0,
+    "leftArm": -5,
+    "rightArm": 5,
+    "leftForearm": 4,
+    "rightForearm": -4,
+    "leftHand": "relaxed",
+    "rightHand": "relaxed"
+  }
+};
+function character001GetBodyPose(name){return Object.assign({},CHARACTER_001_BODY_POSES[name]||CHARACTER_001_BODY_POSES.neutral)}
+window.WolfCharacterAnimation={
+  version:1,
+  characterId:'wolf-code-s-character-001',
+  expressions:Object.keys(CHARACTER_001_EXPRESSIONS),
+  bodyPoses:Object.keys(CHARACTER_001_BODY_POSES),
+  getBodyPose:character001GetBodyPose,
+  visemes:['REST','MBP','FV','TH','DENTAL','SIBILANT','OPEN','WIDE'],
+  getExpression:function(name){return Object.assign({},CHARACTER_001_EXPRESSIONS[name]||CHARACTER_001_EXPRESSIONS.neutral)},
+  buildSpeechTimeline:character001BuildSpeechTimeline,
+  sampleViseme:character001SampleViseme,
+  interpolatePose:character001InterpolatePose,
+  visemeForChar:character001VisemeForChar
+};
+
 })();
