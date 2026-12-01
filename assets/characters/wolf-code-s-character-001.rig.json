@@ -1,0 +1,194 @@
+{
+  "schemaVersion": 1,
+  "characterId": "wolf-code-s-character-001",
+  "displayName": "Character 001",
+  "sourceReference": "assets/characters/wolf-code-s-character-001.webp",
+  "sourceReferenceNote": "Current source is a five-panel composite (one full-body view and four portrait angles); it is not yet a separated layer set.",
+  "status": "RIG_BLUEPRINT_READY_LAYER_ART_REQUIRED",
+  "visualIdentityLocks": [
+    "face proportions",
+    "hair shape and color",
+    "beard and moustache shape, color and density",
+    "skin tone",
+    "black/red WOLF CODE S outfit"
+  ],
+  "layers": [
+    {
+      "id": "back_hair",
+      "z": 10,
+      "asset": "layers/back-hair.png",
+      "anchor": "head"
+    },
+    {
+      "id": "torso",
+      "z": 20,
+      "asset": "layers/torso.png",
+      "anchor": "shoulders"
+    },
+    {
+      "id": "neck",
+      "z": 25,
+      "asset": "layers/neck.png",
+      "anchor": "neck"
+    },
+    {
+      "id": "left_upper_arm",
+      "z": 30,
+      "asset": "layers/left-upper-arm.png",
+      "anchor": "left_shoulder"
+    },
+    {
+      "id": "right_upper_arm",
+      "z": 31,
+      "asset": "layers/right-upper-arm.png",
+      "anchor": "right_shoulder"
+    },
+    {
+      "id": "left_forearm",
+      "z": 40,
+      "asset": "layers/left-forearm.png",
+      "anchor": "left_elbow"
+    },
+    {
+      "id": "right_forearm",
+      "z": 41,
+      "asset": "layers/right-forearm.png",
+      "anchor": "right_elbow"
+    },
+    {
+      "id": "left_hand",
+      "z": 50,
+      "asset": "layers/left-hand.png",
+      "anchor": "left_wrist"
+    },
+    {
+      "id": "right_hand",
+      "z": 51,
+      "asset": "layers/right-hand.png",
+      "anchor": "right_wrist"
+    },
+    {
+      "id": "head_base",
+      "z": 60,
+      "asset": "layers/head-base.png",
+      "anchor": "neck"
+    },
+    {
+      "id": "ears",
+      "z": 61,
+      "asset": "layers/ears.png",
+      "anchor": "head"
+    },
+    {
+      "id": "eyes",
+      "z": 70,
+      "asset": "layers/eyes.png",
+      "anchor": "eye_line"
+    },
+    {
+      "id": "eyebrows",
+      "z": 71,
+      "asset": "layers/eyebrows.png",
+      "anchor": "brow_line"
+    },
+    {
+      "id": "nose",
+      "z": 72,
+      "asset": "layers/nose.png",
+      "anchor": "face"
+    },
+    {
+      "id": "mouth_visemes",
+      "z": 73,
+      "asset": "layers/mouth-visemes.png",
+      "anchor": "mouth"
+    },
+    {
+      "id": "beard_moustache",
+      "z": 74,
+      "asset": "layers/beard-moustache.png",
+      "anchor": "jaw"
+    },
+    {
+      "id": "front_hair",
+      "z": 80,
+      "asset": "layers/front-hair.png",
+      "anchor": "forehead"
+    }
+  ],
+  "facialExpressionCount": 28,
+  "bodyPoseCount": 26,
+  "visemes": [
+    "REST",
+    "MBP",
+    "FV",
+    "TH",
+    "DENTAL",
+    "SIBILANT",
+    "OPEN",
+    "WIDE"
+  ],
+  "motionChannels": [
+    "head_rotation",
+    "head_nod",
+    "head_turn",
+    "eye_gaze_x",
+    "eye_gaze_y",
+    "blink",
+    "brow",
+    "mouth_expression",
+    "mouth_viseme",
+    "shoulder_sway",
+    "left_arm",
+    "right_arm",
+    "left_forearm",
+    "right_forearm",
+    "left_hand",
+    "right_hand",
+    "idle_breathing"
+  ],
+  "poseIds": [
+    "neutral",
+    "presentLeft",
+    "presentRight",
+    "pointLeft",
+    "pointRight",
+    "openPalms",
+    "explaining",
+    "counting",
+    "thumbsUp",
+    "armsCrossed",
+    "thinking",
+    "wave",
+    "celebrate",
+    "shrug",
+    "concerned",
+    "stop",
+    "invite",
+    "holdProduct",
+    "holdPhone",
+    "holdBox",
+    "twoHandsEmphasis",
+    "leanForward",
+    "nod",
+    "shakeHead",
+    "handsOnWaist",
+    "rest"
+  ],
+  "acceptance": {
+    "preserveIdentity": true,
+    "noBeardRedesign": true,
+    "fullBodyBaseRequired": true,
+    "expressionStatesMinimum": 21,
+    "bodyPosesMinimum": 21,
+    "speechLipSyncRequired": true,
+    "videoPreviewRequired": true,
+    "phoneVerificationRequired": true
+  },
+  "pending": [
+    "create and validate transparent separated art layers from an approved high-resolution character source",
+    "calibrate normalized pivot coordinates against the final layered art",
+    "connect the renderer to the pose and viseme controller",
+    "render and inspect a 20+ pose contact sheet and a spoken video sample"
+  ]
+}
