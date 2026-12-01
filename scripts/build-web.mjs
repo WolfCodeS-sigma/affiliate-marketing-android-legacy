@@ -40,3 +40,5 @@ const runtimeTag='<script src="./runtime-enhancements.js"></script>';
 if(!html.includes(runtimeTag))html=html.replace('</body>',runtimeTag+'\n</body>');
 await fs.mkdir('www',{recursive:true});
 await fs.writeFile('www/index.html',html,'utf8');
+await fs.mkdir('www/assets/characters',{recursive:true});
+await fs.copyFile(path.join(root,'assets','characters','wolf-code-s-character-001.webp'),'www/assets/characters/wolf-code-s-character-001.webp');
