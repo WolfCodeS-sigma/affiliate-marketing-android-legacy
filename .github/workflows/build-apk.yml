@@ -82,6 +82,26 @@ jobs:
         working-directory: android
         run: ./gradlew --no-daemon --stacktrace assembleDebug
 
+      - name: Verify standalone package identity
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK_PATH="android/app/build/outputs/apk/debug/app-debug.apk"
+          METADATA="android/app/build/outputs/apk/debug/output-metadata.json"
+          EXPECTED_APP_ID="com.wolfcodes.fullstackmarketer"
+          ACTUAL_APP_ID="$(jq -r '.applicationId' "$METADATA")"
+          if [ "$ACTUAL_APP_ID" != "$EXPECTED_APP_ID" ]; then
+            echo "::error::Expected applicationId $EXPECTED_APP_ID but found $ACTUAL_APP_ID"
+            exit 1
+          fi
+          BUILD_TOOLS="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
+          BADGING="$("$BUILD_TOOLS/aapt" dump badging "$APK_PATH")"
+          if ! grep -F "application-label:'مسوّق شامل | Full-Stack Marketer'" <<< "$BADGING"; then
+            echo "::error::The APK launcher label does not match the approved standalone app name"
+            exit 1
+          fi
+          echo "Verified applicationId=$ACTUAL_APP_ID and the standalone launcher label."
+
       - name: Upload installable Debug APK
         uses: actions/upload-artifact@v7.0.2
         with:
