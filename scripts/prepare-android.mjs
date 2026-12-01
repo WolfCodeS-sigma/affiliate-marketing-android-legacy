@@ -6,7 +6,7 @@ import sharp from 'sharp';
 
 const root=process.cwd();
 const androidDir=path.join(root,'android');
-const appId='com.wolfcodes.affiliatemarketing';
+const appId='com.wolfcodes.fullstackmarketer';
 const appJavaDir=path.join(androidDir,'app/src/main/java',...appId.split('.'));
 const pluginSource=path.join(root,'native/android/src/main/java/com/wolfcodes/affiliatemarketing/WolfSecureStorePlugin.java');
 const mediaPluginSource=path.join(root,'native/android/src/main/java/com/wolfcodes/affiliatemarketing/WolfMediaSaverPlugin.java');
@@ -74,7 +74,7 @@ await fs.writeFile(path.join(genValues,'ic_launcher_background.xml'),'<?xml vers
 const valuesDir=path.join(androidDir,'app/src/main/res/values');await fs.mkdir(valuesDir,{recursive:true});
 const stringsPath=path.join(valuesDir,'strings.xml');
 let strings=existsSync(stringsPath)?await fs.readFile(stringsPath,'utf8'):await fs.readFile(path.join(root,'native/android/src/main/res/values/strings.xml'),'utf8');
-if(/<string\s+name="app_name"/.test(strings))strings=strings.replace(/<string\s+name="app_name"[^>]*>[\s\S]*?<\/string>/,'<string name="app_name">مساعد التسويق</string>');
+if(/<string\s+name="app_name"/.test(strings))strings=strings.replace(/<string\s+name="app_name"[^>]*>[\s\S]*?<\/string>/,'<string name="app_name">مسوّق شامل | Full-Stack Marketer</string>');
 else strings=strings.replace('</resources>','    <string name="app_name">مساعد التسويق</string>\n</resources>');
 await fs.writeFile(stringsPath,strings);
 
