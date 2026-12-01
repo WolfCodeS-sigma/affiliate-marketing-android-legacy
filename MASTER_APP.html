@@ -1955,7 +1955,11 @@ function nativeTtsScenes(texts){
       buffers.forEach(function(buffer,index){
         var start=position/rate;
         if(buffer){var data=bufMono(buffer);out.set(data,position);position+=data.length}
-        marks.push({start:start,end:position/rate});
+        var clip=clips[index]||{},sampleRateHz=Number(clip.sampleRateHz)||rate;
+        var ranges=Array.isArray(clip.ranges)?clip.ranges.map(function(mark){
+          return {start:Number(mark.start)||0,end:Number(mark.end)||0,frame:Number(mark.frame)||0,time:(Number(mark.frame)||0)/sampleRateHz};
+        }).filter(function(mark){return mark.end>mark.start}):[];
+        marks.push({start:start,end:position/rate,text:texts[index]||'',ranges:ranges,sampleRateHz:sampleRateHz});
         if(index<buffers.length-1)position+=gap;
       });
       var words=texts.join(' ').split(/\s+/).filter(Boolean).length;
