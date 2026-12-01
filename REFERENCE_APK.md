@@ -1,17 +1,51 @@
-# بصمة نسخة APK المرجعية
+# بصمة ومرجع ملفات APK — مسوّق شامل | Full-Stack Marketer
 
-- **اسم الملف المرفوع:** `app-debug(1).apk`
-- **تاريخ الرفع:** 2026-12-01 07:30:33 UTC
-- **الحجم:** 7,540,747 بايت
-- **SHA-256:** `f5a1fb20eef1d9f673c3bd92261f79059796efbfaec1bf9760562c66b5983e0a`
-- **Android applicationId:** `com.wolfcodes.affiliatemarketing`
-- **اسم التطبيق في إعداد Capacitor:** `مساعد التسويق`
-- **إصدار package.json للمصدر:** `1.0.0`
+## هوية النسخة الحالية
 
-## مطابقة الرفع السابق
+- اسم التطبيق الظاهر: `مسوّق شامل | Full-Stack Marketer`
+- Android `applicationId`: `com.wolfcodes.fullstackmarketer`
+- معرّف التطبيق السابق: `com.wolfcodes.affiliatemarketing`
+- شرط التثبيت المتوازي: اختلاف `applicationId` يمنع Android من اعتبار النسخة الجديدة تحديثاً للتطبيق السابق. هذا لا يغني عن اختبار التثبيت الفعلي وعزل البيانات على الهاتف.
 
-تمت مقارنة بصمة الملف مع `app-debug.apk` الذي رُفع في 2026-11-26 14:58:55 UTC. البصمتان متطابقتان تماماً؛ أي إن الملفين متطابقان بايتاً ببايت.
+## APK المرشح لاختبار التثبيت المتوازي — Run #25
 
-## وضع الملف الثنائي
+- المستودع: `WolfCodeS-sigma/affiliate-marketing-android-legacy`
+- الفرع: `legacy/studio-character-001-preview`
+- Commit: `24dbd3632cd7b629b6f099cec4cb5eb825c46f6d`
+- GitHub Actions Run: [#25](https://github.com/WolfCodeS-sigma/affiliate-marketing-android-legacy/actions/runs/46682181800)
+- Artifact ID: `15505707657`
+- اسم الملف داخل ZIP: `app-debug.apk`
+- حجم APK: `7,554,502` بايت
+- SHA-256 للـ APK المستخرج: `f8c586c95eaeede03da72ac3ff5a74ada63b35aba93e3c514a0c647b7c701795`
+- SHA-256 لأرشيف Artifact وفق GitHub: `3814205bf86e287960468bdf229d5eacee9d7da771bdcb49a951c89a41eeb743`
+- حالة البناء وفحص هوية الحزمة: Success؛ تحقق سير العمل من `applicationId` واسم المشغّل.
 
-يُحفظ هذا الملف كبصمة تعريف للنسخة المرجعية. لم تُرفع بايتات APK نفسها إلى Git في هذا الإعداد؛ لذلك لا تعتبر وجود هذه الوثيقة دليلاً على أن ملف APK موجود داخل المستودع. سير البناء في GitHub Actions ينتج APK جديداً من ملفات المصدر، ولا يُفترض أن يكون مطابقاً ثنائياً للملف المرجعي.
+## أحدث APK قبل دمج طلب التغيير — Run #28
+
+- الفرع: `legacy/studio-character-001-preview`
+- Commit: `32d4c65ce0623082a36cad3e7918290936b86436`
+- GitHub Actions Run: [#28](https://github.com/WolfCodeS-sigma/affiliate-marketing-android-legacy/actions/runs/46719007525)
+- Artifact ID: `15525812338`
+- اسم الملف داخل ZIP: `app-debug.apk`
+- حجم APK: `7,554,502` بايت
+- SHA-256 للـ APK المستخرج: `2ab963673a34b756b0358bda755bb1094545c5515ae4f20ecaee46732cd9da9f`
+- SHA-256 لأرشيف Artifact وفق GitHub: `1c05e960446ef8ad8233dbbf00edeab54a7a06ede08ffa827f4a8d042f348766`
+- حالة البناء: Success.
+- هذا APK يختلف بايتياً عن Run #25، وهو مبني من تغييرات أحدث.
+
+## مرجع APK التطبيق السابق
+
+- اسم الملف المرفوع: `app-debug(1).apk`
+- تاريخ الرفع: 2026-12-01 07:30:33 UTC
+- الحجم: `7,540,747` بايت
+- SHA-256: `f5a1fb20eef1d9f673c3bd92261f79059796efbfaec1bf9760562c66b5983e0a`
+- Android `applicationId`: `com.wolfcodes.affiliatemarketing`
+- الاسم السابق: `مساعد التسويق`
+
+## مكان حفظ ملفات APK وحدود الاحتفاظ
+
+ملفات APK أعلاه موجودة في GitHub Actions Artifacts التابعة لهذا المستودع، وليست ملفات ثنائية ملتزمة داخل Git. مدة الاحتفاظ المحددة لهذه الـ Artifacts هي 14 يوماً من تاريخ كل بناء؛ لذلك قد تنتهي صلاحية روابط التنزيل. لا يحتوي هذا المستودع حالياً على نسخة APK ثنائية دائمة داخل شجرة Git. لا تخلط بين أرشيف Artifact المضغوط وملف APK الموجود بداخله.
+
+## حالة اختبار الهاتف
+
+نجاح بناء Run #25 وRun #28 وفحص هوية الحزمة لا يثبت أن المستخدم ثبّت التطبيقين جنباً إلى جنب أو أن بياناتهما معزولة. يظل اختبار التثبيت الفعلي على جهاز Android وتوثيق نتيجته مطلوباً.
