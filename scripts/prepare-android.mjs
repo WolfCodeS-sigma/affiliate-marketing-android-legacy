@@ -75,7 +75,7 @@ const valuesDir=path.join(androidDir,'app/src/main/res/values');await fs.mkdir(v
 const stringsPath=path.join(valuesDir,'strings.xml');
 let strings=existsSync(stringsPath)?await fs.readFile(stringsPath,'utf8'):await fs.readFile(path.join(root,'native/android/src/main/res/values/strings.xml'),'utf8');
 if(/<string\s+name="app_name"/.test(strings))strings=strings.replace(/<string\s+name="app_name"[^>]*>[\s\S]*?<\/string>/,'<string name="app_name">مسوّق شامل | Full-Stack Marketer</string>');
-else strings=strings.replace('</resources>','    <string name="app_name">مساعد التسويق</string>\n</resources>');
+else strings=strings.replace('</resources>','    <string name="app_name">مسوّق شامل | Full-Stack Marketer</string>\n</resources>');
 await fs.writeFile(stringsPath,strings);
 
 const manifestPath=path.join(androidDir,'app/src/main/AndroidManifest.xml');
