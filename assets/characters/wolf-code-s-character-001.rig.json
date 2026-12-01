@@ -4,7 +4,7 @@
   "displayName": "Character 001",
   "sourceReference": "assets/characters/wolf-code-s-character-001.webp",
   "sourceReferenceNote": "Current source is a five-panel low-resolution composite (one full-body view and four portrait angles). User confirmed it appears in the installed test app but is heavily pixelated; no separate original image is available. Use it only as a provisional identity reference and do not invent fine facial detail.",
-  "status": "RIG_BLUEPRINT_READY_LAYER_ART_REQUIRED",
+  "status": "BODY_PROFILE_DEFINED_SOURCE_ART_TOO_LOW_RESOLUTION_FOR_IDENTITY_SAFE_LAYER_EXTRACTION",
   "visualIdentityLocks": [
     "face proportions",
     "hair shape and color",
@@ -186,10 +186,12 @@
     "phoneVerificationRequired": true
   },
   "pending": [
-    "create and validate transparent separated art layers from an approved high-resolution character source",
-    "calibrate normalized pivot coordinates against the final layered art",
-    "connect the renderer to the pose and viseme controller",
-    "render and inspect a 20+ pose contact sheet and a spoken video sample"
+    "establish an approved face reconstruction method that does not claim photographic identity recovery from the 240x263 composite",
+    "create a clean full-body character illustration using the approved 172 cm / 65 kg lean-athletic proportions and black/red outfit",
+    "separate and validate transparent art layers for torso, arms, forearms, hands, head, facial features, beard and hair",
+    "calibrate normalized pivot coordinates against final layered art",
+    "connect renderer to the 26 body poses, 28 expressions, eye/head motion and Arabic viseme controller",
+    "render and inspect a 20+ pose contact sheet and spoken video sample"
   ],
   "bodyProfile": {
     "source": "user-provided physical description, 2026-12-01",
@@ -210,5 +212,22 @@
       "preserve approved face, hair, beard, beard color and outfit",
       "use current low-resolution composite only as a provisional visual reference; do not claim facial-detail restoration"
     ]
+  },
+  "sourceQuality": {
+    "format": "WebP lossy",
+    "measuredCanvasPixels": {
+      "width": 240,
+      "height": 263
+    },
+    "panelLayout": "five-panel composite: one full-body panel plus four portrait angles",
+    "measuredFrom": "WebP VP8 frame header",
+    "implications": [
+      "The entire composite is only 240x263 pixels; the full-body panel and each portrait are substantially smaller.",
+      "Upscaling can enlarge pixels but cannot recover missing facial, beard, clothing or limb detail.",
+      "Accurate transparent separation of facial features, beard, hands and articulated limbs is not technically reliable from this source.",
+      "Do not label interpolated/upscaled pixels as restored detail or use them as final animation layers."
+    ],
+    "approvedUse": "temporary layout and color reference only",
+    "finalArtStatus": "BLOCKED_ON_FACE_IDENTITY_SOURCE_OR_EXPLICIT_RECONSTRUCTION_APPROVAL"
   }
 }
