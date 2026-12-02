@@ -101,3 +101,63 @@ Workflow: `.github/workflows/build-apk.yml`
 - اختبار فيديو GLB: NOT RUN.
 - اختبار Realme 7: NOT RUN.
 
+
+
+## 9. نتيجة إعادة بناء main وفحص APK — 2026-12-02
+
+### 9.1 مصدر البناء ونتيجته
+
+- Workflow Run #36: https://github.com/WolfCodeS-sigma/affiliate-marketing-android-legacy/actions/runs/46930446841
+- Run ID: `46930446841`.
+- Branch: `main`.
+- Commit: `515a70d34f50535beb453bc2d95d0ce58b9ef6f7`.
+- Event: `push`.
+- Status/conclusion: `completed / success`.
+- جميع الخطوات من checkout حتى رفع Artifact اكتملت بنجاح.
+- Gradle output: `BUILD SUCCESSFUL in 1m 38s`.
+- هوية الحزمة: `com.wolfcodes.fullstackmarketer` — PASS.
+- اسم المشغّل: `مسوّق شامل | Full-Stack Marketer` — PASS.
+
+### 9.2 بيانات Artifact وAPK
+
+- Artifact name: `affiliate-marketing-debug-apk`.
+- Artifact ID: `15634691291`.
+- Artifact archive size: `24,763,025` bytes.
+- Artifact expiry: 2026-12-16 17:01:35 UTC.
+- Artifact SHA-256: `fe2b81f5582c5624636aa0cd3d853cd83849a1f5cd519f4bc5bedb728f7af082`.
+- Extracted APK filename: `app-debug.apk`.
+- APK size: `25,222,968` bytes.
+- APK SHA-256: `e6aa4bd5570f0a12fb79904af7d7ab2c540a57fddfd2b18f1bb1eb8c62950c2e`.
+
+### 9.3 فحص الحزمة بعد تنزيلها
+
+- الأرشيف يحتوي ملفاً واحداً: `app-debug.apk`.
+- داخل APK:
+  - `assets/public/assets/characters/Avatar_with_Animation.glb` موجود، حجمه `14,591,704` bytes.
+  - `assets/public/assets/characters/Avatar_T_Pose.glb` موجود، حجمه `14,149,128` bytes.
+  - `assets/public/index.html` يحتوي خيار `cartoon` وخيار `wolf3d`، ومراجع `drawMascot` و`l-mascot` و`l-mside`.
+  - `assets/public/runtime-enhancements.js` يحتوي عارض GLB المجمّع ومراجع ملفات GLB.
+- هذا يثبت تضمين ملفات الشخصية ومسارات الاختيار/الرسم في APK، ولا يثبت وحده ظهورها في فيديو فعلي.
+
+### 9.4 ملاحظة حول Run #39
+
+- Run #39 ناجح لكنه ليس بناء main؛ مصدره Commit `a8cfc10ffeff4aac627b2ac77dcd807ddfb0a0f2` على فرع `legacy/integrate-glb-avatar-2026-12-02`.
+- المقارنة مع main: الفرع diverged، متقدم 10 commits ومتأخر commit واحد.
+- يتضمن الفرع تعديلاً إضافياً يمنع تحميل GLB عندما تكون الشخصية مخفية. لم يُنقل هذا التعديل إلى main ضمن هذه المهمة.
+- المرجع الصحيح لبناء main هو Run #36 وليس Run #39.
+
+### 9.5 الحالة المحدثة
+
+- Source inspection: PASS.
+- GLB-VID-01 / main APK build: PASS — `BUILD_VERIFIED`.
+- APK contents / both GLB assets and cartoon route: PASS.
+- GLB-VID-02 cartoon video on device: NOT RUN.
+- GLB-VID-03 3D video on device: NOT RUN.
+- GLB-VID-04 animation playback in final video: NOT RUN.
+- GLB-VID-05 position: NOT RUN.
+- GLB-VID-06 hide/show: NOT RUN.
+- GLB-VID-07 MP4/audio/duration: NOT RUN.
+- GLB-VID-08 Realme 7 / Android 12: NOT RUN.
+- GLB-VID-09 consecutive exports / cleanup: NOT RUN.
+
+لا تُعلن اختبارات الجهاز ناجحة قبل استلام نتائج فعلية من الهاتف.
