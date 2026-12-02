@@ -189,3 +189,27 @@
 ## 8. سجل تحديثات الخارطة
 
 - 2026-12-02 (ما بعد الدمج): توثيق أن PR #3 مدمج بالفعل في main، وتصحيح قراءة حالة الدمج، وتسجيل نتيجة فحص CI الفارغة دون افتراض نجاح/فشل، وفحص المحافظة على مسار الكرتون، وفتح مسار إعادة بناء موثق واختبارات قبول محدثة.
+
+
+### 7.7 نتيجة بناء main الفعلية — GLB-VID-01
+
+- الحالة: `BUILD_VERIFIED` (لا تعني `DEVICE_VERIFIED`).
+- Workflow Run: #36 — https://github.com/WolfCodeS-sigma/affiliate-marketing-android-legacy/actions/runs/46930446841
+- Run ID: `46930446841`.
+- الحدث: `push` على `main`.
+- Commit الذي تم بناؤه: `515a70d34f50535beb453bc2d95d0ce58b9ef6f7`، مطابق تماماً لCommit دمج PR #3.
+- النتيجة: `success`، وكل خطوات المهمة ناجحة، بما فيها تثبيت الاعتمادات، بناء Web/Capacitor، Gradle assembleDebug، فحص هوية الحزمة، ورفع Artifact.
+- سجل المهمة يثبت صراحة: `BUILD SUCCESSFUL`، ثم `Verified applicationId=com.wolfcodes.fullstackmarketer and the standalone launcher label.`
+- Artifact: `affiliate-marketing-debug-apk`، ID `15634691291`، الحجم `24,763,025` bytes، صالح حتى 2026-12-16 17:01:35 UTC.
+- SHA-256 لأرشيف Artifact: `fe2b81f5582c5624636aa0cd3d853cd83849a1f5cd519f4bc5bedb728f7af082`.
+- بعد تنزيل الأرشيف وفحصه: يحتوي على `app-debug.apk` بحجم `25,222,968` bytes.
+- SHA-256 لملف APK المستخرج: `e6aa4bd5570f0a12fb79904af7d7ab2c540a57fddfd2b18f1bb1eb8c62950c2e`.
+- فحص محتويات APK: ملفا GLB موجودان تحت `assets/public/assets/characters/` بالأحجام الأصلية المسجلة؛ ملف `index.html` يتضمن خيارات `cartoon` و`wolf3d` ومسار `drawMascot`؛ وملف `runtime-enhancements.js` المجمّع يحتوي عارض GLB وأسماء ملفاته.
+- النتيجة: `GLB-VID-01 = BUILD_VERIFIED`. تبقى GLB-VID-02 إلى GLB-VID-09 مفتوحة لاختبار الجهاز.
+
+### 7.8 تمييز تشغيل فرع العمل عن main
+
+- Run #39 (ID `46931388192`) ناجح، لكنه بُني من الفرع `legacy/integrate-glb-avatar-2026-12-02` عند Commit `a8cfc10ffeff4aac627b2ac77dcd807ddfb0a0f2`، وليس من main.
+- مقارنة هذا الفرع مع main أظهرت `ahead_by=10` و`behind_by=1` وحالة `diverged`.
+- من التغييرات الإضافية على ذلك الفرع تعديل يمنع تحميل GLB عندما تكون الشخصية مخفية، مع فحص إضافي للإلغاء. هذا التعديل ليس ضمن Commit main الحالي.
+- لا يُستخدم Run #39 كدليل على Build main، ولا تُنقل التغييرات الإضافية إلى main دون مراجعة منفصلة.
