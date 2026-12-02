@@ -173,3 +173,16 @@ Workflow: `.github/workflows/build-apk.yml`
 - الشهادات مختلفة. لا تثبّت APK Run #36 فوق نسخة سابقة من التطبيق، ولا تحذف التطبيق المثبت لمجرد إتمام الاختبار.
 - الحل المؤقت المعتمد للاختبار: بناء APK جانبي بمعرّف `com.wolfcodes.fullstackmarketer.glbtest`، مع إبقاء التطبيق الأساسي `com.wolfcodes.fullstackmarketer` دون تعديل في main.
 - الحزمة الجانبية للاختبار فقط وليست إصداراً إنتاجياً أو بديلاً عن التطبيق الأساسي.
+
+
+## 11. مسار اختبار الجهاز الجانبي
+
+- بسبب اختلاف شهادة التوقيع، تم إنشاء PR #5 للاختبار فقط:
+  https://github.com/WolfCodeS-sigma/affiliate-marketing-android-legacy/pull/5
+- فرع الاختبار: `legacy/glb-device-test-package-2026-12-02`.
+- معرّف الحزمة المؤقت: `com.wolfcodes.fullstackmarketer.glbtest`.
+- اسم المشغّل: `مسوّق شامل | اختبار GLB`.
+- لم يبدأ Workflow تلقائياً بعد إنشاء PR #5؛ لم يظهر Run جديد في Actions عند آخر تحقق.
+- يجب تشغيل Workflow يدوياً من Actions > Build Android Debug APK، واختيار فرع الاختبار، ثم Run workflow.
+- PR #5 اختبار فقط ولا يجب دمجه إلى main.
+- حتى نجاح هذا التشغيل لا يوجد APK جانبي قابل للتثبيت. لا تحذف التطبيق الحالي.
