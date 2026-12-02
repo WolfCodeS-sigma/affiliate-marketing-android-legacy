@@ -2667,7 +2667,7 @@ function renderFrame(ctx,W,H,t,M,characterRenderer){
   if(lb.mascot){
     var right=lb.mside==='right',mx=right?W*.84:W*.16;
     if(M.character==='wolf3d'&&characterRenderer){
-      var characterHeight=H*.34,characterWidth=characterHeight*(2/3);
+      var characterHeight=H*.48,characterWidth=characterHeight*(2/3);
       characterRenderer.renderAt(t);
       ctx.save();ctx.globalAlpha=1;
       ctx.drawImage(characterRenderer.canvas,mx-characterWidth/2,H*.455-characterHeight/2,characterWidth,characterHeight);
