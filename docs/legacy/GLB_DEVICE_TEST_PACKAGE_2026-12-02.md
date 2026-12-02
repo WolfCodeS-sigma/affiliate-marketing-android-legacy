@@ -54,3 +54,47 @@
   5. اضغط Run workflow مرة أخرى.
 - بعد اكتمال التشغيل، يجب التحقق من package ID والاسم وArtifact قبل تنزيل APK.
 - الحالة الحالية: BUILD NOT STARTED for isolated package. لا يوجد APK جانبي بعد.
+
+
+## نتيجة البناء والتثبيت — 2026-12-02
+
+### Workflow Run #41
+
+- الرابط: https://github.com/WolfCodeS-sigma/affiliate-marketing-android-legacy/actions/runs/46934447437
+- Run ID: `46934447437`، رقم التشغيل: `41`.
+- Branch: `legacy/glb-device-test-package-2026-12-02`.
+- Commit: `4e3efb30c13a3d9ecf054e2e8bbed128623cb588`.
+- Event: `workflow_dispatch`.
+- Conclusion: `success`.
+- Build: `BUILD SUCCESSFUL in 1m 13s`.
+- تحقق التطبيق: `com.wolfcodes.fullstackmarketer.glbtest` — PASS.
+- اسم المشغّل: `مسوّق شامل | اختبار GLB` — PASS.
+- Artifact: `affiliate-marketing-glb-device-test-apk`، ID `15635502075`.
+- Artifact SHA-256: `53cc066da9e3d7ec41bb831047b1e539334b644fc75fcc26447ce766f701b1f6`.
+- APK size: `25,223,024` bytes.
+- APK SHA-256: `8087dae4febcaa1bb3be33a41c7d9599b19374c9e83d54cb2b3de27c3130e455`.
+- فحص APK أكد وجود ملفي GLB، وخياري cartoon وwolf3d، ومسار drawMascot وWolfGlbVideoRenderer.
+
+### تثبيت الهاتف
+
+- في 2026-12-02 أكد المستخدم أن عملية تثبيت APK الاختبار الجانبي نجحت.
+- الحالة: `INSTALLED — USER CONFIRMED`.
+- هذا يؤكد نجاح التثبيت فقط، ولا يثبت بعد فتح التطبيق أو نجاح إنتاج فيديو أو تشغيل الحركة داخل MP4.
+- لا يزال التطبيق الأصلي محفوظاً؛ لا تحذفه.
+
+### ما لم يُختبر بعد
+
+- فتح التطبيق والتنقل إلى أداة الفيديو.
+- إنشاء فيديو بالشخصية الكرتونية والتأكد من استمرار عملها.
+- إنشاء فيديو بشخصية GLB الجديدة.
+- التحقق من حركة GLB داخل الفيديو النهائي.
+- اختبار الموضع وإظهار/إخفاء الشخصية.
+- اختبار MP4 والصوت والمدة والمشاركة.
+- اختبار التصدير المتكرر والاستقرار على Realme 7 / Android 12.
+
+### تعليمات الاستمرار
+
+- ابدأ باختبار الكرتون أولاً كخط أساس، ثم اختبر GLB.
+- سجّل كل نتيجة مستقلة مع صورة أو فيديو إن أمكن.
+- لا تدمج PR #5 إلى main؛ يبقى TEST ONLY.
+- لا تفترض أن APK مستقبلي سيحدّث هذه النسخة الاختبارية، لأن Debug signing مؤقت وقد تتغير شهادة التوقيع بين عمليات البناء.
