@@ -49,3 +49,23 @@
 ## حالة اختبار الهاتف
 
 نجاح بناء Run #25 وRun #28 وفحص هوية الحزمة لا يثبت أن المستخدم ثبّت التطبيقين جنباً إلى جنب أو أن بياناتهما معزولة. يظل اختبار التثبيت الفعلي على جهاز Android وتوثيق نتيجته مطلوباً.
+
+
+## أحدث APK بعد دمج شخصية GLB في main — Run #36
+
+- الفرع: `main`
+- Commit: `515a70d34f50535beb453bc2d95d0ce58b9ef6f7`
+- GitHub Actions Run #36: https://github.com/WolfCodeS-sigma/affiliate-marketing-android-legacy/actions/runs/46930446841
+- Run ID: `46930446841`
+- النتيجة: SUCCESS.
+- تم بناء Debug APK وفحص هوية الحزمة واسم المشغّل بنجاح.
+- Artifact name: `affiliate-marketing-debug-apk`
+- Artifact ID: `15634691291`
+- Artifact size: `24,763,025` bytes
+- Artifact SHA-256: `fe2b81f5582c5624636aa0cd3d853cd83849a1f5cd519f4bc5bedb728f7af082`
+- APK filename: `app-debug.apk`
+- APK size: `25,222,968` bytes
+- APK SHA-256: `e6aa4bd5570f0a12fb79904af7d7ab2c540a57fddfd2b18f1bb1eb8c62950c2e`
+- تم فحص APK بعد تنزيله والتأكد من وجود ملفي GLB الأصليين، وخيارات cartoon / wolf3d، ومسار رسم الشخصية الكرتونية.
+- مدة الاحتفاظ بالـArtifact حتى 2026-12-16 17:01:35 UTC.
+- الحالة: `BUILD_VERIFIED`؛ اختبار الجهاز ما زال مطلوباً.
