@@ -1,3 +1,6 @@
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 (function(){
 'use strict';
 
@@ -761,5 +764,110 @@ window.WolfCharacterAnimation={
   interpolatePose:character001InterpolatePose,
   visemeForChar:character001VisemeForChar
 };
+
+/* Original WOLF CODE S GLB character viewer, next to the existing cartoon mascot. */
+function initWolfGlbCharacter(){
+  var canvas=document.getElementById('wolf-3d-viewer');
+  var frame=canvas&&canvas.parentElement;
+  var status=document.getElementById('wolf-3d-loading');
+  var animatedButton=document.getElementById('wolf-model-animated');
+  var tposeButton=document.getElementById('wolf-model-tpose');
+  if(!canvas||!frame||!status||!animatedButton||!tposeButton)return;
+  var renderer,scene,camera,controls,loader,mixer=null,activeRoot=null,clock=new THREE.Clock();
+  var currentType='animated',loading=false,raf=0,disposed=false;
+  function say(message){status.textContent=message;status.hidden=!message}
+  try{
+    renderer=new THREE.WebGLRenderer({canvas:canvas,alpha:true,antialias:false,powerPreference:'low-power'});
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.5));
+    renderer.outputColorSpace=THREE.SRGBColorSpace;
+    renderer.setClearColor(0x000000,0);
+    scene=new THREE.Scene();
+    camera=new THREE.PerspectiveCamera(34,1,.1,100);
+    camera.position.set(0,1.15,4.4);
+    scene.add(new THREE.HemisphereLight(0xe6f2ff,0x25202a,2.0));
+    var key=new THREE.DirectionalLight(0xffffff,2.2);key.position.set(3,5,4);scene.add(key);
+    var rim=new THREE.DirectionalLight(0xff5548,1.0);rim.position.set(-4,2,-3);scene.add(rim);
+    controls=new OrbitControls(camera,renderer.domElement);
+    controls.enableDamping=true;controls.dampingFactor=.07;
+    controls.target.set(0,1,0);controls.minDistance=2.2;controls.maxDistance=7;
+    controls.maxPolarAngle=Math.PI*.88;
+    loader=new GLTFLoader();
+  }catch(error){say('تعذر تشغيل عارض 3D على هذا الجهاز: '+(error.message||error));return}
+  function resize(){
+    var w=Math.max(1,frame.clientWidth),h=Math.max(1,frame.clientHeight);
+    renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();
+  }
+  function releaseRoot(root){
+    if(!root)return;
+    root.traverse(function(node){
+      if(node.geometry)node.geometry.dispose();
+      if(node.material)(Array.isArray(node.material)?node.material:[node.material]).forEach(function(mat){
+        Object.keys(mat).forEach(function(k){var v=mat[k];if(v&&v.isTexture)v.dispose()});
+        mat.dispose();
+      });
+    });
+    scene.remove(root);
+  }
+  function choose(type){
+    if(loading||disposed)return;
+    currentType=type;
+    animatedButton.setAttribute('aria-pressed',type==='animated'?'true':'false');
+    tposeButton.setAttribute('aria-pressed',type==='tpose'?'true':'false');
+    animatedButton.classList.toggle('primary',type==='animated');
+    tposeButton.classList.toggle('primary',type==='tpose');
+    loading=true;say(type==='animated'?'جارٍ تحميل الشخصية المتحركة…':'جارٍ تحميل وضعية T…');
+    if(mixer){mixer.stopAllAction();mixer=null}
+    releaseRoot(activeRoot);activeRoot=null;
+    var file=type==='animated'?'Avatar_with_Animation.glb':'Avatar_T_Pose.glb';
+    loader.load('./assets/characters/'+file,function(gltf){
+      if(disposed||currentType!==type){releaseRoot(gltf.scene);return}
+      activeRoot=gltf.scene;
+      var box=new THREE.Box3().setFromObject(activeRoot);
+      var size=box.getSize(new THREE.Vector3());
+      var center=box.getCenter(new THREE.Vector3());
+      var maxDim=Math.max(size.x,size.y,size.z)||1;
+      var scale=2.65/maxDim;
+      activeRoot.scale.setScalar(scale);
+      activeRoot.position.set(-center.x*scale,-box.min.y*scale,-center.z*scale);
+      scene.add(activeRoot);
+      if(type==='animated'&&gltf.animations&&gltf.animations.length){
+        mixer=new THREE.AnimationMixer(activeRoot);
+        mixer.clipAction(gltf.animations[0]).play();
+        say('الشخصية ثلاثية الأبعاد تعمل بالحركة المرفقة');
+      }else{
+        say(type==='tpose'?'الشخصية الأصلية في وضعية T':'تم تحميل النموذج؛ لا توجد حركة مرفقة');
+      }
+      loading=false;resize();
+    },function(event){
+      if(event&&event.total)say('تحميل الشخصية '+Math.round(event.loaded/event.total*100)+'%');
+    },function(error){
+      loading=false;
+      say('تعذر تحميل ملف '+file+'. تحقق من وجوده داخل حزمة التطبيق.');
+      console.error('WOLF GLB load error',error);
+    });
+  }
+  animatedButton.addEventListener('click',function(){choose('animated')});
+  tposeButton.addEventListener('click',function(){choose('tpose')});
+  window.addEventListener('resize',resize);
+  if(window.ResizeObserver){new ResizeObserver(resize).observe(frame)}
+  function render(){
+    if(disposed)return;
+    raf=requestAnimationFrame(render);
+    var studio=document.getElementById('tab-studio');
+    var visible=!document.hidden&&studio&&!studio.hidden&&frame.getClientRects().length>0;
+    if(visible){
+      var delta=Math.min(clock.getDelta(),.05);
+      if(mixer)mixer.update(delta);
+      controls.update();renderer.render(scene,camera);
+    }else clock.getDelta();
+  }
+  resize();choose('animated');render();
+  window.WolfGlbCharacterViewer={select:choose,dispose:function(){
+    disposed=true;cancelAnimationFrame(raf);if(mixer)mixer.stopAllAction();
+    releaseRoot(activeRoot);controls.dispose();renderer.dispose();
+  }};
+}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',initWolfGlbCharacter,{once:true});
+else initWolfGlbCharacter();
 
 })();
