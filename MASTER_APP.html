@@ -420,6 +420,11 @@ details.card>summary::-webkit-details-marker{display:none}
             <button class="btn sm" id="v-wav" type="button"><span class="ico" data-i="download"></span> WAV</button>
           </div>
         </div>
+        <div class="field" style="margin-top:12px">
+          <label class="label" for="v-speed">سرعة الملف الصوتي النهائي <output id="v-speed-value" for="v-speed">1.0×</output></label>
+          <input id="v-speed" type="range" min="0.1" max="2" step="0.1" value="1" style="width:100%;accent-color:var(--accent)" aria-label="سرعة الملف الصوتي من 0.1 إلى 2.0">
+          <p class="hint" style="margin:4px 0 0">تُطبَّق السرعة بعد تجهيز الصوت، على المعاينة والفيديو وملف WAV. تغيير السرعة قد يغيّر طبقة الصوت.</p>
+        </div>
         <p class="small-note" style="margin:8px 0 0">الفلتر يُطبَّق على الصوت داخل الفيديو وعند التشغيل هنا. قاموس تصحيح النطق في تبويب الإعدادات.</p>
       </div>
 
@@ -1276,7 +1281,7 @@ document.addEventListener('input',function(e){
 });
 
 /* ---------- الصوت: Web Audio (أوفلاين بالكامل) ---------- */
-var AC=null,PLAYING=null;
+var AC=null,PLAYING=null,PLAYING_SPEED_CONTROLLED=false;
 function getAC(){
   if(!AC){var C=window.AudioContext||window.webkitAudioContext;if(!C)throw new Error('AudioContext غير مدعوم');AC=new C()}
   if(AC.state==='suspended'&&AC.resume)AC.resume();
@@ -1350,11 +1355,42 @@ function stopPlay(){
   if(PLAYING){try{PLAYING.onended=null;PLAYING.stop()}catch(e){}PLAYING=null}
   $$('[data-playing]').forEach(function(b){b.removeAttribute('data-playing')});
 }
-function playBuf(buf,onend){
+function playBuf(buf,onend,rate,speedControlled){
   stopPlay();
-  var ac=getAC(),s=ac.createBufferSource();s.buffer=buf;s.connect(ac.destination);
-  s.onended=function(){if(PLAYING===s)PLAYING=null;if(onend)onend()};
-  s.start();PLAYING=s;return s;
+  var ac=getAC(),s=ac.createBufferSource();s.buffer=buf;
+  s.playbackRate.value=Math.max(.1,Math.min(2,Number(rate)||1));
+  s.connect(ac.destination);
+  s.onended=function(){if(PLAYING===s){PLAYING=null;PLAYING_SPEED_CONTROLLED=false}if(onend)onend()};
+  s.start();PLAYING=s;PLAYING_SPEED_CONTROLLED=!!speedControlled;return s;
+}
+function voiceSpeed(){
+  var input=$('#v-speed'),value=input?Number(input.value):1;
+  if(!Number.isFinite(value)||value<=0)value=1;
+  return Math.max(.1,Math.min(2,Math.round(value*10)/10));
+}
+function voiceAtSpeed(source,buffer,rate){
+  var speed=Math.max(.1,Math.min(2,Math.round((Number(rate)||1)*10)/10));
+  var scenes=Array.isArray(source.scenes)?source.scenes.map(function(scene){
+    if(!scene||typeof scene!=='object')return scene;
+    var adjusted=Object.assign({},scene);
+    ['start','end'].forEach(function(key){
+      if(adjusted[key]!=null&&Number.isFinite(Number(adjusted[key])))adjusted[key]=Math.max(0,Number(adjusted[key])/speed);
+    });
+    return adjusted;
+  }):source.scenes;
+  return {buf:buffer,raw:buffer,scenes:scenes,dur:buffer.duration/speed,rate:speed};
+}
+/* Render a speed-adjusted mono WAV only when the user downloads it. */
+function renderVoiceAtSpeed(buffer,rate){
+  var speed=Math.max(.1,Math.min(2,Number(rate)||1));
+  if(Math.abs(speed-1)<.0001)return Promise.resolve(buffer);
+  var sampleRate=44100,length=Math.ceil(buffer.duration/speed*sampleRate);
+  if(!Number.isFinite(length)||length<1||length>2147483647)return Promise.reject(new Error('مدة الملف بعد تغيير السرعة تتجاوز الحد الذي يمكن معالجته بأمان'));
+  try{
+    var offline=newOAC(1,length,sampleRate),source=offline.createBufferSource();
+    source.buffer=buffer;source.playbackRate.value=speed;source.connect(offline.destination);source.start(0);
+    return renderOAC(offline);
+  }catch(error){return Promise.reject(error)}
 }
 
 /* =====================================================================
@@ -2040,6 +2076,7 @@ function genVoice(){
   return 'لم يُحدَّد صوت بعد';
 }
 function updateVoiceUI(){
+  var speedOutput=$('#v-speed-value');if(speedOutput)speedOutput.textContent=voiceSpeed().toFixed(1)+'×';
   var l=voiceLabel(),a=$('#res-voice-t');if(a)a.innerHTML=(vBusy?'<span class="pulse-dot"></span> ':'')+esc(l);
   var n=$('#v-now');if(n)n.textContent=l;
   var s=$('#v-eng-status');if(s)s.textContent=VOICE.engine?'جاهز · '+VOICE.engine.dur.toFixed(1)+' ث · ~'+Math.round(VOICE.engine.wpm||0)+' كلمة/د · '+(VOICE.engine.provider||''):(vBusy?'جارٍ التوليد...':'لم يُولَّد بعد');
@@ -2050,25 +2087,26 @@ function updateVoiceUI(){
   var script=$('#v-external-text');if(script)script.value=(voiceTexts()||[]).filter(Boolean).join('\n\n');
   if(typeof vEst==='function')vEst();
 }
-/* الصوت النهائي بعد الفلتر المختار */
+/* الصوت النهائي بعد الفلتر وتغيير السرعة، مع تحديث توقيت المشاهد */
 function finalVoice(){
   var v=VOICE[VOICE.src];if(!v)return Promise.resolve(null);
-  var f=$('#o-filter')?$('#o-filter').value:'none';
-  if(f==='none'||!f){return Promise.resolve(v)}
-  var base=v.raw||v.buf;
-  return fxVoice(base,f==='robot'?'robot':'ad').then(function(b){return {buf:b,scenes:v.scenes,dur:b.duration}});
+  var f=$('#o-filter')?$('#o-filter').value:'none',rate=voiceSpeed();
+  var prepared=(f==='none'||!f)?Promise.resolve(v.buf):fxVoice(v.raw||v.buf,f==='robot'?'robot':'ad');
+  return prepared.then(function(buffer){return voiceAtSpeed(v,buffer,rate)});
 }
 function playVoice(){
   finalVoice().then(function(v){
     if(!v){if(VOICE.src==='engine'&&state.last&&!vBusy)scheduleVoice(0);toast('الصوت قيد التجهيز، اضغط تشغيل بعد لحظات','');return}
-    playBuf(v.buf);
+    playBuf(v.buf,null,v.rate,true);
   }).catch(function(e){logEvent('error',(e&&e.message)||e,'play');toast(explain(e),'err')});
 }
 function downloadWav(){
   finalVoice().then(function(v){
     if(!v){toast('لا يوجد صوت','err');return}
-    saveBlob('voiceover.wav',toBlob(TTS.encodeWav(bufMono(v.buf),v.buf.sampleRate)));
-  });
+    return renderVoiceAtSpeed(v.buf,v.rate).then(function(rendered){
+      saveBlob('voiceover.wav',toBlob(TTS.encodeWav(bufMono(rendered),rendered.sampleRate)));
+    });
+  }).catch(function(error){logEvent('error',(error&&error.message)||error,'voice-wav');toast(explain(error),'err')});
 }
 $('#vsrc').addEventListener('click',function(e){
   var b=e.target.closest('[data-vs]');if(!b)return;VOICE.src=b.getAttribute('data-vs');stopPlay();updateVoiceUI();
@@ -2085,6 +2123,14 @@ $('#v-ext-copy').addEventListener('click',function(){
 });
 $('#v-cur-play').addEventListener('click',playVoice);
 $('#v-cur-stop').addEventListener('click',stopPlay);
+$('#v-speed').addEventListener('input',function(){
+  var rate=voiceSpeed(),output=$('#v-speed-value');
+  if(output)output.textContent=rate.toFixed(1)+'×';
+  if(PLAYING&&PLAYING_SPEED_CONTROLLED){
+    try{PLAYING.playbackRate.setValueAtTime(rate,getAC().currentTime)}catch(error){PLAYING.playbackRate.value=rate}
+  }
+  if(typeof vEst==='function')vEst();
+});
 $('#v-wav').addEventListener('click',downloadWav);
 $('#o-filter').addEventListener('change',function(){bump('filter_'+this.value)});
 $('#tts-copy').addEventListener('click',function(){var r=state.last;if(!r){toast('لا يوجد نص','err');return}copyText((r.tts||[]).join('\n'),'تم نسخ النص المُشكَّل')});
@@ -2672,10 +2718,10 @@ var SFX={
   pulse:function(o,dst,t,v,dur){for(var x=t,i=0;x<t+dur-.1;x+=.5,i++){tone(o,dst,'sine',140,x,.004,.22,(i%2?.28:.42)*v,48)}tone(o,dst,'triangle',523.3,t+dur-.6,.01,.5,.1*v)}
 };
 /* المسار الكامل: صوت المعلّق + المؤثرات + محدّد. bounds=[b1,b2] أزمنة بداية المشهدين 2 و3 */
-function buildSoundtrack(voice,lead,bounds,total,sfxOn,sfxVol){
+function buildSoundtrack(voice,rate,lead,bounds,total,sfxOn,sfxVol){
   var SR=44100,o=newOAC(2,total*SR,SR),master=o.createGain(),lim=o.createDynamicsCompressor();
   lim.threshold.value=-4;lim.knee.value=0;lim.ratio.value=20;lim.attack.value=.002;lim.release.value=.08;master.connect(lim);lim.connect(o.destination);
-  if(voice){var s=o.createBufferSource();s.buffer=voice;s.connect(master);s.start(lead)}
+  if(voice){var s=o.createBufferSource();s.buffer=voice;s.playbackRate.value=Math.max(.1,Math.min(2,Number(rate)||1));s.connect(master);s.start(lead)}
   if(sfxOn){
     var bus=o.createGain(),v=sfxVol;bus.gain.value=1;bus.connect(master);
     var b1=bounds[0],b2=bounds[1];
@@ -2707,7 +2753,7 @@ function vEst(){
   var e=$('#v-est');if(!e)return;
   var v=VOICE[VOICE.src],n=IMGS.length,msg,warn=false;
   if(!n){msg='أضف صورة واحدة على الأقل.';warn=true}
-  else if(v){var m=vModel(v),tooShort=m.total<20,tooLong=m.total>35;msg='المدة المتوقعة: '+m.total.toFixed(1)+' ث · '+n+' صورة · لكل صورة '+(m.total/n).toFixed(1)+' ث'+(tooShort?' (أقل من 20 ثانية؛ أضف تفاصيل مفيدة)':'')+(tooLong?' (أكثر من 35 ثانية؛ اختصر بعض الجمل)':'');warn=tooShort||tooLong}
+  else if(v){var m=vModel(voiceAtSpeed(v,v.buf,voiceSpeed())),tooShort=m.total<20,tooLong=m.total>35;msg='المدة المتوقعة: '+m.total.toFixed(1)+' ث · '+n+' صورة · سرعة الصوت '+voiceSpeed().toFixed(1)+'× · لكل صورة '+(m.total/n).toFixed(1)+' ث'+(tooShort?' (أقل من 20 ثانية؛ أضف تفاصيل مفيدة)':'')+(tooLong?' (أكثر من 35 ثانية؛ اختصر بعض الجمل)':'');warn=tooShort||tooLong}
   else{var m2=vModel(null);msg=(VOICE.src==='engine'&&state.last?'الصوت قيد التجهيز... ':'بدون صوت · ')+'المدة: '+m2.total.toFixed(1)+' ث · '+n+' صورة'}
   e.textContent=msg;e.className='est'+(warn?' warn':'');
 }
@@ -2744,7 +2790,7 @@ function makeVideo(){
   finalVoice().then(function(v){
     voice=v;var m=vModel(v);mdl=getModel(v,m);
     if(!v)toast('لا يوجد صوت: سيُصنع الفيديو صامتاً','');
-    return buildSoundtrack(v&&v.buf,m.lead,m.bounds,m.total,$('#o-sfx').checked,(+$('#o-sfxv').value||60)/100);
+    return buildSoundtrack(v&&v.buf,v&&v.rate,m.lead,m.bounds,m.total,$('#o-sfx').checked,(+$('#o-sfxv').value||60)/100);
   }).then(function(mix){
     if(V.cancel)throw new Error('cancel');
     var prepareCharacter=mdl.character==='wolf3d'&&mdl.lib.mascot
