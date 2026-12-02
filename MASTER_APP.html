@@ -2515,7 +2515,7 @@ function libLoop(){
     if(!LIB.run)return;
     if(now-LIB.last>70&&!document.hidden){
       LIB.last=now;var t=(now-LIB.t0)/1000;
-      $('#lib .lp').forEach(function(e){e.innerHTML=libSvg(e.getAttribute('data-lp'),t)});
+      $$('#lib .lp').forEach(function(e){e.innerHTML=libSvg(e.getAttribute('data-lp'),t)});
       var companion=$('#mascot-companion');if(companion)companion.innerHTML=libSvg('m1',t);
     }
     if($('#tab-studio').hidden||!$('#lib-det').open){LIB.run=false;return}
