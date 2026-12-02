@@ -159,3 +159,54 @@
 5. إبقاء اختبارات الصوت والمدة وMP4 والأداء وتنظيف موارد WebGL مفتوحة حتى توثيقها.
 
 الحالة الحالية: إصلاحات المصدر محفوظة، أما إصلاح الحركة ومعاينات الاستوديو بعد البناء فلم يصلا بعد إلى حالة DEVICE_VERIFIED.
+
+
+## 8. توثيق حالة المستودع وعمليات البناء — 2026-12-02
+
+### 8.1 فصل المستودعات
+- هذا السجل يخص حصرياً المستودع العام القديم: `WolfCodeS-sigma/affiliate-marketing-android-legacy`.
+- المستودع الخاص `WolfCodeS-sigma/affiliate-marketing-android` مشروع حديث مستقل؛ يمنع نقل متطلباته أو وثائقه أو قراراته إلى هذا المستودع.
+- الفرع الافتراضي هو `main)، وآخر SHA تم التحقق منه أثناء هذا التحديث: `515a70d34f50535beb453bc2d95d0ce58b9ef6f7`.
+
+### 8.2 دمج الشخصية ثلاثية الأبعاد
+- PR #3 بعنوان Integrate animated GLB character into exported videos أُغلق بعد الدمج بتاريخ 2026-12-02.
+- Merge commit على `main`: `515a70d34f50535beb453bc2d95d0ce58b9ef6f7`.
+- هذا الدمج أضاف مسار الشخصية المتحركة GLB إلى تصدير الفيديو، مع الحفاظ على الشخصية الكرتونية القديمة وإزالة صور المعاينة الثابتة من واجهة التطبيق.
+- ملفات GLB الأصلية محفوظة كما هي، وتفاصيلها في القسم 3 أعلاه.
+
+### 8.3 APK الاختبار السابق ونتيجة الجهاز
+- GitHub Actions Run #41، ID: `46934447437`.
+- فرع الاختبار: `legacy/glb-device-test-package-2026-12-02`.
+- Commit: `4e3efb30c13a3d9ecf054e2e8bbed128623cb588`.
+- Artifact: `affiliate-marketing-glb-device-test-apk`.
+- Package ID لحزمة الاختبار: `com.wolfcodes.fullstackmarketer.glbtest`.
+- SHA-256 للـ APK: `8087dae4febcaa1bb3be33a41c7d9599b19374c9e83d54cb2b3de27c3130e455`.
+- أكد المستخدم نجاح تثبيت APK على الهاتف، ثم أبلغ عن النتائج المسجلة في القسم 7. لا يعني نجاح التثبيت أو البناء نجاح حركة GLB.
+
+### 8.4 طلبات الدمج المفتوحة
+- PR #5: طلب اختبار/تغليف منفصل، ما زال مفتوحاً كـ Draft وغير مدموج وفق آخر فحص. تعليمات المستخدم السابقة: لا تدمجه.
+- PR #6: [Fix GLB video animation and restore studio previews](https://github.com/WolfCodeS-sigma/affiliate-marketing-android-legacy/pull/6).
+- فرع PR #6: `legacy/fix-glb-animation-studio-previews-2026-12-02`.
+- آخر Commit تم التحقق منه: `658b70a3a6bf63e9682d0a54fe24606e0c1ae880`.
+- Base/main وقت الفحص: `515a70d34f50535beb453bc2d95d0ce58b9ef6f7`.
+- PR #6 مفتوح وغير مدموج؛ لا تدمجه دون طلب صريح من المستخدم.
+- يتضمن PR #6 إصلاح حلقة معاينات مكتبة الاستوديو في `MASTER_APP.html)، وتعديل تحديث AnimationMixer في `src/runtime-enhancements.js)، وتوثيق التقدم في هذه الخارطة.
+- لم تظهر أي GitHub Actions workflow runs مرتبطة بحدث pull_request على Commit `658b70a3a6bf63e9682d0a54fe24606e0c1ae880) وقت التحقق بتاريخ 2026-12-02. لذلك لا يوجد APK جديد مثبت الصلة بإصلاحات PR #6 حتى الآن.
+
+### 8.5 Workflow البناء المعتمد
+- الملف: `.github/workflows/build-apk.yml`.
+- الاسم الظاهر في GitHub Actions: `Build Android Debug APK`.
+- المشغلات: `push` إلى `main)، و`pull_request` يستهدف `main)، و`workflow_dispatch`.
+- البيئة: Ubuntu، Node.js 22، Java 21، Capacitor 8.
+- أمر البناء: `npm run build:android)، ثم `./gradlew --no-daemon --stacktrace assembleDebug).
+- يتحقق Workflow من applicationId `com.wolfcodes.fullstackmarketer) واسم التطبيق قبل رفع APK.
+- اسم Artifact العادي: `affiliate-marketing-debug-apk)، ومدة الاحتفاظ 14 يوماً.
+- نجاح Workflow لا يثبت اختبار الجهاز أو صحة جميع وظائف الفيديو؛ يلزم اختبار قبول منفصل على الهاتف.
+
+### 8.6 الحالة العملية التالية
+1. تشغيل Workflow `Build Android Debug APK` يدوياً من GitHub Actions مع اختيار الفرع `legacy/fix-glb-animation-studio-previews-2026-12-02` إذا لم يبدأ تلقائياً.
+2. التحقق من أن الـ Run مرتبط فعلاً بفرع PR #6 وبـ Commit `658b70a3a6bf63e9682d0a54fe24606e0c1ae880` أو أحدث SHA موثق على نفس الفرع.
+3. بعد نجاح البناء فقط، فحص Artifact وبيانات الحزمة وSHA-256 قبل تقديمه للمستخدم.
+4. يختبر المستخدم على الهاتف: معاينات الستيكرز والشخصية الكرتونية في الاستوديو، حركة GLB في فيديو نهائي من البداية والمنتصف والنهاية، واستمرار الشخصية الكرتونية في الفيديو.
+5. تسجيل كل نتيجة جديدة هنا كقسم مؤرخ إضافي. لا تُحذف الأقسام السابقة، ولا يُعلن DEVICE_VERIFIED قبل توثيق اختبار الهاتف.
+6. لا دمج PR #5 أو PR #6، ولا تعديل `main)، إلا وفق موافقة المستخدم الصريحة.
