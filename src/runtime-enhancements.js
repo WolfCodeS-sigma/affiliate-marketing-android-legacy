@@ -874,7 +874,7 @@ window.WolfGlbVideoRenderer={
     var width=Math.max(256,Math.min(768,Number(options.width)||512));
     var height=Math.max(384,Math.min(1024,Number(options.height)||768));
     return new Promise(function(resolve,reject){
-      var renderer,scene,camera,root,mixer=null,disposed=false;
+      var renderer,scene,camera,root,mixer=null,disposed=false,lastAnimationTime=0;
       try{
         renderer=new THREE.WebGLRenderer({
           alpha:true,antialias:false,preserveDrawingBuffer:true,
@@ -924,7 +924,17 @@ window.WolfGlbVideoRenderer={
           canvas:renderer.domElement,
           renderAt:function(seconds){
             if(disposed)throw new Error('تم إغلاق عارض الشخصية');
-            if(mixer)mixer.setTime(Math.max(0,Number(seconds)||0));
+            var currentTime=Math.max(0,Number(seconds)||0);
+            if(mixer){
+              var delta=currentTime-lastAnimationTime;
+              if(delta<0){
+                mixer.setTime(0);
+                lastAnimationTime=0;
+                delta=currentTime;
+              }
+              mixer.update(delta);
+              lastAnimationTime=currentTime;
+            }
             renderer.render(scene,camera);
             return renderer.domElement;
           },
