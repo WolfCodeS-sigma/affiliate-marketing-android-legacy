@@ -36,3 +36,17 @@
 - تم التحقق من وجود عناصر الدمج في ملفات `main` بعد الدمج.
 - لا توجد نتيجة GitHub Actions أو Combined Status متاحة عبر استعلام Commit الدمج عند إجراء هذا التحديث؛ لا يُستنتج من غياب النتائج نجاح البناء أو فشله.
 - يظل بناء APK واختبار الفيديو الفعلي على الهاتف مطلوبين. انظر `docs/legacy/GLB_VIDEO_VALIDATION_2026-12-02.md` وخارطة الطريق التراكمية.
+
+
+## ملحق نتيجة البناء على main — 2026-12-02
+
+- الحالة: `BUILD_VERIFIED` فقط.
+- تم بناء Commit الدمج نفسه `515a70d34f50535beb453bc2d95d0ce58b9ef6f7` على فرع `main` عبر Run #36:
+  https://github.com/WolfCodeS-sigma/affiliate-marketing-android-legacy/actions/runs/46930446841
+- Run ID: `46930446841` — النتيجة SUCCESS.
+- تم تنفيذ Gradle `assembleDebug` بنجاح.
+- نجح فحص `applicationId=com.wolfcodes.fullstackmarketer` واسم المشغّل `مسوّق شامل | Full-Stack Marketer`.
+- Artifact ID: `15634691291`، الاسم `affiliate-marketing-debug-apk`.
+- SHA-256 لملف APK المستخرج: `e6aa4bd5570f0a12fb79904af7d7ab2c540a57fddfd2b18f1bb1eb8c62950c2e`.
+- تم فحص APK نفسه وتأكيد وجود ملفي GLB وخيارات الشخصية الكرتونية و3D ومسار رسم الكرتون.
+- لم يتم تثبيت APK أو تصدير فيديو على جهاز حقيقي بعد؛ لذلك تظل حالة الجهاز `NOT VERIFIED`.
