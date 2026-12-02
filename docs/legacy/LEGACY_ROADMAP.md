@@ -236,3 +236,17 @@
 - لا يتغير `applicationId` الأساسي في main ولا ملفات التطبيق.
 - لم يبدأ Workflow جديد تلقائياً بعد إنشاء PR #5؛ يلزم تشغيل `workflow_dispatch` يدوياً على فرع الاختبار من واجهة GitHub Actions.
 - لا تدمج PR #5 إلى main. لا يوجد APK جانبي حتى نجاح ذلك التشغيل.
+
+
+### 7.11 نتيجة حزمة الاختبار الجانبية وتثبيتها — 2026-12-02
+
+- تم تشغيل Workflow يدوياً على الفرع الصحيح `legacy/glb-device-test-package-2026-12-02`.
+- Run #41 / ID `46934447437`: SUCCESS، Commit `4e3efb30c13a3d9ecf054e2e8bbed128623cb588`.
+- تم التحقق في CI من applicationId `com.wolfcodes.fullstackmarketer.glbtest` واسم المشغّل `مسوّق شامل | اختبار GLB`.
+- Artifact ID `15635502075`، باسم `affiliate-marketing-glb-device-test-apk`.
+- APK SHA-256: `8087dae4febcaa1bb3be33a41c7d9599b19374c9e83d54cb2b3de27c3130e455`.
+- فحص APK أكد وجود ملفي GLB وخياري cartoon وwolf3d ومسار رسم الكرتون وGLB.
+- المستخدم أكد نجاح تثبيت الحزمة الجانبية على الهاتف: `INSTALLATION PASS — USER CONFIRMED`.
+- لم يتم بعد تأكيد فتح التطبيق أو نجاح أي تصدير فيديو فعلي؛ تبقى اختبارات GLB-VID-02 إلى GLB-VID-09 مفتوحة.
+- PR #5 ما زال اختبارياً فقط، ويُمنع دمجه إلى main.
+- سجل التفاصيل الكامل: `docs/legacy/GLB_VIDEO_VALIDATION_2026-12-02.md` على فرع التوثيق، و`docs/legacy/GLB_DEVICE_TEST_PACKAGE_2026-12-02.md` على فرع الاختبار.
