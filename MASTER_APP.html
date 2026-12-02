@@ -484,7 +484,12 @@ details.card>summary::-webkit-details-marker{display:none}
             <div class="lib-item"><div class="lp" data-lp="m1"></div><span class="small-note">يشرح (المنتج)</span></div>
             <div class="lib-item"><div class="lp" data-lp="m2"></div><span class="small-note">متحمس (الشراء)</span></div>
             <div class="lib-item" style="justify-content:center">
-              <label><input type="checkbox" id="l-mascot" checked> الشخصية الكرتونية</label>
+              <label><input type="checkbox" id="l-mascot" checked> إظهار الشخصية المختارة</label>
+              <label for="o-character" class="small-note">الشخصية داخل الفيديو</label>
+              <select class="input sel-sm" id="o-character" aria-label="اختيار الشخصية داخل الفيديو">
+                <option value="cartoon">الشخصية الكرتونية الحالية</option>
+                <option value="wolf3d">شخصية WOLF CODE S ثلاثية الأبعاد المتحركة</option>
+              </select>
               <select class="input sel-sm" id="l-mside" aria-label="مكان الشخصية"><option value="left">على اليسار</option><option value="right">على اليمين</option></select>
             </div>
           </div>
@@ -2596,7 +2601,7 @@ function pill(ctx,W,H,text,x,y,size,bg,fg,s){
   ctx.fillStyle=fg;ctx.textAlign='center';ctx.textBaseline='middle';try{ctx.direction='rtl'}catch(e){}ctx.fillText(text,0,size*.05);ctx.restore();
 }
 /* الإطار الكامل. M: النموذج */
-function renderFrame(ctx,W,H,t,M){
+function renderFrame(ctx,W,H,t,M,characterRenderer){
   var pal=PALS[M.pal]||PALS.green,u=W/720,B=CG(ctx);
   drawBg(ctx,W,H,t,M.bg,pal);
   var n=M.items.length,seg=M.total/n,idx=Math.min(n-1,Math.floor(t/seg));
@@ -2614,8 +2619,16 @@ function renderFrame(ctx,W,H,t,M){
   if(M.price&&t>=b2){var ps=easeBack((t-b2-.2)/.4)*(1+.04*Math.sin(t*6));if(ps>0)pill(ctx,W,H,M.price,W/2,H*.62,34*u,pal[2],'#2b1b00',ps)}
   /* الشخصية */
   if(lb.mascot){
-    var f=clampN((t-b1+.2)/.4,0,1)+clampN((t-b2+.2)/.4,0,1),p=poseAt(f),ms=H*.30/260,right=lb.mside==='right',mx=right?W*.84:W*.16;
-    drawMascot(B,p,mx,H*.455,ms,t,right);
+    var right=lb.mside==='right',mx=right?W*.84:W*.16;
+    if(M.character==='wolf3d'&&characterRenderer){
+      var characterHeight=H*.34,characterWidth=characterHeight*(2/3);
+      ctx.save();ctx.globalAlpha=1;
+      ctx.drawImage(characterRenderer.canvas,mx-characterWidth/2,H*.455-characterHeight/2,characterWidth,characterHeight);
+      ctx.restore();
+    }else{
+      var f=clampN((t-b1+.2)/.4,0,1)+clampN((t-b2+.2)/.4,0,1),p=poseAt(f),ms=H*.30/260;
+      drawMascot(B,p,mx,H*.455,ms,t,right);
+    }
   }
   /* هوك أول 3 ثوانٍ */
   if(t<3.2&&M.hook){var hl=t,al=clampN((3.2-t)/.3,0,1);ctx.save();ctx.globalAlpha=al;kinetic(ctx,W,H,M.hook,hl,H*.14,W*.085,'#ffd166','#1d1d1b',true);ctx.restore()}
@@ -2673,7 +2686,7 @@ function buildSoundtrack(voice,lead,bounds,total,sfxOn,sfxVol){
 }
 
 /* ---------- إنشاء الفيديو: Canvas + Web Audio + MediaRecorder (أوفلاين) ---------- */
-var V={busy:false,blob:null,ext:'webm',url:'',cancel:false};
+var V={busy:false,blob:null,ext:'webm',url:'',cancel:false,wolfVideoRenderer:null};
 var LEAD=.35,TAIL=.7;
 function dims(r){return r==='1:1'?[720,720]:(r==='16:9'?[1280,720]:[720,1280])}
 function vModel(voice){
@@ -2697,7 +2710,7 @@ function vEst(){
   else{var m2=vModel(null);msg=(VOICE.src==='engine'&&state.last?'الصوت قيد التجهيز... ':'بدون صوت · ')+'المدة: '+m2.total.toFixed(1)+' ث · '+n+' صورة'}
   e.textContent=msg;e.className='est'+(warn?' warn':'');
 }
-['o-per','o-ratio','o-bg','o-pal','o-sfx','o-hook','o-price','o-ov1','o-ov2','o-ov3','o-ov4','o-ov5','l-best','l-fast','l-excl','l-lim','l-arrow','l-mascot','l-mside'].forEach(function(id){
+['o-per','o-ratio','o-bg','o-pal','o-sfx','o-hook','o-price','o-character','o-ov1','o-ov2','o-ov3','o-ov4','o-ov5','l-best','l-fast','l-excl','l-lim','l-arrow','l-mascot','l-mside'].forEach(function(id){
   var e=$('#'+id);if(e)e.addEventListener('input',vEst);
 });
 $('#o-sfxv').addEventListener('input',function(){$('#o-sfxv-v').textContent=this.value+'%'});
@@ -2705,6 +2718,7 @@ function getModel(voice,m){
   return {items:IMGS,total:m.total,bounds:m.bounds,bg:$('#o-bg').value,pal:$('#o-pal').value,hook:$('#o-hook').value.trim(),
     ov:[$('#o-ov1').value.trim(),$('#o-ov2').value.trim(),$('#o-ov3').value.trim(),$('#o-ov4').value.trim(),$('#o-ov5').value.trim()],price:$('#o-price').value.trim(),
     ctaMode:state.last&&state.last.link?'link':'message',
+    character:$('#o-character').value==='wolf3d'?'wolf3d':'cartoon',
     lib:{best:$('#l-best').checked,fast:$('#l-fast').checked,excl:$('#l-excl').checked,lim:$('#l-lim').checked,arrow:$('#l-arrow').checked,mascot:$('#l-mascot').checked,mside:$('#l-mside').value}};
 }
 function pickMime(){
@@ -2732,6 +2746,11 @@ function makeVideo(){
     return buildSoundtrack(v&&v.buf,m.lead,m.bounds,m.total,$('#o-sfx').checked,(+$('#o-sfxv').value||60)/100);
   }).then(function(mix){
     if(V.cancel)throw new Error('cancel');
+    var prepareCharacter=mdl.character==='wolf3d'
+      ?(window.WolfGlbVideoRenderer?window.WolfGlbVideoRenderer.create({width:512,height:768}):Promise.reject(new Error('عارض الشخصية ثلاثية الأبعاد غير جاهز')))
+      :Promise.resolve(null);
+    return prepareCharacter.then(function(characterRenderer){
+    V.wolfVideoRenderer=characterRenderer;
     var cv=document.createElement('canvas');cv.width=W;cv.height=H;var ctx=cv.getContext('2d');
     var ac=getAC(),dest=ac.createMediaStreamDestination();srcNode=ac.createBufferSource();srcNode.buffer=mix;srcNode.connect(dest);
     stream=cv.captureStream(30);dest.stream.getAudioTracks().forEach(function(t){stream.addTrack(t)});
@@ -2747,13 +2766,15 @@ function makeVideo(){
       (function loop(){
         if(V.cancel){try{srcNode.stop()}catch(e){}try{rec.stop()}catch(e){}return}
         var t=(performance.now()-start)/1000;
-        try{renderFrame(ctx,W,H,Math.min(t,total),mdl)}catch(e){rej(e);try{rec.stop()}catch(x){}return}
+        try{renderFrame(ctx,W,H,Math.min(t,total),mdl,V.wolfVideoRenderer)}catch(e){rej(e);try{rec.stop()}catch(x){}return}
         frames++;vProg(Math.min(1,t/total),'جارٍ التسجيل '+fmtSec(t)+' / '+fmtSec(total)+' · أبقِ التبويب ظاهراً');
         if(t>=total){setTimeout(function(){try{rec.stop()}catch(e){}},200);return}
         raf=requestAnimationFrame(loop);
       })();
+    }).then(function(blob){return blob});
     });
   }).then(async function(blob){
+    if(V.wolfVideoRenderer){V.wolfVideoRenderer.dispose();V.wolfVideoRenderer=null;}
     if(V.cancel)throw new Error('cancel');
     V.expectedDurationMs=Math.round(mdl.total*1000);
     V.blob=blob;V.savedUri='';V.savedPath='';V.savedMimeType='';V.savedFileName='';V.savedBlob=null;V.savedBytesWritten=0;V.savedDurationMs=0;
@@ -2788,6 +2809,7 @@ function makeVideo(){
     }
     perf('video',performance.now()-t0,mdl.total*1000*1.6);bump('videos');
   }).catch(function(e){
+    if(V.wolfVideoRenderer){try{V.wolfVideoRenderer.dispose()}catch(ignore){}V.wolfVideoRenderer=null;}
     if(e&&e.message==='cancel'){$('#v-status').textContent='أُلغي إنشاء الفيديو';$('#v-bar').hidden=true;$('#v-stage').hidden=true;return}
     logEvent('error',(e&&e.message)||e,'video');toast(explain(e),'err');$('#v-status').textContent='فشل إنشاء الفيديو';
   }).then(function(){
