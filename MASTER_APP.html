@@ -249,6 +249,20 @@ details.card>summary::-webkit-details-marker{display:none}
 @keyframes pd{50%{transform:scale(1.5);opacity:.5}}
 @media (prefers-reduced-motion:reduce){.pulse-dot{animation:none}}
 
+
+/* Side-by-side existing cartoon mascot and original GLB character. */
+.character-duo{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;align-items:stretch}
+.character-pane{min-width:0;border:1px solid var(--line);border-radius:12px;padding:10px;background:var(--surface-2);display:flex;flex-direction:column;gap:8px;text-align:center}
+.character-pane>strong{font-size:.86rem}
+.mascot-companion{height:245px;display:grid;place-items:center;overflow:hidden}
+.mascot-companion svg{width:100%;height:100%;max-width:220px;overflow:visible}
+.wolf-3d-frame{height:245px;position:relative;overflow:hidden;border-radius:9px;background:radial-gradient(circle at 50% 35%,#39434a,#11171b 72%)}
+#wolf-3d-viewer{display:block;width:100%;height:100%;touch-action:pan-y}
+.wolf-3d-status{position:absolute;inset:auto 6px 8px;padding:5px 7px;border-radius:8px;background:rgba(0,0,0,.68);color:#fff;font-size:.72rem;line-height:1.4;pointer-events:none}
+.wolf-3d-controls{display:flex;gap:6px;justify-content:center;flex-wrap:wrap}
+.wolf-3d-controls .btn{padding:7px 10px;font-size:.78rem}
+@media(max-width:360px){.character-duo{gap:6px}.character-pane{padding:7px}.mascot-companion,.wolf-3d-frame{height:205px}.character-pane>strong{font-size:.76rem}}
+
 </style>
 </head>
 <body>
@@ -470,37 +484,42 @@ details.card>summary::-webkit-details-marker{display:none}
             <div class="lib-item"><div class="lp" data-lp="m1"></div><span class="small-note">يشرح (المنتج)</span></div>
             <div class="lib-item"><div class="lp" data-lp="m2"></div><span class="small-note">متحمس (الشراء)</span></div>
             <div class="lib-item" style="justify-content:center">
-              <label><input type="checkbox" id="l-mascot" checked> الشخصية الكرتونية</label>
+              <label><input type="checkbox" id="l-mascot" checked> إظهار الشخصية المختارة</label>
+              <label for="o-character" class="small-note">الشخصية داخل الفيديو</label>
+              <select class="input sel-sm" id="o-character" aria-label="اختيار الشخصية داخل الفيديو">
+                <option value="cartoon">الشخصية الكرتونية الحالية</option>
+                <option value="wolf3d">شخصية WOLF CODE S ثلاثية الأبعاد المتحركة</option>
+              </select>
               <select class="input sel-sm" id="l-mside" aria-label="مكان الشخصية"><option value="left">على اليسار</option><option value="right">على اليمين</option></select>
             </div>
           </div>
         </details>
       </div>
 
-      <div class="card" id="character-preview-001">
+      <div class="card" id="character-duo-preview">
         <div class="card-h">
-          <h3>الشخصية 001 · WOLF CODE S</h3>
-          <span class="chip warm">معتمدة من المستخدم</span>
+          <h3>الشخصيات داخل الاستوديو</h3>
+          <span class="chip warm">معاينة مباشرة</span>
         </div>
-        <p class="sub">المعاينة الرسمية للتصميم الأول: الملامح المعتمدة، الشعر الداكن الكثيف المموج، اللحية، الزي والإكسسوارات والشعار.</p>
-        <img src="./assets/characters/wolf-code-s-character-001.webp"
-             alt="التصميم المعتمد للشخصية الأولى في WOLF CODE S"
-             loading="lazy"
-             style="display:block;width:100%;max-height:680px;object-fit:contain;background:#10090d;border:1px solid rgba(255,255,255,.12);border-radius:14px">
-        <p class="hint">هذه بطاقة معاينة للتصميم المعتمد كي تراجعه داخل التطبيق. لم تُحوّل لوحة التصميم بعد إلى ملفات منفصلة للتعابير أو التحريك، لذلك لا تُدرج تلقائياً في الفيديو حالياً.</p>
-      </div>
-
-      <div class="card" id="character-reference-gallery">
-        <div class="card-h">
-          <h3>مراجع الشخصية الأصلية</h3>
-          <span class="chip">ملفات مرجعية</span>
-        </div>
-        <p class="sub">الصور المرفوعة إلى المشروع معروضة كما هي دون تعديل أو إعادة توليد، للاحتفاظ بالمراجع داخل الاستوديو.</p>
-        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:12px">
-          <figure style="margin:0"><img src="./assets/character-reference/IMG_٢٠٢٦١٢٠١_٢٠٤٣٣٥.png" alt="مرجع الشخصية الأصلي" loading="lazy" style="display:block;width:100%;height:auto;object-fit:contain;border-radius:12px;background:#10090d"><figcaption class="hint">المرجع الأصلي</figcaption></figure>
-          <figure style="margin:0"><img src="./assets/character-reference/Meta_AI_converted_1_20261202_004323.png" alt="مرجع الشخصية Meta AI رقم 1" loading="lazy" style="display:block;width:100%;height:auto;object-fit:contain;border-radius:12px;background:#10090d"><figcaption class="hint">Meta AI · 1</figcaption></figure>
-          <figure style="margin:0"><img src="./assets/character-reference/Meta_AI_converted_2_20261202_004331.png" alt="مرجع الشخصية Meta AI رقم 2" loading="lazy" style="display:block;width:100%;height:auto;object-fit:contain;border-radius:12px;background:#10090d"><figcaption class="hint">Meta AI · 2</figcaption></figure>
-          <figure style="margin:0"><img src="./assets/character-reference/Meta_AI_converted_3_20261202_004340.png" alt="مرجع الشخصية Meta AI رقم 3" loading="lazy" style="display:block;width:100%;height:auto;object-fit:contain;border-radius:12px;background:#10090d"><figcaption class="hint">Meta AI · 3</figcaption></figure>
+        <p class="sub">الشخصية الكرتونية الحالية بجانب شخصية WOLF CODE S ثلاثية الأبعاد من ملفات GLB الأصلية.</p>
+        <div class="character-duo">
+          <section class="character-pane" aria-label="الشخصية الكرتونية الحالية">
+            <strong>الشخصية الكرتونية</strong>
+            <div class="mascot-companion" id="mascot-companion" role="img" aria-label="معاينة الشخصية الكرتونية الحالية"></div>
+            <span class="hint">نفس الشخصية المستخدمة حالياً في الفيديو</span>
+          </section>
+          <section class="character-pane" aria-label="شخصية WOLF CODE S ثلاثية الأبعاد">
+            <strong>WOLF CODE S · 3D</strong>
+            <div class="wolf-3d-frame">
+              <canvas id="wolf-3d-viewer" aria-label="عارض الشخصية ثلاثية الأبعاد"></canvas>
+              <div id="wolf-3d-loading" class="wolf-3d-status">جارٍ تحميل الشخصية ثلاثية الأبعاد…</div>
+            </div>
+            <div class="wolf-3d-controls">
+              <button class="btn sm primary" id="wolf-model-animated" type="button" aria-pressed="true">متحركة</button>
+              <button class="btn sm" id="wolf-model-tpose" type="button" aria-pressed="false">وضعية T</button>
+            </div>
+            <span class="hint" id="wolf-3d-hint">اسحب لتدوير الشخصية، وقرّب أو أبعد بإصبعين</span>
+          </section>
         </div>
       </div>
 
@@ -2496,7 +2515,8 @@ function libLoop(){
     if(!LIB.run)return;
     if(now-LIB.last>70&&!document.hidden){
       LIB.last=now;var t=(now-LIB.t0)/1000;
-      $$('#lib .lp').forEach(function(e){e.innerHTML=libSvg(e.getAttribute('data-lp'),t)});
+      $('#lib .lp').forEach(function(e){e.innerHTML=libSvg(e.getAttribute('data-lp'),t)});
+      var companion=$('#mascot-companion');if(companion)companion.innerHTML=libSvg('m1',t);
     }
     if($('#tab-studio').hidden||!$('#lib-det').open){LIB.run=false;return}
     requestAnimationFrame(f);
@@ -2581,7 +2601,7 @@ function pill(ctx,W,H,text,x,y,size,bg,fg,s){
   ctx.fillStyle=fg;ctx.textAlign='center';ctx.textBaseline='middle';try{ctx.direction='rtl'}catch(e){}ctx.fillText(text,0,size*.05);ctx.restore();
 }
 /* الإطار الكامل. M: النموذج */
-function renderFrame(ctx,W,H,t,M){
+function renderFrame(ctx,W,H,t,M,characterRenderer){
   var pal=PALS[M.pal]||PALS.green,u=W/720,B=CG(ctx);
   drawBg(ctx,W,H,t,M.bg,pal);
   var n=M.items.length,seg=M.total/n,idx=Math.min(n-1,Math.floor(t/seg));
@@ -2599,8 +2619,17 @@ function renderFrame(ctx,W,H,t,M){
   if(M.price&&t>=b2){var ps=easeBack((t-b2-.2)/.4)*(1+.04*Math.sin(t*6));if(ps>0)pill(ctx,W,H,M.price,W/2,H*.62,34*u,pal[2],'#2b1b00',ps)}
   /* الشخصية */
   if(lb.mascot){
-    var f=clampN((t-b1+.2)/.4,0,1)+clampN((t-b2+.2)/.4,0,1),p=poseAt(f),ms=H*.30/260,right=lb.mside==='right',mx=right?W*.84:W*.16;
-    drawMascot(B,p,mx,H*.455,ms,t,right);
+    var right=lb.mside==='right',mx=right?W*.84:W*.16;
+    if(M.character==='wolf3d'&&characterRenderer){
+      var characterHeight=H*.34,characterWidth=characterHeight*(2/3);
+      characterRenderer.renderAt(t);
+      ctx.save();ctx.globalAlpha=1;
+      ctx.drawImage(characterRenderer.canvas,mx-characterWidth/2,H*.455-characterHeight/2,characterWidth,characterHeight);
+      ctx.restore();
+    }else{
+      var f=clampN((t-b1+.2)/.4,0,1)+clampN((t-b2+.2)/.4,0,1),p=poseAt(f),ms=H*.30/260;
+      drawMascot(B,p,mx,H*.455,ms,t,right);
+    }
   }
   /* هوك أول 3 ثوانٍ */
   if(t<3.2&&M.hook){var hl=t,al=clampN((3.2-t)/.3,0,1);ctx.save();ctx.globalAlpha=al;kinetic(ctx,W,H,M.hook,hl,H*.14,W*.085,'#ffd166','#1d1d1b',true);ctx.restore()}
@@ -2658,7 +2687,7 @@ function buildSoundtrack(voice,lead,bounds,total,sfxOn,sfxVol){
 }
 
 /* ---------- إنشاء الفيديو: Canvas + Web Audio + MediaRecorder (أوفلاين) ---------- */
-var V={busy:false,blob:null,ext:'webm',url:'',cancel:false};
+var V={busy:false,blob:null,ext:'webm',url:'',cancel:false,wolfVideoRenderer:null};
 var LEAD=.35,TAIL=.7;
 function dims(r){return r==='1:1'?[720,720]:(r==='16:9'?[1280,720]:[720,1280])}
 function vModel(voice){
@@ -2682,7 +2711,7 @@ function vEst(){
   else{var m2=vModel(null);msg=(VOICE.src==='engine'&&state.last?'الصوت قيد التجهيز... ':'بدون صوت · ')+'المدة: '+m2.total.toFixed(1)+' ث · '+n+' صورة'}
   e.textContent=msg;e.className='est'+(warn?' warn':'');
 }
-['o-per','o-ratio','o-bg','o-pal','o-sfx','o-hook','o-price','o-ov1','o-ov2','o-ov3','o-ov4','o-ov5','l-best','l-fast','l-excl','l-lim','l-arrow','l-mascot','l-mside'].forEach(function(id){
+['o-per','o-ratio','o-bg','o-pal','o-sfx','o-hook','o-price','o-character','o-ov1','o-ov2','o-ov3','o-ov4','o-ov5','l-best','l-fast','l-excl','l-lim','l-arrow','l-mascot','l-mside'].forEach(function(id){
   var e=$('#'+id);if(e)e.addEventListener('input',vEst);
 });
 $('#o-sfxv').addEventListener('input',function(){$('#o-sfxv-v').textContent=this.value+'%'});
@@ -2690,6 +2719,7 @@ function getModel(voice,m){
   return {items:IMGS,total:m.total,bounds:m.bounds,bg:$('#o-bg').value,pal:$('#o-pal').value,hook:$('#o-hook').value.trim(),
     ov:[$('#o-ov1').value.trim(),$('#o-ov2').value.trim(),$('#o-ov3').value.trim(),$('#o-ov4').value.trim(),$('#o-ov5').value.trim()],price:$('#o-price').value.trim(),
     ctaMode:state.last&&state.last.link?'link':'message',
+    character:$('#o-character').value==='wolf3d'?'wolf3d':'cartoon',
     lib:{best:$('#l-best').checked,fast:$('#l-fast').checked,excl:$('#l-excl').checked,lim:$('#l-lim').checked,arrow:$('#l-arrow').checked,mascot:$('#l-mascot').checked,mside:$('#l-mside').value}};
 }
 function pickMime(){
@@ -2717,6 +2747,12 @@ function makeVideo(){
     return buildSoundtrack(v&&v.buf,m.lead,m.bounds,m.total,$('#o-sfx').checked,(+$('#o-sfxv').value||60)/100);
   }).then(function(mix){
     if(V.cancel)throw new Error('cancel');
+    var prepareCharacter=mdl.character==='wolf3d'&&mdl.lib.mascot
+      ?(window.WolfGlbVideoRenderer?window.WolfGlbVideoRenderer.create({width:512,height:768}):Promise.reject(new Error('عارض الشخصية ثلاثية الأبعاد غير جاهز')))
+      :Promise.resolve(null);
+    return prepareCharacter.then(function(characterRenderer){
+    V.wolfVideoRenderer=characterRenderer;
+    if(V.cancel)throw new Error('cancel');
     var cv=document.createElement('canvas');cv.width=W;cv.height=H;var ctx=cv.getContext('2d');
     var ac=getAC(),dest=ac.createMediaStreamDestination();srcNode=ac.createBufferSource();srcNode.buffer=mix;srcNode.connect(dest);
     stream=cv.captureStream(30);dest.stream.getAudioTracks().forEach(function(t){stream.addTrack(t)});
@@ -2732,13 +2768,15 @@ function makeVideo(){
       (function loop(){
         if(V.cancel){try{srcNode.stop()}catch(e){}try{rec.stop()}catch(e){}return}
         var t=(performance.now()-start)/1000;
-        try{renderFrame(ctx,W,H,Math.min(t,total),mdl)}catch(e){rej(e);try{rec.stop()}catch(x){}return}
+        try{renderFrame(ctx,W,H,Math.min(t,total),mdl,V.wolfVideoRenderer)}catch(e){rej(e);try{rec.stop()}catch(x){}return}
         frames++;vProg(Math.min(1,t/total),'جارٍ التسجيل '+fmtSec(t)+' / '+fmtSec(total)+' · أبقِ التبويب ظاهراً');
         if(t>=total){setTimeout(function(){try{rec.stop()}catch(e){}},200);return}
         raf=requestAnimationFrame(loop);
       })();
+    }).then(function(blob){return blob});
     });
   }).then(async function(blob){
+    if(V.wolfVideoRenderer){V.wolfVideoRenderer.dispose();V.wolfVideoRenderer=null;}
     if(V.cancel)throw new Error('cancel');
     V.expectedDurationMs=Math.round(mdl.total*1000);
     V.blob=blob;V.savedUri='';V.savedPath='';V.savedMimeType='';V.savedFileName='';V.savedBlob=null;V.savedBytesWritten=0;V.savedDurationMs=0;
@@ -2773,6 +2811,7 @@ function makeVideo(){
     }
     perf('video',performance.now()-t0,mdl.total*1000*1.6);bump('videos');
   }).catch(function(e){
+    if(V.wolfVideoRenderer){try{V.wolfVideoRenderer.dispose()}catch(ignore){}V.wolfVideoRenderer=null;}
     if(e&&e.message==='cancel'){$('#v-status').textContent='أُلغي إنشاء الفيديو';$('#v-bar').hidden=true;$('#v-stage').hidden=true;return}
     logEvent('error',(e&&e.message)||e,'video');toast(explain(e),'err');$('#v-status').textContent='فشل إنشاء الفيديو';
   }).then(function(){
