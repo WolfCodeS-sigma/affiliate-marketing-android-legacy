@@ -39,3 +39,18 @@
 ## حدود التوقيع
 
 هذه الحزمة اختبارية وليست إصداراً إنتاجياً. ما دام Debug signing مؤقتاً، لا يُفترض أن APK لاحقاً يمكنه تحديث هذه النسخة الاختبارية دون تعارض توقيع. لا تحذف النسخة الاختبارية أو التطبيق الأصلي قبل حفظ أي بيانات مهمة.
+
+
+## تشغيل GitHub Actions
+
+- تم إنشاء PR #5 كطلب اختبار فقط، ولا يجب دمجه إلى main.
+- لم يظهر Workflow Run جديد بعد إنشاء PR #5 أو تحويله إلى Ready for review.
+- Workflow `.github/workflows/build-apk.yml` يدعم `workflow_dispatch`.
+- يلزم تشغيله يدوياً من GitHub Actions على الفرع `legacy/glb-device-test-package-2026-12-02`:
+  1. افتح صفحة Actions في المستودع.
+  2. اختر Build Android Debug APK.
+  3. اضغط Run workflow.
+  4. اختر الفرع `legacy/glb-device-test-package-2026-12-02`.
+  5. اضغط Run workflow مرة أخرى.
+- بعد اكتمال التشغيل، يجب التحقق من package ID والاسم وArtifact قبل تنزيل APK.
+- الحالة الحالية: BUILD NOT STARTED for isolated package. لا يوجد APK جانبي بعد.
