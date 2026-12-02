@@ -64,16 +64,18 @@ jobs:
 
           strings_path = Path("android/app/src/main/res/values/strings.xml")
           strings = strings_path.read_text(encoding="utf-8")
-          label_pattern = r'(<string\\s+name="app_name"[^>]*>).*?(</string>)'
-          strings, label_count = re.subn(
-              label_pattern,
-              r'\\1مسوّق شامل | اختبار GLB\\2',
-              strings,
-              count=1,
-              flags=re.S,
+          label_start = strings.find('<string name="app_name">')
+          if label_start < 0:
+              raise SystemExit("Could not locate the app_name string resource")
+          label_end = strings.find("</string>", label_start)
+          if label_end < 0:
+              raise SystemExit("The app_name string resource is not closed")
+          label_end += len("</string>")
+          strings = (
+              strings[:label_start]
+              + '<string name="app_name">مسوّق شامل | اختبار GLB</string>'
+              + strings[label_end:]
           )
-          if label_count != 1:
-              raise SystemExit("Could not safely set the isolated test launcher label")
           strings_path.write_text(strings, encoding="utf-8")
           print("Applied .glbtest package suffix and isolated GLB test launcher label.")
           PY
