@@ -249,6 +249,20 @@ details.card>summary::-webkit-details-marker{display:none}
 @keyframes pd{50%{transform:scale(1.5);opacity:.5}}
 @media (prefers-reduced-motion:reduce){.pulse-dot{animation:none}}
 
+
+/* Side-by-side existing cartoon mascot and original GLB character. */
+.character-duo{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;align-items:stretch}
+.character-pane{min-width:0;border:1px solid var(--line);border-radius:12px;padding:10px;background:var(--surface-2);display:flex;flex-direction:column;gap:8px;text-align:center}
+.character-pane>strong{font-size:.86rem}
+.mascot-companion{height:245px;display:grid;place-items:center;overflow:hidden}
+.mascot-companion svg{width:100%;height:100%;max-width:220px;overflow:visible}
+.wolf-3d-frame{height:245px;position:relative;overflow:hidden;border-radius:9px;background:radial-gradient(circle at 50% 35%,#39434a,#11171b 72%)}
+#wolf-3d-viewer{display:block;width:100%;height:100%;touch-action:pan-y}
+.wolf-3d-status{position:absolute;inset:auto 6px 8px;padding:5px 7px;border-radius:8px;background:rgba(0,0,0,.68);color:#fff;font-size:.72rem;line-height:1.4;pointer-events:none}
+.wolf-3d-controls{display:flex;gap:6px;justify-content:center;flex-wrap:wrap}
+.wolf-3d-controls .btn{padding:7px 10px;font-size:.78rem}
+@media(max-width:360px){.character-duo{gap:6px}.character-pane{padding:7px}.mascot-companion,.wolf-3d-frame{height:205px}.character-pane>strong{font-size:.76rem}}
+
 </style>
 </head>
 <body>
@@ -477,30 +491,30 @@ details.card>summary::-webkit-details-marker{display:none}
         </details>
       </div>
 
-      <div class="card" id="character-preview-001">
+      <div class="card" id="character-duo-preview">
         <div class="card-h">
-          <h3>الشخصية 001 · WOLF CODE S</h3>
-          <span class="chip warm">معتمدة من المستخدم</span>
+          <h3>الشخصيات داخل الاستوديو</h3>
+          <span class="chip warm">معاينة مباشرة</span>
         </div>
-        <p class="sub">المعاينة الرسمية للتصميم الأول: الملامح المعتمدة، الشعر الداكن الكثيف المموج، اللحية، الزي والإكسسوارات والشعار.</p>
-        <img src="./assets/characters/wolf-code-s-character-001.webp"
-             alt="التصميم المعتمد للشخصية الأولى في WOLF CODE S"
-             loading="lazy"
-             style="display:block;width:100%;max-height:680px;object-fit:contain;background:#10090d;border:1px solid rgba(255,255,255,.12);border-radius:14px">
-        <p class="hint">هذه بطاقة معاينة للتصميم المعتمد كي تراجعه داخل التطبيق. لم تُحوّل لوحة التصميم بعد إلى ملفات منفصلة للتعابير أو التحريك، لذلك لا تُدرج تلقائياً في الفيديو حالياً.</p>
-      </div>
-
-      <div class="card" id="character-reference-gallery">
-        <div class="card-h">
-          <h3>مراجع الشخصية الأصلية</h3>
-          <span class="chip">ملفات مرجعية</span>
-        </div>
-        <p class="sub">الصور المرفوعة إلى المشروع معروضة كما هي دون تعديل أو إعادة توليد، للاحتفاظ بالمراجع داخل الاستوديو.</p>
-        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:12px">
-          <figure style="margin:0"><img src="./assets/character-reference/IMG_٢٠٢٦١٢٠١_٢٠٤٣٣٥.png" alt="مرجع الشخصية الأصلي" loading="lazy" style="display:block;width:100%;height:auto;object-fit:contain;border-radius:12px;background:#10090d"><figcaption class="hint">المرجع الأصلي</figcaption></figure>
-          <figure style="margin:0"><img src="./assets/character-reference/Meta_AI_converted_1_20261202_004323.png" alt="مرجع الشخصية Meta AI رقم 1" loading="lazy" style="display:block;width:100%;height:auto;object-fit:contain;border-radius:12px;background:#10090d"><figcaption class="hint">Meta AI · 1</figcaption></figure>
-          <figure style="margin:0"><img src="./assets/character-reference/Meta_AI_converted_2_20261202_004331.png" alt="مرجع الشخصية Meta AI رقم 2" loading="lazy" style="display:block;width:100%;height:auto;object-fit:contain;border-radius:12px;background:#10090d"><figcaption class="hint">Meta AI · 2</figcaption></figure>
-          <figure style="margin:0"><img src="./assets/character-reference/Meta_AI_converted_3_20261202_004340.png" alt="مرجع الشخصية Meta AI رقم 3" loading="lazy" style="display:block;width:100%;height:auto;object-fit:contain;border-radius:12px;background:#10090d"><figcaption class="hint">Meta AI · 3</figcaption></figure>
+        <p class="sub">الشخصية الكرتونية الحالية بجانب شخصية WOLF CODE S ثلاثية الأبعاد من ملفات GLB الأصلية.</p>
+        <div class="character-duo">
+          <section class="character-pane" aria-label="الشخصية الكرتونية الحالية">
+            <strong>الشخصية الكرتونية</strong>
+            <div class="mascot-companion" id="mascot-companion" role="img" aria-label="معاينة الشخصية الكرتونية الحالية"></div>
+            <span class="hint">نفس الشخصية المستخدمة حالياً في الفيديو</span>
+          </section>
+          <section class="character-pane" aria-label="شخصية WOLF CODE S ثلاثية الأبعاد">
+            <strong>WOLF CODE S · 3D</strong>
+            <div class="wolf-3d-frame">
+              <canvas id="wolf-3d-viewer" aria-label="عارض الشخصية ثلاثية الأبعاد"></canvas>
+              <div id="wolf-3d-loading" class="wolf-3d-status">جارٍ تحميل الشخصية ثلاثية الأبعاد…</div>
+            </div>
+            <div class="wolf-3d-controls">
+              <button class="btn sm primary" id="wolf-model-animated" type="button" aria-pressed="true">متحركة</button>
+              <button class="btn sm" id="wolf-model-tpose" type="button" aria-pressed="false">وضعية T</button>
+            </div>
+            <span class="hint" id="wolf-3d-hint">اسحب لتدوير الشخصية، وقرّب أو أبعد بإصبعين</span>
+          </section>
         </div>
       </div>
 
@@ -2496,7 +2510,8 @@ function libLoop(){
     if(!LIB.run)return;
     if(now-LIB.last>70&&!document.hidden){
       LIB.last=now;var t=(now-LIB.t0)/1000;
-      $$('#lib .lp').forEach(function(e){e.innerHTML=libSvg(e.getAttribute('data-lp'),t)});
+      $('#lib .lp').forEach(function(e){e.innerHTML=libSvg(e.getAttribute('data-lp'),t)});
+      var companion=$('#mascot-companion');if(companion)companion.innerHTML=libSvg('m1',t);
     }
     if($('#tab-studio').hidden||!$('#lib-det').open){LIB.run=false;return}
     requestAnimationFrame(f);
