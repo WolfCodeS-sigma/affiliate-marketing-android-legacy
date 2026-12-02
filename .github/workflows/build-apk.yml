@@ -40,6 +40,30 @@ jobs:
       - name: Generate web assets, Android platform and native resources
         run: npm run build:android
 
+      - name: Apply isolated GLB device-test application ID
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          path = Path("android/app/build.gradle")
+          content = path.read_text(encoding="utf-8")
+          pattern = r"(buildTypes\\s*\\{\\s*debug\\s*\\{)"
+          updated, count = re.subn(
+              pattern,
+              r'\\1\\n            applicationIdSuffix ".glbtest"',
+              content,
+              count=1,
+          )
+          if count != 1:
+              raise SystemExit("Could not safely locate the generated debug buildType")
+          if updated.count('applicationIdSuffix ".glbtest"') != 1:
+              raise SystemExit("Unexpected isolated applicationIdSuffix count")
+          path.write_text(updated, encoding="utf-8")
+          print("Applied isolated package suffix .glbtest for this test-only APK.")
+          PY
+
       - name: Prepare optional stable debug signing
         shell: bash
         env:
@@ -88,7 +112,7 @@ jobs:
           set -euo pipefail
           APK_PATH="android/app/build/outputs/apk/debug/app-debug.apk"
           METADATA="android/app/build/outputs/apk/debug/output-metadata.json"
-          EXPECTED_APP_ID="com.wolfcodes.fullstackmarketer"
+          EXPECTED_APP_ID="com.wolfcodes.fullstackmarketer.glbtest"
           ACTUAL_APP_ID="$(jq -r '.applicationId' "$METADATA")"
           if [ "$ACTUAL_APP_ID" != "$EXPECTED_APP_ID" ]; then
             echo "::error::Expected applicationId $EXPECTED_APP_ID but found $ACTUAL_APP_ID"
@@ -105,7 +129,7 @@ jobs:
       - name: Upload installable Debug APK
         uses: actions/upload-artifact@v7.0.2
         with:
-          name: affiliate-marketing-debug-apk
+          name: affiliate-marketing-glb-device-test-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
