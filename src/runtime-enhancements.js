@@ -867,6 +867,77 @@ function initWolfGlbCharacter(){
     releaseRoot(activeRoot);controls.dispose();renderer.dispose();
   }};
 }
+/* Offscreen GLB renderer used by the actual exported-video frame pipeline. */
+window.WolfGlbVideoRenderer={
+  create:function(options){
+    options=options||{};
+    var width=Math.max(256,Math.min(768,Number(options.width)||512));
+    var height=Math.max(384,Math.min(1024,Number(options.height)||768));
+    return new Promise(function(resolve,reject){
+      var renderer,scene,camera,root,mixer=null,disposed=false;
+      try{
+        renderer=new THREE.WebGLRenderer({
+          alpha:true,antialias:false,preserveDrawingBuffer:true,
+          powerPreference:'low-power'
+        });
+        renderer.setPixelRatio(1);
+        renderer.setSize(width,height,false);
+        renderer.outputColorSpace=THREE.SRGBColorSpace;
+        renderer.setClearColor(0x000000,0);
+        scene=new THREE.Scene();
+        camera=new THREE.PerspectiveCamera(34,width/height,.1,100);
+        camera.position.set(0,1.32,5.4);
+        camera.lookAt(0,1.25,0);
+        scene.add(new THREE.HemisphereLight(0xe6f2ff,0x25202a,2.0));
+        var key=new THREE.DirectionalLight(0xffffff,2.2);key.position.set(3,5,4);scene.add(key);
+        var rim=new THREE.DirectionalLight(0xff5548,1.0);rim.position.set(-4,2,-3);scene.add(rim);
+      }catch(error){if(renderer)renderer.dispose();reject(new Error('تعذر تهيئة عارض الشخصية داخل الفيديو: '+(error.message||error)));return}
+      new GLTFLoader().load('./assets/characters/Avatar_with_Animation.glb',function(gltf){
+        if(disposed){gltf.scene.traverse(function(node){if(node.geometry)node.geometry.dispose()});return}
+        root=gltf.scene;
+        var bounds=new THREE.Box3().setFromObject(root);
+        var size=bounds.getSize(new THREE.Vector3()),center=bounds.getCenter(new THREE.Vector3());
+        var maxDim=Math.max(size.x,size.y,size.z)||1,scale=2.5/maxDim;
+        root.scale.setScalar(scale);
+        root.position.set(-center.x*scale,-bounds.min.y*scale,-center.z*scale);
+        scene.add(root);
+        if(gltf.animations&&gltf.animations.length){
+          mixer=new THREE.AnimationMixer(root);
+          mixer.clipAction(gltf.animations[0]).play();
+        }
+        function dispose(){
+          if(disposed)return;disposed=true;
+          if(mixer)mixer.stopAllAction();
+          if(root){
+            root.traverse(function(node){
+              if(node.geometry)node.geometry.dispose();
+              if(node.material)(Array.isArray(node.material)?node.material:[node.material]).forEach(function(mat){
+                Object.keys(mat).forEach(function(k){var value=mat[k];if(value&&value.isTexture)value.dispose()});
+                mat.dispose();
+              });
+            });
+            scene.remove(root);
+          }
+          renderer.dispose();
+        }
+        resolve({
+          canvas:renderer.domElement,
+          renderAt:function(seconds){
+            if(disposed)throw new Error('تم إغلاق عارض الشخصية');
+            if(mixer)mixer.setTime(Math.max(0,Number(seconds)||0));
+            renderer.render(scene,camera);
+            return renderer.domElement;
+          },
+          dispose:dispose
+        });
+      },undefined,function(error){
+        renderer.dispose();
+        reject(new Error('تعذر تحميل ملف الشخصية ثلاثية الأبعاد للفيديو: '+(error&&error.message||'فشل تحميل GLB')));
+      });
+    });
+  }
+};
+
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',initWolfGlbCharacter,{once:true});
 else initWolfGlbCharacter();
 
