@@ -2747,11 +2747,12 @@ function makeVideo(){
     return buildSoundtrack(v&&v.buf,m.lead,m.bounds,m.total,$('#o-sfx').checked,(+$('#o-sfxv').value||60)/100);
   }).then(function(mix){
     if(V.cancel)throw new Error('cancel');
-    var prepareCharacter=mdl.character==='wolf3d'
+    var prepareCharacter=mdl.character==='wolf3d'&&mdl.lib.mascot
       ?(window.WolfGlbVideoRenderer?window.WolfGlbVideoRenderer.create({width:512,height:768}):Promise.reject(new Error('عارض الشخصية ثلاثية الأبعاد غير جاهز')))
       :Promise.resolve(null);
     return prepareCharacter.then(function(characterRenderer){
     V.wolfVideoRenderer=characterRenderer;
+    if(V.cancel)throw new Error('cancel');
     var cv=document.createElement('canvas');cv.width=W;cv.height=H;var ctx=cv.getContext('2d');
     var ac=getAC(),dest=ac.createMediaStreamDestination();srcNode=ac.createBufferSource();srcNode.buffer=mix;srcNode.connect(dest);
     stream=cv.captureStream(30);dest.stream.getAudioTracks().forEach(function(t){stream.addTrack(t)});
