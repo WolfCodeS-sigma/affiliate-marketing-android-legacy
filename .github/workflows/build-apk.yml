@@ -49,10 +49,10 @@ jobs:
 
           path = Path("android/app/build.gradle")
           content = path.read_text(encoding="utf-8")
-          pattern = r"(buildTypes\\s*\\{\\s*debug\\s*\\{)"
+          pattern = r"(buildTypes\s*\{\s*debug\s*\{)"
           updated, count = re.subn(
               pattern,
-              r'\\1\\n            applicationIdSuffix ".glbtest"',
+              r'\1\n            applicationIdSuffix ".glbtest"',
               content,
               count=1,
           )
