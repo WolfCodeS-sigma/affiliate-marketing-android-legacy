@@ -203,3 +203,68 @@ Workflow: `.github/workflows/build-apk.yml`
 - **تنبيه حاسم:** هذا ليس APK الاختبار الجانبي؛ لا يحتوي هذا التشغيل على إثبات لمعرّف `com.wolfcodes.fullstackmarketer.glbtest`. لا تستخدمه لتثبيت التطبيق جنباً إلى جنب ولا تثبته فوق النسخة الحالية بسبب اختلاف شهادات التوقيع المؤقتة.
 - الإجراء التالي: إعادة تشغيل workflow مع اختيار الفرع حرفياً `legacy/glb-device-test-package-2026-12-02` من قائمة Branch، ثم التحقق من Run جديد وArtifact باسم `affiliate-marketing-glb-device-test-apk` ومعرّف `com.wolfcodes.fullstackmarketer.glbtest`.
 - حالة اختبار الجهاز ما زالت `NOT RUN`.
+
+
+## 13. بناء حزمة الاختبار الجانبية وتأكيد التثبيت — 2026-12-02
+
+### 13.1 GitHub Actions Run #41
+
+- الرابط: https://github.com/WolfCodeS-sigma/affiliate-marketing-android-legacy/actions/runs/46934447437
+- Run ID: `46934447437`، رقم التشغيل: `41`.
+- المستودع: `WolfCodeS-sigma/affiliate-marketing-android-legacy`.
+- الفرع: `legacy/glb-device-test-package-2026-12-02`.
+- Commit: `4e3efb30c13a3d9ecf054e2e8bbed128623cb588`.
+- الحدث: `workflow_dispatch`.
+- النتيجة: `completed / success`.
+- Gradle: `BUILD SUCCESSFUL in 1m 13s`.
+- خطوة تطبيق suffix: PASS — أضيف `.glbtest` إلى Debug applicationId بعد توليد Android.
+- تحقق الهوية: PASS — `applicationId=com.wolfcodes.fullstackmarketer.glbtest`.
+- اسم المشغّل: PASS — `مسوّق شامل | اختبار GLB`.
+- جميع خطوات job وعددها 15 بما فيها بناء APK والتحقق ورفع Artifact نجحت.
+
+### 13.2 Artifact وAPK
+
+- Artifact: `affiliate-marketing-glb-device-test-apk`.
+- Artifact ID: `15635502075`.
+- الحجم: `24,763,061` bytes.
+- SHA-256 للأرشيف: `53cc066da9e3d7ec41bb831047b1e539334b644fc75fcc26447ce766f701b1f6`.
+- انتهاء صلاحية Artifact: 2026-12-16 17:46:38 UTC.
+- اسم APK داخل الأرشيف: `app-debug.apk`.
+- حجم APK: `25,223,024` bytes.
+- SHA-256 للـ APK: `8087dae4febcaa1bb3be33a41c7d9599b19374c9e83d54cb2b3de27c3130e455`.
+- فحص ZIP الداخلي: PASS — ملفا `Avatar_with_Animation.glb` و`Avatar_T_Pose.glb` موجودان.
+- فحص الواجهة المجمعة: PASS — خيارا `cartoon` و`wolf3d` ومرجع `drawMascot` موجودة.
+- فحص Runtime: PASS — `WolfGlbVideoRenderer` موجود.
+
+### 13.3 تأكيد المستخدم للتثبيت
+
+- أفاد المستخدم صراحة: «نجحت عملية التثبيت».
+- نسجل ذلك كـ `DEVICE_INSTALLATION = PASS (USER CONFIRMED)` للحزمة الجانبية Run #41.
+- لا يعني هذا التأكيد أن التطبيق فُتح أو أن تصدير فيديو نجح؛ لم نستلم حتى الآن نتائج تلك الاختبارات.
+- التطبيق الأصلي لم يُطلب من المستخدم حذفه، وحزمة الاختبار صُممت لتثبيت مستقل بمعرّف `.glbtest`.
+
+### 13.4 الحالة بعد التثبيت
+
+- GLB-VID-01 / main APK build: PASS.
+- GLB-VID-01B / isolated test APK build and package verification: PASS.
+- GLB-VID-INSTALL / isolated package installation: PASS (user-confirmed).
+- GLB-VID-02 / cartoon video on device: NOT RUN.
+- GLB-VID-03 / 3D video on device: NOT RUN.
+- GLB-VID-04 / animation in final video: NOT RUN.
+- GLB-VID-05 / position: NOT RUN.
+- GLB-VID-06 / hide/show: NOT RUN.
+- GLB-VID-07 / MP4, audio, duration and share: NOT RUN.
+- GLB-VID-08 / Realme 7 Android 12 runtime stability: NOT RUN (installation alone is not runtime verification).
+- GLB-VID-09 / consecutive exports and cleanup: NOT RUN.
+
+### 13.5 نقاط الاستئناف للمحادثة التالية
+
+1. ابدأ باختبار فيديو واحد بالشخصية الكرتونية القديمة، وتأكد أن التصدير والحفظ يعملان كما كانا.
+2. اختبر فيديو ثانياً بشخصية WOLF CODE S ثلاثية الأبعاد.
+3. افحص الحركة داخل ملف الفيديو النهائي، لا تكتفِ بالمعاينة داخل التطبيق.
+4. اختبر الموضع وإظهار/إخفاء الشخصية.
+5. اختبر MP4 والصوت والمدة والمشاركة.
+6. نفّذ تصديرين متتاليين لمراقبة الاستقرار والتنظيف.
+7. سجّل نتيجة كل اختبار PASS/FAIL مع وصف الخطأ أو صورة عند الحاجة.
+
+لا تدمج PR #5؛ يظل آلية بناء جانبية للاختبار فقط. لا تزل التطبيق الأصلي أو حزمة الاختبار قبل حفظ البيانات التي قد تكون مهمة.
