@@ -225,3 +225,14 @@
 - بصمات الشهادات الثلاث مختلفة؛ APK Run #36 لا يُفترض أنه قادر على تحديث أي نسخة مثبتة من Run #25 أو Run #28.
 - إجراء الحماية: عدم مطالبة المستخدم بإزالة التطبيق الحالي أو تثبيت APK Run #36 فوقه.
 - الخطوة الآمنة لاختبار الجهاز: إنشاء APK اختبار منفصل مؤقتاً بمعرّف `com.wolfcodes.fullstackmarketer.glbtest`، مع عدم تغيير `applicationId` الأصلي في main. هذه الحزمة الاختبارية ستثبت بجانب التطبيق الحالي وتسمح باختبار الشخصيتين دون حذف بيانات النسخة الحالية.
+
+
+### 7.10 مسار اختبار الجهاز الآمن
+
+- بسبب اختلاف شهادات التوقيع، أُنشئ فرع جانبي `legacy/glb-device-test-package-2026-12-02` وPR #5 (TEST ONLY — DO NOT MERGE):
+  https://github.com/WolfCodeS-sigma/affiliate-marketing-android-legacy/pull/5
+- الحزمة الاختبارية تستخدم `com.wolfcodes.fullstackmarketer.glbtest` واسم المشغّل `مسوّق شامل | اختبار GLB`.
+- التعديل محصور في Workflow فرع الاختبار: يضيف Gradle Debug applicationIdSuffix بعد توليد مشروع Android، ويغير اسم Artifact إلى `affiliate-marketing-glb-device-test-apk`.
+- لا يتغير `applicationId` الأساسي في main ولا ملفات التطبيق.
+- لم يبدأ Workflow جديد تلقائياً بعد إنشاء PR #5؛ يلزم تشغيل `workflow_dispatch` يدوياً على فرع الاختبار من واجهة GitHub Actions.
+- لا تدمج PR #5 إلى main. لا يوجد APK جانبي حتى نجاح ذلك التشغيل.
