@@ -61,7 +61,21 @@ jobs:
           if updated.count('applicationIdSuffix ".glbtest"') != 1:
               raise SystemExit("Unexpected isolated applicationIdSuffix count")
           path.write_text(updated, encoding="utf-8")
-          print("Applied isolated package suffix .glbtest for this test-only APK.")
+
+          strings_path = Path("android/app/src/main/res/values/strings.xml")
+          strings = strings_path.read_text(encoding="utf-8")
+          label_pattern = r'(<string\\s+name="app_name"[^>]*>).*?(</string>)'
+          strings, label_count = re.subn(
+              label_pattern,
+              r'\\1مسوّق شامل | اختبار GLB\\2',
+              strings,
+              count=1,
+              flags=re.S,
+          )
+          if label_count != 1:
+              raise SystemExit("Could not safely set the isolated test launcher label")
+          strings_path.write_text(strings, encoding="utf-8")
+          print("Applied .glbtest package suffix and isolated GLB test launcher label.")
           PY
 
       - name: Prepare optional stable debug signing
@@ -120,7 +134,7 @@ jobs:
           fi
           BUILD_TOOLS="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
           BADGING="$("$BUILD_TOOLS/aapt" dump badging "$APK_PATH")"
-          if ! grep -F "application-label:'مسوّق شامل | Full-Stack Marketer'" <<< "$BADGING"; then
+          if ! grep -F "application-label:'مسوّق شامل | اختبار GLB'" <<< "$BADGING"; then
             echo "::error::The APK launcher label does not match the approved standalone app name"
             exit 1
           fi
