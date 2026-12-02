@@ -186,3 +186,20 @@ Workflow: `.github/workflows/build-apk.yml`
 - يجب تشغيل Workflow يدوياً من Actions > Build Android Debug APK، واختيار فرع الاختبار، ثم Run workflow.
 - PR #5 اختبار فقط ولا يجب دمجه إلى main.
 - حتى نجاح هذا التشغيل لا يوجد APK جانبي قابل للتثبيت. لا تحذف التطبيق الحالي.
+
+
+## 12. تشغيل إضافي من المستخدم — Run #40 — 2026-12-02
+
+- Workflow Run #40: https://github.com/WolfCodeS-sigma/affiliate-marketing-android-legacy/actions/runs/46933270519
+- Run ID: `46933270519`.
+- Event: `workflow_dispatch`.
+- Branch المختار فعلياً: `main` (وليس فرع الاختبار الجانبي).
+- Commit: `515a70d34f50535beb453bc2d95d0ce58b9ef6f7`.
+- Status/conclusion: `completed / success`.
+- Artifact: `affiliate-marketing-debug-apk`, ID `15636121701`, الحجم `24,763,024` bytes، والانتهاء 2026-12-16 17:28:10 UTC.
+- سجل CI أكد: `BUILD SUCCESSFUL in 1m 50s` و`applicationId=com.wolfcodes.fullstackmarketer`.
+- APK تم تنزيله وفحصه: الحجم `25,222,968` bytes، SHA-256 `b0a1fd9293bb53261bb05236811c905cbdf91a5bd71f7c7aa2903e317b3ddb92`.
+- الفحص البنيوي أكد وجود ملفي GLB وخيارات `cartoon` و`wolf3d` ومسار `drawMascot` داخل APK.
+- **تنبيه حاسم:** هذا ليس APK الاختبار الجانبي؛ لا يحتوي هذا التشغيل على إثبات لمعرّف `com.wolfcodes.fullstackmarketer.glbtest`. لا تستخدمه لتثبيت التطبيق جنباً إلى جنب ولا تثبته فوق النسخة الحالية بسبب اختلاف شهادات التوقيع المؤقتة.
+- الإجراء التالي: إعادة تشغيل workflow مع اختيار الفرع حرفياً `legacy/glb-device-test-package-2026-12-02` من قائمة Branch، ثم التحقق من Run جديد وArtifact باسم `affiliate-marketing-glb-device-test-apk` ومعرّف `com.wolfcodes.fullstackmarketer.glbtest`.
+- حالة اختبار الجهاز ما زالت `NOT RUN`.
