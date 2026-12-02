@@ -41,13 +41,6 @@ if(!html.includes(runtimeTag))html=html.replace('</body>',runtimeTag+'\n</body>'
 await fs.mkdir('www',{recursive:true});
 await fs.writeFile('www/index.html',html,'utf8');
 await fs.mkdir('www/assets/characters',{recursive:true});
-await fs.copyFile(path.join(root,'assets','characters','wolf-code-s-character-001.webp'),'www/assets/characters/wolf-code-s-character-001.webp');
-await fs.mkdir('www/assets/character-reference',{recursive:true});
-for(const file of [
-  'IMG_٢٠٢٦١٢٠١_٢٠٤٣٣٥.png',
-  'Meta_AI_converted_1_20261202_004323.png',
-  'Meta_AI_converted_2_20261202_004331.png',
-  'Meta_AI_converted_3_20261202_004340.png'
-]){
-  await fs.copyFile(path.join(root,'assets','character-reference',file),path.join(root,'www','assets','character-reference',file));
+for(const file of ['Avatar_T_Pose.glb','Avatar_with_Animation.glb']){
+  await fs.copyFile(path.join(root,file),path.join(root,'www','assets','characters',file));
 }
