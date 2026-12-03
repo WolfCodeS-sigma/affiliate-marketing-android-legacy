@@ -772,7 +772,7 @@ function initWolfGlbCharacter(){
   var status=document.getElementById('wolf-3d-loading');
   var animatedButton=document.getElementById('wolf-model-animated');
   var tposeButton=document.getElementById('wolf-model-tpose');
-  if(!canvas||!frame||!status||!animatedButton||!tposeButton)return;
+  if(!canvas||!frame||!status||!animatedButton)return;
   var renderer,scene,camera,controls,loader,mixer=null,activeRoot=null,clock=new THREE.Clock();
   var currentType='animated',loading=false,raf=0,disposed=false;
   function say(message){status.textContent=message;status.hidden=!message}
@@ -812,9 +812,9 @@ function initWolfGlbCharacter(){
     if(loading||disposed)return;
     currentType=type;
     animatedButton.setAttribute('aria-pressed',type==='animated'?'true':'false');
-    tposeButton.setAttribute('aria-pressed',type==='tpose'?'true':'false');
+    if(tposeButton)tposeButton.setAttribute('aria-pressed',type==='tpose'?'true':'false');
     animatedButton.classList.toggle('primary',type==='animated');
-    tposeButton.classList.toggle('primary',type==='tpose');
+    if(tposeButton)tposeButton.classList.toggle('primary',type==='tpose');
     loading=true;say(type==='animated'?'جارٍ تحميل الشخصية المتحركة…':'جارٍ تحميل وضعية T…');
     if(mixer){mixer.stopAllAction();mixer=null}
     releaseRoot(activeRoot);activeRoot=null;
@@ -847,7 +847,7 @@ function initWolfGlbCharacter(){
     });
   }
   animatedButton.addEventListener('click',function(){choose('animated')});
-  tposeButton.addEventListener('click',function(){choose('tpose')});
+  if(tposeButton)tposeButton.addEventListener('click',function(){choose('tpose')});
   window.addEventListener('resize',resize);
   if(window.ResizeObserver){new ResizeObserver(resize).observe(frame)}
   function render(){
