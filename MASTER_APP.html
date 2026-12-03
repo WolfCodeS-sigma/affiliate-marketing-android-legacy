@@ -2764,7 +2764,7 @@ function swapFirstBeats(buf,beats){
   }
   return out;
 }
-/* One slot per image. The image count sets how many cuts there are; the narration (or the length target without voice) sets the total. Cuts sit on narration pauses when one is close to an equal split. */
+/* Camera moves inside each shot. Length comes from the narration; the image count never changes it. */
 function segLabelEn(g){return g.kind==='pause'?'pause':(g.rev?'pan_reverse':({push:'push',pull:'pull',panL:'pan_left',panR:'pan_right'}[g.kind]||g.kind))}
 var EZ_EN=['smooth','steady','accelerating','decelerating'],EZ_AR=['سلسة','ثابتة','متسارعة','متباطئة'];
 function segLabelAr(g){return g.kind==='pause'?'وقفة قصيرة':(g.rev?'عكس الاتجاه':MOVE_AR[g.kind])}
@@ -2800,33 +2800,29 @@ function buildSegs(s,seed,firstKind){
   return out;
 }
 function planShots(o){
-  var total=o.total,n=Math.max(1,o.n),k,j,bs=[];
-  var minSlot=Math.min(1.2,total/n*.6),used={};
-  var edges=[0];
-  for(k=1;k<n;k++){
-    var target=total*k/n,best=target;
-    if(o.beats&&o.beats.length){
-      var bd=1e9;
-      o.beats.forEach(function(b,bi){if(bi===0)return;var dd=Math.abs(b.s-target);if(dd<bd&&dd<total/n*.35&&!used[bi]&&b.s-edges[k-1]>=minSlot&&total-b.s>=minSlot*(n-k)){bd=dd;best=b.s;used.cur=bi}});
-      if(bd<1e9)used[used.cur]=1;
-    }
-    if(best-edges[k-1]<minSlot)best=Math.max(target,edges[k-1]+minSlot);
-    edges.push(best);
+  var total=o.total,n=o.n,spans=[],k,j;
+  if(o.beats&&o.beats.length){
+    for(k=0;k<o.beats.length;k++){spans.push({s:k===0?0:o.beats[k].s,e:k===o.beats.length-1?total:o.beats[k+1].s,peak:o.beats[k].peak})}
+  }else{
+    var cnt=Math.max(n,Math.ceil(total/2.5));for(k=0;k<cnt;k++)spans.push({s:total*k/cnt,e:total*(k+1)/cnt})
   }
-  edges.push(total);
-  var out=[],seed=o.seed||0,FOCUS=[.5,.1,.9,.3,.7];
-  for(k=0;k<n;k++){
-    var sp={start:edges[k],end:edges[k+1],peak:null};
-    if(o.beats)o.beats.forEach(function(b){if(b.peak>=sp.start&&b.peak<sp.end&&sp.peak==null)sp.peak=b.peak});
-    sp.img=o.order[k%o.order.length];sp.focus=FOCUS[(seed+k)%5];
+  var out=[];
+  spans.forEach(function(sp){
+    var d=sp.e-sp.s,parts=d<=SHOT_MAX?1:Math.ceil(d/2.8);
+    for(var q=0;q<parts;q++)out.push({start:sp.s+d*q/parts,end:sp.s+d*(q+1)/parts,peak:q===0?sp.peak:null});
+  });
+  while(out.length<n){var li=0,ld=0;out.forEach(function(s,i){if(s.end-s.start>ld){ld=s.end-s.start;li=i}});if(ld<1.6)break;var s0=out[li],mid=(s0.start+s0.end)/2;out.splice(li,1,{start:s0.start,end:mid,peak:s0.peak},{start:mid,end:s0.end,peak:null})}
+  var K=out.length,seen={},FOCUS=[.5,.1,.9,.3,.7],seed=o.seed||0;
+  out.forEach(function(s,k){
+    s.img=o.order[Math.min(n-1,Math.floor(k*n/K))];
+    s.rep=seen[s.img]||0;seen[s.img]=s.rep+1;s.focus=FOCUS[(s.rep+seed)%5];
     var fk=k===0&&o.firstMove!=null?MOVES[((o.firstMove%4)+4)%4]:MOVES[(seed+k)%4];
     if(k>0&&fk===out[k-1].lastKind)fk=nextKind(out[k-1].lastKind,seed+k);
-    sp.segs=buildSegs(sp,seed+k,fk);
-    for(j=0;j<4&&k>0&&sp.segs[0].kind===out[k-1].segs[out[k-1].segs.length-1].kind;j++)sp.segs=buildSegs(sp,seed+k,MOVES[(MOVES.indexOf(fk)+1+j)%4]);
-    sp.move=sp.segs[0].kind;sp.lastKind=sp.segs[sp.segs.length-1].kind;
-    sp.cut=k===0?'hard':CUTS[(seed+k)%3];
-    out.push(sp);
-  }
+    s.segs=buildSegs(s,seed+k,fk);
+    for(j=0;j<4&&k>0&&s.segs[0].kind===out[k-1].segs[out[k-1].segs.length-1].kind;j++)s.segs=buildSegs(s,seed+k,MOVES[(MOVES.indexOf(fk)+1+j)%4]);
+    s.move=s.segs[0].kind;s.lastKind=s.segs[s.segs.length-1].kind;
+    s.cut=k===0?'hard':CUTS[(seed+k)%3];
+  });
   return out;
 }
 /* Rules that block a render. Returns {errors:[],notes:[]} (Arabic, user-readable). The image count never blocks a render. */
@@ -2834,6 +2830,7 @@ function checkPlan(shots,total,n,items){
   var errors=[],notes=[],i;
   if(total<TOT_MIN||total>TOT_MAX)errors.push('طول الفيديو '+total.toFixed(1)+' ث خارج المسموح (من 20 إلى 35 ثانية)');
   shots.forEach(function(s,j){
+    if(s.end-s.start>SHOT_MAX+1e-6)errors.push('اللقطة '+(j+1)+' أطول من 3 ثوانٍ');
     var still=0;
     (s.segs||[]).forEach(function(g){
       var moved=Math.abs(g.b.fx-g.a.fx)+Math.abs(g.b.sc-g.a.sc)*5+Math.abs(g.b.dx-g.a.dx)*10>.03;
@@ -2844,6 +2841,9 @@ function checkPlan(shots,total,n,items){
   });
   if(shots.length&&(!shots[0].move||shots[0].move==='pause'))errors.push('أول 1.5 ثانية بلا حركة');
   for(i=1;i<shots.length;i++)if(shots[i].move===shots[i-1].lastKind){errors.push('حركتان متتاليتان متطابقتان عند القطع (الصورة '+i+' و'+(i+1)+')');break}
+  var K=shots.length;
+  if(K>n)notes.push('هذا الفيديو يحتاج '+K+' لقطة وعندك '+n+' صور؛ اللقطات الزائدة تعيد صورة بإطار مختلف داخل نفس الصندوق');
+  if(K>3*n)errors.push('هذا الفيديو يحتاج '+K+' لقطة وعندك '+n+' صور فقط (الحد '+(3*n)+'). أضف صوراً أو قصّر النص');
   if(items&&shots.length&&isProductItem(items[shots[0].img]))errors.push('المنتج يظهر في الافتتاحية؛ أضف صورة المشكلة لتكون البداية');
   return {errors:errors,notes:notes};
 }
@@ -3058,7 +3058,7 @@ function vModel(voice){
     else if(sc&&sc.length>=3)bounds=[lead+sc[1].start,lead+sc[2].start];
     else bounds=[total*0.16,total*0.34,total*0.58,total*0.82];
   }else{
-    total=Math.min(TOT_MAX,Math.max(TOT_MIN,n*(+$('#o-per').value||3)));bounds=[total*0.16,total*0.34,total*0.58,total*0.82];
+    total=Math.max(4,n*(+$('#o-per').value||3));bounds=[total*0.16,total*0.34,total*0.58,total*0.82];
   }
   return {total:total,bounds:bounds,lead:lead};
 }
