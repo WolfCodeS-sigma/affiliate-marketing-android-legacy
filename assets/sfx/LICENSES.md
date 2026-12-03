@@ -1,111 +1,122 @@
 # مصادر أصوات المنتج (assets/sfx)
 
-كل الملفات هنا CC0 (مِلك عام) من OpenGameArt. الملفات نفسها أعيد قصّها وتوحيد مستواها، والمصدر الأصلي مذكور لكل ملف.
+كل ملف هنا CC0 (مِلك عام) أو مذكور غير كده صراحة. الملفات أعيد قصّها وتوحيد مستواها، والمصدر الأصلي مذكور لكل ملف.
+
+مصدران: OpenGameArt (og) وFreesound عن طريق واجهة Openverse (fs).
 
 
 ## electronics
 
-- `e-click.ogg` — كليك زر — من `click.wav` للمؤلف qubodup — CC0 — https://opengameart.org/content/click
-- `e-switch.ogg` — مفتاح تشغيل — من `switch_01.ogg` للمؤلف rubberduck — CC0 — https://opengameart.org/content/100-cc0-sfx
-- `e-plug.ogg` — فصل الفيش — من `plugpull.wav` للمؤلف owlishmedia — CC0 — https://opengameart.org/content/sound-effects-pack
-- `e-vibrate.ogg` — اهتزاز موبايل — من `Phone_vibrate.wav` للمؤلف owlishmedia — CC0 — https://opengameart.org/content/sound-effects-pack
-- `e-camera.ogg` — غالق كاميرا — من `photo.ogg` للمؤلف themightyglider — CC0 — https://opengameart.org/content/camera
-- `e-mouse.ogg` — كليك ماوس — من `mouse-clicks-scrolls.wav` للمؤلف owlishmedia — CC0 — https://opengameart.org/content/sound-effects-pack
+- `e-click.ogg` — كليك زر — `click.wav` — qubodup — CC0 — https://opengameart.org/content/click
+- `e-switch.ogg` — مفتاح تشغيل — `switch_01.ogg` — rubberduck — CC0 — https://opengameart.org/content/100-cc0-sfx
+- `e-plug.ogg` — فصل الفيش — `plugpull.wav` — owlishmedia — CC0 — https://opengameart.org/content/sound-effects-pack
+- `e-vibrate.ogg` — اهتزاز موبايل — `Phone_vibrate.wav` — owlishmedia — CC0 — https://opengameart.org/content/sound-effects-pack
+- `e-camera.ogg` — غالق كاميرا — `photo.ogg` — themightyglider — CC0 — https://opengameart.org/content/camera
+- `e-mouse.ogg` — كليك ماوس — `mouse-clicks-scrolls.wav` — owlishmedia — CC0 — https://opengameart.org/content/sound-effects-pack
 
 ## kitchen
 
-- `k-pot.ogg` — طرق حلة — من `pot_01.ogg` للمؤلف rubberduck — CC0 — https://opengameart.org/content/100-cc0-sfx
-- `k-dishes.ogg` — أطباق بتتخبط — من `dishes_02.ogg` للمؤلف rubberduck — CC0 — https://opengameart.org/content/100-cc0-sfx
-- `k-spoon-cup.ogg` — معلقة في كوباية — من `Spoon_On_Cup_01.wav` للمؤلف tokyogeisha — CC0 — https://opengameart.org/content/58-random-sound-effects
-- `k-kettle.ogg` — غلّاية بتغلي — من `kettle-boil.wav` للمؤلف owlishmedia — CC0 — https://opengameart.org/content/sound-effects-pack
-- `k-knife.ogg` — سكينة على لوح — من `Knife_01.wav` للمؤلف tokyogeisha — CC0 — https://opengameart.org/content/58-random-sound-effects
-- `k-glass.ogg` — معلقة في كوباية زجاج — من `Spoon_On_Glass_01.wav` للمؤلف tokyogeisha — CC0 — https://opengameart.org/content/58-random-sound-effects
+- `k-pot.ogg` — طرق حلة — `pot_01.ogg` — rubberduck — CC0 — https://opengameart.org/content/100-cc0-sfx
+- `k-dishes.ogg` — أطباق بتتخبط — `dishes_02.ogg` — rubberduck — CC0 — https://opengameart.org/content/100-cc0-sfx
+- `k-spoon-cup.ogg` — معلقة في كوباية — `Spoon_On_Cup_01.wav` — tokyogeisha — CC0 — https://opengameart.org/content/58-random-sound-effects
+- `k-kettle.ogg` — غلّاية بتغلي — `kettle-boil.wav` — owlishmedia — CC0 — https://opengameart.org/content/sound-effects-pack
+- `k-knife.ogg` — سكينة على لوح — `Knife_01.wav` — tokyogeisha — CC0 — https://opengameart.org/content/58-random-sound-effects
+- `k-glass.ogg` — معلقة في كوباية زجاج — `Spoon_On_Glass_01.wav` — tokyogeisha — CC0 — https://opengameart.org/content/58-random-sound-effects
 
 ## home
 
-- `h-wood.ogg` — طرقة خشب — من `wood_hit_07.ogg` للمؤلف rubberduck — CC0 — https://opengameart.org/content/100-cc0-metal-and-wood-sfx
-- `h-fabric.ogg` — قماش بيتحرك — من `Cloth_03.wav` للمؤلف owlishmedia — CC0 — https://opengameart.org/content/202-more-sound-effects
-- `h-brush.ogg` — فرشاة على قماش — من `scrape-3.ogg` للمؤلف antumdeluge — CC0 — https://opengameart.org/content/scrapes
-- `h-foam.ogg` — ضغط إسفنج — من `squish_02.mp3` للمؤلف ezduzziteh — CC0 — https://opengameart.org/content/squish-sounds-effects
-- `h-spring.ogg` — سوستة — من `metal_spring_01.ogg` للمؤلف rubberduck — CC0 — https://opengameart.org/content/100-cc0-metal-and-wood-sfx
-- `h-zipper.ogg` — سحاب — من `zipper-1.wav` للمؤلف antumdeluge — CC0 — https://opengameart.org/content/zipper
-- `h-hinge.ogg` — صرير مفصلة — من `wood_squeak_01.ogg` للمؤلف rubberduck — CC0 — https://opengameart.org/content/100-cc0-metal-and-wood-sfx
-- `h-chair.ogg` — صرير كرسي خشب — من `wood_squeak_02.ogg` للمؤلف rubberduck — CC0 — https://opengameart.org/content/100-cc0-metal-and-wood-sfx
-- `h-leather.ogg` — صرير جلد — من `Squeek_01.wav` للمؤلف tokyogeisha — CC0 — https://opengameart.org/content/58-random-sound-effects
-- `h-metal.ogg` — نقرة معدن — من `metal_hit_02.ogg` للمؤلف rubberduck — CC0 — https://opengameart.org/content/100-cc0-metal-and-wood-sfx
-- `h-glass.ogg` — نقرة زجاج — من `glass_02.ogg` للمؤلف rubberduck — CC0 — https://opengameart.org/content/100-cc0-sfx
+- `h-wood.ogg` — طرقة خشب — `wood_hit_07.ogg` — rubberduck — CC0 — https://opengameart.org/content/100-cc0-metal-and-wood-sfx
+- `h-fabric.ogg` — قماش بيتحرك — `Cloth_03.wav` — owlishmedia — CC0 — https://opengameart.org/content/202-more-sound-effects
+- `h-brush.ogg` — فرشاة على قماش — `scrape-3.ogg` — antumdeluge — CC0 — https://opengameart.org/content/scrapes
+- `h-foam.ogg` — ضغط إسفنج — `squish_02.mp3` — ezduzziteh — CC0 — https://opengameart.org/content/squish-sounds-effects
+- `h-spring.ogg` — سوستة — `metal_spring_01.ogg` — rubberduck — CC0 — https://opengameart.org/content/100-cc0-metal-and-wood-sfx
+- `h-zipper.ogg` — سحاب — `zipper-1.wav` — antumdeluge — CC0 — https://opengameart.org/content/zipper
+- `h-hinge.ogg` — صرير مفصلة — `wood_squeak_01.ogg` — rubberduck — CC0 — https://opengameart.org/content/100-cc0-metal-and-wood-sfx
+- `h-chair.ogg` — صرير كرسي خشب — `wood_squeak_02.ogg` — rubberduck — CC0 — https://opengameart.org/content/100-cc0-metal-and-wood-sfx
+- `h-leather.ogg` — صرير جلد — `Squeek_01.wav` — tokyogeisha — CC0 — https://opengameart.org/content/58-random-sound-effects
+- `h-metal.ogg` — نقرة معدن — `metal_hit_02.ogg` — rubberduck — CC0 — https://opengameart.org/content/100-cc0-metal-and-wood-sfx
+- `h-glass.ogg` — نقرة زجاج — `glass_02.ogg` — rubberduck — CC0 — https://opengameart.org/content/100-cc0-sfx
+- `h-curtain.ogg` — ستارة بتتزحلق — `Curtains Opening or Closing.wav (Freesound preview via Openverse)` — RutgerMuller — CC0 — https://freesound.org/people/RutgerMuller/sounds/51137
+- `h-drawer.ogg` — فتح درج — `Drawer OPEN.wav (Freesound preview via Openverse)` — cMilan — CC0 — https://freesound.org/people/cMilan/sounds/426769
+- `h-rattan.ogg` — خيزران وقش — `wicker basket sounds wood touch.wav (Freesound preview via Openverse)` — rsellick — CC0 — https://freesound.org/people/rsellick/sounds/545539
+- `h-mattress.ogg` — نطة مرتبة — `Bed_spring_bounce.wav (Freesound preview via Openverse)` — Jamitch2 — CC0 — https://freesound.org/people/Jamitch2/sounds/344700
 
 ## fashion
 
-- `f-velcro.ogg` — فيلكرو بيتقشر — من `Velcro_01.wav` للمؤلف owlishmedia — CC0 — https://opengameart.org/content/202-more-sound-effects
-- `f-cloth.ogg` — قماش هدوم — من `Cloth_06.wav` للمؤلف owlishmedia — CC0 — https://opengameart.org/content/202-more-sound-effects
-- `f-zipper.ogg` — سحاب جاكيت — من `zipper-1.wav` للمؤلف antumdeluge — CC0 — https://opengameart.org/content/zipper
-- `f-leather.ogg` — صرير جلد طبيعي — من `Squeek_02.wav` للمؤلف tokyogeisha — CC0 — https://opengameart.org/content/58-random-sound-effects
+- `f-velcro.ogg` — فيلكرو بيتقشر — `Velcro_01.wav` — owlishmedia — CC0 — https://opengameart.org/content/202-more-sound-effects
+- `f-cloth.ogg` — قماش هدوم — `Cloth_06.wav` — owlishmedia — CC0 — https://opengameart.org/content/202-more-sound-effects
+- `f-zipper.ogg` — سحاب جاكيت — `zipper-1.wav` — antumdeluge — CC0 — https://opengameart.org/content/zipper
+- `f-leather.ogg` — صرير جلد طبيعي — `Squeek_02.wav` — tokyogeisha — CC0 — https://opengameart.org/content/58-random-sound-effects
 
 ## beauty
 
-- `b-spray.ogg` — سبراي — من `spray-bottle.wav` للمؤلف owlishmedia — CC0 — https://opengameart.org/content/sound-effects-pack
-- `b-steam.ogg` — بخار — من `steam hisses - Marker #2.wav` للمؤلف bart — CC0 — https://opengameart.org/content/steam-release-sounds
-- `b-cream.ogg` — كريم بيتدهن — من `squish_04.mp3` للمؤلف ezduzziteh — CC0 — https://opengameart.org/content/squish-sounds-effects
-- `b-tissue.ogg` — منديل بيتسحب — من `tissue-pull.wav` للمؤلف owlishmedia — CC0 — https://opengameart.org/content/sound-effects-pack
+- `b-spray.ogg` — سبراي — `spray-bottle.wav` — owlishmedia — CC0 — https://opengameart.org/content/sound-effects-pack
+- `b-steam.ogg` — بخار — `steam hisses - Marker #2.wav` — bart — CC0 — https://opengameart.org/content/steam-release-sounds
+- `b-cream.ogg` — كريم بيتدهن — `squish_04.mp3` — ezduzziteh — CC0 — https://opengameart.org/content/squish-sounds-effects
+- `b-tissue.ogg` — منديل بيتسحب — `tissue-pull.wav` — owlishmedia — CC0 — https://opengameart.org/content/sound-effects-pack
 
 ## toys
 
-- `t-squeak.ogg` — لعبة بتصوّت — من `squeak toy - squeak1.wav` للمؤلف bart — CC0 — https://opengameart.org/content/squeak-toy-sounds
-- `t-fidget.ogg` — سبينر — من `Fidget_Spinner1.wav` للمؤلف owlishmedia — CC0 — https://opengameart.org/content/202-more-sound-effects
-- `t-plastic.ogg` — كليك بلاستيك — من `Plastic_04.wav` للمؤلف owlishmedia — CC0 — https://opengameart.org/content/202-more-sound-effects
-- `t-pop.ogg` — بوب — من `Pop_01.wav` للمؤلف tokyogeisha — CC0 — https://opengameart.org/content/58-random-sound-effects
+- `t-squeak.ogg` — لعبة بتصوّت — `squeak toy - squeak1.wav` — bart — CC0 — https://opengameart.org/content/squeak-toy-sounds
+- `t-fidget.ogg` — سبينر — `Fidget_Spinner1.wav` — owlishmedia — CC0 — https://opengameart.org/content/202-more-sound-effects
+- `t-plastic.ogg` — كليك بلاستيك — `Plastic_04.wav` — owlishmedia — CC0 — https://opengameart.org/content/202-more-sound-effects
+- `t-pop.ogg` — بوب — `Pop_01.wav` — tokyogeisha — CC0 — https://opengameart.org/content/58-random-sound-effects
 
 ## tools
 
-- `d-hammer.ogg` — شاكوش — من `hammer_02.ogg` للمؤلف rubberduck — CC0 — https://opengameart.org/content/100-cc0-metal-and-wood-sfx
-- `d-tools.ogg` — أدوات بتتخبط — من `tools_03.ogg` للمؤلف rubberduck — CC0 — https://opengameart.org/content/100-cc0-metal-and-wood-sfx
-- `d-saw.ogg` — منشار — من `saw.ogg` للمؤلف rubberduck — CC0 — https://opengameart.org/content/30-cc0-sfx-loops
-- `d-metal.ogg` — معدن بيتخبط — من `metal_hit_04.ogg` للمؤلف rubberduck — CC0 — https://opengameart.org/content/100-cc0-metal-and-wood-sfx
+- `d-hammer.ogg` — شاكوش — `hammer_02.ogg` — rubberduck — CC0 — https://opengameart.org/content/100-cc0-metal-and-wood-sfx
+- `d-tools.ogg` — أدوات بتتخبط — `tools_03.ogg` — rubberduck — CC0 — https://opengameart.org/content/100-cc0-metal-and-wood-sfx
+- `d-saw.ogg` — منشار — `saw.ogg` — rubberduck — CC0 — https://opengameart.org/content/30-cc0-sfx-loops
+- `d-metal.ogg` — معدن بيتخبط — `metal_hit_04.ogg` — rubberduck — CC0 — https://opengameart.org/content/100-cc0-metal-and-wood-sfx
 
 ## sports
 
-- `s-whistle.ogg` — صفارة — من `attention-whistle.wav` للمؤلف owlishmedia — CC0 — https://opengameart.org/content/sound-effects-pack
-- `s-shoes.ogg` — جري وكوتشي — من `running-shoes-1.wav` للمؤلف owlishmedia — CC0 — https://opengameart.org/content/sound-effects-pack
+- `s-whistle.ogg` — صفارة — `attention-whistle.wav` — owlishmedia — CC0 — https://opengameart.org/content/sound-effects-pack
+- `s-shoes.ogg` — جري وكوتشي — `running-shoes-1.wav` — owlishmedia — CC0 — https://opengameart.org/content/sound-effects-pack
+- `s-ball.ogg` — كرة بتتنطط — `Basketball Bounce (Freesound preview via Openverse)` — vhschool2019 — CC0 — https://freesound.org/people/vhschool2019/sounds/716925
 
 ## auto
 
-- `a-engine.ogg` — تسريع عربية — من `car acceleration.wav` للمؤلف mikeask — CC0 — https://opengameart.org/content/car-acceleration
-- `a-door.ogg` — باب عربية — من `door_close_02.ogg` للمؤلف rubberduck — CC0 — https://opengameart.org/content/100-cc0-sfx
-- `a-keys.ogg` — مفاتيح — من `keys_02.ogg` للمؤلف rubberduck — CC0 — https://opengameart.org/content/100-cc0-metal-and-wood-sfx
+- `a-engine.ogg` — تسريع عربية — `car acceleration.wav` — mikeask — CC0 — https://opengameart.org/content/car-acceleration
+- `a-door.ogg` — باب عربية — `door_close_02.ogg` — rubberduck — CC0 — https://opengameart.org/content/100-cc0-sfx
+- `a-keys.ogg` — مفاتيح — `keys_02.ogg` — rubberduck — CC0 — https://opengameart.org/content/100-cc0-metal-and-wood-sfx
+- `a-horn.ogg` — كلاكس — `Car Horn Beeps.mp3 (Freesound preview via Openverse)` — hsaunier10 — CC0 — https://freesound.org/people/hsaunier10/sounds/254678
+- `a-start.ogg` — تشغيل محرك — `Car engine start up running and turning off.wav (Freesound preview via Openverse)` — sound_catcher99 — CC0 — https://freesound.org/people/sound_catcher99/sounds/425158
 
 ## grocery
 
-- `g-crunch.ogg` — قرمشة — من `Crunch_02.wav` للمؤلف tokyogeisha — CC0 — https://opengameart.org/content/58-random-sound-effects
-- `g-fizz.ogg` — غازيات بتفور — من `Fizz_01.wav` للمؤلف tokyogeisha — CC0 — https://opengameart.org/content/58-random-sound-effects
-- `g-pour.ogg` — صبّ سايل — من `Drink_05.wav` للمؤلف owlishmedia — CC0 — https://opengameart.org/content/202-more-sound-effects
-- `g-fruit.ogg` — فاكهة — من `fruit1.wav` للمؤلف owlishmedia — CC0 — https://opengameart.org/content/sound-effects-pack
+- `g-crunch.ogg` — قرمشة — `Crunch_02.wav` — tokyogeisha — CC0 — https://opengameart.org/content/58-random-sound-effects
+- `g-fizz.ogg` — غازيات بتفور — `Fizz_01.wav` — tokyogeisha — CC0 — https://opengameart.org/content/58-random-sound-effects
+- `g-pour.ogg` — صبّ سايل — `Drink_05.wav` — owlishmedia — CC0 — https://opengameart.org/content/202-more-sound-effects
+- `g-fruit.ogg` — فاكهة — `fruit1.wav` — owlishmedia — CC0 — https://opengameart.org/content/sound-effects-pack
 
 ## books
 
-- `p-page.ogg` — تقليب صفحة — من `pageturn1.wav` للمؤلف owlishmedia — CC0 — https://opengameart.org/content/sound-effects-pack
-- `p-crumple.ogg` — ورق بيتكرمش — من `crumples1.wav` للمؤلف owlishmedia — CC0 — https://opengameart.org/content/sound-effects-pack
-- `p-pencil.ogg` — قلم على ورق — من `pencil-scratch-1.wav` للمؤلف owlishmedia — CC0 — https://opengameart.org/content/sound-effects-pack
-- `p-book.ogg` — كتاب بيتقفل — من `BookFlip4.wav` للمؤلف starninjas — CC0 — https://opengameart.org/content/10-book-page-flips
+- `p-page.ogg` — تقليب صفحة — `pageturn1.wav` — owlishmedia — CC0 — https://opengameart.org/content/sound-effects-pack
+- `p-crumple.ogg` — ورق بيتكرمش — `crumples1.wav` — owlishmedia — CC0 — https://opengameart.org/content/sound-effects-pack
+- `p-pencil.ogg` — قلم على ورق — `pencil-scratch-1.wav` — owlishmedia — CC0 — https://opengameart.org/content/sound-effects-pack
+- `p-book.ogg` — كتاب بيتقفل — `BookFlip4.wav` — starninjas — CC0 — https://opengameart.org/content/10-book-page-flips
 
 ## pet
 
-- `n-cat.ogg` — قطة — من `kitten_mew-1.wav` للمؤلف antumdeluge — CC0 — https://opengameart.org/content/kitten-mew
-- `n-dog.ogg` — كلب — من `dog-frieda-grunt-96khz-01.flac` للمؤلف qubodup — CC0 — https://opengameart.org/content/dog-grunt
+- `n-cat.ogg` — قطة — `kitten_mew-1.wav` — antumdeluge — CC0 — https://opengameart.org/content/kitten-mew
+- `n-dog.ogg` — كلب — `dog-frieda-grunt-96khz-01.flac` — qubodup — CC0 — https://opengameart.org/content/dog-grunt
+- `n-bark.ogg` — نباح كلب — `Dog barks (Freesound preview via Openverse)` — 16FVolejnikovaA — CC0 — https://freesound.org/people/16FVolejnikovaA/sounds/498394
 
 ## baby
 
-- `y-rattle.ogg` — شخشيخة — من `Small_Chain_Rattle_01.wav` للمؤلف tokyogeisha — CC0 — https://opengameart.org/content/58-random-sound-effects
-- `y-wipes.ogg` — مناديل بيبي — من `tissue-pull.wav` للمؤلف owlishmedia — CC0 — https://opengameart.org/content/sound-effects-pack
+- `y-rattle.ogg` — شخشيخة — `baby rattle sound effect (Freesound preview via Openverse)` — deleted_user_7146007 — CC0 — https://freesound.org/people/deleted_user_7146007/sounds/383234
+- `y-wipes.ogg` — مناديل بيبي — `tissue-pull.wav` — owlishmedia — CC0 — https://opengameart.org/content/sound-effects-pack
 
 ## office
 
-- `o-keyboard.ogg` — كيبورد — من `keypress-005.wav` للمؤلف unicaegames — CC0 — https://opengameart.org/content/keyboard-soundpack-1-typing-and-single-keystrokes
-- `o-card.ogg` — سحب كارت — من `Card_Swipe_01.wav` للمؤلف tokyogeisha — CC0 — https://opengameart.org/content/58-random-sound-effects
-- `o-mouse.ogg` — ماوس — من `mouse-clicks-scrolls.wav` للمؤلف owlishmedia — CC0 — https://opengameart.org/content/sound-effects-pack
+- `o-keyboard.ogg` — كيبورد — `keypress-005.wav` — unicaegames — CC0 — https://opengameart.org/content/keyboard-soundpack-1-typing-and-single-keystrokes
+- `o-card.ogg` — سحب كارت — `Card_Swipe_01.wav` — tokyogeisha — CC0 — https://opengameart.org/content/58-random-sound-effects
+- `o-mouse.ogg` — ماوس — `mouse-clicks-scrolls.wav` — owlishmedia — CC0 — https://opengameart.org/content/sound-effects-pack
+- `o-stapler.ogg` — دباسة — `Stapler Staple.wav (Freesound preview via Openverse)` — jawbutch — CC0 — https://freesound.org/people/jawbutch/sounds/344412
 
 ## cleaning
 
-- `c-spray.ogg` — سبراي تنظيف — من `spray-bottle.wav` للمؤلف owlishmedia — CC0 — https://opengameart.org/content/sound-effects-pack
-- `c-brush.ogg` — فرشاة تنظيف — من `scrape1.wav` للمؤلف owlishmedia — CC0 — https://opengameart.org/content/sound-effects-pack
-- `c-water.ogg` — مياه من الحنفية — من `tap-water-1.wav` للمؤلف owlishmedia — CC0 — https://opengameart.org/content/sound-effects-pack
+- `c-spray.ogg` — سبراي تنظيف — `spray-bottle.wav` — owlishmedia — CC0 — https://opengameart.org/content/sound-effects-pack
+- `c-brush.ogg` — فرشاة تنظيف — `scrape1.wav` — owlishmedia — CC0 — https://opengameart.org/content/sound-effects-pack
+- `c-water.ogg` — مياه من الحنفية — `tap-water-1.wav` — owlishmedia — CC0 — https://opengameart.org/content/sound-effects-pack
