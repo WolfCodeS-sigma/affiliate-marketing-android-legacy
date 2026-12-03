@@ -2727,7 +2727,7 @@ function drawBg(ctx,W,H,t,kind,pal){
 /* ===== Shot engine: sentence-driven cuts, camera moves inside the fixed box, rules checked before render ===== */
 var SHOT_MAX=3,TOT_MIN=20,TOT_MAX=35,SEAM_T=.3;
 var MOVES=['push','pull','panL','panR'],CUTS=['hard','flash','slide'];
-var MOVE_AR={push:'دفع للداخل',pull:'سحب للخلف',panL:'تحريك لليسار',panR:'تحريك لليمين'};
+var MOVE_AR={push:'تقريب',pull:'ابتعاد',panL:'تحريك لليسار',panR:'تحريك لليمين',pause:'وقفة'};
 var CAPTION={size:.068,fill:'#fff',stroke:'#10241d',y:.84};/* the one caption style used for every on-screen text */
 function moveEase(u){u=clampN(u,0,1);return .55*u+.45*Math.pow(u,8)}/* steady, then accelerating over the last frames before the cut */
 function isProductItem(it){return !!(it&&(it.cut||it.role==='use'||it.role==='result'))}
@@ -2764,40 +2764,86 @@ function swapFirstBeats(buf,beats){
   }
   return out;
 }
-function planShots(o){
-  var total=o.total,n=o.n,spans=[],k,j;
-  if(o.beats&&o.beats.length){
-    for(k=0;k<o.beats.length;k++){spans.push({s:k===0?0:o.beats[k].s,e:k===o.beats.length-1?total:o.beats[k+1].s,peak:o.beats[k].peak})}
-  }else{
-    var cnt=Math.max(n,Math.ceil(total/2.5));for(k=0;k<cnt;k++)spans.push({s:total*k/cnt,e:total*(k+1)/cnt})
+/* One slot per image. The image count sets how many cuts there are; the narration (or the length target without voice) sets the total. Cuts sit on narration pauses when one is close to an equal split. */
+function segLabelEn(g){return g.kind==='pause'?'pause':(g.rev?'pan_reverse':({push:'push',pull:'pull',panL:'pan_left',panR:'pan_right'}[g.kind]||g.kind))}
+var EZ_EN=['smooth','steady','accelerating','decelerating'],EZ_AR=['سلسة','ثابتة','متسارعة','متباطئة'];
+function segLabelAr(g){return g.kind==='pause'?'وقفة قصيرة':(g.rev?'عكس الاتجاه':MOVE_AR[g.kind])}
+function applyMove(st,kind,prevKind){
+  var a={fx:st.fx,sc:st.sc,dx:st.dx},rev=false;
+  if(kind==='push'&&a.sc>.99)kind='pull';else if(kind==='pull'&&a.sc<.89)kind='push';
+  if(kind==='panL'&&a.fx<.15)kind='panR';else if(kind==='panR'&&a.fx>.85)kind='panL';
+  var b={fx:a.fx,sc:a.sc,dx:a.dx};
+  if(kind==='push')b.sc=Math.min(1,a.sc+.07);
+  else if(kind==='pull')b.sc=Math.max(.88,a.sc-.07);
+  else{
+    b.fx=kind==='panL'?Math.max(0,a.fx-.6):Math.min(1,a.fx+.6);
+    b.dx=(.5-b.fx)*.1;
+    if((prevKind==='panL'&&kind==='panR')||(prevKind==='panR'&&kind==='panL'))rev=true;
   }
-  var out=[];
-  spans.forEach(function(sp){
-    var d=sp.e-sp.s,parts=d<=SHOT_MAX?1:Math.ceil(d/2.8);
-    for(var q=0;q<parts;q++)out.push({start:sp.s+d*q/parts,end:sp.s+d*(q+1)/parts,peak:q===0?sp.peak:null});
-  });
-  while(out.length<n){var li=0,ld=0;out.forEach(function(s,i){if(s.end-s.start>ld){ld=s.end-s.start;li=i}});if(ld<1.6)break;var s0=out[li],mid=(s0.start+s0.end)/2;out.splice(li,1,{start:s0.start,end:mid,peak:s0.peak},{start:mid,end:s0.end,peak:null})}
-  var K=out.length,seen={},FOCUS=[.5,.1,.9,.3,.7],seed=o.seed||0;
-  out.forEach(function(s,j){
-    s.img=o.order[Math.min(n-1,Math.floor(j*n/K))];
-    s.rep=seen[s.img]||0;seen[s.img]=s.rep+1;s.focus=FOCUS[s.rep%5];
-    s.move=j===0&&o.firstMove!=null?MOVES[((o.firstMove%4)+4)%4]:MOVES[(seed+j)%4];
-    if(j>0&&s.move===out[j-1].move)s.move=MOVES[(MOVES.indexOf(s.move)+1)%4];
-    s.cut=j===0?'hard':CUTS[(seed+j)%3];
-    s.size=[.88,.92,.95][(seed+j*2)%3];
-  });
+  return {kind:kind,rev:rev,a:a,b:b};
+}
+function nextKind(prev,pick){
+  if(prev==='panL')return 'panR';if(prev==='panR')return pick%2?'push':'panL';
+  if(prev==='push')return pick%2?'panL':'panR';if(prev==='pull')return 'push';
+  return MOVES[pick%4];
+}
+function buildSegs(s,seed,firstKind){
+  var d=s.end-s.start,usePause=d>=4.4,PAUSE=.8,m=Math.max(1,Math.ceil((d-(usePause?PAUSE:0))/2.2)),md=(d-(usePause?PAUSE:0))/m;
+  var st={fx:s.focus,sc:.94,dx:(.5-s.focus)*.1},t=s.start,out=[],prev=null,j;
+  for(j=0;j<m;j++){
+    var want=j===0?firstKind:nextKind(prev,seed+j),mv=applyMove(st,want,prev);
+    out.push({s:t,e:t+md,kind:mv.kind,rev:mv.rev,a:mv.a,b:mv.b,ez:(seed+j*3+(j===0?0:1))%4});
+    t+=md;st=mv.b;prev=mv.kind;
+    if(usePause&&j===0){out.push({s:t,e:t+PAUSE,kind:'pause',rev:false,a:{fx:st.fx,sc:st.sc,dx:st.dx},b:{fx:st.fx,sc:st.sc,dx:st.dx},ez:1});t+=PAUSE}
+  }
+  out[out.length-1].e=s.end;
   return out;
 }
-/* Rules that block a render. Returns {errors:[],notes:[]} (Arabic, user-readable). */
+function planShots(o){
+  var total=o.total,n=Math.max(1,o.n),k,j,bs=[];
+  var minSlot=Math.min(1.2,total/n*.6),used={};
+  var edges=[0];
+  for(k=1;k<n;k++){
+    var target=total*k/n,best=target;
+    if(o.beats&&o.beats.length){
+      var bd=1e9;
+      o.beats.forEach(function(b,bi){if(bi===0)return;var dd=Math.abs(b.s-target);if(dd<bd&&dd<total/n*.35&&!used[bi]&&b.s-edges[k-1]>=minSlot&&total-b.s>=minSlot*(n-k)){bd=dd;best=b.s;used.cur=bi}});
+      if(bd<1e9)used[used.cur]=1;
+    }
+    if(best-edges[k-1]<minSlot)best=Math.max(target,edges[k-1]+minSlot);
+    edges.push(best);
+  }
+  edges.push(total);
+  var out=[],seed=o.seed||0,FOCUS=[.5,.1,.9,.3,.7];
+  for(k=0;k<n;k++){
+    var sp={start:edges[k],end:edges[k+1],peak:null};
+    if(o.beats)o.beats.forEach(function(b){if(b.peak>=sp.start&&b.peak<sp.end&&sp.peak==null)sp.peak=b.peak});
+    sp.img=o.order[k%o.order.length];sp.focus=FOCUS[(seed+k)%5];
+    var fk=k===0&&o.firstMove!=null?MOVES[((o.firstMove%4)+4)%4]:MOVES[(seed+k)%4];
+    if(k>0&&fk===out[k-1].lastKind)fk=nextKind(out[k-1].lastKind,seed+k);
+    sp.segs=buildSegs(sp,seed+k,fk);
+    for(j=0;j<4&&k>0&&sp.segs[0].kind===out[k-1].segs[out[k-1].segs.length-1].kind;j++)sp.segs=buildSegs(sp,seed+k,MOVES[(MOVES.indexOf(fk)+1+j)%4]);
+    sp.move=sp.segs[0].kind;sp.lastKind=sp.segs[sp.segs.length-1].kind;
+    sp.cut=k===0?'hard':CUTS[(seed+k)%3];
+    out.push(sp);
+  }
+  return out;
+}
+/* Rules that block a render. Returns {errors:[],notes:[]} (Arabic, user-readable). The image count never blocks a render. */
 function checkPlan(shots,total,n,items){
   var errors=[],notes=[],i;
   if(total<TOT_MIN||total>TOT_MAX)errors.push('طول الفيديو '+total.toFixed(1)+' ث خارج المسموح (من 20 إلى 35 ثانية)');
-  shots.forEach(function(s,j){if(s.end-s.start>SHOT_MAX+1e-6)errors.push('اللقطة '+(j+1)+' أطول من 3 ثوانٍ')});
-  if(shots.length&&(!shots[0].move||shots[0].move==='none'))errors.push('أول 1.5 ثانية بلا حركة');
-  for(i=1;i<shots.length;i++)if(shots[i].move===shots[i-1].move){errors.push('لقطتان متتاليتان بنفس الحركة (اللقطة '+i+' و'+(i+1)+')');break}
-  var K=shots.length;
-  if(K>n)notes.push('هذا الفيديو يحتاج '+K+' لقطة وعندك '+n+' صور؛ اللقطات الزائدة تعيد صورة بإطار مختلف داخل نفس الصندوق');
-  if(K>3*n)errors.push('هذا الفيديو يحتاج '+K+' لقطة وعندك '+n+' صور فقط (الحد '+(3*n)+'). أضف صوراً أو قصّر النص');
+  shots.forEach(function(s,j){
+    var still=0;
+    (s.segs||[]).forEach(function(g){
+      var moved=Math.abs(g.b.fx-g.a.fx)+Math.abs(g.b.sc-g.a.sc)*5+Math.abs(g.b.dx-g.a.dx)*10>.03;
+      if(moved)still=0;else{still+=g.e-g.s;if(g.e-g.s>1.0+1e-6)errors.push('وقفة طويلة داخل الصورة '+(s.img+1))}
+      if(still>SHOT_MAX+1e-6)errors.push('جزء من الصورة '+(s.img+1)+' ثابت أكثر من 3 ثوانٍ');
+      if(g.e-g.s>SHOT_MAX+1e-6)errors.push('حركة واحدة أطول من 3 ثوانٍ داخل الصورة '+(s.img+1));
+    });
+  });
+  if(shots.length&&(!shots[0].move||shots[0].move==='pause'))errors.push('أول 1.5 ثانية بلا حركة');
+  for(i=1;i<shots.length;i++)if(shots[i].move===shots[i-1].lastKind){errors.push('حركتان متتاليتان متطابقتان عند القطع (الصورة '+i+' و'+(i+1)+')');break}
   if(items&&shots.length&&isProductItem(items[shots[0].img]))errors.push('المنتج يظهر في الافتتاحية؛ أضف صورة المشكلة لتكون البداية');
   return {errors:errors,notes:notes};
 }
@@ -2808,13 +2854,25 @@ function orderImages(items,opener){
   return (op!=null?[op]:[]).concat(rest).concat(prod);
 }
 
-function camX(sh,u,W){if(sh.move==='panL')return W*(.045-.09*moveEase(u));if(sh.move==='panR')return -W*(.045-.09*moveEase(u));return 0}
-/* One shot card. Always inside the fixed box (scale <= 1); framing changes by moving/scaling the whole card or sliding the crop window, never by cropping tighter. */
-function drawCard(ctx,W,H,it,sh,u,xoff,alpha){
-  var bw=W*IMG_BOX_W,bh=H*IMG_BOX_H,f=moveEase(u),sz=sh.size,sc=1,c=it.c,iw=c.width,ih=c.height;
-  if(sh.move==='push')sc=sz+(1-sz)*f;else if(sh.move==='pull')sc=1-(1-sz)*f;else sc=.96;
+/* Camera state inside one image at time t: crop-window position (fx), card scale (sc <= 1) and card shift (dx). */
+function shotState(sh,t){
+  var g=sh.segs,i,x;
+  if(!g||!g.length)return {fx:.5,sc:.96,dx:0};
+  if(t<=g[0].s)return g[0].a;
+  for(i=0;i<g.length;i++){
+    if(t<g[i].e||i===g.length-1){
+      var u=clampN((t-g[i].s)/Math.max(.001,g[i].e-g[i].s),0,1),z=g[i].ez;
+      var f=z===1?u:(z===2?u*u*u:(z===3?1-Math.pow(1-u,3):u*u*(3-2*u)));
+      return {fx:g[i].a.fx+(g[i].b.fx-g[i].a.fx)*f,sc:g[i].a.sc+(g[i].b.sc-g[i].a.sc)*f,dx:g[i].a.dx+(g[i].b.dx-g[i].a.dx)*f};
+    }
+  }
+  return g[g.length-1].b;
+}
+/* One image card. Always inside the fixed box (scale <= 1); the crop window slides inside the image, never tighter than the box. */
+function drawCard(ctx,W,H,it,sh,t,xoff,alpha){
+  var bw=W*IMG_BOX_W,bh=H*IMG_BOX_H,st=shotState(sh,t),sc=st.sc,c=it.c,iw=c.width,ih=c.height;
   ctx.save();ctx.globalAlpha=alpha;
-  ctx.translate(W/2+camX(sh,u,W)+xoff,H*IMG_BOX_CY);ctx.scale(sc,sc);
+  ctx.translate(W/2+st.dx*W+xoff,H*IMG_BOX_CY);ctx.scale(sc,sc);
   ctx.shadowColor='rgba(0,0,0,.45)';ctx.shadowBlur=W*.04;ctx.shadowOffsetY=H*.012;
   if(it.cut){
     var k=Math.min(bw*.9/iw,bh*.9/ih);/* cut-out product: contain, centred, never cropped */
@@ -2823,7 +2881,8 @@ function drawCard(ctx,W,H,it,sh,u,xoff,alpha){
     var r=W*.03;
     ctx.beginPath();ctx.moveTo(-bw/2+r,-bh/2);ctx.arcTo(bw/2,-bh/2,bw/2,bh/2,r);ctx.arcTo(bw/2,bh/2,-bw/2,bh/2,r);ctx.arcTo(-bw/2,bh/2,-bw/2,-bh/2,r);ctx.arcTo(-bw/2,-bh/2,bw/2,-bh/2,r);ctx.closePath();
     ctx.fillStyle='#000';ctx.fill();ctx.shadowColor='transparent';ctx.clip();
-    var kk=Math.max(bw/iw,bh/ih),vw=bw/kk,vh=bh/kk,sx=(iw-vw)*(sh.focus==null?.5:sh.focus),sy=(ih-vh)*.5;
+    var kk=Math.max(bw/iw,bh/ih),vw=bw/kk,vh=bh/kk,xfree=(iw-vw)>(ih-vh),
+        sx=(iw-vw)*(xfree?st.fx:.5),sy=(ih-vh)*(xfree?.5:st.fx);
     ctx.drawImage(c,sx,sy,vw,vh,-bw/2,-bh/2,bw,bh);
   }
   ctx.restore();
@@ -2886,12 +2945,12 @@ function renderFrame(ctx,W,H,t,M,characterRenderer){
   var sh=shots[si],su=clampN((t-sh.start)/Math.max(.001,sh.end-sh.start),0,1),sloc=t-sh.start,cur=M.items[sh.img];
   /* parallax: a cut-out subject and its background move at different speeds */
   ctx.save();
-  if(cur.cut){ctx.translate(W/2,H/2);ctx.scale(1.06,1.06);ctx.translate(-W/2-camX(sh,su,W)*.45,-H/2)}
+  if(cur.cut){ctx.translate(W/2,H/2);ctx.scale(1.06,1.06);ctx.translate(-W/2-shotState(sh,t).dx*W*.45,-H/2)}
   drawBg(ctx,W,H,t,M.bg,pal);
   ctx.restore();
   var slide=si>0&&sh.cut==='slide'&&sloc<.18,e2=slide?easeOut(sloc/.18):1,dir=si%2?1:-1;
-  if(slide){drawCard(ctx,W,H,M.items[shots[si-1].img],shots[si-1],1,-dir*W*.6*e2,1-e2*.6)}
-  drawCard(ctx,W,H,cur,sh,su,slide?dir*W*.6*(1-e2):0,clampN(sloc/.06,0,1));
+  if(slide){drawCard(ctx,W,H,M.items[shots[si-1].img],shots[si-1],shots[si-1].end,-dir*W*.6*e2,1-e2*.6)}
+  drawCard(ctx,W,H,cur,sh,t,slide?dir*W*.6*(1-e2):0,clampN(sloc/.06,0,1));
   if(si>0&&sh.cut==='flash'&&sloc<.1){ctx.fillStyle='rgba(255,255,255,'+(.5*(1-sloc/.1))+')';ctx.fillRect(0,0,W,H)}
   var stops=[0].concat(Array.isArray(M.bounds)?M.bounds:[]),sc=0;while(sc<stops.length-1&&t>=stops[sc+1])sc++;sc=Math.min(sc,Math.max(0,(M.ov||[]).length-1));var sT=stops[sc]||0,sl=t-sT;var b1=stops[1]||M.total*0.2,b2=stops[Math.min(3,stops.length-1)]||stops[stops.length-1]||M.total*0.68;
   /* شارات وأسهم */
@@ -2999,7 +3058,7 @@ function vModel(voice){
     else if(sc&&sc.length>=3)bounds=[lead+sc[1].start,lead+sc[2].start];
     else bounds=[total*0.16,total*0.34,total*0.58,total*0.82];
   }else{
-    total=Math.max(4,n*(+$('#o-per').value||3));bounds=[total*0.16,total*0.34,total*0.58,total*0.82];
+    total=Math.min(TOT_MAX,Math.max(TOT_MIN,n*(+$('#o-per').value||3)));bounds=[total*0.16,total*0.34,total*0.58,total*0.82];
   }
   return {total:total,bounds:bounds,lead:lead};
 }
@@ -3037,21 +3096,24 @@ function setBusy(on){
 }
 /* Timing report: when each image appears in the rendered video (same slot rule as renderFrame: equal slots of total/n). */
 function buildTimingReport(M,label){
-  var rows=M.shots.map(function(sh,k){var it=M.items[sh.img]||{};return {n:sh.img+1,shot:k+1,id:(it.id||''),role:(it.role||''),start:sh.start,end:sh.end,dur:sh.end-sh.start,move:sh.move,cut:sh.cut}});
+  var rows=M.shots.map(function(sh,k){var it=M.items[sh.img]||{};return {n:sh.img+1,shot:k+1,id:(it.id||''),role:(it.role||''),start:sh.start,end:sh.end,dur:sh.end-sh.start,move:sh.move,cut:sh.cut,moves:(sh.segs||[]).map(function(g){return {kind:segLabelEn(g),ar:segLabelAr(g)+(g.kind==='pause'?'':' ('+EZ_AR[g.ez]+')'),ez:EZ_EN[g.ez],s:g.s,e:g.e}})}});
   return {label:label||'',rows:rows,total:M.total,bounds:M.bounds||[],lead:M.lead||0};
 }
 function fmt2(x){return Number(x).toFixed(2)}
 function timingReportHtml(r){
-  var h='<table style="width:100%;border-collapse:collapse;font-size:.85rem"><thead><tr><th>لقطة</th><th>الصورة</th><th>البداية (ث)</th><th>النهاية (ث)</th><th>المدة (ث)</th></tr></thead><tbody>';
-  r.rows.forEach(function(x){h+='<tr><td>'+x.shot+'</td><td>'+x.n+(x.role?(' · '+esc(ROLES[x.role]||x.role)):'')+' · '+esc(MOVE_AR[x.move]||'')+'</td><td>'+fmt2(x.start)+'</td><td>'+fmt2(x.end)+'</td><td>'+fmt2(x.dur)+'</td></tr>'});
-  h+='</tbody></table><p class="hint">المدة الكلية: '+fmt2(r.total)+' ث'+(r.label?(' · '+esc(r.label)):'')+'</p>';
+  var h='<table style="width:100%;border-collapse:collapse;font-size:.85rem"><thead><tr><th>الصورة</th><th>البداية (ث)</th><th>النهاية (ث)</th><th>المدة (ث)</th></tr></thead><tbody>';
+  r.rows.forEach(function(x){
+    h+='<tr><td>'+x.n+(x.role?(' · '+esc(ROLES[x.role]||x.role)):'')+'</td><td>'+fmt2(x.start)+'</td><td>'+fmt2(x.end)+'</td><td>'+fmt2(x.dur)+'</td></tr>';
+    h+='<tr><td colspan="4" style="font-size:.78rem;opacity:.85">'+x.moves.map(function(g){return esc(g.ar)+' '+fmt2(g.s)+'–'+fmt2(g.e)}).join(' ← ')+'</td></tr>';
+  });
+  h+='</tbody></table><p class="hint">المدة الكلية: '+fmt2(r.total)+' ث · '+r.rows.length+' صورة'+(r.label?(' · '+esc(r.label)):'')+'</p>';
   return h;
 }
 function timingReportCsv(reports){
-  var out=['variant,shot,image_number,image_role,move,cut,start_sec,end_sec,duration_sec'];
+  var out=['variant,image_slot,image_number,image_role,start_sec,end_sec,duration_sec,cut,moves_inside_image'];
   reports.forEach(function(r){
-    r.rows.forEach(function(x){out.push([r.label||'main',x.shot,x.n,'"'+String(x.role||x.id||'').replace(/"/g,'""')+'"',x.move,x.cut,fmt2(x.start),fmt2(x.end),fmt2(x.dur)].join(','))});
-    out.push([r.label||'main','TOTAL','','','','',fmt2(0),fmt2(r.total),fmt2(r.total)].join(','));
+    r.rows.forEach(function(x){out.push([r.label||'main',x.shot,x.n,'"'+String(x.role||x.id||'').replace(/"/g,'""')+'"',fmt2(x.start),fmt2(x.end),fmt2(x.dur),x.cut,'"'+x.moves.map(function(g){return g.kind+' '+g.ez+' '+fmt2(g.s)+'-'+fmt2(g.e)}).join('; ')+'"'].join(','))});
+    out.push([r.label||'main','TOTAL','','',fmt2(0),fmt2(r.total),fmt2(r.total),'',''].join(','));
   });
   return '\ufeff'+out.join('\n')+'\n';
 }
