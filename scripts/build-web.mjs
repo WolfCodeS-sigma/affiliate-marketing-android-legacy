@@ -1,42 +1,25 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 const root=process.cwd();
-let html=await fs.readFile(path.join(root,'MASTER_APP.html'),'utf8');
-function patch(needle,replacement,label){
-  const i=html.indexOf(needle);
-  if(i<0)throw new Error('Missing source fragment: '+label);
-  html=html.slice(0,i)+replacement+html.slice(i+needle.length);
-}
-html=html.replace('<title>مساعد العمولة الذكي</title>','<title>مسوّق شامل | Full-Stack Marketer</title>');
-html=html.replace('تُحفظ كل البيانات في متصفحك فقط (LocalStorage) ولا تُرسل إلا إلى Google Gemini عند التحليل.','على Android يُحفظ مفتاح Gemini مشفراً في Android Keystore، وتُحفظ بقية البيانات محلياً. في المتصفح العادي يُحفظ المفتاح محلياً دون تشفير أصلي. لا يُرسل المفتاح إلا إلى Google Gemini عند الطلب.');
-html=html.replace('<datalist id="models"><option value="gemini-2.5-flash"><option value="gemini-2.5-flash-lite"><option value="gemini-2.5-pro"><option value="gemini-2.0-flash"></datalist>','<datalist id="models"><option value="gemini-3.1-flash-lite"><option value="gemini-3.5-flash-lite"><option value="gemini-3.8-flash"><option value="gemini-3.6-flash"></datalist>');
-html=html.replace("var DEF={key:'',model:'gemini-2.5-flash',","var DEF={key:'',model:'gemini-3.1-flash-lite',");
-html=html.replace('<button class="btn" id="v-share" type="button" hidden><span class="ico" data-i="send"></span> مشاركة / حفظ في المعرض</button>','<button class="btn" id="v-share" type="button" hidden><span class="ico" data-i="send"></span> مشاركة الفيديو المحفوظ</button>');
-html=html.replace("name:'مساعد العمولة الذكي',short_name:'مساعد العمولة'","name:'مسوّق شامل | Full-Stack Marketer',short_name:'مسوّق شامل'");
-patch("var store={mem:{},get:function(k,d){try{var v=localStorage.getItem(k);if(v!==null)return JSON.parse(v)}catch(e){}return (k in this.mem)?this.mem[k]:d},set:function(k,v){this.mem[k]=v;try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}}};",
-"var store={mem:{},get:function(k,d){try{var v=localStorage.getItem(k);if(v!==null)return JSON.parse(v)}catch(e){}return (k in this.mem)?this.mem[k]:d},set:function(k,v){this.mem[k]=v;try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}}};\nvar secureApiKey='';\nfunction isNativeAndroid(){var p=window.WolfNativePlatform;return !!(p&&p.isNative&&p.platform==='android')}\n","native key state");
-patch("function getS(){var s=store.get('aff_settings',{}),o={};for(var k in DEF)o[k]=(s&&s[k]!=null&&s[k]!=='')?s[k]:DEF[k];return o}",
-"function getS(){var s=store.get('aff_settings',{}),o={};for(var k in DEF){if(k==='key')continue;o[k]=(s&&s[k]!=null&&s[k]!=='')?s[k]:DEF[k]}o.key=isNativeAndroid()?secureApiKey:((s&&s.key)||secureApiKey||'');return o}","settings getter");
-patch("  var have=(r.imgPrompts&&r.imgPrompts.length>=3)?Promise.resolve(r.imgPrompts):\n    gem(s,storyPrompts(s,r.product,r.scenes),STORY_SCHEMA).then(function(j){var a=arrN(j.image_prompts||j.prompts,3).filter(Boolean);if(a.length<3)throw new Error('لم يُنتج Gemini 3 مشاهد');r.imgPrompts=a;store.set('aff_last',r);return a});",
-"  var have=(r.imgPrompts&&r.imgPrompts.length>=3)?Promise.resolve(r.imgPrompts):\n    storyPrompts(s,r.product,r.scenes).then(function(a){a=arrN(a,3).filter(Boolean);if(a.length<3)throw new Error('لم يُنتج Gemini 3 مشاهد');r.imgPrompts=a;store.set('aff_last',r);return a});","image Promise");
-patch("function loadSettings(){\n  var s=getS();$('#s-key').value=s.key;$('#s-model').value=s.model;$('#s-amz').value=s.amz;$('#s-jumia').value=s.jumia;$('#s-noon').value=s.noon;$('#s-img').value=s.imgBase===DEF.imgBase?'':s.imgBase;readyHint();\n}",
-"async function loadSettings(){\n  var saved=store.get('aff_settings',{})||{};\n  if(saved&&['gemini-3.8-flash','gemini-2.5-flash'].indexOf(saved.model)>=0&&saved.modelChoiceExplicit!==true){saved.model=DEF.model;saved.modelChoiceMigrated=true;store.set('aff_settings',saved)}\n  if(isNativeAndroid()){\n    try{\n      if(!window.WolfSecureStore)throw new Error('SecureStore native bridge is unavailable');\n      var secured=await window.WolfSecureStore.get({key:'gemini_api_key'});\n      secureApiKey=(secured&&secured.value)||'';\n      if(!secureApiKey&&saved.key){await window.WolfSecureStore.set({key:'gemini_api_key',value:String(saved.key)});secureApiKey=String(saved.key)}\n      if(Object.prototype.hasOwnProperty.call(saved,'key')){delete saved.key;store.set('aff_settings',saved)}\n    }catch(e){secureApiKey='';logEvent('error',e.message||e,'secure-key-load');toast('تعذر فتح التخزين الآمن للمفتاح. لن يُحفظ المفتاح في التخزين العادي.','err')}\n  }else{secureApiKey=(saved&&saved.key)||''}\n  var s=getS();$('#s-key').value=s.key;$('#s-model').value=s.model;$('#s-amz').value=s.amz;$('#s-jumia').value=s.jumia;$('#s-noon').value=s.noon;$('#s-img').value=s.imgBase===DEF.imgBase?'':s.imgBase;readyHint();\n}","async settings load");
-patch("function saveSettingsCore(imgBase){\n  var ok=store.set('aff_settings',{key:$('#s-key').value.trim(),model:$('#s-model').value.trim()||DEF.model,amz:$('#s-amz').value.trim(),jumia:$('#s-jumia').value.trim(),noon:$('#s-noon').value.trim(),imgBase:imgBase});\n  readyHint();toast(ok?'تم حفظ الإعدادات':'تم الحفظ لهذه الجلسة فقط، المتصفح يمنع التخزين',ok?'ok':'err');\n}",
-"async function saveSettingsCore(imgBase){\n  var key=$('#s-key').value.trim();\n  var settings={model:$('#s-model').value.trim()||DEF.model,modelChoiceExplicit:true,amz:$('#s-amz').value.trim(),jumia:$('#s-jumia').value.trim(),noon:$('#s-noon').value.trim(),imgBase:imgBase};\n  if(isNativeAndroid()){\n    try{\n      if(!window.WolfSecureStore)throw new Error('SecureStore native bridge is unavailable');\n      if(key)await window.WolfSecureStore.set({key:'gemini_api_key',value:key});\n      else await window.WolfSecureStore.remove({key:'gemini_api_key'});\n      secureApiKey=key;var ok=store.set('aff_settings',settings);readyHint();\n      toast(ok?'تم حفظ المفتاح مشفراً باستخدام Android Keystore':'تعذر حفظ بقية الإعدادات محلياً','ok');\n    }catch(e){logEvent('error',e.message||e,'secure-key-save');toast('فشل حفظ المفتاح الآمن؛ لم يتم تخزينه كنص مكشوف. '+(e.message||''),'err')}\n    return;\n  }\n  settings.key=key;secureApiKey=key;\n  var ok=store.set('aff_settings',settings);readyHint();\n  toast(ok?'تم حفظ الإعدادات محلياً في المتصفح (دون تشفير أصلي)':'تعذر حفظ الإعدادات في المتصفح',ok?'ok':'err');\n}","secure key save");
-/* image size is now the fixed IMG_BOX_W/IMG_BOX_H box in MASTER_APP.html drawItem (old s0 patch removed). */
-html=html.replace("it.fit==='product'?'منتج مكبّر':'ملء الشاشة'","it.fit==='product'?'احتواء كامل':'قص لملء الإطار'");
 
-patch("fit:it.fit||'cover',cut:!!it.cut","fit:it.fit||'product',cut:!!it.cut","indexeddb fit fallback");
-patch("fit:row.fit||'cover',cut:!!row.cut","fit:row.fit==='cover'?'product':(row.fit||'product'),cut:!!row.cut","migrate old default cover to contain");
-patch("  var it={c:c,cut:false,fit:'cover',role:role||'',th:thumbOf(c)};","  var it={id:(window.crypto&&crypto.randomUUID?crypto.randomUUID():('img-'+Date.now()+'-'+Math.random().toString(16).slice(2))),c:c,cut:false,fit:'product',role:role||'',th:thumbOf(c)};","image id");
-patch("  if(!IMGS.length){L.innerHTML='<div class=\"empty\">لم تُضف صوراً بعد. ارفع صور المنتج أو ولّد صوراً مساعدة.</div>';vEst();renderSingleImageStatus();return}","  if(!IMGS.length){L.innerHTML='<div class=\"empty\">لم تُضف صوراً بعد. ارفع صور المنتج أو ولّد صوراً مساعدة.</div>';vEst();renderSingleImageStatus();scheduleImagePersistence();return}","empty image list");
-patch("  vEst();renderSingleImageStatus();\n}\n$('#im-list').addEventListener('click'","  vEst();renderSingleImageStatus();scheduleImagePersistence();\n}\n$('#im-list').addEventListener('click'","image render persist");
-patch("  stream=cv.captureStream(30);dest.stream.getAudioTracks().forEach(function(t){stream.addTrack(t)});\n    var mt=pickMime(),chunks=[];rec=mt?new MediaRecorder(stream,{mimeType:mt,videoBitsPerSecond:4000000}):new MediaRecorder(stream);","  stream=cv.captureStream(0);var vtrack=stream.getVideoTracks()[0],paced=!!(vtrack&&typeof vtrack.requestFrame==='function');if(!paced){stream=cv.captureStream(24)}dest.stream.getAudioTracks().forEach(function(t){stream.addTrack(t)});\n    var mt=pickMime(),chunks=[];rec=mt?new MediaRecorder(stream,{mimeType:mt,videoBitsPerSecond:2500000}):new MediaRecorder(stream);","video settings");
-patch("hydrate(document);loadSettings();updateSearch();setupPWA();netChip();initDiag();renderImgs();renderDict();\nif(state.last&&state.last.product){\n  try{\n    if(!state.last.scenes){state.last.scenes=String(state.last.script||'').split('\\n');state.last.tts=state.last.tts||state.last.scenes}\n    $('#in-product').value=state.last.product;updateSearch();renderResult(state.last);prefillStudio(state.last);\n  }catch(e){logEvent('error',e.message,'restore');state.last=null}\n}\nshowTab(location.hash.slice(1)||'home');",
-"async function bootApp(){\n  hydrate(document);await loadSettings();updateSearch();setupPWA();netChip();initDiag();\n  try{await restoreImages()}catch(e){logEvent('error',e.message||e,'image-db-open');toast('تعذر فتح مكتبة الصور المحفوظة','err')}\n  renderImgs();renderDict();\n  if(state.last&&state.last.product){\n    try{\n      if(!state.last.scenes){state.last.scenes=String(state.last.script||'').split('\\n');state.last.tts=state.last.tts||state.last.scenes}\n      $('#in-product').value=state.last.product;updateSearch();renderResult(state.last);prefillStudio(state.last);\n    }catch(e){logEvent('error',e.message,'restore');state.last=null}\n  }\n  showTab(location.hash.slice(1)||'home');\n}\nbootApp().catch(function(e){console.error(e);toast('تعذر بدء التطبيق بالكامل: '+(e.message||e),'err')});","async startup");
-patch("<script>\n","<script src=\"./secure-bridge.js\"></script>\n<script>\n","secure bridge injection");
-const runtimeTag='<script src="./runtime-enhancements.js"></script>';
-if(!html.includes(runtimeTag))html=html.replace('</body>',runtimeTag+'\n</body>');
+/* The app source is a single file: MASTER_APP.html. It used to be patched at build time
+   through a 15-edit layer that lived in this script; that layer is now merged into the source,
+   so the build only copies. Any change belongs in MASTER_APP.html itself. */
+const html=await fs.readFile(path.join(root,'MASTER_APP.html'),'utf8');
+
+/* Fail the build early if a fragment the app depends on is missing, instead of shipping a broken page. */
+const required=[
+  '<script src="./secure-bridge.js"></script>',
+  '<script src="./runtime-enhancements.js"></script>',
+  'function planShots(',
+  'function renderFrame(',
+  'function buildSoundtrack(',
+  'WolfSecureStore'
+];
+for(const marker of required){
+  if(!html.includes(marker))throw new Error('MASTER_APP.html is missing a required fragment: '+marker);
+}
+
 await fs.mkdir('www',{recursive:true});
 await fs.writeFile('www/index.html',html,'utf8');
 await fs.mkdir('www/assets/characters',{recursive:true});
