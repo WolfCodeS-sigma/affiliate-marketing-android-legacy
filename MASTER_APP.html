@@ -2651,21 +2651,24 @@ function drawBg(ctx,W,H,t,kind,pal){
   }
   var v=ctx.createRadialGradient(W/2,H/2,Math.min(W,H)*.3,W/2,H/2,Math.max(W,H)*.75);v.addColorStop(0,'rgba(0,0,0,0)');v.addColorStop(1,'rgba(0,0,0,.38)');ctx.fillStyle=v;ctx.fillRect(0,0,W,H);
 }
-function drawItem(ctx,W,H,it,local,idx,t){
-  var c=it.c,iw=c.width,ih=c.height,e=easeOut(local/.28),dir=idx%2?-1:1;
-  ctx.save();ctx.globalAlpha=clampN(local/.18,0,1);
-  if(it.fit==='product'||it.cut){
-    var s0=Math.min(W*.86/iw,H*.56/ih),pop=local<.5?easeBack(local/.5):1,fl=Math.sin(t*2.2+idx)*H*.008,sc=s0*(.55+.45*pop)*(1+.03*Math.sin(t*1.3));
-    ctx.translate(W/2+(1-e)*W*.3*dir,H*.45+fl);ctx.rotate((1-e)*.08*dir);
-    ctx.shadowColor='rgba(0,0,0,.45)';ctx.shadowBlur=W*.04;ctx.shadowOffsetY=H*.012;
-    if(!it.cut){ctx.beginPath();var rw=iw*sc,rh=ih*sc,r=W*.03;ctx.moveTo(-rw/2+r,-rh/2);ctx.arcTo(rw/2,-rh/2,rw/2,rh/2,r);ctx.arcTo(rw/2,rh/2,-rw/2,rh/2,r);ctx.arcTo(-rw/2,rh/2,-rw/2,-rh/2,r);ctx.arcTo(-rw/2,-rh/2,rw/2,-rh/2,r);ctx.closePath();ctx.save();ctx.clip();ctx.shadowColor='transparent';ctx.drawImage(c,-rw/2,-rh/2,rw,rh);ctx.restore()}
-    else ctx.drawImage(c,-iw*sc/2,-ih*sc/2,iw*sc,ih*sc);
-  }else{
-    var cov=Math.max(W/iw,H/ih),zoom=1+.2*(1-easeOut(local/.7))+.035*Math.min(local,6)/6;
-    var s=cov*zoom,dx=(1-e)*W*.25*dir+Math.sin(t*.6+idx)*W*.01;
-    ctx.translate(W/2+dx,H/2);ctx.drawImage(c,-iw*s/2,-ih*s/2,iw*s,ih*s);
-    var gr=ctx.createLinearGradient(0,H*.5,0,H);gr.addColorStop(0,'rgba(0,0,0,0)');gr.addColorStop(1,'rgba(0,0,0,.55)');ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle=gr;ctx.fillRect(0,H*.5,W,H*.5);
-  }
+/* Fixed image box for every image in the video (fractions of the canvas). Change only these constants.
+   Option A: IMG_BOX_W=.88, IMG_BOX_H=.80. Option B: IMG_BOX_W=.75, IMG_BOX_H=.80. Previous look: .88 x .75. */
+var IMG_BOX_W=.88,IMG_BOX_H=.80,IMG_BOX_CY=.45;
+/* prevFade: 1 for the current image; 0..1 for the outgoing image during the hand-over. */
+function drawItem(ctx,W,H,it,local,idx,t,prevFade){
+  var c=it.c,iw=c.width,ih=c.height,e=easeOut(local/.28),dir=idx%2?-1:1,pf=prevFade==null?1:prevFade;
+  if(pf<=0)return;
+  var bw=W*IMG_BOX_W,bh=H*IMG_BOX_H,r=W*.03;
+  var pop=local<.5?easeBack(local/.5):1,fl=Math.sin(t*2.2+idx)*H*.008,sc=(.55+.45*pop)*(1+.03*Math.sin(t*1.3));
+  ctx.save();ctx.globalAlpha=clampN(local/.18,0,1)*pf;
+  ctx.translate(W/2+(1-e)*W*.3*dir,H*IMG_BOX_CY+fl);ctx.rotate((1-e)*.08*dir);ctx.scale(sc,sc);
+  ctx.shadowColor='rgba(0,0,0,.45)';ctx.shadowBlur=W*.04;ctx.shadowOffsetY=H*.012;
+  ctx.beginPath();ctx.moveTo(-bw/2+r,-bh/2);ctx.arcTo(bw/2,-bh/2,bw/2,bh/2,r);ctx.arcTo(bw/2,bh/2,-bw/2,bh/2,r);ctx.arcTo(-bw/2,bh/2,-bw/2,-bh/2,r);ctx.arcTo(-bw/2,-bh/2,bw/2,-bh/2,r);ctx.closePath();
+  if(!it.cut){ctx.fillStyle='#000';ctx.fill()}
+  ctx.shadowColor='transparent';ctx.clip();
+  /* cover-crop from the centre, never stretched */
+  var k=Math.max(bw/iw,bh/ih),dw=iw*k,dh=ih*k;
+  ctx.drawImage(c,0,0,iw,ih,-dw/2,-dh/2,dw,dh);
   ctx.restore();
 }
 /* كتابة حركية: كلمة بكلمة من اليمين لليسار */
@@ -2700,8 +2703,10 @@ function renderFrame(ctx,W,H,t,M,characterRenderer){
   var pal=PALS[M.pal]||PALS.green,u=W/720,B=CG(ctx);
   drawBg(ctx,W,H,t,M.bg,pal);
   var n=M.items.length,seg=M.total/n,idx=Math.min(n-1,Math.floor(t/seg));
-  if(idx>0)drawItem(ctx,W,H,M.items[idx-1],seg+(t-idx*seg),idx-1,t);
-  drawItem(ctx,W,H,M.items[idx],t-idx*seg,idx,t);
+  /* The outgoing image is drawn only during the short hand-over and fades out; it is never left under the current one. */
+  var inLocal=t-idx*seg;
+  if(idx>0&&inLocal<.3)drawItem(ctx,W,H,M.items[idx-1],seg+inLocal,idx-1,t,1-clampN(inLocal/.3,0,1));
+  drawItem(ctx,W,H,M.items[idx],inLocal,idx,t);
   var stops=[0].concat(Array.isArray(M.bounds)?M.bounds:[]),sc=0;while(sc<stops.length-1&&t>=stops[sc+1])sc++;sc=Math.min(sc,Math.max(0,(M.ov||[]).length-1));var sT=stops[sc]||0,sl=t-sT;var b1=stops[1]||M.total*0.2,b2=stops[Math.min(3,stops.length-1)]||stops[stops.length-1]||M.total*0.68;
   /* شارات وأسهم */
   function pop(at,out){var l=t-at;if(l<0||t>out)return 0;return easeBack(l/.35)*clampN((out-t)/.25,0,1)}
@@ -2860,13 +2865,16 @@ function makeVideo(){
       rec.onstop=function(){res(new Blob(chunks,{type:rec.mimeType||mt||'video/webm'}))};
       var total=mdl.total,start,frames=0,slow=0;
       rec.start(500);srcNode.start();start=performance.now();
+      /* Exactly 24 fps: one frame is pushed to the recorder every 1/24 s on an absolute timeline (no drift), at frame-aligned times. */
+      var FPS=24,frameMs=1000/FPS,fn=0,lastN=-1;
       (function loop(){
         if(V.cancel){try{srcNode.stop()}catch(e){}try{rec.stop()}catch(e){}return}
-        var t=(performance.now()-start)/1000;
-        try{renderFrame(ctx,W,H,Math.min(t,total),mdl,V.wolfVideoRenderer)}catch(e){rej(e);try{rec.stop()}catch(x){}return}
-        frames++;vProg(Math.min(1,t/total),'جارٍ التسجيل '+fmtSec(t)+' / '+fmtSec(total)+' · أبقِ التبويب ظاهراً');
+        var now=performance.now(),n=Math.max(fn,Math.round((now-start)/frameMs)),t=n/FPS;
+        try{renderFrame(ctx,W,H,Math.min(t,total),mdl,V.wolfVideoRenderer);if(typeof paced!=='undefined'&&paced)vtrack.requestFrame()}catch(e){rej(e);try{rec.stop()}catch(x){}return}
+        frames++;fn=n+1;
+        if(frames%6===0)vProg(Math.min(1,t/total),'جارٍ التسجيل '+fmtSec(t)+' / '+fmtSec(total)+' · أبقِ التبويب ظاهراً');
         if(t>=total){setTimeout(function(){try{rec.stop()}catch(e){}},200);return}
-        raf=requestAnimationFrame(loop);
+        raf=setTimeout(loop,Math.max(0,start+fn*frameMs-performance.now()-1));
       })();
     }).then(function(blob){return blob});
     });
@@ -2898,7 +2906,7 @@ function makeVideo(){
     if(e&&e.message==='cancel'){$('#v-status').textContent='أُلغي إنشاء الفيديو';$('#v-bar').hidden=true;$('#v-stage').hidden=true;return}
     logEvent('error',(e&&e.message)||e,'video');toast(explain(e),'err');$('#v-status').textContent='فشل إنشاء الفيديو';
   }).then(function(){
-    cancelAnimationFrame(raf);if(stream)stream.getTracks().forEach(function(t){t.stop()});
+    clearTimeout(raf);if(stream)stream.getTracks().forEach(function(t){t.stop()});
     diagBusy=Math.max(0,diagBusy-1);setBusy(false);
   });
 }
