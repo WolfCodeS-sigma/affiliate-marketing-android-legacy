@@ -3006,9 +3006,30 @@ function readyHint(){
   el.innerHTML=!s.key?'ينقص الإعدادات: مفتاح Gemini. <a href="#setup" id="to-setup">افتح الإعدادات</a>':'الإعدادات جاهزة. أكواد التتبع اختيارية.';
   var a=$('#to-setup');if(a)a.addEventListener('click',function(e){e.preventDefault();showTab('setup')});
 }
-function saveSettings(){
-  var ok=store.set('aff_settings',{key:$('#s-key').value.trim(),model:$('#s-model').value.trim()||DEF.model,amz:$('#s-amz').value.trim(),jumia:$('#s-jumia').value.trim(),noon:$('#s-noon').value.trim(),imgBase:$('#s-img').value.trim()||DEF.imgBase});
+function probeImgBase(base){
+  var url=base+encodeURIComponent('red apple product photo')+'?width=64&height=64&nologo=true&seed=1';
+  var ac=new AbortController(),to=setTimeout(function(){ac.abort()},20000);
+  return fetch(url,{signal:ac.signal}).then(function(x){
+    clearTimeout(to);
+    var ct=(x.headers.get('content-type')||'').toLowerCase();
+    if(!x.ok)throw new Error('ردت الخدمة بحالة '+x.status);
+    if(ct.indexOf('image/')!==0)throw new Error('الرابط لا يُرجع صورة مباشرة، فهو صفحة ويب وليس واجهة توليد');
+    return true;
+  },function(err){clearTimeout(to);throw err});
+}
+function saveSettingsCore(imgBase){
+  var ok=store.set('aff_settings',{key:$('#s-key').value.trim(),model:$('#s-model').value.trim()||DEF.model,amz:$('#s-amz').value.trim(),jumia:$('#s-jumia').value.trim(),noon:$('#s-noon').value.trim(),imgBase:imgBase});
   readyHint();toast(ok?'تم حفظ الإعدادات':'تم الحفظ لهذه الجلسة فقط، المتصفح يمنع التخزين',ok?'ok':'err');
+}
+function saveSettings(){
+  var img=$('#s-img').value.trim()||DEF.imgBase,cur=getS().imgBase;
+  if(img===cur){saveSettingsCore(img);return}
+  toast('جارٍ التحقق من رابط خدمة الصور...');
+  probeImgBase(img).then(function(){saveSettingsCore(img)}).catch(function(e){
+    logEvent('error',(e&&e.message)||e,'imgbase-validate');
+    $('#s-img').value=cur===DEF.imgBase?'':cur;
+    toast('رابط خدمة الصور لا يصلح: '+(e&&e.message||e)+'. أُبقي على الرابط السابق','err');
+  });
 }
 $('#s-save').addEventListener('click',saveSettings);$('#s-save2').addEventListener('click',saveSettings);
 $('#s-eye').addEventListener('click',function(){var i=$('#s-key');i.type=i.type==='password'?'text':'password'});
