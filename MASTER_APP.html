@@ -534,6 +534,7 @@ details.card>summary::-webkit-details-marker{display:none}
         <div class="bar" id="v-bar" hidden><i></i></div>
         <p class="hint" id="v-status"></p>
         <div class="vstage" id="v-stage" hidden></div>
+        <div class="card" id="v-report" hidden style="margin-top:12px"><h3 style="margin:0 0 8px">تقرير التوقيت</h3><div id="v-report-body" style="overflow-x:auto"></div><div class="row" style="margin-top:8px"><button class="btn" id="v-report-dl" type="button"><span class="ico" data-i="download"></span> تحميل التقرير (CSV)</button></div></div>
         <div class="row" id="v-actions" style="margin-top:12px" hidden>
           <button class="btn warm" id="v-dl" type="button"><span class="ico" data-i="download"></span> <span id="v-dl-t">تحميل الفيديو</span></button>
           <button class="btn primary" id="v-save-gallery" type="button" hidden><span class="ico" data-i="download"></span> حفظ في المعرض</button>
@@ -2902,6 +2903,39 @@ function vProg(p,txt){var b=$('#v-bar');b.hidden=false;b.firstElementChild.style
 function setBusy(on){
   V.busy=on;$('#v-make').disabled=false;$('#v-make-t').textContent=on?'إلغاء':'إنشاء الفيديو';
 }
+/* Timing report: when each image appears in the rendered video (same slot rule as renderFrame: equal slots of total/n). */
+function buildTimingReport(M,label){
+  var n=M.items.length,seg=M.total/n,rows=[];
+  for(var i=0;i<n;i++){var it=M.items[i];rows.push({n:i+1,id:(it.id||''),role:(it.role||''),start:i*seg,end:(i+1)*seg,dur:seg})}
+  var b=M.bounds||[];
+  return {label:label||'',rows:rows,total:M.total,bounds:b,lead:M.lead||0};
+}
+function fmt2(x){return Number(x).toFixed(2)}
+function timingReportHtml(r){
+  var h='<table style="width:100%;border-collapse:collapse;font-size:.85rem"><thead><tr><th>#</th><th>الصورة</th><th>البداية (ث)</th><th>النهاية (ث)</th><th>المدة (ث)</th></tr></thead><tbody>';
+  r.rows.forEach(function(x){h+='<tr><td>'+x.n+'</td><td>'+esc(x.role||x.id||('صورة '+x.n))+'</td><td>'+fmt2(x.start)+'</td><td>'+fmt2(x.end)+'</td><td>'+fmt2(x.dur)+'</td></tr>'});
+  h+='</tbody></table><p class="hint">المدة الكلية: '+fmt2(r.total)+' ث'+(r.label?(' · '+esc(r.label)):'')+'</p>';
+  return h;
+}
+function timingReportCsv(reports){
+  var out=['variant,image_number,image_role,start_sec,end_sec,duration_sec'];
+  reports.forEach(function(r){
+    r.rows.forEach(function(x){out.push([r.label||'main',x.n,'"'+String(x.role||x.id||'').replace(/"/g,'""')+'"',fmt2(x.start),fmt2(x.end),fmt2(x.dur)].join(','))});
+    out.push([r.label||'main','TOTAL','',fmt2(0),fmt2(r.total),fmt2(r.total)].join(','));
+  });
+  return '\ufeff'+out.join('\n')+'\n';
+}
+V.reports=[];
+function showTimingReports(reports){
+  V.reports=reports;
+  var box=$('#v-report');if(!box)return;
+  $('#v-report-body').innerHTML=reports.map(timingReportHtml).join('');
+  box.hidden=false;
+}
+$('#v-report-dl').addEventListener('click',function(){
+  if(!V.reports||!V.reports.length){toast('لا يوجد تقرير','err');return}
+  saveBlob('timing-report.csv',new Blob([timingReportCsv(V.reports)],{type:'text/csv;charset=utf-8'}));
+});
 function makeVideo(){
   if(V.busy){V.cancel=true;return}
   if(!window.MediaRecorder||!HTMLCanvasElement.prototype.captureStream){toast('المتصفح لا يدعم تسجيل الفيديو. استخدم Chrome حديثاً','err');return}
@@ -2909,7 +2943,7 @@ function makeVideo(){
   V.cancel=false;V.savedUri='';V.savedPath='';V.savedMimeType='';V.savedFileName='';V.savedBlob=null;V.savedBytesWritten=0;V.savedDurationMs=0;V.expectedDurationMs=0;V.savePromise=null;
   setBusy(true);diagBusy++;
   $('#v-save-gallery').hidden=true;$('#v-share').hidden=true;
-  $('#v-actions').hidden=true;$('#v-stage').hidden=true;$('#v-stage').innerHTML='';vProg(0,'جارٍ تجهيز الصوت...');
+  $('#v-actions').hidden=true;$('#v-stage').hidden=true;$('#v-stage').innerHTML='';vProg(0,'جارٍ تجهيز الصوت...');$('#v-report').hidden=true;
   var t0=performance.now(),dsz=dims($('#o-ratio').value),W=dsz[0],H=dsz[1],voice,mdl,rec,stream,srcNode,raf=0;
   stopPlay();
   finalVoice().then(function(v){
@@ -2956,6 +2990,7 @@ function makeVideo(){
     V.blob=blob;V.savedUri='';V.savedPath='';V.savedMimeType='';V.savedFileName='';V.savedBlob=null;V.savedBytesWritten=0;V.savedDurationMs=0;
     if(V.url)URL.revokeObjectURL(V.url);V.url=URL.createObjectURL(blob);
     var stage=$('#v-stage');stage.innerHTML='<video controls playsinline style="max-width:100%;max-height:62vh;border-radius:12px" src="'+V.url+'"></video>';
+    showTimingReports([buildTimingReport(mdl,'')]);
     $('#v-actions').hidden=false;$('#v-dl-t').textContent='تحميل الفيديو ('+V.ext.toUpperCase()+' · '+(blob.size/1048576).toFixed(1)+' MB)';
     var androidMedia=!!(window.WolfNativePlatform&&window.WolfNativePlatform.isNative&&window.WolfNativePlatform.platform==='android');
     if(androidMedia){
