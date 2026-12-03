@@ -2722,7 +2722,7 @@ function drawBg(ctx,W,H,t,kind,pal){
   }
   var v=ctx.createRadialGradient(W/2,H/2,Math.min(W,H)*.3,W/2,H/2,Math.max(W,H)*.75);v.addColorStop(0,'rgba(0,0,0,0)');v.addColorStop(1,'rgba(0,0,0,.38)');ctx.fillStyle=v;ctx.fillRect(0,0,W,H);
 }
-/* Fixed image box for every image in the video (fractions of the canvas). Change only these constants.
+/* Fixed image box for every image in the video (fractions of the canvas). The only place these numbers live. An image is cover-cropped ONLY inside this box and is never scaled beyond it.
    Option A: IMG_BOX_W=.88, IMG_BOX_H=.80. Option B: IMG_BOX_W=.75, IMG_BOX_H=.80. Previous look: .88 x .75. */
 var IMG_BOX_W=.88,IMG_BOX_H=.80,IMG_BOX_CY=.45;
 /* prevFade: 1 for the current image; 0..1 for the outgoing image during the hand-over. */
@@ -2730,7 +2730,7 @@ function drawItem(ctx,W,H,it,local,idx,t,prevFade){
   var c=it.c,iw=c.width,ih=c.height,e=easeOut(local/.28),dir=idx%2?-1:1,pf=prevFade==null?1:prevFade;
   if(pf<=0)return;
   var bw=W*IMG_BOX_W,bh=H*IMG_BOX_H,r=W*.03;
-  var pop=local<.5?easeBack(local/.5):1,fl=Math.sin(t*2.2+idx)*H*.008,sc=(.55+.45*pop)*(1+.03*Math.sin(t*1.3));
+  var pop=local<.5?easeBack(local/.5):1,fl=Math.sin(t*2.2+idx)*H*.008,sc=Math.min(1,(.55+.45*pop)*(1-.015*(1+Math.sin(t*1.3))));/* never larger than the box: scale is capped at 1 */
   ctx.save();ctx.globalAlpha=clampN(local/.18,0,1)*pf;
   ctx.translate(W/2+(1-e)*W*.3*dir,H*IMG_BOX_CY+fl);ctx.rotate((1-e)*.08*dir);ctx.scale(sc,sc);
   ctx.shadowColor='rgba(0,0,0,.45)';ctx.shadowBlur=W*.04;ctx.shadowOffsetY=H*.012;
