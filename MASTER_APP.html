@@ -475,11 +475,10 @@ details.card>summary::-webkit-details-marker{display:none}
           <div class="grid2">
             <label class="check"><input type="checkbox" id="o-sfx" checked> مؤثرات صوتية نفسية (5 مؤثرات)</label>
             <div class="range"><label class="label" for="o-sfxv" style="margin:0">مستوى المؤثرات <span id="o-sfxv-v">60</span>%</label><input type="range" id="o-sfxv" min="0" max="100" step="5" value="60"></div>
-            <div class="field" style="margin-top:10px"><label class="label" for="o-psound">صوت المنتج عند ظهوره</label>
-              <select class="input" id="o-psound"><option value="none">بدون</option><option value="snap">طقطقة (مصنّعة)</option><option value="spray">رش (مصنّع)</option><option value="open">فتح (مصنّع)</option></select>
-              <div class="hint">أصوات مصنّعة داخل التطبيق بدون أي ملفات. لو عندك تسجيل حقيقي استخدم المربع اللي تحته.</div>
+            <div class="field" style="margin-top:10px"><label class="label">صوت المنتج عند ظهوره</label>
+              <div class="hint">مكتبة أصوات جاهزة (62 صوت من 15 قسم). الاختيار بيحصل قبل كل رندر، ومفيش صوت مختار مسبقاً.</div>
             </div>
-            <div class="field"><label class="label" for="o-psound-file">تسجيل حقيقي لصوت المنتج (اختياري)</label><input class="input" id="o-psound-file" type="file" accept="audio/*"><div class="hint">لو حمّلت ملف صوت، بيتشغل بدل الصوت المصنّع في نفس اللحظة.</div></div>
+            <div class="field"><label class="label" for="o-psound-file">تسجيلك الخاص لصوت المنتج (اختياري)</label><input class="input" id="o-psound-file" type="file" accept="audio/*"><div class="hint">لو حمّلت ملف صوت، بيظهر أول القايمة باسم «تسجيلك الخاص» وبيتشغل بدل أي صوت من المكتبة.</div></div>
           </div>
         </div>
         <details style="margin-top:14px" id="lib-det" open>
@@ -3196,19 +3195,167 @@ var SFX={
 SFX.tick=function(o,dst,t,v){tone(o,dst,'triangle',1500,t,.002,.05,.5*v,900)};
 SFX.thud=function(o,dst,t,v){tone(o,dst,'sine',120,t,.004,.16,.7*v,50)};
 SFX.spark=function(o,dst,t,v){tone(o,dst,'sine',1318.5,t,.004,.2,.35*v);tone(o,dst,'sine',1760,t+.05,.004,.25,.3*v)};
-/* أصوات المنتج: طقطقة، رش، فتح — مصنّعة بالكامل بدون أي ملفات، وتُشغَّل عند لحظة ظهور المنتج */
-SFX.product=function(o,dst,t,v,kind){
-  function hit(dur,type,f0,f1,q,pk,atk){
-    var s=o.createBufferSource(),f=o.createBiquadFilter(),g=o.createGain();
-    s.buffer=noiseBuf(o,dur+.12);f.type=type;f.Q.value=q||1;
-    f.frequency.setValueAtTime(f0,t);if(f1)f.frequency.exponentialRampToValueAtTime(f1,t+dur);
-    g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(Math.max(.0002,pk*v),t+atk);g.gain.exponentialRampToValueAtTime(.0001,t+atk+dur);
-    s.connect(f);f.connect(g);g.connect(dst);s.start(t);s.stop(t+dur+.12);
+var SND_LIB=[
+ {id:'e-click',c:'electronics',ar:"كليك زر",k:"click button زر ريموت remote كنترول سماعة هيدفون headphone بلوتوث earbuds إيربودز سبيكر speaker تابلت تلفزيون شاشة tv screen",f:'assets/sfx/e-click.ogg'},
+ {id:'e-switch',c:'electronics',ar:"مفتاح تشغيل",k:"switch toggle مفتاح تشغيل لمبة light led إضاءة on off",f:'assets/sfx/e-switch.ogg'},
+ {id:'e-plug',c:'electronics',ar:"فصل الفيش",k:"plug charger شاحن فيش كابل usb باور بانك power bank وصلة adapter",f:'assets/sfx/e-plug.ogg'},
+ {id:'e-vibrate',c:'electronics',ar:"اهتزاز موبايل",k:"phone vibrate موبايل هزاز اشعار ساعة ذكية smartwatch تليفون",f:'assets/sfx/e-vibrate.ogg'},
+ {id:'e-camera',c:'electronics',ar:"غالق كاميرا",k:"camera shutter photo كاميرا تصوير ويب كام عدسة",f:'assets/sfx/e-camera.ogg'},
+ {id:'e-mouse',c:'electronics',ar:"كليك ماوس",k:"mouse ماوس كمبيوتر computer laptop لابتوب سكرول",f:'assets/sfx/e-mouse.ogg'},
+ {id:'k-pot',c:'kitchen',ar:"طرق حلة",k:"pot pan حلة طنجرة مطبخ قلاية طاسة cookware",f:'assets/sfx/k-pot.ogg'},
+ {id:'k-dishes',c:'kitchen',ar:"أطباق بتتخبط",k:"plates dishes أطباق صحون طقم سيرفيس",f:'assets/sfx/k-dishes.ogg'},
+ {id:'k-spoon-cup',c:'kitchen',ar:"معلقة في كوباية",k:"spoon cup mug معلقة كوباية شاي مج teacup",f:'assets/sfx/k-spoon-cup.ogg'},
+ {id:'k-kettle',c:'kitchen',ar:"غلّاية بتغلي",k:"kettle boil غلاية كاتيل شاي سخان",f:'assets/sfx/k-kettle.ogg'},
+ {id:'k-knife',c:'kitchen',ar:"سكينة على لوح",k:"knife chop cut سكينة تقطيع لوح مفرمة chopper",f:'assets/sfx/k-knife.ogg'},
+ {id:'k-glass',c:'kitchen',ar:"معلقة في كوباية زجاج",k:"glass زجاج كوباية كوب كاسات",f:'assets/sfx/k-glass.ogg'},
+ {id:'h-wood',c:'home',ar:"طرقة خشب",k:"wood knock خشب طرقة موبيليا wooden أثاث طاولة سرير",f:'assets/sfx/h-wood.ogg'},
+ {id:'h-fabric',c:'home',ar:"قماش بيتحرك",k:"fabric cloth قماش ستارة مفروشات كنب سجادة",f:'assets/sfx/h-fabric.ogg'},
+ {id:'h-brush',c:'home',ar:"فرشاة على قماش",k:"brush velvet فرشاة قطيفة كنب مخمل تنجيد",f:'assets/sfx/h-brush.ogg'},
+ {id:'h-foam',c:'home',ar:"ضغط إسفنج",k:"foam sponge إسفنج فوم مرتبة وسادة",f:'assets/sfx/h-foam.ogg'},
+ {id:'h-spring',c:'home',ar:"سوستة",k:"spring coil سوستة مرتبة سبرنج سوست",f:'assets/sfx/h-spring.ogg'},
+ {id:'h-zipper',c:'home',ar:"سحاب",k:"zipper سحاب شنطة bag",f:'assets/sfx/h-zipper.ogg'},
+ {id:'h-hinge',c:'home',ar:"صرير مفصلة",k:"hinge squeak مفصلة باب صرير door",f:'assets/sfx/h-hinge.ogg'},
+ {id:'h-chair',c:'home',ar:"صرير كرسي خشب",k:"chair squeak كرسي مكتب دوار swivel",f:'assets/sfx/h-chair.ogg'},
+ {id:'h-leather',c:'home',ar:"صرير جلد",k:"leather creak جلد كنبة أريكة",f:'assets/sfx/h-leather.ogg'},
+ {id:'h-metal',c:'home',ar:"نقرة معدن",k:"metal tap معدن حديد ستيل steel إطار",f:'assets/sfx/h-metal.ogg'},
+ {id:'h-glass',c:'home',ar:"نقرة زجاج",k:"glass tap زجاج ترابيزة مراية mirror",f:'assets/sfx/h-glass.ogg'},
+ {id:'f-velcro',c:'fashion',ar:"فيلكرو بيتقشر",k:"velcro peel فيلكرو لاصق حزام",f:'assets/sfx/f-velcro.ogg'},
+ {id:'f-cloth',c:'fashion',ar:"قماش هدوم",k:"fabric clothes قماش هدوم تيشيرت ملابس بنطلون",f:'assets/sfx/f-cloth.ogg'},
+ {id:'f-zipper',c:'fashion',ar:"سحاب جاكيت",k:"zipper jacket سحاب جاكيت بنطلون جينز",f:'assets/sfx/f-zipper.ogg'},
+ {id:'f-leather',c:'fashion',ar:"صرير جلد طبيعي",k:"leather creak جلد حزام جزمة محفظة wallet",f:'assets/sfx/f-leather.ogg'},
+ {id:'b-spray',c:'beauty',ar:"سبراي",k:"spray سبراي معطر بخاخ عطر برفان perfume",f:'assets/sfx/b-spray.ogg'},
+ {id:'b-steam',c:'beauty',ar:"بخار",k:"steam بخار مكواة ساونا steamer",f:'assets/sfx/b-steam.ogg'},
+ {id:'b-cream',c:'beauty',ar:"كريم بيتدهن",k:"cream lotion كريم لوشن سيروم مرطب ماسك",f:'assets/sfx/b-cream.ogg'},
+ {id:'b-tissue',c:'beauty',ar:"منديل بيتسحب",k:"tissue wipes منديل مناديل مبللة كلينكس",f:'assets/sfx/b-tissue.ogg'},
+ {id:'t-squeak',c:'toys',ar:"لعبة بتصوّت",k:"toy squeak لعبة صوت كلب",f:'assets/sfx/t-squeak.ogg'},
+ {id:'t-fidget',c:'toys',ar:"سبينر",k:"fidget spinner سبينر لعبة يد",f:'assets/sfx/t-fidget.ogg'},
+ {id:'t-plastic',c:'toys',ar:"كليك بلاستيك",k:"plastic click بلاستيك كليك ليجو lego لعبة",f:'assets/sfx/t-plastic.ogg'},
+ {id:'t-pop',c:'toys',ar:"بوب",k:"pop بوب بالون فرقعة balloon",f:'assets/sfx/t-pop.ogg'},
+ {id:'d-hammer',c:'tools',ar:"شاكوش",k:"hammer شاكوش مسمار نجارة",f:'assets/sfx/d-hammer.ogg'},
+ {id:'d-tools',c:'tools',ar:"أدوات بتتخبط",k:"tools أدوات عدة مفكات صندوق عدد",f:'assets/sfx/d-tools.ogg'},
+ {id:'d-saw',c:'tools',ar:"منشار",k:"saw منشار قص",f:'assets/sfx/d-saw.ogg'},
+ {id:'d-metal',c:'tools',ar:"معدن بيتخبط",k:"metal hit معدن حديد طرق",f:'assets/sfx/d-metal.ogg'},
+ {id:'s-whistle',c:'sports',ar:"صفارة",k:"whistle صفارة ماتش تمرين كورة football",f:'assets/sfx/s-whistle.ogg'},
+ {id:'s-shoes',c:'sports',ar:"جري وكوتشي",k:"running shoes جري كوتشي رياضة sneakers حذاء رياضي",f:'assets/sfx/s-shoes.ogg'},
+ {id:'a-engine',c:'auto',ar:"تسريع عربية",k:"car engine عربية موتور سيارة",f:'assets/sfx/a-engine.ogg'},
+ {id:'a-door',c:'auto',ar:"باب عربية",k:"car door باب عربية قفل",f:'assets/sfx/a-door.ogg'},
+ {id:'a-keys',c:'auto',ar:"مفاتيح",k:"keys مفاتيح عربية شنطة key",f:'assets/sfx/a-keys.ogg'},
+ {id:'g-crunch',c:'grocery',ar:"قرمشة",k:"crunch قرمشة بسكوت شيبسي مقرمشات snack",f:'assets/sfx/g-crunch.ogg'},
+ {id:'g-fizz',c:'grocery',ar:"غازيات بتفور",k:"fizz soda غازيات بيبسي مياه غازية مشروب غازي",f:'assets/sfx/g-fizz.ogg'},
+ {id:'g-pour',c:'grocery',ar:"صبّ سايل",k:"pour liquid صب سايل عصير زيت oil",f:'assets/sfx/g-pour.ogg'},
+ {id:'g-fruit',c:'grocery',ar:"فاكهة",k:"fruit فاكهة تفاح خضار برتقال",f:'assets/sfx/g-fruit.ogg'},
+ {id:'p-page',c:'books',ar:"تقليب صفحة",k:"page turn صفحة كتاب تقليب دفتر",f:'assets/sfx/p-page.ogg'},
+ {id:'p-crumple',c:'books',ar:"ورق بيتكرمش",k:"paper crumple ورق كرمشة",f:'assets/sfx/p-crumple.ogg'},
+ {id:'p-pencil',c:'books',ar:"قلم على ورق",k:"pencil write قلم كتابة رسم ورق",f:'assets/sfx/p-pencil.ogg'},
+ {id:'p-book',c:'books',ar:"كتاب بيتقفل",k:"book كتاب غلاف مجلد cover",f:'assets/sfx/p-book.ogg'},
+ {id:'n-cat',c:'pet',ar:"قطة",k:"cat kitten قطة قطط مواء",f:'assets/sfx/n-cat.ogg'},
+ {id:'n-dog',c:'pet',ar:"كلب",k:"dog كلب نباح كلاب جرو",f:'assets/sfx/n-dog.ogg'},
+ {id:'y-rattle',c:'baby',ar:"شخشيخة",k:"rattle شخشيخة بيبي طفل رضاعة",f:'assets/sfx/y-rattle.ogg'},
+ {id:'y-wipes',c:'baby',ar:"مناديل بيبي",k:"wipes tissue مناديل بيبي مبللة حفاضات",f:'assets/sfx/y-wipes.ogg'},
+ {id:'o-keyboard',c:'office',ar:"كيبورد",k:"keyboard typing كيبورد كتابة لابتوب مكتب",f:'assets/sfx/o-keyboard.ogg'},
+ {id:'o-card',c:'office',ar:"سحب كارت",k:"card swipe كارت فيزا دفع atm",f:'assets/sfx/o-card.ogg'},
+ {id:'o-mouse',c:'office',ar:"ماوس",k:"mouse ماوس كمبيوتر",f:'assets/sfx/o-mouse.ogg'},
+ {id:'c-spray',c:'cleaning',ar:"سبراي تنظيف",k:"spray clean سبراي تنظيف منظف",f:'assets/sfx/c-spray.ogg'},
+ {id:'c-brush',c:'cleaning',ar:"فرشاة تنظيف",k:"brush scrub فرشاة تنظيف دعك ممسحة مكنسة vacuum",f:'assets/sfx/c-brush.ogg'},
+ {id:'c-water',c:'cleaning',ar:"مياه من الحنفية",k:"water tap مياه حنفية غسيل",f:'assets/sfx/c-water.ogg'}
+];
+
+/* الاختيار الحالي: null = لسه مختارش. 'none' = بدون صوت. 'own' = تسجيله. أو id من SND_LIB */
+var SND={sel:null,buf:{},goBlocked:false};
+var SND_CATS=[['electronics','إلكترونيات'],['kitchen','مطبخ وحلل'],['home','أثاث ومنزل'],['fashion','أزياء ونسيج'],['beauty','جمال وعناية'],['toys','ألعاب'],['tools','أدوات وعدد'],['sports','رياضة'],['auto','سيارات'],['grocery','بقالة وأكل'],['books','كتب وورق'],['pet','حيوانات أليفة'],['baby','أطفال'],['office','مكتب'],['cleaning','تنظيف']];
+function sndNorm(s){return String(s==null?'':s).toLowerCase().replace(/[\u064B-\u0652\u0670\u0640]/g,'').replace(/[أإآٱ]/g,'ا').replace(/ى/g,'ي').replace(/ة/g,'ه').replace(/[ؤئ]/g,'ء').replace(/[^\w\u0600-\u06FF]+/g,' ').replace(/\s+/g,' ').trim()}
+function sndHay(e){return sndNorm(e.ar+' '+e.k+' '+e.id)}
+function sndById(id){for(var i=0;i<SND_LIB.length;i++)if(SND_LIB[i].id===id)return SND_LIB[i];return null}
+function sndCatName(c){for(var i=0;i<SND_CATS.length;i++)if(SND_CATS[i][0]===c)return SND_CATS[i][1];return c||''}
+function sndLabel(id){if(!id)return '';if(id==='none')return 'بدون صوت';if(id==='own')return 'تسجيلك الخاص';var e=sndById(id);return e?e.ar:id}
+function sndFilter(q){
+  var n=sndNorm(q);if(!n)return SND_LIB.slice();
+  var ws=n.split(' ').filter(Boolean);
+  return SND_LIB.filter(function(e){var h=sndHay(e);return ws.every(function(w){return h.indexOf(w)>=0})});
+}
+/* اقتراح من وصف المنتج: مطابقة كلمات على الوصف اللي كتبه — مفيش أي استدعاء ذكاء اصطناعي هنا */
+function sndSuggest(text){
+  var n=sndNorm(text);if(!n)return null;
+  var best=null,bestScore=0,bestWord='',bestPos=1e9,tie=false;
+  SND_LIB.forEach(function(e){
+    var words=String(e.k).split(' ').filter(function(w){return w.length>1}),hits=[],score=0,pos=1e9;
+    words.forEach(function(w){var wn=sndNorm(w);if(wn.length>1&&n.indexOf(wn)>=0){score+=wn.length;hits.push(w);var at=n.indexOf(wn);if(at<pos)pos=at}});
+    if(score>bestScore||(score===bestScore&&score>0&&pos<bestPos)){if(score===bestScore&&best&&e.id!==best.id)tie=true;bestScore=score;best=e;bestPos=pos;bestWord=hits.sort(function(a,b){return b.length-a.length})[0]||''}
+    else if(score===bestScore&&score>0&&best&&e.id!==best.id){tie=true}
+  });
+  if(!best||bestScore===0)return null;
+  return {id:best.id,word:bestWord,score:bestScore,tie:tie};
+}
+function sndLoad(id){
+  if(id==='own')return loadProductSound();
+  if(SND.buf[id])return Promise.resolve(SND.buf[id]);
+  var e=sndById(id);if(!e)return Promise.reject(new Error('صوت غير معروف: '+id));
+  return fetch('./'+e.f).then(function(r){if(!r.ok)throw new Error('تعذر تحميل '+e.f+' ('+r.status+')');return r.arrayBuffer()})
+    .then(function(ab){return getAC().decodeAudioData(ab)})
+    .then(function(b){SND.buf[id]=b;return b});
+}
+function sndPlay(id){
+  return sndLoad(id).then(function(b){
+    var ac=getAC();if(ac.state==='suspended')ac.resume();
+    var s=ac.createBufferSource(),g=ac.createGain();s.buffer=b;g.gain.value=.9;s.connect(g);g.connect(ac.destination);s.start();return true;
+  }).catch(function(e){toast('تعذر تشغيل الصوت: '+((e&&e.message)||e),'err');return false});
+}
+function sndRow(e){
+  var on=SND.sel===e.id;
+  return '<div data-snd="'+e.id+'" style="display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:8px;cursor:pointer;margin:2px 0;background:'+(on?'rgba(72,196,132,.25)':'transparent')+'">'
+   +'<button type="button" data-play="'+e.id+'" style="min-width:36px;padding:4px 8px;border-radius:8px;border:1px solid rgba(255,255,255,.25);background:transparent;color:inherit;cursor:pointer">▶</button>'
+   +'<span style="flex:1;font-size:.92rem">'+esc(e.ar)+'</span>'
+   +(e.c?'<span style="opacity:.65;font-size:.72rem">'+esc(sndCatName(e.c))+'</span>':'')
+   +'<span style="opacity:.9;font-size:.75rem">'+(on?'✓':'')+'</span></div>';
+}
+function sndRenderList(q){
+  var list=$('#v-snd-list');if(!list)return;
+  var res=sndFilter(q),h='';
+  h+=sndRow({id:'none',ar:'بدون صوت (الفيديو من غير صوت منتج)',c:''});
+  if(SND.own)h+=sndRow({id:'own',ar:'تسجيلك الخاص (اللي حمّلته)',c:''});
+  if(!res.length)h+='<div class="hint" style="margin:8px 0">مفيش صوت بالاسم ده. جرّب كلمة تانية زي: خشب، قماش، زجاج، spray.</div>';
+  else if(sndNorm(q)){res.forEach(function(e){h+=sndRow(e)})}
+  else{SND_CATS.forEach(function(c){var g=res.filter(function(e){return e.c===c[0]});if(!g.length)return;h+='<div style="margin:8px 0 2px;font-weight:700;font-size:.82rem;opacity:.85">'+esc(c[1])+'</div>';g.forEach(function(e){h+=sndRow(e)})})}
+  list.innerHTML=h;
+}
+function sndSelText(){
+  var el=$('#v-snd-sel');if(!el)return;
+  el.textContent=SND.sel?('المختار: '+sndLabel(SND.sel)):'لسه مختارتش — الرندر مش هيبدأ قبل ما تختار (أو تختار «بدون صوت»).';
+  el.style.color=SND.sel?'':'#e6b34a';
+}
+function sndUpdateGo(){var go=$('#v-review-go');if(go)go.disabled=!!SND.goBlocked||!SND.sel}
+function sndMountPicker(){
+  var box=$('#v-snd');if(!box)return;
+  SND.sel=null;
+  var f=$('#o-psound-file');SND.own=!!(f&&f.files&&f.files[0]);
+  var desc=((($('#in-product')&&$('#in-product').value)||'')+' '+((($('#in-offers')&&$('#in-offers').value)||''))).trim();
+  var sug=sndSuggest(desc);
+  var h='<div style="margin-top:14px;border-top:1px solid rgba(255,255,255,.14);padding-top:10px">';
+  h+='<div style="font-weight:700;margin-bottom:4px">صوت المنتج عند ظهوره — اختار واحد</div>';
+  h+='<div class="hint" style="margin:0 0 6px">مفيش صوت مختار مسبقاً. دوس ▶ تسمعه الأول، وبعدها اختار.</div>';
+  if(sug){
+    h+='<div class="hint" id="v-snd-sug" style="margin:0 0 6px">مقترح: <b>'+esc(sndById(sug.id).ar)+'</b> — لأنه لقى كلمة «'+esc(sug.word)+'» في وصف المنتج. ده مطابقة كلمات في الوصف، مش ذكاء اصطناعي.'+(sug.tie?' (فيه أكتر من صوت بنفس عدد المطابقات)':'')+' <button class="btn sm" type="button" id="v-snd-take" style="margin-inline-start:6px">استخدم المقترح</button></div>';
+  }else{
+    h+='<div class="hint" id="v-snd-sug" style="margin:0 0 6px">مفيش اقتراح: مفيش كلمة في وصف المنتج طابقت أي صوت في المكتبة. اختار من القايمة تحت.</div>';
   }
-  if(kind==='snap'){hit(.05,'bandpass',2700,900,1.8,.85,.002);tone(o,dst,'triangle',340,t,.001,.05,.45*v,90)}
-  else if(kind==='spray'){hit(.40,'highpass',1800,3000,.8,.5,.05);hit(.28,'bandpass',4200,5400,2.2,.32,.04)}
-  else if(kind==='open'){hit(.20,'bandpass',900,2500,1.2,.45,.02);tone(o,dst,'sine',175,t+.05,.003,.11,.3*v,70);hit(.045,'bandpass',2100,1200,1.5,.55,.004)}
-};
+  h+='<input class="input" id="v-snd-q" type="search" placeholder="ابحث بالعربي أو الإنجليزي: خشب، قماش، زجاج، zipper، spray" style="margin-bottom:8px">';
+  h+='<div id="v-snd-list" style="max-height:240px;overflow:auto;border:1px solid rgba(255,255,255,.14);border-radius:10px;padding:6px"></div>';
+  h+='<div class="hint" id="v-snd-sel" style="margin-top:6px;font-weight:700"></div></div>';
+  box.innerHTML=h;
+  sndRenderList('');
+  sndSelText();
+  sndUpdateGo();
+  var q=$('#v-snd-q');
+  if(q)q.addEventListener('input',function(){sndRenderList(this.value)});
+  box.addEventListener('click',function(ev){
+    var p=ev.target.closest?ev.target.closest('[data-play]'):null;
+    if(p){ev.preventDefault();ev.stopPropagation();sndPlay(p.getAttribute('data-play'));return}
+    var t=ev.target.closest?ev.target.closest('#v-snd-take'):null;
+    if(t&&sug){SND.sel=sug.id;sndRenderList($('#v-snd-q')?$('#v-snd-q').value:'');sndSelText();sndUpdateGo();return}
+    var r=ev.target.closest?ev.target.closest('[data-snd]'):null;
+    if(r){SND.sel=r.getAttribute('data-snd');sndRenderList($('#v-snd-q')?$('#v-snd-q').value:'');sndSelText();sndUpdateGo();return}
+  });
+}
 function buildSoundtrack(voice,rate,lead,bounds,total,sfxOn,sfxVol,hits,shots,psound,psoundBuf,productAt){
   var SR=44100,o=newOAC(2,total*SR,SR),master=o.createGain(),lim=o.createDynamicsCompressor();
   lim.threshold.value=-4;lim.knee.value=0;lim.ratio.value=20;lim.attack.value=.002;lim.release.value=.08;master.connect(lim);lim.connect(o.destination);
@@ -3228,7 +3375,6 @@ function buildSoundtrack(voice,rate,lead,bounds,total,sfxOn,sfxVol,hits,shots,ps
     var pAt=Number(productAt)||0;
     if(pAt>0&&pAt<total-.2){
       if(psoundBuf){var ps=o.createBufferSource(),pg=o.createGain();ps.buffer=psoundBuf;pg.gain.value=Math.min(1,.9*v);ps.connect(pg);pg.connect(bus);ps.start(Math.max(0,pAt-.03))}
-      else if(psound&&psound!=='none')SFX.product(o,bus,Math.max(0,pAt-.03),v,psound);
     }
   }
   return renderOAC(o);
@@ -3291,7 +3437,7 @@ function getModel(voice,m,cfg){
   return {shots:shots,log:shots.log||[],hits:beatsOut?beatsOut.map(function(b){return b.peak}):[],firstLine:cfg.firstLine||'',check:checkPlan(shots,m.total,IMGS.length,IMGS),seed:seed,items:IMGS,total:m.total,bounds:m.bounds,bg:$('#o-bg').value,pal:$('#o-pal').value,hook:$('#o-hook').value.trim(),
     ov:[$('#o-ov1').value.trim(),$('#o-ov2').value.trim(),$('#o-ov3').value.trim(),$('#o-ov4').value.trim(),$('#o-ov5').value.trim()],price:$('#o-price').value.trim(),
     ctaMode:state.last&&state.last.link?'link':'message',
-    character:$('#o-character').value==='wolf3d'?'wolf3d':'cartoon',psound:($('#o-psound')?$('#o-psound').value:'none'),
+    character:$('#o-character').value==='wolf3d'?'wolf3d':'cartoon',psound:SND.sel||'none',
     lib:{best:$('#l-best').checked,fast:$('#l-fast').checked,excl:$('#l-excl').checked,lim:$('#l-lim').checked,arrow:$('#l-arrow').checked,mascot:$('#l-mascot').checked,mside:$('#l-mside').value}};
 }
 function pickMime(){
@@ -3307,7 +3453,7 @@ function setBusy(on){
 function buildTimingReport(M,label){
   var rows=M.shots.map(function(sh,k){var it=M.items[sh.img]||{};return {stage:sh.stage,cycle:sh.cycle||1,mir:!!sh.mir,n:sh.img+1,shot:k+1,id:(it.id||''),role:(it.role||''),start:sh.start,end:sh.end,dur:sh.end-sh.start,cut:sh.cut,
     moves:(sh.segs||[]).map(function(g){return {kind:segLabelEn(g),ar:segLabelAr(g),ez:EZ_EN[g.ez],ezAr:EZ_AR[g.ez],s:g.s,e:g.e,fx:[g.a.fx,g.b.fx],fy:[g.a.fy,g.b.fy],sc:[g.a.sc,g.b.sc]}})}});
-  return {label:label||'',rows:rows,total:M.total,bounds:M.bounds||[],lead:M.lead||0,log:M.log||[],stageNames:STAGES,imgNotes:(M.items||[]).map(function(it,i){return imageLine(it,i)})};
+  return {label:label||'',rows:rows,total:M.total,bounds:M.bounds||[],lead:M.lead||0,log:M.log||[],stageNames:STAGES,imgNotes:(M.items||[]).map(function(it,i){return imageLine(it,i)}),sound:sndLabel(SND.sel)};
 }
 function fmt2(x){return Number(x).toFixed(2)}
 function pct(x){return Math.round(x*100)+'%'}
@@ -3321,6 +3467,7 @@ function timingReportHtml(r){
     h+='</tbody></table>';
   });
   if(r.log&&r.log.length){h+='<p style="margin:.8rem 0 .2rem"><b>سجل القرارات</b></p><ul style="margin:0;padding-inline-start:1.2rem;font-size:.82rem">'+r.log.map(function(x){return '<li>'+esc(x)+'</li>'}).join('')+'</ul>'}
+  h+='<p class="hint">صوت المنتج: <b>'+esc(r.sound||'بدون صوت')+'</b></p>';
   h+='<p class="hint">المدة الكلية: '+fmt2(r.total)+' ث · '+r.rows.length+' لقطة'+(r.label?(' · '+esc(r.label)):'')+'</p>';
   return h;
 }
@@ -3329,6 +3476,7 @@ function timingReportCsv(reports){
   reports.forEach(function(r){
     reportByImage(r).forEach(function(g){g.rows.forEach(function(x){x.moves.forEach(function(m){out.push([r.label||'main',x.n,'"'+String(x.role||x.id||'').replace(/"/g,'""')+'"',g.rows.length,x.shot,fmt2(x.start),fmt2(x.end),fmt2(x.dur),x.cut,m.kind,m.ez,fmt2(m.s),fmt2(m.e),pct(m.fx[0])+'/'+pct(m.fy[0]),pct(m.fx[1])+'/'+pct(m.fy[1]),pct(m.sc[0]),pct(m.sc[1])].join(','))})})});
     (r.log||[]).forEach(function(l){out.push(['#log','"'+String(l).replace(/"/g,'""')+'"'].join(','))});
+    out.push(['#sound','"'+String(r.sound||'').replace(/"/g,'""')+'"'].join(','));
     out.push([r.label||'main','TOTAL','','','','0.00',fmt2(r.total),fmt2(r.total),'','','','','','','','',''].join(','));
   });
   return '\ufeff'+out.join('\n')+'\n';
@@ -3349,6 +3497,7 @@ function makeVideo(cfg){
   if(V.busy){V.cancel=true;return Promise.resolve(null)}
   if(!window.MediaRecorder||!HTMLCanvasElement.prototype.captureStream){toast('المتصفح لا يدعم تسجيل الفيديو. استخدم Chrome حديثاً','err');return Promise.resolve(null)}
   if(!IMGS.length){toast('أضف صورة واحدة على الأقل','err');return Promise.resolve(null)}
+  if(!SND.sel){toast('اختار صوت المنتج الأول (أو «بدون صوت»)','err');return Promise.resolve(null)}
   V.cancel=false;V.savedUri='';V.savedPath='';V.savedMimeType='';V.savedFileName='';V.savedBlob=null;V.savedBytesWritten=0;V.savedDurationMs=0;V.expectedDurationMs=0;V.savePromise=null;
   setBusy(true);diagBusy++;
   $('#v-save-gallery').hidden=true;$('#v-share').hidden=true;
@@ -3361,7 +3510,9 @@ function makeVideo(cfg){
     if(mdl.check.errors.length)throw new Error('plan:'+mdl.check.errors.join(' | '));
     /* التحذيرات تظهر مرة واحدة في مراجعة ما قبل الرندر، مش متفرقة */
     if(!v)toast('لا يوجد صوت: سيُصنع الفيديو صامتاً','');
-    return loadProductSound().then(function(psBuf){
+    var psP=SND.sel==='none'?Promise.resolve(null):sndLoad(SND.sel);
+    return psP.then(function(psBuf){
+        if(SND.sel!=='none'&&!psBuf)throw new Error('الصوت المختار مش متاح: '+sndLabel(SND.sel));
         return buildSoundtrack(v&&v.buf,v&&v.rate,m.lead,m.bounds,m.total,$('#o-sfx').checked,(+$('#o-sfxv').value||60)/100,mdl.hits,mdl.shots,mdl.psound,psBuf,mdl.shots.edges?mdl.shots.edges[1]:0);
       });
   }).then(function(mix){
@@ -3492,17 +3643,21 @@ function reviewThenRender(cfg){
     var shots=planShots({total:m.total,items:IMGS,bounds:m.bounds,beats:beats,opener:cfg.opener,seed:1,firstMove:cfg.firstMove});
     var chk=checkPlan(shots,m.total,IMGS.length,IMGS),prodAt=shots.edges?shots.edges[1]:null;
     var hook=(($('#o-hook')&&$('#o-hook').value)||cfg.firstLine||'').trim();
-    var h='<h3 style="margin:0 0 8px">قبل الرندر · سؤال واحد</h3>'+
+    var h='<h3 style="margin:0 0 8px">قبل الرندر · راجع واختار</h3>'+
       '<p style="font-weight:700;margin:0 0 6px">هل فيه حاجة في أول ٣ ثواني تخلّيني مش قادر أسيب؟</p>'+
       '<p class="hint" style="margin:0 0 6px">الجملة اللي هتظهر على الشاشة أول ٣ ثواني — عدّلها هنا لو محتاجة:</p>'+
       '<input class="input" id="v-review-hook" type="text" value="'+esc(hook)+'" style="margin-bottom:10px">'+
       '<div class="hint">المدة '+m.total.toFixed(1)+' ث · '+IMGS.length+' صورة · '+shots.length+' لقطة'+(prodAt?(' · المنتج يظهر عند '+prodAt.toFixed(1)+' ث'):'')+'</div>';
     if(chk.notes.length)h+='<div class="hint warn" style="margin-top:6px"><b>تنبيهات (الفيديو بيكمل عادي):</b><br>'+chk.notes.map(function(x){return esc(x)}).join('<br>')+'</div>';
     if(chk.errors.length)h+='<div class="hint warn" style="margin-top:6px"><b>لازم تتحل قبل الرندر:</b><br>'+chk.errors.map(function(x){return esc(x)}).join('<br>')+'</div>';
-    h+='<div class="row" style="margin-top:10px"><button class="btn primary" id="v-review-go" type="button"'+(chk.errors.length?' disabled':'')+'>ابدأ الرندر</button><button class="btn" id="v-review-back" type="button">رجوع</button></div>';
+    h+='<div id="v-snd"></div>';
+    h+='<div class="row" style="margin-top:10px"><button class="btn primary" id="v-review-go" type="button" disabled>ابدأ الرندر</button><button class="btn" id="v-review-back" type="button">رجوع</button></div>';
     box.innerHTML=h;
+    SND.goBlocked=chk.errors.length>0;
+    sndMountPicker();
     var go=$('#v-review-go'),back=$('#v-review-back');
     if(go)go.addEventListener('click',function(){
+      if(!SND.sel){toast('اختار صوت المنتج الأول (أو «بدون صوت»)','err');return}
       var hv=$('#v-review-hook'),val=hv?hv.value.trim():'';
       if($('#o-hook'))$('#o-hook').value=val;
       box.hidden=true;
