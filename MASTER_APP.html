@@ -2865,16 +2865,13 @@ function makeVideo(){
       rec.onstop=function(){res(new Blob(chunks,{type:rec.mimeType||mt||'video/webm'}))};
       var total=mdl.total,start,frames=0,slow=0;
       rec.start(500);srcNode.start();start=performance.now();
-      /* Exactly 24 fps: one frame is pushed to the recorder every 1/24 s on an absolute timeline (no drift), at frame-aligned times. */
-      var FPS=24,frameMs=1000/FPS,fn=0,lastN=-1;
       (function loop(){
         if(V.cancel){try{srcNode.stop()}catch(e){}try{rec.stop()}catch(e){}return}
-        var now=performance.now(),n=Math.max(fn,Math.round((now-start)/frameMs)),t=n/FPS;
-        try{renderFrame(ctx,W,H,Math.min(t,total),mdl,V.wolfVideoRenderer);if(typeof paced!=='undefined'&&paced)vtrack.requestFrame()}catch(e){rej(e);try{rec.stop()}catch(x){}return}
-        frames++;fn=n+1;
-        if(frames%6===0)vProg(Math.min(1,t/total),'جارٍ التسجيل '+fmtSec(t)+' / '+fmtSec(total)+' · أبقِ التبويب ظاهراً');
+        var t=(performance.now()-start)/1000;
+        try{renderFrame(ctx,W,H,Math.min(t,total),mdl,V.wolfVideoRenderer)}catch(e){rej(e);try{rec.stop()}catch(x){}return}
+        frames++;vProg(Math.min(1,t/total),'جارٍ التسجيل '+fmtSec(t)+' / '+fmtSec(total)+' · أبقِ التبويب ظاهراً');
         if(t>=total){setTimeout(function(){try{rec.stop()}catch(e){}},200);return}
-        raf=setTimeout(loop,Math.max(0,start+fn*frameMs-performance.now()-1));
+        raf=requestAnimationFrame(loop);
       })();
     }).then(function(blob){return blob});
     });
@@ -2906,7 +2903,7 @@ function makeVideo(){
     if(e&&e.message==='cancel'){$('#v-status').textContent='أُلغي إنشاء الفيديو';$('#v-bar').hidden=true;$('#v-stage').hidden=true;return}
     logEvent('error',(e&&e.message)||e,'video');toast(explain(e),'err');$('#v-status').textContent='فشل إنشاء الفيديو';
   }).then(function(){
-    clearTimeout(raf);if(stream)stream.getTracks().forEach(function(t){t.stop()});
+    cancelAnimationFrame(raf);if(stream)stream.getTracks().forEach(function(t){t.stop()});
     diagBusy=Math.max(0,diagBusy-1);setBusy(false);
   });
 }
