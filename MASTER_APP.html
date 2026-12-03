@@ -2851,23 +2851,11 @@ function makeVideo(){
     $('#v-actions').hidden=false;$('#v-dl-t').textContent='تحميل الفيديو ('+V.ext.toUpperCase()+' · '+(blob.size/1048576).toFixed(1)+' MB)';
     var androidMedia=!!(window.WolfNativePlatform&&window.WolfNativePlatform.isNative&&window.WolfNativePlatform.platform==='android');
     if(androidMedia){
-      var saveButton=$('#v-save-gallery');saveButton.hidden=false;saveButton.disabled=true;saveButton.textContent='جارٍ الحفظ في المعرض...';
+      var saveButton=$('#v-save-gallery');saveButton.hidden=false;saveButton.disabled=false;saveButton.textContent='حفظ في المعرض';
       $('#v-share').hidden=true;
-      try{
-        var saved=await window.saveVideoToPhone(blob,V.expectedDurationMs);
-        if(!saved||!saved.uri)throw new Error('لم يؤكد Android تسجيل الفيديو داخل المعرض');
-        saveButton.disabled=false;saveButton.textContent='تم الحفظ في المعرض';
-        V.ext='mp4';$('#v-dl-t').textContent='تحميل الفيديو القياسي (MP4 · '+(Number(saved.bytesWritten)/1048576).toFixed(1)+' MB)';
-        $('#v-status').textContent='تم حفظ فيديو MP4 القياسي لمدة '+(Number(saved.durationMs)/1000).toFixed(2)+' ثانية والتحقق منه في '+saved.relativePath;
-        vProg(1,'تم إنشاء الفيديو وحفظه في المعرض');
-        toast('تم حفظ الفيديو في المعرض بنجاح','ok');
-      }catch(saveError){
-        saveButton.disabled=false;saveButton.textContent='إعادة محاولة الحفظ في المعرض';
-        $('#v-share').hidden=true;
-        $('#v-status').textContent='الفيديو جاهز، لكن حفظه في المعرض فشل: '+(saveError&&saveError.message||'خطأ غير معروف');
-        logEvent('error',(saveError&&saveError.message)||saveError,'media-store-save');
-        toast('تم إنشاء الفيديو لكن لم يُحفظ في المعرض. اضغط إعادة محاولة الحفظ.','err');
-      }
+      $('#v-status').textContent='الفيديو جاهز. عاينه أولاً، ثم اضغط "حفظ في المعرض" إذا أردت الاحتفاظ به.';
+      vProg(1,'تم إنشاء الفيديو - بانتظار قرار الحفظ');
+      toast('الفيديو جاهز للمعاينة. لن يُحفظ في المعرض إلا بضغطك','ok');
     }else{
       $('#v-save-gallery').hidden=true;
       var f=new File([blob],'promo.'+V.ext,{type:blob.type});
@@ -2891,7 +2879,7 @@ $('#v-dl').addEventListener('click',function(){
   if(window.WolfNativePlatform&&window.WolfNativePlatform.isNative&&window.WolfNativePlatform.platform==='android'){
     window.saveVideoToPhone(V.blob,V.expectedDurationMs).then(function(saved){
       if(!saved||!saved.uri)throw new Error('لم يؤكد Android نشر MP4 القياسي');
-      toast('النسخة المتوافقة بمدتها الصحيحة محفوظة بالفعل في المعرض','ok');
+      toast('تم حفظ النسخة المتوافقة (MP4) في المعرض','ok');
     }).catch(function(error){toast('تعذر تجهيز نسخة المشاركة: '+(error&&error.message||'خطأ غير معروف'),'err')});
     return;
   }
