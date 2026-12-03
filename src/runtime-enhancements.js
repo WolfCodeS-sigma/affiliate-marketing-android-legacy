@@ -751,8 +751,27 @@ var CHARACTER_001_BODY_POSES={
   }
 };
 function character001GetBodyPose(name){return Object.assign({},CHARACTER_001_BODY_POSES[name]||CHARACTER_001_BODY_POSES.neutral)}
+/* ربط تعبيرات الشخصية الأولى (28 تعبيراً) بقنوات الوجه في النموذج ثلاثي الأبعاد (ARKit blendshapes).
+   ده الربط اللي كان ناقص: البيانات كانت موجودة ومحدش بيستخدمها في الرسم. */
+var CHARACTER_001_FACE_MAP={
+  neutral:{},happy:{mouthSmile:.55,cheekSquint:.25},excited:{mouthSmile:.7,eyeWide:.3,browInnerUp:.25},
+  laugh:{mouthSmile:.8,jawOpen:.35,cheekSquint:.4},sad:{mouthFrown:.5,browInnerUp:.45,eyeSquint:.2},
+  crying:{mouthFrown:.65,browInnerUp:.6,eyeSquint:.5,eyesClosed:.35},angry:{browDown:.6,mouthPress:.4,noseSneer:.25},
+  furious:{browDown:.8,jawOpen:.25,noseSneer:.45,mouthPress:.5},surprised:{eyeWide:.6,browOuterUp:.55,jawOpen:.3},
+  shocked:{eyeWide:.85,browOuterUp:.7,jawOpen:.5},scared:{eyeWide:.6,browInnerUp:.5,mouthStretch:.35},
+  suspicious:{eyeSquint:.45,browDown:.25,mouthPress:.3},confused:{browInnerUp:.4,browDownLeft:.2,mouthShrugUpper:.3},
+  thinking:{eyeSquint:.3,mouthPress:.25,browDownLeft:.15},confident:{mouthSmile:.3,browDown:.15,cheekSquint:.2},
+  smug:{mouthSmileLeft:.45,eyeSquintLeft:.35,browOuterUpLeft:.2},disgusted:{noseSneer:.5,mouthFrown:.35,browDown:.25},
+  worried:{browInnerUp:.5,mouthFrown:.25},whisper:{mouthPucker:.35,eyeSquint:.2},
+  determined:{browDown:.45,mouthPress:.35,eyeSquint:.15},curious:{browOuterUp:.35,eyeWide:.25,mouthSmile:.2},
+  proud:{mouthSmile:.5,cheekSquint:.3,browOuterUp:.2},embarrassed:{mouthSmile:.25,browInnerUp:.3,cheekSquint:.2},
+  playful:{mouthSmile:.5,tongueOut:.15,eyeSquint:.2},sleepy:{eyesClosed:.5,eyeSquint:.3,jawOpen:.1},
+  relieved:{mouthSmile:.35,eyesClosed:.25,browInnerUp:.2},pleading:{browInnerUp:.55,mouthFrown:.2,eyeWide:.3},
+  bored:{eyesClosed:.25,browDown:.2,mouthPress:.2}
+};
 window.WolfCharacterAnimation={
   version:1,
+  faceMap:CHARACTER_001_FACE_MAP,
   characterId:'wolf-code-s-character-001',
   expressions:Object.keys(CHARACTER_001_EXPRESSIONS),
   bodyPoses:Object.keys(CHARACTER_001_BODY_POSES),
@@ -771,7 +790,7 @@ function initWolfGlbCharacter(){
   var frame=canvas&&canvas.parentElement;
   var status=document.getElementById('wolf-3d-loading');
   var animatedButton=document.getElementById('wolf-model-animated');
-  var tposeButton=document.getElementById('wolf-model-tpose');
+  /* The T-pose model was removed from the repo; only the animated model ships. */
   if(!canvas||!frame||!status||!animatedButton)return;
   var renderer,scene,camera,controls,loader,mixer=null,activeRoot=null,clock=new THREE.Clock();
   var currentType='animated',loading=false,raf=0,disposed=false;
@@ -812,13 +831,11 @@ function initWolfGlbCharacter(){
     if(loading||disposed)return;
     currentType=type;
     animatedButton.setAttribute('aria-pressed',type==='animated'?'true':'false');
-    if(tposeButton)tposeButton.setAttribute('aria-pressed',type==='tpose'?'true':'false');
     animatedButton.classList.toggle('primary',type==='animated');
-    if(tposeButton)tposeButton.classList.toggle('primary',type==='tpose');
-    loading=true;say(type==='animated'?'جارٍ تحميل الشخصية المتحركة…':'جارٍ تحميل وضعية T…');
+    loading=true;say('جارٍ تحميل الشخصية المتحركة…');
     if(mixer){mixer.stopAllAction();mixer=null}
     releaseRoot(activeRoot);activeRoot=null;
-    var file=type==='animated'?'Avatar_with_Animation.glb':'Avatar_T_Pose.glb';
+    var file='Avatar_with_Animation.glb';
     loader.load('./assets/characters/'+file,function(gltf){
       if(disposed||currentType!==type){releaseRoot(gltf.scene);return}
       activeRoot=gltf.scene;
@@ -835,7 +852,7 @@ function initWolfGlbCharacter(){
         mixer.clipAction(gltf.animations[0]).play();
         say('الشخصية ثلاثية الأبعاد تعمل بالحركة المرفقة');
       }else{
-        say(type==='tpose'?'الشخصية الأصلية في وضعية T':'تم تحميل النموذج؛ لا توجد حركة مرفقة');
+        say('تم تحميل النموذج؛ لا توجد حركة مرفقة');
       }
       loading=false;resize();
     },function(event){
@@ -847,7 +864,6 @@ function initWolfGlbCharacter(){
     });
   }
   animatedButton.addEventListener('click',function(){choose('animated')});
-  if(tposeButton)tposeButton.addEventListener('click',function(){choose('tpose')});
   window.addEventListener('resize',resize);
   if(window.ResizeObserver){new ResizeObserver(resize).observe(frame)}
   function render(){
@@ -901,6 +917,39 @@ window.WolfGlbVideoRenderer={
         root.scale.setScalar(scale);
         root.position.set(-center.x*scale,-bounds.min.y*scale,-center.z*scale);
         scene.add(root);
+        /* قنوات الوجه في الملف (ARKit blendshapes): تُجمع مرة واحدة وتُحرَّك مع الصوت والتعبير */
+        var faceIndex={};
+        root.traverse(function(node){
+          if(node.isMesh&&node.morphTargetDictionary&&node.morphTargetInfluences){
+            Object.keys(node.morphTargetDictionary).forEach(function(k){
+              (faceIndex[k]=faceIndex[k]||[]).push({node:node,i:node.morphTargetDictionary[k]});
+            });
+          }
+        });
+        function setMorph(name,value){
+          var list=faceIndex[name];if(!list)return;
+          var v=Math.max(0,Math.min(1,Number(value)||0));
+          for(var i=0;i<list.length;i++)list[i].node.morphTargetInfluences[list[i].i]=v;
+        }
+        function pair(base,value){setMorph(base+'Left',value);setMorph(base+'Right',value)}
+        var FACE_CHANNELS=['mouthSmile','browDown','browInnerUp','browOuterUp','eyeWide','eyeSquint','eyesClosed','noseSneer','cheekSquint','mouthFrown','mouthPress','mouthPucker','mouthStretch','mouthShrugUpper','mouthSmileLeft','eyeSquintLeft','browOuterUpLeft','browDownLeft'];
+        var FACE_SINGLE=['tongueOut','jawOpen'];
+        function applyFace(face){
+          face=face||{};
+          for(var i=0;i<FACE_CHANNELS.length;i++)pair(FACE_CHANNELS[i],0);
+          for(i=0;i<FACE_SINGLE.length;i++)setMorph(FACE_SINGLE[i],0);
+          setMorph('eyeBlinkLeft',0);setMorph('eyeBlinkRight',0);
+          var map=(window.WolfCharacterAnimation&&window.WolfCharacterAnimation.faceMap)||{};
+          var expr=map[face.expr]||{};
+          Object.keys(expr).forEach(function(k){
+            if(/Left$|Right$/.test(k))setMorph(k,expr[k]);else pair(k,expr[k]);
+          });
+          var mouth=Math.max(0,Math.min(1,Number(face.mouth)||0));
+          setMorph('jawOpen',Math.min(1,(expr.jawOpen||0)+mouth*.75));
+          setMorph('mouthFunnel',mouth*.18);
+          if(face.blink){setMorph('eyeBlinkLeft',face.blink);setMorph('eyeBlinkRight',face.blink)}
+        }
+        var faceState=null;
         if(gltf.animations&&gltf.animations.length){
           mixer=new THREE.AnimationMixer(root);
           mixer.clipAction(gltf.animations[0]).play();
@@ -922,8 +971,11 @@ window.WolfGlbVideoRenderer={
         }
         resolve({
           canvas:renderer.domElement,
+          setFace:function(face){faceState=face||null;applyFace(faceState)},
+          faceChannels:Object.keys(faceIndex),
           renderAt:function(seconds){
             if(disposed)throw new Error('تم إغلاق عارض الشخصية');
+            applyFace(faceState);
             var currentTime=Math.max(0,Number(seconds)||0);
             if(mixer){
               var delta=currentTime-lastAnimationTime;
