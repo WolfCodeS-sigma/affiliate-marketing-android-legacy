@@ -2268,6 +2268,35 @@ function onStudioShow(){
 
 /* ---------- الصور: رفع غير محدود + ترتيب + تفريغ خلفية أوفلاين + صور مساعدة ---------- */
 var IMGS=[],MAXPX=1200;
+var IMAGE_DB_NAME='wolf_affiliate_media_v1',IMAGE_DB_STORE='product_images',imageDbPromise=null,imagePersistTimer=0,imagePersistChain=Promise.resolve();
+function openImageDB(){
+  if(imageDbPromise)return imageDbPromise;
+  imageDbPromise=new Promise(function(resolve,reject){
+    if(!window.indexedDB){reject(new Error('IndexedDB غير متاح في هذا الجهاز'));return}
+    var req=indexedDB.open(IMAGE_DB_NAME,1);
+    req.onupgradeneeded=function(){var db=req.result;if(!db.objectStoreNames.contains(IMAGE_DB_STORE))db.createObjectStore(IMAGE_DB_STORE,{keyPath:'id'})};
+    req.onsuccess=function(){resolve(req.result)};req.onerror=function(){reject(req.error||new Error('تعذر فتح قاعدة الصور'))};
+  });
+  return imageDbPromise;
+}
+function canvasToImageBlob(canvas){return new Promise(function(resolve,reject){canvas.toBlob(function(blob){if(blob)resolve(blob);else reject(new Error('تعذر ضغط الصورة للتخزين'))},'image/webp',0.86)})}
+function blobToCanvas(blob){return new Promise(function(resolve,reject){var u=URL.createObjectURL(blob);loadImgEl(u).then(function(im){var c=toCanvas(im);URL.revokeObjectURL(u);resolve(c)},function(e){URL.revokeObjectURL(u);reject(e)})})}
+function persistImageSnapshot(snapshot){
+  return Promise.all(snapshot.map(async function(it,index){return {id:it.id||('img-'+index),position:index,role:it.role||'',fit:it.fit||'cover',cut:!!it.cut,blob:await canvasToImageBlob(it.c),originalBlob:it.orig?await canvasToImageBlob(it.orig):null}}))
+  .then(async function(rows){var db=await openImageDB();return new Promise(function(resolve,reject){var tx=db.transaction(IMAGE_DB_STORE,'readwrite'),os=tx.objectStore(IMAGE_DB_STORE);os.clear();rows.forEach(function(row){os.put(row)});tx.oncomplete=function(){resolve()};tx.onerror=function(){reject(tx.error||new Error('فشل حفظ الصور'))};tx.onabort=function(){reject(tx.error||new Error('تم إلغاء حفظ الصور'))}})});
+}
+function scheduleImagePersistence(){
+  clearTimeout(imagePersistTimer);imagePersistTimer=setTimeout(function(){var snapshot=IMGS.slice();imagePersistChain=imagePersistChain.then(function(){return persistImageSnapshot(snapshot)}).catch(function(e){logEvent('error',(e&&e.message)||e,'image-indexeddb');toast('تعذر حفظ الصور محلياً. تحقق من مساحة التخزين.','err')})},450);
+}
+async function restoreImages(){
+  var db=await openImageDB(),rows=await new Promise(function(resolve,reject){var tx=db.transaction(IMAGE_DB_STORE,'readonly'),req=tx.objectStore(IMAGE_DB_STORE).getAll();req.onsuccess=function(){resolve(req.result||[])};req.onerror=function(){reject(req.error||new Error('تعذر قراءة الصور المحفوظة'))}});
+  rows.sort(function(a,b){return a.position-b.position});
+  for(var row of rows){try{var c=await blobToCanvas(row.blob),orig=row.originalBlob?await blobToCanvas(row.originalBlob):null;IMGS.push({id:row.id,c:c,orig:orig,role:row.role||'',fit:row.fit||'cover',cut:!!row.cut,th:thumbOf(c)})}catch(e){logEvent('error',e.message||e,'image-restore')}}
+  return IMGS.length;
+}
+function clearStoredImages(){
+  return openImageDB().then(function(db){return new Promise(function(resolve,reject){var tx=db.transaction(IMAGE_DB_STORE,'readwrite');tx.objectStore(IMAGE_DB_STORE).clear();tx.oncomplete=function(){resolve()};tx.onerror=function(){reject(tx.error||new Error('فشل مسح الصور المحفوظة'))}})}).catch(function(e){logEvent('error',(e&&e.message)||e,'image-db-clear');toast('تعذر مسح الصور المحفوظة من التخزين','err')});
+}
 function mkCanvas(w,h){var c=document.createElement('canvas');c.width=w;c.height=h;return c}
 function thumbOf(c){var s=240/Math.max(c.width,c.height);if(s>1)s=1;var t=mkCanvas(Math.max(1,Math.round(c.width*s)),Math.max(1,Math.round(c.height*s)));t.getContext('2d').drawImage(c,0,0,t.width,t.height);return t.toDataURL('image/png')}
 function loadImgEl(src){return new Promise(function(res,rej){var i=new Image();i.onload=function(){res(i)};i.onerror=function(){rej(new Error('تعذر قراءة الصورة'))};i.src=src})}
@@ -2330,7 +2359,7 @@ $('#im-drop').addEventListener('click',function(e){if(e.target.tagName!=='INPUT'
 ['dragenter','dragover'].forEach(function(n){$('#im-drop').addEventListener(n,function(e){e.preventDefault();this.classList.add('on')})});
 ['dragleave','drop'].forEach(function(n){$('#im-drop').addEventListener(n,function(e){e.preventDefault();this.classList.remove('on')})});
 $('#im-drop').addEventListener('drop',function(e){if(e.dataTransfer)addFiles(e.dataTransfer.files)});
-$('#im-clear').addEventListener('click',function(){if(!IMGS.length)return;if(confirm('حذف كل الصور؟')){IMGS=[];renderImgs()}});
+$('#im-clear').addEventListener('click',function(){if(!IMGS.length)return;if(confirm('حذف كل الصور من الاستوديو ومن التخزين المحلي؟')){IMGS=[];renderImgs();clearStoredImages()}});
 
 function imgError(e){
   var m=(e&&e.message)||'',st=parseInt((m.match(/(\d{3})/)||[])[1]||0,10);
@@ -2981,8 +3010,8 @@ $('#h-import').addEventListener('change',function(e){
 });
 var clearArm=0;
 $('#h-clear').addEventListener('click',function(){
-  if(!clearArm){clearArm=1;$('#h-clear-t').textContent='اضغط مرة أخرى للتأكيد';setTimeout(function(){clearArm=0;$('#h-clear-t').textContent='مسح الكل'},3500);return}
-  store.set('aff_history',[]);clearArm=0;$('#h-clear-t').textContent='مسح الكل';renderHistory();toast('تم مسح الأرشيف');
+  if(!clearArm){clearArm=1;$('#h-clear-t').textContent='تأكيد مسح الأرشيف والحملة الحالية؟';setTimeout(function(){clearArm=0;$('#h-clear-t').textContent='مسح الكل'},3500);return}
+  store.set('aff_history',[]);store.set('aff_last',null);state.last=null;clearArm=0;$('#h-clear-t').textContent='مسح الكل';toast('تم مسح الأرشيف والحملة الحالية');setTimeout(function(){location.reload()},600);
 });
 
 /* ---------- الإعدادات ---------- */
