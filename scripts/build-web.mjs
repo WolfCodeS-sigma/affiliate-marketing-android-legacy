@@ -14,6 +14,8 @@ const required=[
   'function planShots(',
   'function renderFrame(',
   'function buildSoundtrack(',
+  'var SND_LIB=[',
+  'function sndMountPicker(',
   'WolfSecureStore'
 ];
 for(const marker of required){
@@ -26,3 +28,18 @@ await fs.mkdir('www/assets/characters',{recursive:true});
 for(const file of ['Avatar_with_Animation.glb']){
   await fs.copyFile(path.join(root,file),path.join(root,'www','assets','characters',file));
 }
+
+/* Product sound library: CC0 files shipped inside the app (see assets/sfx/LICENSES.md). */
+const sfxDir=path.join(root,'assets','sfx');
+const sfxFiles=(await fs.readdir(sfxDir)).filter(f=>f.endsWith('.ogg')).sort();
+if(sfxFiles.length<50)throw new Error('assets/sfx is missing files: only '+sfxFiles.length+' .ogg files');
+await fs.mkdir(path.join(root,'www','assets','sfx'),{recursive:true});
+for(const file of sfxFiles){
+  await fs.copyFile(path.join(sfxDir,file),path.join(root,'www','assets','sfx',file));
+}
+const missing=html.match(/f:'assets\/sfx\/([^']+)'/g)||[];
+for(const m of missing){
+  const name=m.slice("f:'assets/sfx/".length,-1);
+  if(!sfxFiles.includes(name))throw new Error('MASTER_APP.html references a sound file that does not exist: '+name);
+}
+console.log('sfx: '+sfxFiles.length+' files, '+missing.length+' referenced by the app');
