@@ -40,6 +40,6 @@ if(!html.includes(runtimeTag))html=html.replace('</body>',runtimeTag+'\n</body>'
 await fs.mkdir('www',{recursive:true});
 await fs.writeFile('www/index.html',html,'utf8');
 await fs.mkdir('www/assets/characters',{recursive:true});
-for(const file of ['Avatar_T_Pose.glb','Avatar_with_Animation.glb']){
+for(const file of ['Avatar_with_Animation.glb']){
   await fs.copyFile(path.join(root,file),path.join(root,'www','assets','characters',file));
 }
