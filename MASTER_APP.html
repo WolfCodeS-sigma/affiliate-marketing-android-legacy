@@ -2332,6 +2332,16 @@ $('#im-drop').addEventListener('click',function(e){if(e.target.tagName!=='INPUT'
 $('#im-drop').addEventListener('drop',function(e){if(e.dataTransfer)addFiles(e.dataTransfer.files)});
 $('#im-clear').addEventListener('click',function(){if(!IMGS.length)return;if(confirm('حذف كل الصور؟')){IMGS=[];renderImgs()}});
 
+function imgError(e){
+  var m=(e&&e.message)||'',st=parseInt((m.match(/(\d{3})/)||[])[1]||0,10);
+  if(st===402)return 'الخدمة رفضت الطلب (402)';
+  if(st===503)return 'الخدمة غير متاحة مؤقتاً (503)';
+  if(st===500)return 'خطأ داخلي في خدمة الصور (500)';
+  if(st)return 'الخدمة ردت بخطأ ('+st+')';
+  if(e&&e.name==='AbortError')return 'انتهت مهلة الاتصال';
+  if(!navigator.onLine||(e instanceof TypeError))return 'تحقق من الاتصال بالإنترنت';
+  return m||'خطأ غير معروف';
+}
 /* ---------- صور مساعدة للقصة عبر pollinations (تحتاج إنترنت) ---------- */
 function genStoryImages(){
   var r=state.last,s=getS(),st=$('#im-status'),btn=$('#im-gen');
@@ -2340,21 +2350,31 @@ function genStoryImages(){
   var have=(r.imgPrompts&&r.imgPrompts.length>=3)?Promise.resolve(r.imgPrompts):
     gem(s,storyPrompts(s,r.product,r.scenes),STORY_SCHEMA).then(function(j){var a=arrN(j.image_prompts||j.prompts,3).filter(Boolean);if(a.length<3)throw new Error('لم يُنتج Gemini 3 مشاهد');r.imgPrompts=a;store.set('aff_last',r);return a});
   have.then(function(ps){
-    var keys=['problem','use','result'],done=0;
+    var keys=['problem','use','result'],done=0,failed=[];
     return ps.slice(0,3).reduce(function(p,pr,i){
       return p.then(function(){
-        st.textContent='جارٍ توليد الصورة '+(i+1)+' من 3 ...';
-        var url=(s.imgBase||DEF.imgBase)+encodeURIComponent(pr+', vertical product photo style, clean, high quality')+'?width=768&height=1024&nologo=true&seed='+(Math.floor(Math.random()*99999));
-        var ac=new AbortController(),to=setTimeout(function(){ac.abort()},60000);
-        return fetch(url,{signal:ac.signal}).then(function(x){clearTimeout(to);if(!x.ok)throw new Error('pollinations '+x.status);return x.blob()}).then(function(b){
-          var u=URL.createObjectURL(b);return loadImgEl(u).then(function(im){
-            var c=toCanvas(im);URL.revokeObjectURL(u);
-            var pos=keys[i]==='problem'?0:(keys[i]==='use'?Math.min(1,IMGS.length):IMGS.length);
-            addCanvas(c,keys[i],pos);done++;renderImgs();
+        var attempt=function(left){
+          st.textContent='جارٍ توليد الصورة '+(i+1)+' من 3 ...'+(left?'':' (إعادة المحاولة)');
+          var url=(s.imgBase||DEF.imgBase)+encodeURIComponent(pr+', vertical product photo style, clean, high quality')+'?width=768&height=1024&nologo=true&seed='+(Math.floor(Math.random()*99999));
+          var ac=new AbortController(),to=setTimeout(function(){ac.abort()},60000);
+          return fetch(url,{signal:ac.signal}).then(function(x){clearTimeout(to);if(!x.ok)throw new Error('pollinations '+x.status);return x.blob()}).then(function(b){
+            var u=URL.createObjectURL(b);return loadImgEl(u).then(function(im){
+              var c=toCanvas(im);URL.revokeObjectURL(u);
+              var pos=keys[i]==='problem'?0:(keys[i]==='use'?Math.min(1,IMGS.length):IMGS.length);
+              addCanvas(c,keys[i],pos);done++;renderImgs();
+            });
+          }).catch(function(e){
+            if(left)return attempt(0);
+            failed.push('الصورة '+(i+1)+': '+imgError(e));logEvent('error',(e&&e.message)||e,'ai-images-'+(i+1));
           });
-        });
+        };
+        return attempt(1);
       });
-    },Promise.resolve()).then(function(){st.textContent='تمت إضافة '+done+' صور مساعدة (المشكلة أولاً والنتيجة أخيراً)';bump('ai_images',done)});
+    },Promise.resolve()).then(function(){
+      if(failed.length){st.textContent='';toast('نجحت '+done+' من 3 صور. '+failed.join(' — '),'err')}
+      else st.textContent='تمت إضافة '+done+' صور مساعدة (المشكلة أولاً والنتيجة أخيراً)';
+      bump('ai_images',done);
+    });
   }).catch(function(e){logEvent('error',(e&&e.message)||e,'ai-images');st.textContent='';toast(explain(e),'err')}).then(function(){btn.disabled=false});
 }
 $('#im-gen').addEventListener('click',genStoryImages);
