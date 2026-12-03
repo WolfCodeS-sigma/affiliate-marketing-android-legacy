@@ -1368,6 +1368,73 @@ function voiceSpeed(){
   if(!Number.isFinite(value)||value<=0)value=1;
   return Math.max(.1,Math.min(2,Math.round(value*10)/10));
 }
+/* Pitch-preserving time stretch (WSOLA). speed>1 shortens, speed<1 lengthens; pitch is unchanged. */
+function wsolaStretch(chs,sr,speed){
+  var n=chs[0].length,nCh=chs.length;
+  if(!(speed>0)||Math.abs(speed-1)<1e-4)return Promise.resolve(chs);
+  var N=Math.round(sr*.04);N+=N%2;
+  var Hs=N/2,Ha=Hs*speed,D=Math.round(sr*.012),step=2,dec=4;
+  var outLen=Math.max(1,Math.ceil(n/speed));
+  var out=[],c,i;for(c=0;c<nCh;c++)out.push(new Float32Array(outLen+N));
+  var wsum=new Float32Array(outLen+N),win=new Float32Array(N);
+  for(i=0;i<N;i++)win[i]=.5-.5*Math.cos(2*Math.PI*i/N);
+  var mono=chs[0];
+  if(nCh>1){mono=new Float32Array(n);for(c=0;c<nCh;c++){var d=chs[c];for(i=0;i<n;i++)mono[i]+=d[i]/nCh}}
+  var k=0,prev=0;
+  return new Promise(function(res,rej){
+    function run(){
+      try{
+        var t0=Date.now();
+        while(true){
+          var outPos=k*Hs;
+          if(outPos>=outLen){finish();return}
+          var nominal=Math.round(k*Ha),pos=nominal;
+          if(nominal>=n){finish();return}
+          if(k>0){
+            var target=prev+Hs;
+            if(target+N<=n){
+              var best=-1e30;
+              for(var off=-D;off<=D;off+=step){
+                var cand=nominal+off;if(cand<0||cand+N>n)continue;
+                var cr=0,en=1e-9;
+                for(i=0;i<N;i+=dec){var a=mono[cand+i];cr+=mono[target+i]*a;en+=a*a}
+                var sc=cr/Math.sqrt(en);
+                if(sc>best){best=sc;pos=cand}
+              }
+            }
+          }
+          var lim=Math.min(N,n-pos);
+          for(c=0;c<nCh;c++){var src=chs[c],o=out[c];for(i=0;i<lim;i++)o[outPos+i]+=src[pos+i]*win[i]}
+          for(i=0;i<N;i++)wsum[outPos+i]+=win[i];
+          prev=pos;k++;
+          if((k&63)===0&&Date.now()-t0>40){setTimeout(run,0);return}
+        }
+      }catch(e){rej(e)}
+    }
+    function finish(){
+      var r=[];
+      for(var c2=0;c2<nCh;c2++){
+        var o2=out[c2],f=new Float32Array(outLen);
+        for(var j=0;j<outLen;j++){var w=wsum[j];f[j]=w>.05?o2[j]/w:o2[j]}
+        r.push(f);
+      }
+      res(r);
+    }
+    run();
+  });
+}
+/* Returns an AudioBuffer stretched by speed with the pitch unchanged (cached per buffer+speed). */
+var STRETCH_CACHE={buf:null,speed:0,out:null};
+function stretchBuffer(buffer,speed){
+  if(Math.abs(speed-1)<.0001)return Promise.resolve(buffer);
+  if(STRETCH_CACHE.buf===buffer&&STRETCH_CACHE.speed===speed&&STRETCH_CACHE.out)return Promise.resolve(STRETCH_CACHE.out);
+  var chs=[];for(var c=0;c<buffer.numberOfChannels;c++)chs.push(buffer.getChannelData(c));
+  return wsolaStretch(chs,buffer.sampleRate,speed).then(function(r){
+    var ac=getAC(),b=ac.createBuffer(r.length,r[0].length,buffer.sampleRate);
+    for(var k=0;k<r.length;k++){if(b.copyToChannel)b.copyToChannel(r[k],k);else b.getChannelData(k).set(r[k])}
+    STRETCH_CACHE={buf:buffer,speed:speed,out:b};return b;
+  });
+}
 function voiceAtSpeed(source,buffer,rate){
   var speed=Math.max(.1,Math.min(2,Math.round((Number(rate)||1)*10)/10));
   var scenes=Array.isArray(source.scenes)?source.scenes.map(function(scene){
@@ -2092,7 +2159,13 @@ function finalVoice(){
   var v=VOICE[VOICE.src];if(!v)return Promise.resolve(null);
   var f=$('#o-filter')?$('#o-filter').value:'none',rate=voiceSpeed();
   var prepared=(f==='none'||!f)?Promise.resolve(v.buf):fxVoice(v.raw||v.buf,f==='robot'?'robot':'ad');
-  return prepared.then(function(buffer){return voiceAtSpeed(v,buffer,rate)});
+  return prepared.then(function(buffer){
+    var timing=voiceAtSpeed(v,buffer,rate);
+    return stretchBuffer(buffer,timing.rate).then(function(stretched){
+      /* The audio is already stretched with pitch preserved, so playback rate stays 1. */
+      timing.buf=stretched;timing.dur=stretched.duration;timing.srcRate=timing.rate;timing.rate=1;return timing;
+    });
+  });
 }
 function playVoice(){
   finalVoice().then(function(v){
@@ -2126,11 +2199,10 @@ $('#v-cur-stop').addEventListener('click',stopPlay);
 $('#v-speed').addEventListener('input',function(){
   var rate=voiceSpeed(),output=$('#v-speed-value');
   if(output)output.textContent=rate.toFixed(1)+'×';
-  if(PLAYING&&PLAYING_SPEED_CONTROLLED){
-    try{PLAYING.playbackRate.setValueAtTime(rate,getAC().currentTime)}catch(error){PLAYING.playbackRate.value=rate}
-  }
   if(typeof vEst==='function')vEst();
 });
+/* Pitch-preserving speed is rendered, not live: restart playback with the new speed when the slider is released. */
+$('#v-speed').addEventListener('change',function(){if(PLAYING&&PLAYING_SPEED_CONTROLLED)playVoice()});
 $('#v-wav').addEventListener('click',downloadWav);
 $('#o-filter').addEventListener('change',function(){bump('filter_'+this.value)});
 $('#tts-copy').addEventListener('click',function(){var r=state.last;if(!r){toast('لا يوجد نص','err');return}copyText((r.tts||[]).join('\n'),'تم نسخ النص المُشكَّل')});
