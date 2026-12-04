@@ -992,7 +992,9 @@ window.WolfGlbVideoRenderer={
           var inv=new THREE.Matrix4().copy(root.matrixWorld).invert();
           return v.applyMatrix4(inv);
         }
+        /* مفتاح تشغيل: window.WOLF_FINGER_IK=false بيرجّع الزوايا الثابتة القديمة (للمقارنة بالصور) */
         function fingerIK(side,which,targetRoot,opt){
+          if(typeof window!=='undefined'&&window.WOLF_FINGER_IK===false)return false;
           opt=opt||{};
           var pre=(side==='L'?'LeftHand':'RightHand')+which,chain=[],i,k,b;
           for(i=1;i<=3;i++){b=bones[pre+i];if(!b)return false;chain.push(b)}
