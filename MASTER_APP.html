@@ -3564,7 +3564,7 @@ function makeVideo(cfg){
     var psP=SND.sel==='none'?Promise.resolve(null):sndLoad(SND.sel);
     return psP.then(function(psBuf){
         if(SND.sel!=='none'&&!psBuf)throw new Error('الصوت المختار مش متاح: '+sndLabel(SND.sel));
-        return buildSoundtrack(v&&v.buf,v&&v.rate,m.lead,m.bounds,m.total,$('#o-sfx').checked,(+$('#o-sfxv').value||60)/100,mdl.hits,mdl.shots,mdl.psound,psBuf,mdl.shots.edges?mdl.shots.edges[1]:0);
+        return window.buildSoundtrack(v&&v.buf,v&&v.rate,m.lead,m.bounds,m.total,$('#o-sfx').checked,(+$('#o-sfxv').value||60)/100,mdl.hits,mdl.shots,mdl.psound,psBuf,mdl.shots.edges?mdl.shots.edges[1]:0);
       });
   }).then(function(mix){
     if(V.cancel)throw new Error('cancel');
@@ -3988,7 +3988,7 @@ async function bootApp(){
 bootApp().catch(function(e){console.error(e);toast('تعذر بدء التطبيق بالكامل: '+(e.message||e),'err')});
 
 /* النافذة الوحيدة اللي ملف التحسينات يقدر يوصل منها للتطبيق. كل خطوة تفعيل بتفتح اللي يخصها بس. */
-window.TTS=TTS;window.getDict=getDict;
+window.TTS=TTS;window.getDict=getDict;window.buildSoundtrack=buildSoundtrack;window.newOAC=newOAC;window.renderOAC=renderOAC;window.bufPeak=bufPeak;window.bufScale=bufScale;
 
 })();
 </script>
