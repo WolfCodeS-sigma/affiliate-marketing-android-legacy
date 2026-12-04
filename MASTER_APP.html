@@ -295,7 +295,7 @@ details.card>summary::-webkit-details-marker{display:none}
       <div class="brand-mark"><span class="ico" data-i="tag"></span></div>
       <div>
         <h1>مساعد العمولة الذكي</h1>
-        <p>فيديو قصير 20–35 ثانية · تيك توك · ريلز · شورتس</p>
+        <p>فيديو من 10 ثواني لـ10 دقايق (الافتراضي 20–35 ث) · تيك توك · ريلز · شورتس</p>
       </div>
     </div>
     <div class="row"><span class="chip tiny" id="net-chip">أوفلاين جاهز</span><button class="btn sm" id="btn-install" type="button"><span class="ico" data-i="download"></span> تثبيت التطبيق على الهاتف</button></div>
@@ -1295,7 +1295,7 @@ function buildPrompt(product,offers,s,aff,buyer,mode,ptp){
   '- price_summary: '+(isFurn?'نص فارغ دائماً (لا أسعار للمفروشات).':'ملخص الأسعار المذكورة فقط.')+'\n'+
   '- keywords: 5 عبارات بحث مصرية دقيقة عن المنتج.\n'+
   '- hooks: ثلاثة هوكات مختلفة فعلاً، كل هوك سؤال فيروسي قوي يعرض المشكلة نفسها ويحرّك فضول المشاهد ليعرف الإجابة، مستخرج من main_trigger وviral_visual_hook، يُقال ويُكتب في أول ثانية، وكل واحد أقل من 10 كلمات.\n'+
-  'سكريبت فيديو صوتي من خمسة مشاهد متتابعة، مدته الفعلية المستهدفة 20 إلى 35 ثانية عند إلقاء مصري طبيعي سريع وواضح (نحو 75 إلى 100 كلمة إجمالاً). لا تضف مقدمات أو حشو. كل مشهد جملة أو جملتان مفيدتان، وتتطور القصة ولا تكرر المعنى:\n'+
+  'سكريبت فيديو صوتي من خمسة مشاهد متتابعة، مدته الفعلية المستهدفة 20 إلى 35 ثانية عند إلقاء مصري طبيعي سريع وواضح (نحو 75 إلى 100 كلمة إجمالاً). لو طلب المستخدم طولاً مختلفاً في تفاصيل المنتج (من 10 ثوانٍ إلى 10 دقائق) التزم بالطول المطلوب ووزّع الكلام على المشاهد الخمسة بنفس النسب، وأرقام الثواني المذكورة تحت هي للطول الافتراضي فقط وتتوسّع أو تتقلّص مع الطلب. لا تضف مقدمات أو حشو. كل مشهد جملة أو جملتان مفيدتان، وتتطور القصة ولا تكرر المعنى:\n'+
   '- scene1: الهوك الفيروسي، 3 إلى 5 ثوانٍ؛ ابدأ بسؤال فيروسي قوي يعرض المشكلة ويحرّك فضول المشاهد ليعرف الإجابة، في أول ثانية، ولا تبدأ بمقدمة أو تحية.\n'+
   '- scene2: تعميق المشكلة اليومية، 4 إلى 7 ثوانٍ؛ ابدأ بهوك فيروسي تاني (سؤال مفاجئ أو جملة ناقصة) مهمته يخلق فضول للمشاهد يكمل الفيديو، مش يعيد صياغة المشكلة ولا يلخصها، وبعده اجعل المشاهد يشعر بتفاصيل الألم أو الوقت/المال/المجهود المهدور دون تهويل.\n'+
   '- scene3: الحل الذكي، 5 إلى 7 ثوانٍ؛ قدّم المنتج واشرح عملياً كيف يستخدم وكيف ينهي المشكلة وفق المعلومات المتاحة.\n'+
@@ -1602,7 +1602,7 @@ function renderResult(r){
   '<div class="step-h" style="margin-bottom:0"><span class="step-n">3</span><h2>أفكار النمو والسيو</h2></div>'+
   '<div class="grid2"><section class="card"><div class="card-h"><h3>'+icon('zap')+'<span>أقوى 5 كلمات بحثية (SEO)</span></h3><button class="btn sm" type="button" id="kw-all">'+icon('copy')+' نسخ الكل</button></div><div class="kw">'+kw+'</div><p class="hint">اضغط على أي كلمة لنسخها.</p></section>'+
   '<section class="card"><div class="card-h"><h3>'+icon('sparkles')+'<span>3 هوكات فيرال مبنية على دافع الشراء</span></h3></div><div class="stack" style="gap:8px">'+hk+'</div><p class="hint">الهوك المحدد يظهر في أول 3 ثوانٍ من الفيديو.</p></section></div>'+
-  '<div class="step-h" style="margin-bottom:0"><span class="step-n">4</span><h2>سكريبت الإلقاء (5 مشاهد · 20–35 ثانية)</h2></div>'+
+  '<div class="step-h" style="margin-bottom:0"><span class="step-n">4</span><h2>سكريبت الإلقاء (5 مشاهد · الطول من الصوت)</h2></div>'+
   '<section class="card"><div class="vbar" style="margin-bottom:12px"><span class="grow" id="res-voice-t">جارٍ تجهيز الصوت...</span><button class="btn sm" type="button" id="rv-play">'+icon('play')+' تشغيل</button><button class="btn sm" type="button" id="rv-stop">'+icon('stop')+' إيقاف</button><button class="btn sm" type="button" id="copy-script">'+icon('copy')+' نسخ السكريبت</button><button class="btn sm" type="button" id="to-studio">'+icon('film')+' الاستوديو</button></div><div class="stack">'+scenes+'</div></section>'+
   '<div class="step-h" style="margin-bottom:0"><span class="step-n">5</span><h2>النشر حسب المنصة</h2></div>'+
   '<div><div class="seg" id="plat-seg" role="group" aria-label="اختيار المنصة">'+PT.map(function(p){return '<button type="button" data-ptab="'+p[0]+'" aria-pressed="'+(state.ptab===p[0])+'">'+p[1]+'</button>'}).join('')+'</div></div>'+
@@ -3154,7 +3154,7 @@ function drawBg(ctx,W,H,t,kind,pal){
   var v=ctx.createRadialGradient(W/2,H/2,Math.min(W,H)*.3,W/2,H/2,Math.max(W,H)*.75);v.addColorStop(0,'rgba(0,0,0,0)');v.addColorStop(1,'rgba(0,0,0,.38)');ctx.fillStyle=v;ctx.fillRect(0,0,W,H);
 }
 /* ===== Shot engine: sentence-driven cuts, camera moves inside the fixed box, rules checked before render ===== */
-var SHOT_MAX=2.5,TOT_MIN=20,TOT_MAX=35,SEAM_T=.3;
+var SHOT_MAX=2.5,TOT_MIN=10,TOT_MAX=600,SOFT_T=35,SEAM_T=.3;
 var MOVES=['push','pull','panL','panR','tiltU','tiltD'],CUTS=['hard','flash','slide'];
 var MOVE_AR={push:'تقريب',pull:'ابتعاد',panL:'تحريك لليسار',panR:'تحريك لليمين',tiltU:'ميل لأعلى',tiltD:'ميل لأسفل',pause:'وقفة'};
 var CAPTION={size:.068,fill:'#fff',stroke:'#10241d',y:.84};/* the one caption style used for every on-screen text */
@@ -3371,7 +3371,9 @@ function planShots(o){
   log.push('المنتج يظهر عند '+edges[1].toFixed(1)+' ث ('+Math.round(edges[1]/total*100)+'% من الفيديو)'+(edges[1]/total<SOLUTION_BY?'، قبل 40%':'، بعد 40%'));
   if(edges[1]>PRODUCT_BY+1e-6)warn.push('المنتج يظهر عند '+edges[1].toFixed(1)+' ث (بعد 5 ث) لأن مرحلة المشكلة احتاجت وقتاً أطول كي تظهر كل صورها');
   if(edges[1]/total>=SOLUTION_BY)warn.push('الحل يظهر بعد 40% من الفيديو');
-  if(total<TOT_MIN||total>TOT_MAX)warn.push('طول الفيديو '+total.toFixed(1)+' ث خارج المدى المعتاد (20 إلى 35 ثانية). تنبيه فقط، الطول من الصوت');
+  if(total<TOT_MIN)warn.push('طول الفيديو '+total.toFixed(1)+' ث أقصر من 10 ثواني. تنبيه فقط، الطول من الصوت');
+  else if(total>TOT_MAX)warn.push('طول الفيديو '+total.toFixed(1)+' ث أطول من 10 دقايق، والتطبيق مش هيرندر أطول من كده');
+  else if(total>SOFT_T)warn.push('فيديو طويل ('+Math.round(total)+' ث): الرندر بيحصل بالوقت الحقيقي فالمتصفح هيفضل شغال حوالي '+(total/60).toFixed(1)+' دقيقة، والميكس الصوتي لوحده بياخد حوالي '+Math.round(total*.353)+' ميجا من الذاكرة، والجهاز هيسخن');
   log.push('الطول '+total.toFixed(1)+' ث من الصوت · '+out.length+' لقطة · كل لقطة بين 1.2 و2.5 ث');
   out.log=log;out.warn=warn;out.exhaust=exhaust;out.stageTable=tbl;out.edges=edges;
   return out;
@@ -3864,7 +3866,7 @@ function vEst(){
   var e=$('#v-est');if(!e)return;
   var v=VOICE[VOICE.src],n=IMGS.length,msg,warn=false;
   if(!n){msg='أضف صورة واحدة على الأقل.';warn=true}
-  else if(v){var m=vModel(voiceAtSpeed(v,v.buf,voiceSpeed())),tooShort=m.total<20,tooLong=m.total>35;msg='المدة المتوقعة: '+m.total.toFixed(1)+' ث · '+n+' صورة · سرعة الصوت '+voiceSpeed().toFixed(1)+'× · لكل صورة '+(m.total/n).toFixed(1)+' ث'+(tooShort?' (أقل من 20 ثانية، تنبيه فقط)':'')+(tooLong?' (أكثر من 35 ثانية، تنبيه فقط والرندر مستمر)':'');warn=tooShort||tooLong}
+  else if(v){var m=vModel(voiceAtSpeed(v,v.buf,voiceSpeed())),tot=m.total;msg='المدة المتوقعة: '+tot.toFixed(1)+' ث · '+n+' صورة · سرعة الصوت '+voiceSpeed().toFixed(1)+'× · لكل صورة '+(tot/n).toFixed(1)+' ث';if(tot<TOT_MIN)msg+=' (أقصر من 10 ثواني)';else if(tot>TOT_MAX)msg+=' (أطول من 10 دقايق، مش هيرندر)';else if(tot>SOFT_T)msg+=' (فيديو طويل: رندر بالوقت الحقيقي ≈ '+(tot/60).toFixed(1)+' دقيقة، وميكس صوتي ≈ '+Math.round(tot*.353)+' ميجا في الذاكرة)';warn=tot<TOT_MIN||tot>SOFT_T}
   else{var m2=vModel(null);msg=(VOICE.src==='engine'&&state.last?'الصوت قيد التجهيز... ':'بدون صوت · ')+'المدة: '+m2.total.toFixed(1)+' ث · '+n+' صورة'}
   e.textContent=msg;e.className='est'+(warn?' warn':'');
 }
@@ -4005,7 +4007,9 @@ function makeVideo(cfg){
   stopPlay();
   var result=null;
   return finalVoice().then(function(v){return prepVoice(v,cfg)}).then(function(v){
-    voice=v;var m=vModel(v);mdl=getModel(v,m,cfg);mdl.faceAt=makeFaceTrack(voice,mdl);
+    voice=v;var m=vModel(v);
+    if(m.total>TOT_MAX){toast('طول الفيديو '+(m.total/60).toFixed(1)+' دقيقة، والحد الأقصى 10 دقايق','err');throw new Error('طول الفيديو أطول من الحد المسموح (10 دقايق)')}
+    mdl=getModel(v,m,cfg);mdl.faceAt=makeFaceTrack(voice,mdl);
     if(mdl.check.errors.length)throw new Error('plan:'+mdl.check.errors.join(' | '));
     /* التحذيرات تظهر مرة واحدة في مراجعة ما قبل الرندر، مش متفرقة */
     if(!v)toast('لا يوجد صوت: سيُصنع الفيديو صامتاً','');
