@@ -1129,13 +1129,16 @@ window.WolfGlbVideoRenderer={
           /* وضع الجسم: بيتوقف عن اللوب الأصلي ويشتغل على العظام، مع انتقال ناعم 0.4 ث */
           setPose:function(name,inward){
             if(!POSES[name])return false;
+            var wantIn=(inward===1||inward===-1)?inward:poseInward;
             poseMode=true;
             if(mixer)mixer.stopAllAction();
-            var from={},i;
-            for(i=0;i<boneNames.length;i++)from[boneNames[i]]=bones[boneNames[i]].quaternion.clone();
-            poseName=name;
-            if(inward===1||inward===-1)poseInward=inward;
-            blendFrom=from;blendStart=null;
+            /* الانتقال بيبدأ بس لما الوضع يتغير، مش مع كل فريم */
+            if(name!==poseName||wantIn!==poseInward){
+              var from={},i;
+              for(i=0;i<boneNames.length;i++)from[boneNames[i]]=bones[boneNames[i]].quaternion.clone();
+              poseName=name;poseInward=wantIn;
+              blendFrom=from;blendStart=null;
+            }
             return true;
           },
           setGaze:function(x,y){gazeX=Math.max(-1,Math.min(1,Number(x)||0));gazeY=Math.max(-1,Math.min(1,Number(y)||0))},
