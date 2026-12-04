@@ -3475,7 +3475,7 @@ function pill(ctx,W,H,text,x,y,size,bg,fg,s){
 function renderFrame(ctx,W,H,t,M,characterRenderer){
   var pal=PALS[M.pal]||PALS.green,u=W/720,B=CG(ctx);
   /* loop dissolve: the first shot is captured once it has settled (full opacity, full scale, no slide), so the last SEAM_T seconds fade into that picture and not into a half-drawn card */
-  if(!M.seamCv&&!M.seamBusy&&t<.05&&M.shots){M.seamBusy=true;try{var scv=document.createElement('canvas');scv.width=W;scv.height=H;var f0=M.shots[0],at=Math.min(SEAM_AT,Math.max(.2,(f0.end-f0.start)*.6));renderFrame(scv.getContext('2d'),W,H,at,M,M.character==='wolfphoto'?characterRenderer:null);M.seamCv=scv}catch(e){}M.seamBusy=false}
+  if(!M.seamCv&&!M.seamBusy&&t<.05&&M.shots){M.seamBusy=true;try{var scv=document.createElement('canvas');scv.width=W;scv.height=H;var f0=M.shots[0],at=Math.min(SEAM_AT,Math.max(.2,(f0.end-f0.start)*.6));renderFrame(scv.getContext('2d'),W,H,at,M,(M.character==='wolfphoto'||M.character==='wolf3d')?characterRenderer:null);M.seamCv=scv}catch(e){}M.seamBusy=false}
   ctx.save();
   /* slight handheld drift on the whole frame (scaled 1.02 so edges never show) */
   ctx.translate(W/2,H/2);ctx.rotate(.004*Math.sin(t*1.3)+.002*Math.sin(t*2.9+1));ctx.scale(1.02,1.02);ctx.translate(-W/2+W*.004*Math.sin(t*1.9+1)+W*.002*Math.sin(t*3.7),-H/2+H*.003*Math.sin(t*1.5+2));
@@ -3516,7 +3516,16 @@ function renderFrame(ctx,W,H,t,M,characterRenderer){
       }
     }else if(M.character==='wolf3d'&&characterRenderer){
       var characterHeight=H*.48,characterWidth=characterHeight*(2/3);
-      if(characterRenderer.setFace)characterRenderer.setFace(M.faceAt?M.faceAt(t):null);
+      /* الشخصية ثلاثية الأبعاد: تعبير ووضع جسم لكل مشهد، نظر وإشارة ناحية المنتج، وميرور حسب الجهة */
+      var gFace=M.faceAt?M.faceAt(t):null;
+      if(gFace)gFace={mouth:gFace.mouth,blink:gFace.blink,expr:GLB_STAGE_EXPR[sc]||'neutral'};
+      if(characterRenderer.setFace)characterRenderer.setFace(gFace);
+      if(characterRenderer.setPose){
+        var gPose=t<1.8?'wave':(GLB_STAGE_POSE[sc]||'present');
+        characterRenderer.setPose(gPose,1);
+        if(characterRenderer.setGaze)characterRenderer.setGaze(.7,-.08);
+        if(characterRenderer.setMirror)characterRenderer.setMirror(!!right);
+      }
       characterRenderer.renderAt(t);
       ctx.save();ctx.globalAlpha=1;
       ctx.drawImage(characterRenderer.canvas,mx-characterWidth/2,H*.455-characterHeight/2,characterWidth,characterHeight);
@@ -3845,6 +3854,9 @@ function vModel(voice){
 }
 /* مسار الوجه: فتح الفم من غلاف الصوت الحقيقي، والتعبير من المرحلة، والرمشة بإيقاع ثابت */
 var FACE_STAGE_EXPR=['worried','confident','determined','happy','excited'];
+/* تعبير ووضع الجسم للشخصية ثلاثية الأبعاد لكل مشهد: هوك، مشكلة، حل، فايدة، ختام */
+var GLB_STAGE_EXPR=['excited','worried','confident','happy','confident'];
+var GLB_STAGE_POSE=['present','pointin','hip','presentr','thumbs'];
 function makeFaceTrack(voice,mdl){
   var env=null;
   if(voice&&voice.buf){
