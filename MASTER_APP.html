@@ -524,9 +524,10 @@ details.card>summary::-webkit-details-marker{display:none}
             <div class="lib-item"><div class="lp" data-lp="m2"></div><span class="small-note">متحمس (الشراء)</span></div>
 </div>
             <div class="lib-item" style="justify-content:center">
-              <label><input type="checkbox" id="l-mascot" checked> إظهار الشخصية المختارة</label>
+              <label><input type="checkbox" id="l-mascot"> إظهار الشخصية المختارة</label>
               <label for="o-character" class="small-note">الشخصية داخل الفيديو</label>
               <select class="input sel-sm" id="o-character" aria-label="اختيار الشخصية داخل الفيديو">
+                <option value="none" selected>بدون شخصية</option>
                 <option value="cartoon">الشخصية الكرتونية الحالية</option>
                 <option value="wolf3d">شخصية WOLF CODE S ثلاثية الأبعاد المتحركة</option>
                 <option value="wolfphoto">شخصية Σ.W.C (صورة متحركة)</option>
@@ -3497,7 +3498,7 @@ function renderFrame(ctx,W,H,t,M,characterRenderer){
   if(lb.lim){var a4=pop(b2+.7,M.total+1);if(a4>0)drawBadge(B,'lim',W*.3,H*.25,a4*u*1.05,t,-6)}
   if(M.price&&t>=b2){var ps=easeBack((t-b2-.2)/.4)*(1+.04*Math.sin(t*6));if(ps>0)pill(ctx,W,H,M.price,W/2,H*.62,34*u,pal[2],'#2b1b00',ps)}
   /* الشخصية */
-  if(lb.mascot){
+  if(lb.mascot&&M.character!=='none'){
     var right=lb.mside==='right',mx=right?W*.84:W*.16;
     if(M.character==='wolfphoto'){
       /* Σ.W.C: up to two characters, one on each side; the pose set follows the side, size and in-plane tilt come from the studio settings */
@@ -3897,6 +3898,7 @@ wpSync();
       $('#o-character').value='wolfphoto';$('#'+k).checked=p.checked;
       if(!$('#wp-left').checked&&!$('#wp-right').checked)$('#'+k).checked=true;
     }
+    $('#l-mascot').checked=true; /* اختيار شخصية من الكروت معناه إنه عايز يشوفها */
     fire('o-character');fire('wp-left');fire('wp-right');show();
   })});
   ['o-character','wp-left','wp-right'].forEach(function(id){$('#'+id).addEventListener('input',show)});
@@ -3934,7 +3936,7 @@ function getModel(voice,m,cfg){
   return {shots:shots,log:shots.log||[],hits:beatsOut?beatsOut.map(function(b){return b.peak}):[],firstLine:cfg.firstLine||'',check:checkPlan(shots,m.total,IMGS.length,IMGS),seed:seed,items:IMGS,total:m.total,bounds:m.bounds,bg:$('#o-bg').value,pal:$('#o-pal').value,hook:$('#o-hook').value.trim(),
     ov:[$('#o-ov1').value.trim(),$('#o-ov2').value.trim(),$('#o-ov3').value.trim(),$('#o-ov4').value.trim(),$('#o-ov5').value.trim()],price:$('#o-price').value.trim(),
     ctaMode:state.last&&state.last.link?'link':'message',
-    character:({wolf3d:'wolf3d',wolfphoto:'wolfphoto'})[$('#o-character').value]||'cartoon',psound:SND.sel||'none',
+    character:({wolf3d:'wolf3d',wolfphoto:'wolfphoto',none:'none'})[$('#o-character').value]||'cartoon',psound:SND.sel||'none',
     lib:{best:$('#l-best').checked,fast:$('#l-fast').checked,excl:$('#l-excl').checked,lim:$('#l-lim').checked,arrow:$('#l-arrow').checked,mascot:$('#l-mascot').checked,mside:$('#l-mside').value,wpLeft:$('#wp-left').checked,wpRight:$('#wp-right').checked,wpSwap:$('#wp-swap').checked,wpSize:Number($('#wp-size').value)||100,wpTilt:Number($('#wp-tilt').value)||0}};
 }
 function pickMime(){
