@@ -1034,9 +1034,10 @@ function buildPrompt(product,offers,s,aff,buyer,mode){
   '- replies: من 5 إلى 6 ردود على أسئلة السعر والتوصيل والضمان والتفاصيل، لا تخترع إجابة غير مذكورة، واستخدم {{LINK}} عندما يكون مناسباً.\n'+
   'قاعدة صارمة: لا تذكر خامة أو مقاساً أو قدرة أو جودة أو ضماناً أو سعراً أو خصماً أو نتيجة غير مثبتة في مدخلات المستخدم أو معروفة بشكل موثوق. لا تزعم نفاد الكمية أو عرضاً مؤقتاً بلا دليل. اجعل الفوائد والهوكات والكابشنات خاصة بهذا المنتج وبنتيجة التحليل السيكولوجي.';
 }
-function gem(s,prompt,schema){
-  var ctrl=new AbortController(),to=setTimeout(function(){ctrl.abort()},90000),t0=performance.now();
-  var url='https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(s.model)+':generateContent';
+/* One request to one model. Separate from gem() so a failure can be retried and another model tried. */
+function gemOnce(s,prompt,schema,model){
+  var ctrl=new AbortController(),to=setTimeout(function(){ctrl.abort()},90000);
+  var url='https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(model)+':generateContent';
   var gc={temperature:schema?0.85:0.7,maxOutputTokens:schema?8192:4096};if(schema){gc.responseMimeType='application/json';gc.responseSchema=schema}
   return fetch(url,{method:'POST',signal:ctrl.signal,headers:{'Content-Type':'application/json','x-goog-api-key':s.key},
     body:JSON.stringify({contents:[{role:'user',parts:[{text:prompt}]}],generationConfig:gc})})
@@ -1049,7 +1050,38 @@ function gem(s,prompt,schema){
     if(!schema)return t;
     t=t.replace(/^```(?:json)?\s*/i,'').replace(/```\s*$/,'').trim();
     return JSON.parse(t);
-  }).then(function(v){clearTimeout(to);perf('gemini',performance.now()-t0,30000);return v},function(e){clearTimeout(to);throw e});
+  }).then(function(v){clearTimeout(to);return v},function(e){clearTimeout(to);throw e});
+}
+/* A model to try when the one in settings cannot answer. Kept out of the user's field so his choice stays his. */
+var GEM_FALLBACK_MODELS=['gemini-3.5-flash-lite','gemini-3.8-flash'];
+/* Worth another try: rate limit, server trouble, dropped connection, timeout, or a model name the API does not know.
+   A rejected key or a malformed request is not retried: the same request would fail again. */
+function gemRetryable(e){
+  if(!e)return false;
+  if(e.name==='AbortError')return true;
+  var st=Number(e.status)||0;
+  return st===429||st>=500||(e instanceof TypeError);
+}
+/* The model name itself is wrong or retired: the same request on another model can still work. */
+function gemModelMissing(e){return Number(e&&e.status)===404}
+function gemWait(ms){return new Promise(function(r){setTimeout(r,ms)})}
+/* The model in settings first, then one other model. Each is tried twice before moving on,
+   so a single 429 or a dropped connection does not lose the whole analysis. */
+function gem(s,prompt,schema){
+  var t0=performance.now(),first=String(s.model||'').trim()||DEF.model,chain=[first],lastError=null;
+  for(var i=0;i<GEM_FALLBACK_MODELS.length&&chain.length<2;i++){if(GEM_FALLBACK_MODELS[i]!==first)chain.push(GEM_FALLBACK_MODELS[i])}
+  function attempt(mi,ri){
+    if(mi>=chain.length)return Promise.reject(lastError);
+    return gemOnce(s,prompt,schema,chain[mi]).catch(function(e){
+      lastError=e;
+      if(gemModelMissing(e)){if(mi+1<chain.length)return attempt(mi+1,0);throw e}
+      if(!gemRetryable(e))throw e;
+      if(ri===0)return gemWait(1200).then(function(){return attempt(mi,1)});
+      if(mi+1<chain.length)return attempt(mi+1,0);
+      throw e;
+    });
+  }
+  return attempt(0,0).then(function(v){perf('gemini',performance.now()-t0,30000);return v},function(e){perf('gemini',performance.now()-t0,30000);throw e});
 }
 function callGemini(s,prompt){return gem(s,prompt,SCHEMA)}
 
