@@ -318,6 +318,12 @@ details.card>summary::-webkit-details-marker{display:none}
           <button type="button" data-analysis-mode="compare" aria-pressed="true">مقارنة العروض</button>
           <button type="button" data-analysis-mode="single" aria-pressed="false">منتج فردي</button>
         </div>
+        <div class="seg" id="ptype" role="group" aria-label="نوع المنتج" style="margin-bottom:6px;width:100%" hidden>
+          <button type="button" data-ptype="general" aria-pressed="true">منتجات عامة</button>
+          <button type="button" data-ptype="affiliate" aria-pressed="false">منتجات أفلييت</button>
+          <button type="button" data-ptype="furniture" aria-pressed="false">مفروشات</button>
+        </div>
+        <p class="hint" id="ptype-hint" hidden></p>
         <p class="hint" id="analysis-mode-hint">قارن عروض المنتج من المتاجر المختلفة قبل إنشاء المحتوى.</p>
         <div class="stack">
           <div class="field">
@@ -1025,13 +1031,14 @@ var SCHEMA=(function(){
   p.replies={type:'ARRAY',items:{type:'OBJECT',properties:{question:str(),reply:str()},required:['question','reply']}};
   return {type:'OBJECT',properties:p,required:Object.keys(p)};
 })();
-function buildPrompt(product,offers,s,aff,buyer,mode){
+function buildPrompt(product,offers,s,aff,buyer,mode,ptp){
   var noon=s.noon.split(/\n+/).map(function(x){return x.trim()}).filter(Boolean);
   var isUrl=/^https?:\/\//i.test(aff||''),isCode=!!aff&&!isUrl,isSingle=mode==='single';
   var noManualLink=!String(aff||'').trim();
   var modeGuidance=isSingle?'وضع العمل الحالي: منتج فردي مباشر. حلّل منتجاً واحداً فقط مما كتبه المستخدم. ممنوع مقارنة المتاجر أو الأسعار أو البدائل، وممنوع جداول المقارنة أو اختيار صفقة. اعتبر التفاصيل وصفاً ومميزات للمنتج، واكتب المحتوى مباشرة حوله.':'وضع العمل الحالي: مقارنة العروض. قارن البيانات التي قدمها المستخدم فقط ولا تخترع أسعاراً أو تفاصيل.';
   var linkGuidance=noManualLink?'لم يُدخل المستخدم رابطاً أو كوداً في خانة رابط الشراء/الأفلييت. ممنوع اختراع أو إنشاء أي رابط بحث أو رابط متجر أو رابط خارجي، وممنوع كتابة {{LINK}} أو وضع عنوان موقع في الكابشنات أو التعليقات المثبتة أو الردود. اكتب التعليقات والردود بمحتواها الطبيعي المعتاد من دون رابط ومن دون استبدالها بعبارة CTA جديدة.':'استخدم فقط الرابط أو الكود الذي أدخله المستخدم في خانة الرابط. لا تنشئ أي روابط بديلة أو روابط بحث.';
-  return modeGuidance+'\n'+linkGuidance+'\n\n'+'أنت استراتيجي تسويق فيرال وخبير SEO وكاتب إعلانات باللهجة المصرية. هذه هي المرحلة الإبداعية الثانية، وقد انتهى تحليل Buyer Trigger الخاص بالمنتج. يجب أن تُبنى كل كلمة في الهوك والسكريبت والكابشن والشروح على هذا التحليل تحديداً، ولا تستخدم قوالب عامة أو تكراراً محفوظاً.\n\nالجمهور المستهدف: الأمهات أولاً ثم البنات المخطوبات؛ اجعل النبرة والأمثلة والكلمات البحثية والهاشتاجات تخاطب الأمهات أولاً ثم المخطوبات، وغطِّ بقية الفئات في كلمات البحث (SEO) دون أن تغيّر النبرة الأساسية.\n\n'+
+  var typeLine='نوع المنتج المختار من المستخدم: '+({general:'منتج عام',affiliate:'منتج أفلييت من متجر إلكتروني',furniture:'مفروشات'}[ptp]||'منتج عام')+'.';
+  return modeGuidance+'\n'+linkGuidance+'\n'+typeLine+'\n\n'+'أنت استراتيجي تسويق فيرال وخبير SEO وكاتب إعلانات باللهجة المصرية. هذه هي المرحلة الإبداعية الثانية، وقد انتهى تحليل Buyer Trigger الخاص بالمنتج. يجب أن تُبنى كل كلمة في الهوك والسكريبت والكابشن والشروح على هذا التحليل تحديداً، ولا تستخدم قوالب عامة أو تكراراً محفوظاً.\n\nالجمهور المستهدف: الأمهات أولاً ثم البنات المخطوبات؛ اجعل النبرة والأمثلة والكلمات البحثية والهاشتاجات تخاطب الأمهات أولاً ثم المخطوبات، وغطِّ بقية الفئات في كلمات البحث (SEO) دون أن تغيّر النبرة الأساسية.\n\n'+
   'المنتج: '+product+'\n\nتفاصيل المنتج والعروض التي أدخلها المستخدم:\n'+(offers||'(لا توجد تفاصيل إضافية؛ لا تخترع مواصفات أو أسعاراً)')+'\n\n'+
   'تحليل سيكولوجية الشراء السابق (مرجع إلزامي للمخرجات):\n'+JSON.stringify(buyer||{})+'\n\n'+
   'أكواد خصم نون المتاحة: '+(noon.length?noon.join(' ، '):'لا يوجد')+'\n'+
@@ -1158,6 +1165,11 @@ function renderSingleImageStatus(){
   }).join('')+(count>6?'<span class="single-image-more">+'+(count-6)+' صور أخرى</span>':'');
   open.hidden=count===0;
 }
+var analysisMode=store.get('aff_analysis_mode','compare')==='single'?'single':'compare';
+var PTYPES={general:'منتجات عامة',affiliate:'منتجات أفلييت',furniture:'مفروشات'};
+var ptype=PTYPES[store.get('aff_ptype','general')]?store.get('aff_ptype','general'):'general';
+/* the comparison tab is affiliate-only; the single-product tab uses the user's choice */
+function effPtype(mode){return mode==='single'?ptype:'affiliate'}
 function setAnalysisMode(mode){
   analysisMode=mode==='single'?'single':'compare';
   store.set('aff_analysis_mode',analysisMode);
@@ -1169,10 +1181,17 @@ function setAnalysisMode(mode){
   $('#in-aff-label').textContent=single?'رابط الشراء أو الأفلييت للمنتج الفردي (اختياري)':'رابط الأفلييت الجاهز للمنتج (أو كود خصم نون)';
   $('#analysis-mode-hint').textContent=single?'منتج واحد فقط: اكتب الوصف والمميزات وارفع الصور. لا توجد مقارنة متاجر أو جداول؛ سيُبنى المحتوى مباشرة على المنتج.':'قارن عروض المنتج من المتاجر المختلفة قبل إنشاء المحتوى.';
   renderSingleImageStatus();
+  $('#ptype').hidden=!single;$('#ptype-hint').hidden=!single;setPtype(ptype);
   var linkHint=$('#in-aff-hint');if(linkHint)linkHint.textContent='خانة اختيارية في الوضعين. لن يُنشأ أي رابط تلقائي إذا تركتها فارغة؛ عند إدخال رابط أو كود يدوياً فقط سيُستخدم مع المحتوى.';
   $('#btn-analyze-t').textContent=single?'إنشاء محتوى المنتج الفردي':'تحليل واختيار الصفقة الأفضل';
   $$('#analysis-mode button').forEach(function(button){button.setAttribute('aria-pressed',button.getAttribute('data-analysis-mode')===analysisMode?'true':'false')});
 }
+function setPtype(t){
+  ptype=PTYPES[t]?t:'general';store.set('aff_ptype',ptype);
+  $$('#ptype button').forEach(function(b){b.setAttribute('aria-pressed',b.getAttribute('data-ptype')===ptype?'true':'false')});
+  var h=$('#ptype-hint');if(h)h.textContent='النوع المختار: '+PTYPES[ptype]+'. التعليمات الخاصة بالنوع ليها الأولوية، والناقص بيتكمل من التعليمات العامة.';
+}
+$('#ptype').addEventListener('click',function(event){var b=event.target.closest('[data-ptype]');if(b)setPtype(b.getAttribute('data-ptype'))});
 $('#analysis-mode').addEventListener('click',function(event){
   var button=event.target.closest('[data-analysis-mode]');if(button)setAnalysisMode(button.getAttribute('data-analysis-mode'));
 });
@@ -1204,7 +1223,6 @@ function buildLink(platform,url,product,s){
 
 
 /* ---------- التحليل وعرض النتائج ---------- */
-var analysisMode=store.get('aff_analysis_mode','compare')==='single'?'single':'compare';
 var state={last:store.get('aff_last',null),busy:false,ptab:'fb'};
 function pins(r){return r.pin||{fb:r.pinned||'',tt:r.pinned||'',ig:r.pinned||'',yt:r.pinned||''}}
 function setField(r,f,v){
@@ -1232,7 +1250,7 @@ function analyze(){
   $('#btn-analyze-t').textContent=mode==='single'?'جارٍ تحليل المنتج الفردي سيكولوجياً...':'جارٍ تحليل دوافع الشراء ومقارنة العروض...';
   gem(s,buyerPrompt(product,offers),BUYER_SCHEMA).then(function(buyer){
     $('#btn-analyze-t').textContent='اكتمل تحليل دوافع الشراء؛ جارٍ إنشاء المحتوى...';
-    return callGemini(s,buildPrompt(product,offers,s,aff,buyer,mode)).then(function(r){
+    return callGemini(s,buildPrompt(product,offers,s,aff,buyer,mode,effPtype(mode))).then(function(r){
       var noon=s.noon.split(/\n+/).map(function(x){return x.trim()}).filter(Boolean),
         plat=mode==='single'?'product':(PLAT[r.best_platform]?r.best_platform:'amazon'),
         bl={link:'',notes:[]},link='',isUrl=/^https?:\/\//i.test(aff),noManualLink=!aff;
