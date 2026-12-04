@@ -198,11 +198,16 @@ textarea.input{resize:vertical;line-height:1.8}
 .checker canvas{max-width:100%;max-height:52vh;display:block;cursor:crosshair}
 .range{display:flex;flex-direction:column;gap:2px}
 .range input{width:100%;accent-color:var(--accent)}
-.lib{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
+.lib{display:flex;flex-direction:column;gap:10px}
+.lib-row{display:grid;gap:6px;min-width:0}
+.lib-row5{grid-template-columns:repeat(5,minmax(0,1fr))}
+.lib-row3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.lib-row5 .lib-item{padding:4px}
+.lib-row5 .lib-item label{font-size:.62rem;flex-direction:column;gap:3px;text-align:center}
 .lib-item{border:1px solid var(--line);border-radius:12px;padding:8px;display:flex;flex-direction:column;gap:6px;align-items:center;background:var(--surface-2);min-width:0}
 /* marketing library preview: 30% of the former size (was width 100% / max-height 150px); preview only, the video is untouched */
-.lib-item .lp{width:30%;min-width:0}
-.lib-item svg{width:100%;height:auto;max-height:45px}
+.lib-item .lp{width:100%;min-width:0}
+.lib-item svg{width:100%;height:auto}
 .lib-item label{display:flex;gap:6px;align-items:center;font-size:.85rem;font-weight:700}
 .lib-item input{accent-color:var(--accent)}
 .sel-sm{padding:4px 8px;font-size:.82rem}
@@ -253,7 +258,7 @@ details.card>summary::-webkit-details-marker{display:none}
 
 
 /* Studio character cards: four cards at the former marketing-library card size (card width from the same grid, preview height 150px). */
-.character-duo{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
+.character-duo{display:grid;gap:10px;grid-template-columns:repeat(2,minmax(0,1fr))}
 .char-item{border:1px solid var(--line);border-radius:12px;padding:8px;display:flex;flex-direction:column;gap:6px;align-items:center;background:var(--surface-2);min-width:0;transition:opacity .15s}
 .char-name{font-size:.85rem}
 .char-pick{display:flex;align-items:center;gap:6px;font-size:.82rem}
@@ -261,7 +266,7 @@ details.card>summary::-webkit-details-marker{display:none}
 .wp-scene[hidden]{display:none}
 .wp-scene canvas{max-width:100%;max-height:60vh;border-radius:12px;border:1px solid var(--line);background:#14161a}
 .char-pv{width:100%;height:150px;position:relative;overflow:hidden;border-radius:9px}
-.mascot-companion{display:flex;align-items:center;justify-content:center}
+.mascot-companion{display:flex;align-items:center;justify-content:center;overflow:visible}
 .mascot-companion svg{height:100%;width:auto;max-width:100%;overflow:visible}
 .wolf-3d-frame{background:radial-gradient(circle at 50% 35%,#39434a,#11171b 72%)}
 #wolf-3d-viewer{display:block;width:100%;height:100%;touch-action:pan-y}
@@ -498,14 +503,18 @@ details.card>summary::-webkit-details-marker{display:none}
         <details style="margin-top:14px" id="lib-det" open>
           <summary class="label" style="cursor:pointer;color:var(--accent)">مكتبة التسويق (شارات وأسهم وشخصية كرتونية)</summary>
           <div class="lib" id="lib" style="margin-top:10px">
+<div class="lib-row lib-row5">
             <div class="lib-item"><div class="lp" data-lp="best"></div><label><input type="checkbox" id="l-best" checked> الأكثر مبيعاً (م2)</label></div>
             <div class="lib-item"><div class="lp" data-lp="fast"></div><label><input type="checkbox" id="l-fast" checked> توصيل سريع (م2)</label></div>
             <div class="lib-item"><div class="lp" data-lp="excl"></div><label><input type="checkbox" id="l-excl" checked> خصم حصري (م3)</label></div>
             <div class="lib-item"><div class="lp" data-lp="lim"></div><label><input type="checkbox" id="l-lim" checked> لفترة محدودة (م3)</label></div>
             <div class="lib-item"><div class="lp" data-lp="arrow"></div><label><input type="checkbox" id="l-arrow" checked> أسهم تشير للمنتج (م2)</label></div>
+</div>
+<div class="lib-row lib-row3">
             <div class="lib-item"><div class="lp" data-lp="m0"></div><span class="small-note">منزعج (المشكلة)</span></div>
             <div class="lib-item"><div class="lp" data-lp="m1"></div><span class="small-note">يشرح (المنتج)</span></div>
             <div class="lib-item"><div class="lp" data-lp="m2"></div><span class="small-note">متحمس (الشراء)</span></div>
+</div>
             <div class="lib-item" style="justify-content:center">
               <label><input type="checkbox" id="l-mascot" checked> إظهار الشخصية المختارة</label>
               <label for="o-character" class="small-note">الشخصية داخل الفيديو</label>
