@@ -3154,7 +3154,7 @@ function drawBg(ctx,W,H,t,kind,pal){
   var v=ctx.createRadialGradient(W/2,H/2,Math.min(W,H)*.3,W/2,H/2,Math.max(W,H)*.75);v.addColorStop(0,'rgba(0,0,0,0)');v.addColorStop(1,'rgba(0,0,0,.38)');ctx.fillStyle=v;ctx.fillRect(0,0,W,H);
 }
 /* ===== Shot engine: sentence-driven cuts, camera moves inside the fixed box, rules checked before render ===== */
-var SHOT_MAX=2.5,TOT_MIN=10,TOT_MAX=600,SOFT_T=35,SEAM_T=.3;
+var SHOT_MAX=2.5,TOT_MIN=10,TOT_MAX=600,SOFT_T=35,SEAM_T=.5,SEAM_AT=.55;
 var MOVES=['push','pull','panL','panR','tiltU','tiltD'],CUTS=['hard','flash','slide'];
 var MOVE_AR={push:'تقريب',pull:'ابتعاد',panL:'تحريك لليسار',panR:'تحريك لليمين',tiltU:'ميل لأعلى',tiltD:'ميل لأسفل',pause:'وقفة'};
 var CAPTION={size:.068,fill:'#fff',stroke:'#10241d',y:.84};/* the one caption style used for every on-screen text */
@@ -3474,7 +3474,8 @@ function pill(ctx,W,H,text,x,y,size,bg,fg,s){
 /* الإطار الكامل. M: النموذج */
 function renderFrame(ctx,W,H,t,M,characterRenderer){
   var pal=PALS[M.pal]||PALS.green,u=W/720,B=CG(ctx);
-  if(!M.seamCv&&!M.seamBusy&&t<.05&&M.shots){M.seamBusy=true;try{var scv=document.createElement('canvas');scv.width=W;scv.height=H;renderFrame(scv.getContext('2d'),W,H,.02,M,M.character==='wolfphoto'?characterRenderer:null);M.seamCv=scv}catch(e){}M.seamBusy=false}
+  /* loop dissolve: the first shot is captured once it has settled (full opacity, full scale, no slide), so the last SEAM_T seconds fade into that picture and not into a half-drawn card */
+  if(!M.seamCv&&!M.seamBusy&&t<.05&&M.shots){M.seamBusy=true;try{var scv=document.createElement('canvas');scv.width=W;scv.height=H;var f0=M.shots[0],at=Math.min(SEAM_AT,Math.max(.2,(f0.end-f0.start)*.6));renderFrame(scv.getContext('2d'),W,H,at,M,M.character==='wolfphoto'?characterRenderer:null);M.seamCv=scv}catch(e){}M.seamBusy=false}
   ctx.save();
   /* slight handheld drift on the whole frame (scaled 1.02 so edges never show) */
   ctx.translate(W/2,H/2);ctx.rotate(.004*Math.sin(t*1.3)+.002*Math.sin(t*2.9+1));ctx.scale(1.02,1.02);ctx.translate(-W/2+W*.004*Math.sin(t*1.9+1)+W*.002*Math.sin(t*3.7),-H/2+H*.003*Math.sin(t*1.5+2));
@@ -3533,8 +3534,8 @@ function renderFrame(ctx,W,H,t,M,characterRenderer){
   /* شريط تقدم رفيع */
   ctx.fillStyle='rgba(255,255,255,.7)';ctx.fillRect(0,H-6*u,W*clampN(t/M.total,0,1),6*u);
   ctx.restore();
-  /* seamless loop: the last 0.3 s dissolves into the first frame */
-  if(M.seamCv&&t>M.total-SEAM_T){ctx.save();ctx.globalAlpha=clampN((t-(M.total-SEAM_T))/SEAM_T,0,1);ctx.drawImage(M.seamCv,0,0);ctx.restore()}
+  /* seamless loop: the last SEAM_T seconds dissolve into the settled first shot (eased, drawn on top of the frame, not a new shot) */
+  if(M.seamCv&&M.total>SEAM_T*2&&t>M.total-SEAM_T){var sa=clampN((t-(M.total-SEAM_T))/SEAM_T,0,1);sa=sa*sa*(3-2*sa);ctx.save();ctx.globalAlpha=sa;ctx.drawImage(M.seamCv,0,0,W,H);ctx.restore()}
 }
 
 /* ---------- مؤثرات صوتية نفسية مولّدة بالكامل (5 مؤثرات) + بناء المسار الصوتي ---------- */
