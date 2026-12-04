@@ -3752,13 +3752,16 @@ function reviewThenRender(cfg){
     if(back)back.addEventListener('click',function(){box.hidden=true});
   }).catch(function(e){box.innerHTML='<p class="hint warn">'+esc((e&&e.message)||e)+'</p>'});
 }
+var versionUrls=[];
+function clearVersionUrls(){versionUrls.forEach(function(u){try{URL.revokeObjectURL(u)}catch(e){}});versionUrls=[]}
 function runVariants(cands){
   var out=[],seed=(+store.get('aff_tpl',0)||0)+1;store.set('aff_tpl',seed);
   (function next(i){
     if(i>=cands.length){
       if(!out.length)return;
       var stage=$('#v-stage');stage.hidden=false;stage.innerHTML='';
-      out.forEach(function(r){var u=URL.createObjectURL(r.blob);var d=document.createElement('div');d.style.margin='8px 0';d.innerHTML='<div class="hint">النسخة '+esc(r.report.label)+'</div><video controls playsinline style="max-width:100%;max-height:52vh;border-radius:12px" src="'+u+'"></video>';var b=document.createElement('button');b.className='btn';b.type='button';b.textContent='تحميل النسخة '+r.report.label;b.onclick=function(){saveBlob('promo-'+r.report.label+'.'+r.ext,r.blob)};d.appendChild(b);stage.appendChild(d)});
+      clearVersionUrls();
+      out.forEach(function(r){var u=URL.createObjectURL(r.blob);versionUrls.push(u);var d=document.createElement('div');d.style.margin='8px 0';d.innerHTML='<div class="hint">النسخة '+esc(r.report.label)+'</div><video controls playsinline style="max-width:100%;max-height:52vh;border-radius:12px" src="'+u+'"></video>';var b=document.createElement('button');b.className='btn';b.type='button';b.textContent='تحميل النسخة '+r.report.label;b.onclick=function(){saveBlob('promo-'+r.report.label+'.'+r.ext,r.blob)};d.appendChild(b);stage.appendChild(d)});
       showTimingReports(out.map(function(r){return r.report}));
       $('#v-status').textContent='تم رسم '+out.length+' نسخ. نفس الجسم ونفس النهاية، افتتاحية مختلفة.';
       return;
