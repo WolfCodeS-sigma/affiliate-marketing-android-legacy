@@ -1,0 +1,126 @@
+{
+ "sprite": {
+  "w": 1078,
+  "h": 1382
+ },
+ "facePatch": {
+  "x": 477,
+  "y": 19,
+  "w": 158,
+  "h": 212
+ },
+ "poseHeadOffset": {
+  "idle": [
+   0,
+   0
+  ],
+  "wave": [
+   0,
+   0
+  ],
+  "point": [
+   0,
+   0
+  ],
+  "hip": [
+   0,
+   0
+  ],
+  "crossed": [
+   0,
+   0
+  ],
+  "pointl": [
+   0,
+   0
+  ],
+  "thumbs": [
+   0,
+   0
+  ],
+  "present": [
+   0,
+   0
+  ],
+  "presentr": [
+   0,
+   0
+  ],
+  "pointin": [
+   0,
+   0
+  ]
+ },
+ "bodies": [
+  "idle",
+  "wave",
+  "point",
+  "hip",
+  "crossed",
+  "pointl",
+  "thumbs",
+  "present",
+  "presentr",
+  "pointin"
+ ],
+ "faces": [
+  "neutral",
+  "open",
+  "blink",
+  "oo",
+  "smile",
+  "surprised",
+  "sad",
+  "angry",
+  "think",
+  "scared",
+  "laugh",
+  "smug",
+  "excited",
+  "disgusted",
+  "worried",
+  "curious",
+  "playful",
+  "sleepy",
+  "crying",
+  "happy",
+  "confident",
+  "proud",
+  "embarrassed",
+  "pleading",
+  "bored",
+  "relieved",
+  "suspicious",
+  "shocked",
+  "furious",
+  "wink"
+ ],
+ "poseDir": {
+  "idle": "N",
+  "wave": "N",
+  "point": "N",
+  "hip": "N",
+  "crossed": "N",
+  "thumbs": "N",
+  "pointl": "L",
+  "present": "L",
+  "presentr": "R",
+  "pointin": "R"
+ },
+ "glow": {
+  "sigma": {
+   "x": 550,
+   "y": 384,
+   "w": 30,
+   "h": 42,
+   "min": 150
+  },
+  "wolf": {
+   "x": 556,
+   "y": 296,
+   "w": 74,
+   "h": 84,
+   "min": 600
+  }
+ }
+}

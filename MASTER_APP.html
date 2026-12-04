@@ -251,7 +251,7 @@ details.card>summary::-webkit-details-marker{display:none}
 
 
 /* Side-by-side existing cartoon mascot and original GLB character. */
-.character-duo{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;align-items:stretch}
+.character-duo{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;align-items:stretch}
 .character-pane{min-width:0;border:1px solid var(--line);border-radius:12px;padding:10px;background:var(--surface-2);display:flex;flex-direction:column;gap:8px;text-align:center}
 .character-pane>strong{font-size:.86rem}
 .mascot-companion{height:245px;display:grid;place-items:center;overflow:hidden}
@@ -259,9 +259,17 @@ details.card>summary::-webkit-details-marker{display:none}
 .wolf-3d-frame{height:245px;position:relative;overflow:hidden;border-radius:9px;background:radial-gradient(circle at 50% 35%,#39434a,#11171b 72%)}
 #wolf-3d-viewer{display:block;width:100%;height:100%;touch-action:pan-y}
 .wolf-3d-status{position:absolute;inset:auto 6px 8px;padding:5px 7px;border-radius:8px;background:rgba(0,0,0,.68);color:#fff;font-size:.72rem;line-height:1.4;pointer-events:none}
+.wolf-photo-frame{height:245px;position:relative;overflow:hidden;border-radius:9px;background:radial-gradient(circle at 50% 35%,#6a0a14,#1a0307 72%)}
+#wolf-photo-viewer{display:block;width:100%;height:100%}
+.wp-controls{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;justify-content:center;width:100%;margin-top:6px}
+.wp-controls[hidden]{display:none}
+.wp-controls label{display:flex;align-items:center;gap:6px;font-size:.82rem}
+.wp-controls .wp-range{flex:1 1 100%;display:flex;align-items:center;gap:8px}
+.wp-controls .wp-range input[type=range]{flex:1;min-width:120px}
+.wp-controls .wp-range output{min-width:48px;text-align:center;font-size:.78rem;opacity:.85}
 .wolf-3d-controls{display:flex;gap:6px;justify-content:center;flex-wrap:wrap}
 .wolf-3d-controls .btn{padding:7px 10px;font-size:.78rem}
-@media(max-width:360px){.character-duo{gap:6px}.character-pane{padding:7px}.mascot-companion,.wolf-3d-frame{height:205px}.character-pane>strong{font-size:.76rem}}
+@media(max-width:360px){.character-duo{gap:6px}.character-pane{padding:7px}.mascot-companion,.wolf-3d-frame,.wolf-photo-frame{height:205px}.character-pane>strong{font-size:.76rem}}
 
 </style>
 </head>
@@ -498,8 +506,16 @@ details.card>summary::-webkit-details-marker{display:none}
               <select class="input sel-sm" id="o-character" aria-label="اختيار الشخصية داخل الفيديو">
                 <option value="cartoon">الشخصية الكرتونية الحالية</option>
                 <option value="wolf3d">شخصية WOLF CODE S ثلاثية الأبعاد المتحركة</option>
+                <option value="wolfphoto">شخصية Σ.W.C (صورة متحركة)</option>
               </select>
               <select class="input sel-sm" id="l-mside" aria-label="مكان الشخصية"><option value="left">على اليسار</option><option value="right">على اليمين</option></select>
+              <div class="wp-controls" id="wp-controls" hidden>
+                <label><input type="checkbox" id="wp-left" checked> شخصية Σ.W.C على اليسار</label>
+                <label><input type="checkbox" id="wp-right" checked> شخصية Σ.W.C على اليمين</label>
+                <label><input type="checkbox" id="wp-swap"> تبديل مكان الشخصيتين</label>
+                <div class="wp-range"><label for="wp-size">الحجم</label><input type="range" id="wp-size" min="70" max="130" step="1" value="100" aria-label="حجم الشخصية"><output id="wp-size-v" for="wp-size">100%</output></div>
+                <div class="wp-range"><label for="wp-tilt">الميلان</label><input type="range" id="wp-tilt" min="-15" max="15" step="1" value="0" aria-label="ميلان الشخصية"><output id="wp-tilt-v" for="wp-tilt">0°</output></div>
+              </div>
             </div>
           </div>
         </details>
@@ -527,6 +543,14 @@ details.card>summary::-webkit-details-marker{display:none}
               <button class="btn sm primary" id="wolf-model-animated" type="button" aria-pressed="true">متحركة</button>
             </div>
             <span class="hint" id="wolf-3d-hint">اسحب لتدوير الشخصية، وقرّب أو أبعد بإصبعين</span>
+          </section>
+          <section class="character-pane" aria-label="شخصية Σ.W.C">
+            <strong>Σ.W.C</strong>
+            <div class="wolf-photo-frame">
+              <canvas id="wolf-photo-viewer" width="256" height="384" aria-label="معاينة شخصية Σ.W.C المتحركة"></canvas>
+              <div id="wolf-photo-loading" class="wolf-3d-status" hidden>جارٍ تحميل الشخصية…</div>
+            </div>
+            <span class="hint">وضعيات وتعبيرات وحركة فم متزامنة مع الصوت</span>
           </section>
         </div>
       </div>
@@ -3108,7 +3132,7 @@ function pill(ctx,W,H,text,x,y,size,bg,fg,s){
 /* الإطار الكامل. M: النموذج */
 function renderFrame(ctx,W,H,t,M,characterRenderer){
   var pal=PALS[M.pal]||PALS.green,u=W/720,B=CG(ctx);
-  if(!M.seamCv&&!M.seamBusy&&t<.05&&M.shots){M.seamBusy=true;try{var scv=document.createElement('canvas');scv.width=W;scv.height=H;renderFrame(scv.getContext('2d'),W,H,.02,M,null);M.seamCv=scv}catch(e){}M.seamBusy=false}
+  if(!M.seamCv&&!M.seamBusy&&t<.05&&M.shots){M.seamBusy=true;try{var scv=document.createElement('canvas');scv.width=W;scv.height=H;renderFrame(scv.getContext('2d'),W,H,.02,M,M.character==='wolfphoto'?characterRenderer:null);M.seamCv=scv}catch(e){}M.seamBusy=false}
   ctx.save();
   /* slight handheld drift on the whole frame (scaled 1.02 so edges never show) */
   ctx.translate(W/2,H/2);ctx.rotate(.004*Math.sin(t*1.3)+.002*Math.sin(t*2.9+1));ctx.scale(1.02,1.02);ctx.translate(-W/2+W*.004*Math.sin(t*1.9+1)+W*.002*Math.sin(t*3.7),-H/2+H*.003*Math.sin(t*1.5+2));
@@ -3136,7 +3160,18 @@ function renderFrame(ctx,W,H,t,M,characterRenderer){
   /* الشخصية */
   if(lb.mascot){
     var right=lb.mside==='right',mx=right?W*.84:W*.16;
-    if(M.character==='wolf3d'&&characterRenderer){
+    if(M.character==='wolfphoto'){
+      /* Σ.W.C: up to two characters, one on each side; the pose set follows the side, size and in-plane tilt come from the studio settings */
+      if(characterRenderer&&window.WolfPhotoCharacter){
+        var wpFrac=clampN((Number(lb.wpSize)||100)/100,.7,1.3),wpHeight=H*.48*wpFrac,wpIn=Math.max(0,wpFrac-1)*.2,wpTilt=clampN(Number(lb.wpTilt)||0,-15,15),wpFace=M.faceAt?M.faceAt(t):null;
+        ['left','right'].forEach(function(pos){
+          var wpR=characterRenderer[pos];if(!wpR)return;
+          if(wpR.setFace)wpR.setFace(wpFace);
+          wpR.renderAt(t);
+          window.WolfPhotoCharacter.drawPlaced(ctx,wpR,{x:pos==='right'?W*(.84-wpIn):W*(.16+wpIn),bottom:H*.695,height:wpHeight,tilt:wpTilt});
+        });
+      }
+    }else if(M.character==='wolf3d'&&characterRenderer){
       var characterHeight=H*.48,characterWidth=characterHeight*(2/3);
       if(characterRenderer.setFace)characterRenderer.setFace(M.faceAt?M.faceAt(t):null);
       characterRenderer.renderAt(t);
@@ -3434,9 +3469,16 @@ function vEst(){
   else{var m2=vModel(null);msg=(VOICE.src==='engine'&&state.last?'الصوت قيد التجهيز... ':'بدون صوت · ')+'المدة: '+m2.total.toFixed(1)+' ث · '+n+' صورة'}
   e.textContent=msg;e.className='est'+(warn?' warn':'');
 }
-['o-per','o-ratio','o-bg','o-pal','o-sfx','o-hook','o-price','o-character','o-ov1','o-ov2','o-ov3','o-ov4','o-ov5','l-best','l-fast','l-excl','l-lim','l-arrow','l-mascot','l-mside'].forEach(function(id){
+['o-per','o-ratio','o-bg','o-pal','o-sfx','o-hook','o-price','o-character','o-ov1','o-ov2','o-ov3','o-ov4','o-ov5','l-best','l-fast','l-excl','l-lim','l-arrow','l-mascot','l-mside','wp-left','wp-right','wp-swap','wp-size','wp-tilt'].forEach(function(id){
   var e=$('#'+id);if(e)e.addEventListener('input',vEst);
 });
+function wpSync(){
+  var on=$('#o-character').value==='wolfphoto';
+  $('#wp-controls').hidden=!on;$('#l-mside').hidden=on;
+  $('#wp-size-v').textContent=$('#wp-size').value+'%';$('#wp-tilt-v').textContent=$('#wp-tilt').value+'°';
+}
+['o-character','wp-size','wp-tilt'].forEach(function(id){var e=$('#'+id);if(e)e.addEventListener('input',wpSync)});
+wpSync();
 $('#o-sfxv').addEventListener('input',function(){$('#o-sfxv-v').textContent=this.value+'%'});
 function getModel(voice,m,cfg){
   cfg=cfg||{};
@@ -3446,8 +3488,8 @@ function getModel(voice,m,cfg){
   return {shots:shots,log:shots.log||[],hits:beatsOut?beatsOut.map(function(b){return b.peak}):[],firstLine:cfg.firstLine||'',check:checkPlan(shots,m.total,IMGS.length,IMGS),seed:seed,items:IMGS,total:m.total,bounds:m.bounds,bg:$('#o-bg').value,pal:$('#o-pal').value,hook:$('#o-hook').value.trim(),
     ov:[$('#o-ov1').value.trim(),$('#o-ov2').value.trim(),$('#o-ov3').value.trim(),$('#o-ov4').value.trim(),$('#o-ov5').value.trim()],price:$('#o-price').value.trim(),
     ctaMode:state.last&&state.last.link?'link':'message',
-    character:$('#o-character').value==='wolf3d'?'wolf3d':'cartoon',psound:SND.sel||'none',
-    lib:{best:$('#l-best').checked,fast:$('#l-fast').checked,excl:$('#l-excl').checked,lim:$('#l-lim').checked,arrow:$('#l-arrow').checked,mascot:$('#l-mascot').checked,mside:$('#l-mside').value}};
+    character:({wolf3d:'wolf3d',wolfphoto:'wolfphoto'})[$('#o-character').value]||'cartoon',psound:SND.sel||'none',
+    lib:{best:$('#l-best').checked,fast:$('#l-fast').checked,excl:$('#l-excl').checked,lim:$('#l-lim').checked,arrow:$('#l-arrow').checked,mascot:$('#l-mascot').checked,mside:$('#l-mside').value,wpLeft:$('#wp-left').checked,wpRight:$('#wp-right').checked,wpSwap:$('#wp-swap').checked,wpSize:Number($('#wp-size').value)||100,wpTilt:Number($('#wp-tilt').value)||0}};
 }
 function pickMime(){
   var c=['video/mp4;codecs=avc1,mp4a.40.2','video/mp4','video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'];
@@ -3528,7 +3570,9 @@ function makeVideo(cfg){
     if(V.cancel)throw new Error('cancel');
     var prepareCharacter=mdl.character==='wolf3d'&&mdl.lib.mascot
       ?(window.WolfGlbVideoRenderer?window.WolfGlbVideoRenderer.create({width:512,height:768}):Promise.reject(new Error('عارض الشخصية ثلاثية الأبعاد غير جاهز')))
-      :Promise.resolve(null);
+      :(mdl.character==='wolfphoto'&&mdl.lib.mascot
+        ?(window.WolfPhotoVideoRenderer&&window.WolfPhotoVideoRenderer.createSet?window.WolfPhotoVideoRenderer.createSet({left:mdl.lib.wpLeft,right:mdl.lib.wpRight,swap:mdl.lib.wpSwap,width:640,height:768}):Promise.reject(new Error('شخصية Σ.W.C غير جاهزة')))
+        :Promise.resolve(null));
     return prepareCharacter.then(function(characterRenderer){
     V.wolfVideoRenderer=characterRenderer;
     if(V.cancel)throw new Error('cancel');
@@ -3945,6 +3989,7 @@ bootApp().catch(function(e){console.error(e);toast('تعذر بدء التطبي
 
 })();
 </script>
+<script src="./wolf-photo-character.js"></script>
 <script src="./runtime-enhancements.js"></script>
 </body>
 </html>

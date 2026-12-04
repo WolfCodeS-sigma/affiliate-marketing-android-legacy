@@ -10,6 +10,7 @@ const html=await fs.readFile(path.join(root,'MASTER_APP.html'),'utf8');
 /* Fail the build early if a fragment the app depends on is missing, instead of shipping a broken page. */
 const required=[
   '<script src="./secure-bridge.js"></script>',
+  '<script src="./wolf-photo-character.js"></script>',
   '<script src="./runtime-enhancements.js"></script>',
   'function planShots(',
   'function renderFrame(',
@@ -27,6 +28,28 @@ await fs.writeFile('www/index.html',html,'utf8');
 await fs.mkdir('www/assets/characters',{recursive:true});
 for(const file of ['Avatar_with_Animation.glb']){
   await fs.copyFile(path.join(root,file),path.join(root,'www','assets','characters',file));
+}
+
+/* Third character option: the photo character Σ.W.C. One script plus two separately generated image sets
+   (left = frontal, right = turned toward the screen centre). Nothing here is mirrored at runtime. */
+await fs.copyFile(path.join(root,'src','wolf-photo-character.js'),path.join(root,'www','wolf-photo-character.js'));
+for(const setName of ['wolf-photo','wolf-photo-right']){
+  const srcDir=path.join(root,'assets','characters',setName);
+  const dstDir=path.join(root,'www','assets','characters',setName);
+  const files=(await fs.readdir(srcDir)).filter(f=>f.endsWith('.webp')||f==='meta.json').sort();
+  if(!files.includes('meta.json'))throw new Error(setName+' is missing meta.json');
+  const meta=JSON.parse(await fs.readFile(path.join(srcDir,'meta.json'),'utf8'));
+  for(const body of meta.bodies){
+    if(!files.includes('body_'+body+'.webp'))throw new Error(setName+' is missing body_'+body+'.webp');
+  }
+  for(const faceName of meta.faces){
+    if(!files.includes('face_'+faceName+'.webp'))throw new Error(setName+' is missing face_'+faceName+'.webp');
+  }
+  await fs.mkdir(dstDir,{recursive:true});
+  for(const file of files){
+    await fs.copyFile(path.join(srcDir,file),path.join(dstDir,file));
+  }
+  console.log('photo character set '+setName+': '+files.length+' files, '+meta.bodies.length+' poses, '+meta.faces.length+' faces');
 }
 
 /* Product sound library: CC0 files shipped inside the app (see assets/sfx/LICENSES.md). */
