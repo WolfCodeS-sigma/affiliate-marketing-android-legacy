@@ -3780,7 +3780,14 @@ function planShots(o){
     var L=stages[s];
     if(!L.length)continue;
     var m=L.length,ed=cutStage(edges[s],edges[s+1],o.beats),S=ed.length-1;
-    if(S<m){/* more images than shots: the stage gets one shot per image, down to 1.0 s each, and takes more time if it must; later stages shift */
+    var seqG=null;
+    if(S<m&&m>=2&&Math.ceil(m/S)<=3){/* صور أكتر من اللقطات: تتركب في إطار واحد بدل ما المرحلة تتمدد */
+      var per=Math.ceil(m/S),gs=[],gq;
+      for(gq=0;gq<m;gq+=per)gs.push(L.slice(gq,Math.min(m,gq+per)));
+      var e0g=edges[s],e1g=edges[s+1];ed=[];for(k=0;k<=S;k++)ed.push(e0g+(e1g-e0g)*k/S);
+      seqG=gs;
+      log.push('مرحلة '+STAGES[s]+': '+m+' صور اتوزعت على '+S+' لقطة، كل لقطة تركيب '+per+' صور في إطار واحد');
+    }else if(S<m){/* more images than shots: the stage gets one shot per image, down to 1.0 s each, and takes more time if it must; later stages shift */
       var dur=edges[s+1]-edges[s],need=m*1.0;
       if(dur<need){
         var delta=need-dur,jj;
@@ -3792,10 +3799,12 @@ function planShots(o){
       if((e1-e0)/m<SHOT_MIN)warn.push('مرحلة '+STAGES[s]+': لقطات أقصر من 1.2 ثانية لأن كل الصور لازم تظهر');
     }
     var seq=[],full=Math.floor(S/m),r=S%m,c;
-    {for(c=0;c<full;c++)seq=seq.concat(L);if(r)seq=seq.concat(L.slice(m-r))}/* a partial last cycle takes the LAST images of the stage */
+    if(seqG)seq=seqG;else{for(c=0;c<full;c++)seq=seq.concat(L);if(r)seq=seq.concat(L.slice(m-r))}/* a partial last cycle takes the LAST images of the stage */
     var Dmin=99,stageCyc=0;
     for(k=0;k<S;k++){
-      var img=seq[k],it=items[img],zr=itemZoom(it),D=viewCount(zr),a=appear[s+':'+img]||0;appear[s+':'+img]=a+1;/* views are counted per stage: a picture never repeats a view inside its stage */
+      var cell=seq[k];if(cell==null)cell=seq[seq.length-1];
+      var grpCell=Array.isArray(cell)?cell:null,img=grpCell?grpCell[0]:cell;
+      var it=items[img],zr=itemZoom(it),D=viewCount(zr),a=appear[s+':'+img]||0;appear[s+':'+img]=a+1;/* views are counted per stage: a picture never repeats a view inside its stage */
       Dmin=Math.min(Dmin,D);stageCyc=Math.max(stageCyc,a+1);
       if(a>=D&&!exhaust.some(function(x){return x.img===img}))exhaust.push({img:img,stage:s,S:S,m:m,D:D});
       var v=VIEWS[a%D],d=ed[k+1]-ed[k];
@@ -3815,6 +3824,7 @@ function planShots(o){
       sh.segs=[{s:sh.start,e:sh.end,kind:pick,rev:false,a:mv.a,b:mv.b,ez:0}];
       sh.crop={idx:a%D,round:a,key:img+':'+(a%D)};
       sh.appear=a;sh.move=pick;sh.lastKind=pick;lastKindOfImg[img]=pick;prevType=kindType(pick);
+      if(grpCell&&grpCell.length>1)sh.group=grpCell.slice();
       sh.cut=out.length===0?'hard':CUTS[(seed+out.length)%3];
       out.push(sh);
     }
@@ -3860,8 +3870,8 @@ function shotState(sh,t){
   return g[g.length-1].b;
 }
 /* Image size rule: the box is 88% wide x 80% high of the VIDEO frame, whatever the size of the source image. A photo always covers the whole box (a small photo is scaled up to it, never shown smaller, never stretched); a cut-out is scaled to touch the box on its limiting side. One image card. The frame is always the fixed box. The crop window has the same shape as the box and is stretched to fill it. */
-function drawCard(ctx,W,H,it,sh,t,xoff,alpha){
-  var bw=W*IMG_BOX_W,bh=H*IMG_BOX_H,st=shotState(sh,t),z=st.sc,c=it.c,iw=c.width,ih=c.height,uz=clampN(Number(it.zoom)||1,.8,1.6);
+function drawCard(ctx,W,H,it,sh,t,xoff,alpha,scale){
+  var bx=scale||1,bw=W*IMG_BOX_W*bx,bh=H*IMG_BOX_H*bx,st=shotState(sh,t),z=st.sc,c=it.c,iw=c.width,ih=c.height,uz=clampN(Number(it.zoom)||1,.8,1.6);
   ctx.save();ctx.globalAlpha=alpha;
   ctx.translate(W/2+xoff,H*IMG_BOX_CY);
   ctx.shadowColor='rgba(0,0,0,.45)';ctx.shadowBlur=W*.04;ctx.shadowOffsetY=H*.012;
@@ -3944,7 +3954,14 @@ function renderFrame(ctx,W,H,t,M,characterRenderer){
   ctx.restore();
   var slide=si>0&&sh.cut==='slide'&&sloc<.18,e2=slide?easeOut(sloc/.18):1,dir=si%2?1:-1;
   if(slide){drawCard(ctx,W,H,M.items[shots[si-1].img],shots[si-1],shots[si-1].end,-dir*W*.6*e2,1-e2*.6)}
-  drawCard(ctx,W,H,cur,sh,t,slide?dir*W*.6*(1-e2):0,clampN(sloc/.06,0,1));
+  var grp=(sh.group&&sh.group.length>1)?sh.group:null;
+  if(grp){
+    /* تركيب: صورتين أو تلاتة في إطار واحد، كل واحدة بصندوقها وحركتها، والمسافة بينهم محسوبة من عرض الكادر */
+    var gn=grp.length,gsc=gn===2?.5:.34,gstep=gn===2?W*.45:W*.31,gx0=-(gstep*(gn-1))/2,ga=clampN(sloc/.06,0,1),gslide=slide?dir*W*.6*(1-e2):0;
+    for(var gq=0;gq<gn;gq++){var gitem=M.items[grp[gq]];if(gitem)drawCard(ctx,W,H,gitem,sh,t,gslide+gx0+gq*gstep,ga,gsc)}
+  }else{
+    drawCard(ctx,W,H,cur,sh,t,slide?dir*W*.6*(1-e2):0,clampN(sloc/.06,0,1));
+  }
   if(si>0&&sh.cut==='flash'&&sloc<.1){ctx.fillStyle='rgba(255,255,255,'+(.5*(1-sloc/.1))+')';ctx.fillRect(0,0,W,H)}
   var stops=[0].concat(Array.isArray(M.bounds)?M.bounds:[]),sc=0;while(sc<stops.length-1&&t>=stops[sc+1])sc++;sc=Math.min(sc,Math.max(0,(M.ov||[]).length-1));var sT=stops[sc]||0,sl=t-sT;var b1=stops[1]||M.total*0.2,b2=stops[Math.min(3,stops.length-1)]||stops[stops.length-1]||M.total*0.68;
   /* شارات وأسهم */
