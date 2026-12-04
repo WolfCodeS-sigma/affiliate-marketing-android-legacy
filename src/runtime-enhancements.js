@@ -82,8 +82,8 @@ if(window.TTS&&typeof window.TTS.synthScenes==='function'){
 }
 
 /* Fade scene edges very briefly to remove clicks at speech joins.
-   Stays off until its own activation step; set window.WOLF_ENABLE_SCENE_FADE to true to switch it on. */
-if(window.WOLF_ENABLE_SCENE_FADE===true&&window.TTS&&typeof window.TTS.synthScenes==='function'){
+   On by default; set window.WOLF_ENABLE_SCENE_FADE to false to switch it off. */
+if(window.WOLF_ENABLE_SCENE_FADE!==false&&window.TTS&&typeof window.TTS.synthScenes==='function'){
   var originalSynthScenesFade=window.TTS.synthScenes;
   window.TTS.synthScenes=function(texts,options){
     var result=originalSynthScenesFade.call(this,texts,options);
