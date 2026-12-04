@@ -3180,14 +3180,14 @@ function renderFrame(ctx,W,H,t,M,characterRenderer){
       ctx.restore();
     }else{
       var f=clampN((t-b1+.2)/.4,0,1)+clampN((t-b2+.2)/.4,0,1),p=poseAt(f),ms=H*.30/260;
-      drawMascot(B,p,mx,H*.455,ms,t,right);
+      (window.drawMascot||drawMascot)(B,p,mx,H*.455,ms,t,right);
     }
   }
   /* كتلة النص الواحدة: نفس الستايل ونفس المكان للهوك وأول جملة ونص كل مشهد */
   var ov=M.ov[sc],capText='',capLocal=0;
   if(t<3.2){capText=(M.hook||M.firstLine||'');capLocal=t}
   else{capText=ov||'';capLocal=(sc===0?t-3.2:sl)}
-  if(capText)kinetic(ctx,W,H,capText,capLocal,H*CAPTION.y,W*CAPTION.size,CAPTION.fill,CAPTION.stroke,false);
+  if(capText)(window.kinetic||kinetic)(ctx,W,H,capText,capLocal,H*CAPTION.y,W*CAPTION.size,CAPTION.fill,CAPTION.stroke,false);
   /* شريط تقدم رفيع */
   ctx.fillStyle='rgba(255,255,255,.7)';ctx.fillRect(0,H-6*u,W*clampN(t/M.total,0,1),6*u);
   ctx.restore();
@@ -3988,7 +3988,7 @@ async function bootApp(){
 bootApp().catch(function(e){console.error(e);toast('تعذر بدء التطبيق بالكامل: '+(e.message||e),'err')});
 
 /* النافذة الوحيدة اللي ملف التحسينات يقدر يوصل منها للتطبيق. كل خطوة تفعيل بتفتح اللي يخصها بس. */
-window.TTS=TTS;window.getDict=getDict;window.buildSoundtrack=buildSoundtrack;window.newOAC=newOAC;window.renderOAC=renderOAC;window.bufPeak=bufPeak;window.bufScale=bufScale;
+window.TTS=TTS;window.getDict=getDict;window.buildSoundtrack=buildSoundtrack;window.newOAC=newOAC;window.renderOAC=renderOAC;window.bufPeak=bufPeak;window.bufScale=bufScale;window.kinetic=kinetic;window.drawMascot=drawMascot;
 
 })();
 </script>
