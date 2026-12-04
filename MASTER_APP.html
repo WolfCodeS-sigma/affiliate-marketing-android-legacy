@@ -2889,7 +2889,7 @@ function swapFirstBeats(buf,beats){
 function segLabelEn(g){return ({push:'zoom_in',pull:'zoom_out',panL:'pan_left',panR:'pan_right',tiltU:'tilt_up',tiltD:'tilt_down'}[g.kind]||g.kind)+(g.rev?'_reverse':'')}
 var EZ_EN=['smooth','steady','accelerating','decelerating'],EZ_AR=['سلسة','ثابتة','متسارعة','متباطئة'];
 function segLabelAr(g){return MOVE_AR[g.kind]+(g.rev?' (عكس الاتجاه)':'')}
-function kindType(k){return k==='push'?'zin':(k==='pull'?'zout':((k==='panL'||k==='panR')?'pan':'tilt'))}
+
 var REV_KIND={push:'pull',pull:'push',panL:'panR',panR:'panL',tiltU:'tiltD',tiltD:'tiltU'};
 /* ===== Stage engine: the video is split into five stages in story order (problem, product, use, result, call to action).
    Each stage has its own duration and its own images. Shots fill the stage; if a stage needs more shots than it has images,
