@@ -3180,7 +3180,104 @@ function imgError(e){
   if(!navigator.onLine||(e instanceof TypeError))return 'تحقق من الاتصال بالإنترنت';
   return m||'خطأ غير معروف';
 }
-/* ---------- صور مساعدة للقصة عبر pollinations (تحتاج إنترنت) ---------- */
+/* ---------- خدمات الصور والطابور ----------
+   خدمة واحدة بس بتاخد الطلب في الرابط (زي Pollinations)، والباقي محتاج مفتاح أو نقطة نهاية فمش بتشتغل
+   لحد ما المستخدم يحددها. الطابور واحد لكل التطبيق: كل خدمة ليها فاصل زمني أدنى بين الطلبات
+   (Pollinations 45 ثانية، Veida 7 صور في اليوم)، والطلب بيستنى دوره بدل ما يتبعت ويترفض.
+   لو خدمة فشلت مرتين ورا بعض بتتشال من الاختيار باقي الجلسة، والطلب بيروح على أول خدمة جاهزة بعدها. */
+var IMG_SERVICES=[
+  {id:'pollinations',name:'Pollinations',gap:45000,perDay:0,kind:'url',base:''},
+  {id:'veida',name:'Veida',gap:15000,perDay:7,kind:'api',base:''},
+  {id:'flux',name:'FLUX',gap:8000,perDay:0,kind:'api',base:''},
+  {id:'sd',name:'Stable Diffusion',gap:8000,perDay:0,kind:'api',base:''},
+  {id:'zimage',name:'Z-Image',gap:8000,perDay:0,kind:'api',base:''}
+];
+var IMG_USED_KEY='aff_img_used',imgQueue=[],imgBusy=false,imgLastAt={},imgFails={},imgDown={};
+function imgDay(){var d=new Date();return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2)}
+function imgUsed(){
+  var u=store.get(IMG_USED_KEY,null);
+  if(!u||typeof u!=='object'||u.date!==imgDay())u={date:imgDay(),counts:{}};
+  if(!u.counts||typeof u.counts!=='object')u.counts={};
+  return u;
+}
+function imgUsedAdd(id){
+  var u=imgUsed();u.counts[id]=(Number(u.counts[id])||0)+1;store.set(IMG_USED_KEY,u);return u.counts[id];
+}
+function imgBaseOf(sv,s){
+  if(sv.id==='pollinations')return (s.imgBase||DEF.imgBase);
+  return sv.base||'';
+}
+/* الخدمة جاهزة يعني: مش مسحوبة من الاختيار، وليها نقطة نهاية، وما وصلتش حد اليوم. */
+function imgReady(sv,s){
+  if(imgDown[sv.id])return false;
+  if(sv.kind!=='url')return false;
+  if(!imgBaseOf(sv,s))return false;
+  if(sv.perDay>0&&(Number(imgUsed().counts[sv.id])||0)>=sv.perDay)return false;
+  return true;
+}
+function imgPick(s,tried){
+  for(var i=0;i<IMG_SERVICES.length;i++){
+    var sv=IMG_SERVICES[i];
+    if(tried&&tried.indexOf(sv.id)>=0)continue;
+    if(imgReady(sv,s))return sv;
+  }
+  return null;
+}
+function imgWhy(s){
+  var out=[];
+  IMG_SERVICES.forEach(function(sv){
+    if(imgDown[sv.id])out.push(sv.name+': اتشالت بعد فشل متكرر');
+    else if(sv.kind!=='url')out.push(sv.name+': محتاجة مفتاح أو نقطة نهاية');
+    else if(!imgBaseOf(sv,s))out.push(sv.name+': مفيش رابط');
+    else if(sv.perDay>0&&(Number(imgUsed().counts[sv.id])||0)>=sv.perDay)out.push(sv.name+': خلص حد اليوم ('+sv.perDay+')');
+  });
+  return out.join(' · ');
+}
+function imgUrl(sv,s,prompt,seed){
+  return imgBaseOf(sv,s)+encodeURIComponent(prompt+', vertical product photo style, clean, high quality')+'?width=768&height=768&nologo=true&seed='+(seed||Math.floor(Math.random()*99999));
+}
+/* طلب واحد بيدخل الطابور ويرجع blob. الطابور بيحسب الفاصل الزمني والحد اليومي والخدمة البديلة. */
+function imgGen(prompt,opts){
+  opts=opts||{};
+  return new Promise(function(resolve,reject){
+    var job={prompt:prompt,opts:opts,resolve:resolve,reject:reject,tried:[]};
+    job.run=function(sv,s){
+      var ac=new AbortController(),to=setTimeout(function(){ac.abort()},60000),url=imgUrl(sv,s,prompt,opts.seed);
+      return fetch(url,{signal:ac.signal}).then(function(x){clearTimeout(to);if(!x.ok)throw new Error(sv.name+' '+x.status);return x.blob()});
+    };
+    imgQueue.push(job);imgPump();
+  });
+}
+function imgPump(){
+  if(imgBusy)return;
+  var job=imgQueue[0];
+  if(!job)return;
+  var s=getS(),sv=imgPick(s,job.tried);
+  if(!sv){
+    imgQueue.shift();
+    var e=new Error('مفيش خدمة صور متاحة دلوقتي'+(imgWhy(s)?' ('+imgWhy(s)+')':''));
+    e.imgNoService=true;job.reject(e);imgPump();return;
+  }
+  var wait=(imgLastAt[sv.id]||0)+sv.gap-Date.now();
+  if(wait>0){
+    imgBusy=true;
+    if(job.opts.onWait)try{job.opts.onWait(sv,wait)}catch(ignore){}
+    setTimeout(function(){imgBusy=false;imgPump()},Math.min(wait+25,4000));
+    return;
+  }
+  imgBusy=true;imgLastAt[sv.id]=Date.now();imgUsedAdd(sv.id);
+  job.run(sv,s).then(function(v){
+    imgFails[sv.id]=0;imgQueue.shift();imgBusy=false;job.resolve(v);imgPump();
+  },function(e){
+    imgBusy=false;
+    imgFails[sv.id]=(Number(imgFails[sv.id])||0)+1;
+    if(imgFails[sv.id]>=2)imgDown[sv.id]=true;
+    job.tried.push(sv.id);
+    if(imgPick(s,job.tried)){imgPump();return}
+    imgQueue.shift();job.reject(e);imgPump();
+  });
+}
+/* ---------- صور مساعدة للقصة (بتمر على طابور الخدمات) ---------- */
 function genStoryImages(){
   var r=state.last,s=getS(),st=$('#im-status'),btn=$('#im-gen');
   if(!r){toast('حلّل منتجاً أولاً','err');showTab('home');return}
@@ -3193,9 +3290,7 @@ function genStoryImages(){
       return p.then(function(){
         var attempt=function(left){
           st.textContent='جارٍ توليد الصورة '+(i+1)+' من 3 ...'+(left?'':' (إعادة المحاولة)');
-          var url=(s.imgBase||DEF.imgBase)+encodeURIComponent(pr+', vertical product photo style, clean, high quality')+'?width=768&height=768&nologo=true&seed='+(Math.floor(Math.random()*99999));
-          var ac=new AbortController(),to=setTimeout(function(){ac.abort()},60000);
-          return fetch(url,{signal:ac.signal}).then(function(x){clearTimeout(to);if(!x.ok)throw new Error('pollinations '+x.status);return x.blob()}).then(function(b){
+          return imgGen(pr,{onWait:function(sv,ms){st.textContent='الصورة '+(i+1)+' في الطابور على '+sv.name+' بعد '+Math.ceil(ms/1000)+' ثانية'}}).then(function(b){
             var u=URL.createObjectURL(b);return loadImgEl(u).then(function(im){
               var c=toCanvas(im);URL.revokeObjectURL(u);
               var pos=keys[i]==='problem'?0:(keys[i]==='use'?Math.min(1,IMGS.length):IMGS.length);
@@ -3203,7 +3298,7 @@ function genStoryImages(){
             });
           }).catch(function(e){
             if(left)return attempt(0);
-            failed.push('الصورة '+(i+1)+': '+imgError(e));logEvent('error',(e&&e.message)||e,'ai-images-'+(i+1));
+            failed.push('الصورة '+(i+1)+': '+(e&&e.imgNoService?e.message:imgError(e)));logEvent('error',(e&&e.message)||e,'ai-images-'+(i+1));
           });
         };
         return attempt(1);
