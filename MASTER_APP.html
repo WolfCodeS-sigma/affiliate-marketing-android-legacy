@@ -1245,7 +1245,7 @@ function analyze(){
         replies:replies
       };
       state.last=rec;store.set('aff_last',rec);
-      var h=store.get('aff_history',[]);h.unshift(rec);if(h.length>100)h.length=100;if(!store.set('aff_history',h))toast('مساحة التخزين ممتلئة: قد لا تُحفظ هذه الحملة في الأرشيف','err');
+      var h=store.get('aff_history',[]);h.unshift(rec);if(h.length>100){h.length=100;toast('الأرشيف اتملى (100 حملة). أقدم حملة اتشالت. صدّر CSV من الأرشيف لو عايز تحتفظ بكل حاجة','ok')}if(!store.set('aff_history',h))toast('مساحة التخزين ممتلئة: قد لا تُحفظ هذه الحملة في الأرشيف','err');
       renderResult(rec);prefillStudio(rec);renderFloat();scheduleVoice(300);bump('analyses');
       toast(mode==='single'?'تم تحليل المنتج الفردي وتوليد المحتوى. جارٍ تجهيز الصوت':'تم تحليل المنتج والعروض وحفظ الحملة. جارٍ تجهيز الصوت','ok');
     });
