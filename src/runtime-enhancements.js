@@ -924,7 +924,9 @@ window.WolfGlbVideoRenderer={
           face=face||{};
           for(var k in faceIndex){var list=faceIndex[k];for(var j=0;j<list.length;j++)list[j].node.morphTargetInfluences[list[j].i]=0}
           var name=face.expr||'neutral';
-          var expr=EXPR[name]||EXPR[{thinking:'think',confused:'think',determined:'angry',whisper:'oo'}[name]]||{};
+          var expr0=EXPR[name]||EXPR[{thinking:'think',confused:'think',determined:'angry',whisper:'oo'}[name]]||{},expr={};
+          /* الحواجب والعين بتتقوّى 1.45x عشان تبان على مقاس الفيديو الصغير */
+          Object.keys(expr0).forEach(function(ch){var v=expr0[ch];expr[ch]=/^(brow|eyeWide|eyeSquint|noseSneer)/.test(ch)?Math.min(1,v*1.45):v});
           Object.keys(expr).forEach(function(ch){
             if(/Left$|Right$/.test(ch))setMorph(ch,expr[ch]);else pair(ch,expr[ch]);
           });
@@ -991,7 +993,7 @@ window.WolfGlbVideoRenderer={
           idle:function(){armDown('L');armDown('R')},
           wave:function(){
             armDown('L');
-            aim('RightArm',[-.5,.92,.16]);aim('RightForeArm',[-.2,1,.28]);
+            aim('RightArm',[-.62,.78,.1]);aim('RightForeArm',[-.12,1,.22]);
             handShape('R',null,0);bend('RightHand',[0,0,1],-8);bend('Head',[0,0,1],-3);
           },
           point:function(inward){
@@ -1013,7 +1015,7 @@ window.WolfGlbVideoRenderer={
           },
           hip:function(){
             armDown('L');
-            aim('RightArm',[-.42,-.86,.1]);aim('RightForeArm',[.45,-.12,.3]);
+            aim('RightArm',[-.55,-.82,-.05]);aim('RightForeArm',[.5,-.72,-.1]);
             handShape('R',null,55);
           },
           crossed:function(){
