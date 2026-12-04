@@ -1343,7 +1343,7 @@ function tplBlock(ptp,dp){
   var out='\n\nقالب الخانات المختار ('+(PTYPES[ptp]||PTYPES.general)+'). رتّب مضمون كابشن فيسبوك على الخانات دي بالترتيب، وكل خانة ما فيهاش معلومة في مدخلات المستخدم تتساب من غير ما تخترع حاجة ولا تكتب قوسين فاضيين:\n'+slots.map(function(x,i){return (i+1)+') '+x}).join('\n');
   if(dp&&TPL_PLAT[dp])out+='\n'+TPL_PLAT[dp];
   if(ptp==='furniture')out+='\nمهما كانت المنصة: ممنوع أي رقم سعر في المفروشات.';
-  out+='\n\nقواعد الكابشن الثابتة: كابشن فيسبوك من 350 إلى 400 كلمة بالظبط تقريباً (عدّ الكلمات قبل ما ترد). أسلوب إنساني دافي بالمصري، قريب من قلب المشاهد، بيحاور مش بيعلن، وبالمنتج نفسه مش بكلام عام. لو في كشف (إفصاح) عن العمولة فهو سطر صادق قصير مش عيب. ممنوع «اكتب تم» وأي طلب كتابة كلمة. إيموجي قليل متوازن من هذه المجموعة فقط ('+EMO_SET+'): حد أقصى 5 في كابشن فيسبوك الطويل، و3 في أي كابشن أو تعليق مثبت أو رد قصير، وواحد كحد أقصى في كل جملة على الشاشة. 5 هاشتاجات بالظبط في الآخر. لا وعود مطلقة (أفضل، أرخص، مضمون 100%، علاج، نتيجة مضمونة).';
+  out+='\n\nقواعد الكابشن الثابتة: كل كابشن (فيسبوك وتيك توك وإنستغرام ووصف يوتيوب) من 350 إلى 400 كلمة (عدّ الكلمات قبل ما ترد). أسلوب إنساني دافي بالمصري، قريب من قلب المشاهد، بيحاور مش بيعلن، وبالمنتج نفسه مش بكلام عام. لو في كشف (إفصاح) عن العمولة فهو سطر صادق قصير مش عيب. ممنوع «اكتب تم» وأي طلب كتابة كلمة. إيموجي قليل متوازن من هذه المجموعة فقط ('+EMO_SET+'): حد أقصى 5 في كابشن فيسبوك الطويل، و3 في أي كابشن أو تعليق مثبت أو رد قصير، وواحد كحد أقصى في كل جملة على الشاشة. 5 هاشتاجات بالظبط في الآخر. لا وعود مطلقة (أفضل، أرخص، مضمون 100%، علاج، نتيجة مضمونة).';
   return out;
 }
 function buildPrompt(product,offers,s,aff,buyer,mode,ptp){
@@ -1378,14 +1378,14 @@ function buildPrompt(product,offers,s,aff,buyer,mode,ptp){
   '- image_prompts: ثلاثة أوصاف إنجليزية واقعية مساعدة للقصة: المشكلة، تجربة استخدام المنتج، النتيجة؛ لا نصوص أو شعارات أو علامات تجارية، ولا تُظهر خاصية غير مؤكدة.\n'+
   'الكابشنات الأربعة (فيسبوك وتيك توك وإنستغرام ووصف يوتيوب) مبنية على نفس مضمون التعليق الصوتي scene1 إلى scene5 بنفس ترتيبه، لكن بشرح أوسع وتفاصيل أكتر. كل جملة فيها مرتبطة بما يظهر ويُقال في الفيديو (المشكلة، تعميقها، الحل وطريقة الاستخدام، 3 إلى 4 فوائد مستندة إلى benefit_chain، اعتراض واحد بصدق) ولا تضف موضوعاً خارج الفيديو ولا نصاً منقولاً من مصدر. ابدأ كل كابشن بنفس سؤال الهوك أو بصيغة قريبة منه، وخاطب الجمهور المحدد في تعليمات النوع. اللهجة مصرية احترافية طبيعية مع تقسيم أسطر سهل القراءة، ولا تكرر النص نفسه حرفياً بين المنصات. ينتهي كل كابشن بعبارة «التفاصيل في التعليقات» بدل أي طلب كتابة كلمة. الهاشتاجات: اختر 5 هاشتاجات فقط مرة واحدة، مرتبطة بنوع المنتج والسوق المصري والجمهور، واستخدم نفس الـ5 حرفياً وبنفس الترتيب في الكابشنات الأربعة في قسم هاشتاجات أخير؛ لا أكثر ولا أقل من 5، ولا هاشتاجات إضافية في أي منصة، ولا تدّعِ أنها رائجة دون دليل.\n'+
   '- fb_caption: كابشن فيسبوك من 350 إلى 400 كلمة بالمواصفات أعلاه وعلى قالب الخانات المختار؛ لا تضع الرابط داخل الكابشن، وينتهي بـ«التفاصيل في التعليقات».\n'+
-  '- tt_caption: كابشن تيك توك (نحو 90 إلى 140 كلمة) سريع القراءة بالمواصفات أعلاه؛ لا رابط مباشر، وينتهي بـ«التفاصيل في التعليقات».\n'+
-  '- ig_caption: كابشن إنستغرام (نحو 100 إلى 150 كلمة) بالمواصفات أعلاه؛ بلا رابط مباشر، وينتهي بـ«التفاصيل في التعليقات».\n'+
+  '- tt_caption: كابشن تيك توك (من 350 إلى 400 كلمة) بالمواصفات أعلاه؛ لا رابط مباشر، وينتهي بـ«التفاصيل في التعليقات».\n'+
+  '- ig_caption: كابشن إنستغرام (من 350 إلى 400 كلمة) بالمواصفات أعلاه؛ بلا رابط مباشر، وينتهي بـ«التفاصيل في التعليقات».\n'+
   '- product_name: اسم المنتج الدقيق والجذاب فقط، سطر واحد بلا شرح ولا تسمية.\n'+
   '- product_desc: وصف المنتج الشامل في فقرة متكاملة بدون تكرار الاسم كعنوان: المشكلة التي يحلها، طريقة الاستخدام، المميزات المؤكدة، الخامة أو المقاس، والفئة المستهدفة (من 25 إلى 44 سنة، أو الجمهور المحدد في تعليمات النوع). '+(isFurn?'ممنوع أي سعر.':'اذكر السعر فقط لو المستخدم كتبه فعلاً، بدون تقريب أو تخمين.')+' كل معلومة من مدخلات المستخدم فقط، ولا تخترع خامة أو مقاساً أو ضماناً.\n'+
   '- marketing_angle: زاوية التسويق الأفضل لهذا المنتج في سطر واحد، اختر من: لقطة وعرض توفير، منتج عملي لا غنى عنه، حل مشكلة، ترند تقني، مقارنة، ثم سبب الاختيار في جملة. لا تذكر زاوية للستوري.\n'+
   '- post_time: موعد النشر المقترح للريل: اليوم والساعة المناسبة لجمهور مصر من 25 إلى 44 سنة، مع ترتيب مختصر لنشر الريل والقصص المرتبطة به في اليوم نفسه. هذا اقتراح تقديري وليس مبنياً على بيانات.\n'+
   '- yt_title: عنوان شورتس واضح وجذاب ومتوافق مع البحث، أقل من 70 حرفاً.\n'+
-  '- yt_description: وصف يوتيوب تفصيلي (نحو 120 إلى 180 كلمة) يتضمن {{LINK}}، وكلمات بحث مناسبة، ومضمونه نفس مضمون التعليق الصوتي بشرح أوسع، وينتهي بـ«التفاصيل في التعليقات» ثم نفس الـ5 هاشتاجات الثابتة بالضبط (لا هاشتاجات أخرى).\n'+
+  '- yt_description: وصف يوتيوب تفصيلي (من 350 إلى 400 كلمة) يتضمن {{LINK}}، وكلمات بحث مناسبة، ومضمونه نفس مضمون التعليق الصوتي بشرح أوسع، وينتهي بـ«التفاصيل في التعليقات» ثم نفس الـ5 هاشتاجات الثابتة بالضبط (لا هاشتاجات أخرى).\n'+
   '- fb_pinned: تعليق فيسبوك يحتوي تفاصيل المنتج الأساسية ويتضمن {{LINK}} علناً، بلا طلب من أحد أن يكتب شيئاً ولا استعجال كاذب.\n'+
   '- tt_pinned: '+(isCode?'التعليق يحتوي كود الخصم {{LINK}} مع التوجيه للبايو.':'التعليق يلخّص التفاصيل ويوجه للرابط في البايو ولا يضع رابطاً مباشراً.')+'\n'+
   '- ig_pinned: تعليق مثبت يلخّص التفاصيل ويوجّه للرابط في البايو، بلا رابط مباشر، وبلا طلب كتابة كلمة؛ واكتب في ig_keyword كلمة واحدة مرتبطة بالمنتج فقط (حقل تقني ولا تضعها في الكابشن).\n'+
@@ -1413,16 +1413,17 @@ function polishText(t,o){
   return x.trim();
 }
 /* كابشن فيسبوك لازم 350 إلى 400 كلمة: لو برّه المدى، محاولة واحدة لإعادة الصياغة بنفس الحقائق */
-function fixFbLength(s,text,offers,notes){
+function fixCapLength(s,text,offers,notes,label){
+  label=label||'الكابشن';
   var n=wordCount(text);
   if(n>=350&&n<=400)return Promise.resolve(text);
-  var p='أعد صياغة كابشن فيسبوك التالي ليصبح بين 365 و385 كلمة. احتفظ بنفس الهوك والمعنى وترتيب الأفكار، وبنفس الخاتمة «التفاصيل في التعليقات» ثم الـ5 هاشتاجات الثابتة في الآخر. ممنوع إضافة أي سعر أو مواصفة أو ضمان أو ادعاء جديد غير موجود في النص أو في معلومات المستخدم التالية، وممنوع الروابط، وحد أقصى 5 إيموجي. اللهجة مصرية دافئة. اخرج نص الكابشن فقط بدون أي شرح.\n\nمعلومات المستخدم:\n'+(offers||'(لا يوجد)')+'\n\nالكابشن الحالي ('+n+' كلمة):\n'+text;
+  var p='أعد صياغة '+label+' التالي ليصبح بين 365 و385 كلمة. احتفظ بنفس الهوك والمعنى وترتيب الأفكار، وبنفس الخاتمة «التفاصيل في التعليقات» ثم الـ5 هاشتاجات الثابتة في الآخر. ممنوع إضافة أي سعر أو مواصفة أو ضمان أو ادعاء جديد غير موجود في النص أو في معلومات المستخدم التالية، وممنوع الروابط، وحد أقصى 5 إيموجي. اللهجة مصرية دافئة. اخرج نص الكابشن فقط بدون أي شرح.\n\nمعلومات المستخدم:\n'+(offers||'(لا يوجد)')+'\n\nالكابشن الحالي ('+n+' كلمة):\n'+text;
   return gem(s,p,null).then(function(r){
     var t=String(r||'').replace(/^```\w*\s*/,'').replace(/```\s*$/,'').trim(),m=wordCount(t);
     var dist=function(k){return k<350?350-k:(k>400?k-400:0)};
-    if(t&&dist(m)<dist(n)){if(dist(m)>0)notes.push('كابشن فيسبوك: عدد الكلمات '+m+' (المطلوب 350 إلى 400). عدّله يدوياً.');return t}
-    notes.push('كابشن فيسبوك: عدد الكلمات '+n+' (المطلوب 350 إلى 400). عدّله يدوياً.');return text;
-  },function(){notes.push('كابشن فيسبوك: عدد الكلمات '+n+' (المطلوب 350 إلى 400) ولم أستطع إعادة الصياغة الآن. عدّله يدوياً.');return text});
+    if(t&&dist(m)<dist(n)){if(dist(m)>0)notes.push(label+': عدد الكلمات '+m+' (المطلوب 350 إلى 400). عدّله يدوياً.');return t}
+    notes.push(label+': عدد الكلمات '+n+' (المطلوب 350 إلى 400). عدّله يدوياً.');return text;
+  },function(){notes.push(label+': عدد الكلمات '+n+' (المطلوب 350 إلى 400) ولم أستطع إعادة الصياغة الآن. عدّله يدوياً.');return text});
 }
 /* One request to one model. Separate from gem() so a failure can be retried and another model tried. */
 function gemOnce(s,prompt,schema,model){
@@ -1658,12 +1659,17 @@ function analyze(){
       replies=replies.map(function(x){return {question:x.question,reply:P(x.reply,3)}});
       var ovAll=arrN([r.ov1,r.ov2,r.ov3,r.ov4,r.ov5],5),ovBudget=3;
       ovAll=ovAll.map(function(t){var c=countEmoji(t),keep=Math.min(1,ovBudget);ovBudget-=Math.min(c,keep);return capEmoji(t,keep)});
-      return fixFbLength(s,P(fill(r.fb_caption),5),offers,bl.notes).then(function(fbText){
+      return Promise.all([
+        fixCapLength(s,P(fill(r.fb_caption),5),offers,bl.notes,'كابشن فيسبوك'),
+        fixCapLength(s,P(fillNo(r.tt_caption),3),offers,bl.notes,'كابشن تيك توك'),
+        fixCapLength(s,P(fillNo(r.ig_caption),3),offers,bl.notes,'كابشن إنستغرام'),
+        fixCapLength(s,ytDesc,offers,bl.notes,'وصف يوتيوب')
+      ]).then(function(caps){
       var rec={
         id:'c'+Date.now(),date:new Date().toISOString(),product:product,mode:mode,platform:plat,link:link,notes:bl.notes,
         reason:r.reason||'',price:r.price_summary||'',priceShort:String(r.price_short||'').trim(),buyer:buyer,
         keywords:arrN(r.keywords,5).filter(Boolean),hooks:arrN(r.hooks,3),hook:0,imgPrompts:arrN(r.image_prompts,3).filter(Boolean),
-        fb:P(fbText,5),ig:P(fillNo(r.ig_caption),3),tt:P(fillNo(r.tt_caption),3),ytTitle:String(r.yt_title||'').trim(),ytDesc:ytDesc,keyword:String(r.ig_keyword||'الرابط').trim(),offers:offers,noPrice:!!pcfg.noPrice,ptp:effPtype(mode),dp:effDplat(mode),productName:String(r.product_name||'').trim(),productDesc:P(r.product_desc,0),angle:String(r.marketing_angle||'').trim(),postTime:String(r.post_time||'').trim(),
+        fb:caps[0],tt:caps[1],ig:caps[2],ytTitle:String(r.yt_title||'').trim(),ytDesc:caps[3],keyword:String(r.ig_keyword||'الرابط').trim(),offers:offers,noPrice:!!pcfg.noPrice,ptp:effPtype(mode),dp:effDplat(mode),productName:String(r.product_name||'').trim(),productDesc:P(r.product_desc,0),angle:String(r.marketing_angle||'').trim(),postTime:String(r.post_time||'').trim(),
         pin:pin,scenes:scenes,tts:tts,ov:ovAll,script:scenes.join('\n'),
         replies:replies
       };
@@ -1693,12 +1699,16 @@ function pinCard(id,val,field,hint){
 }
 function platPanel(r){
   var p=pins(r),k=state.ptab;
-  if(k==='fb')return card('o-fb','كابشن فيسبوك ريلز (تفاعلي)','msg',r.fb||'','<span id="fb-wc">'+fbWcText(r.fb)+'</span>','fb')+pinCard('o-pin',p.fb,'pin.fb','رابط الأفلييت المباشر يعمل في تعليقات فيسبوك. الصق التعليق وثبّته فور النشر.');
-  if(k==='tt')return card('o-tt','كابشن تيك توك (قصير مع هاشتاجات)','msg',r.tt||'','','tt')+pinCard('o-pin',p.tt,'pin.tt','الروابط لا تعمل في تعليقات تيك توك. ضع رابطك في البايو (Link in Bio) أو انسخ كود الخصم مباشرة.');
-  if(k==='ig')return card('o-ig','كابشن إنستغرام ريلز','msg',r.ig||'','','ig')+pinCard('o-pin',p.ig,'pin.ig','اضبط في Manychat الكلمة المفتاحية <span class="chip warm">'+esc(r.keyword||'الرابط')+'</span> برسالة خاصة فيها رابطك، ثم ثبّت هذا التعليق.');
-  return card('o-yt','عنوان الشورتس (SEO)','msg',r.ytTitle||'','','ytTitle')+card('o-ytd','وصف الفيديو','msg',r.ytDesc||'','الرابط داخل الوصف. انسخه في خانة الوصف عند الرفع.','ytDesc')+pinCard('o-pin',p.yt,'pin.yt','وجّه المشاهد للرابط في وصف الفيديو، وثبّت التعليق بعد النشر.');
+  if(k==='fb')return card('o-fb','كابشن فيسبوك ريلز (تفاعلي)','msg',r.fb||'','<span id="wc-fb">'+capWcText(r.fb)+'</span>','fb')+pinCard('o-pin',p.fb,'pin.fb','رابط الأفلييت المباشر يعمل في تعليقات فيسبوك. الصق التعليق وثبّته فور النشر.');
+  if(k==='tt')return card('o-tt','كابشن تيك توك','msg',r.tt||'','<span id="wc-tt">'+capWcText(r.tt)+'</span>','tt')+pinCard('o-pin',p.tt,'pin.tt','الروابط لا تعمل في تعليقات تيك توك. ضع رابطك في البايو (Link in Bio) أو انسخ كود الخصم مباشرة.');
+  if(k==='ig')return card('o-ig','كابشن إنستغرام ريلز','msg',r.ig||'','<span id="wc-ig">'+capWcText(r.ig)+'</span>','ig')+pinCard('o-pin',p.ig,'pin.ig','اضبط في Manychat الكلمة المفتاحية <span class="chip warm">'+esc(r.keyword||'الرابط')+'</span> برسالة خاصة فيها رابطك، ثم ثبّت هذا التعليق.');
+  return card('o-yt','عنوان الشورتس (SEO)','msg',r.ytTitle||'','','ytTitle')+card('o-ytd','وصف الفيديو','msg',r.ytDesc||'','الرابط داخل الوصف. انسخه في خانة الوصف عند الرفع. <span id="wc-ytd">'+capWcText(r.ytDesc)+'</span>','ytDesc')+pinCard('o-pin',p.yt,'pin.yt','وجّه المشاهد للرابط في وصف الفيديو، وثبّت التعليق بعد النشر.');
 }
-function fbWcText(t){var n=wordCount(t);return 'عدد الكلمات: '+n+(n>=350&&n<=400?' (داخل 350 إلى 400)':' (المطلوب 350 إلى 400)')}
+function capWcText(t){var n=wordCount(t);return 'عدد الكلمات: '+n+(n>=350&&n<=400?' (داخل 350 إلى 400)':' (المطلوب 350 إلى 400)')}
+function updateWc(){
+  if(!state.last)return;var r=state.last;
+  [['wc-fb',r.fb],['wc-tt',r.tt],['wc-ig',r.ig],['wc-ytd',r.ytDesc]].forEach(function(x){var e=document.getElementById(x[0]);if(e)e.textContent=capWcText(x[1])});
+}
 function renderPlat(){
   if(!state.last||!$('#plat-panel'))return;
   $('#plat-panel').innerHTML=platPanel(state.last);
@@ -1933,7 +1943,7 @@ function syncHistory(){
 document.addEventListener('input',function(e){
   var f=e.target&&e.target.getAttribute&&e.target.getAttribute('data-f');if(!f||!state.last)return;
   setField(state.last,f,e.target.value);store.set('aff_last',state.last);syncHistory();
-  if(f==='fb'){var wc=$('#fb-wc');if(wc)wc.textContent=fbWcText(e.target.value)}
+  if(f==='fb'||f==='tt'||f==='ig'||f==='ytDesc')updateWc();
   if(/^t[1-5]$/.test(f))scheduleVoice(1000);
   renderFloat();
 });
