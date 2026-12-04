@@ -1113,6 +1113,8 @@ var SCHEMA=(function(){
   ['keywords','hooks','image_prompts'].forEach(function(k){p[k]={type:'ARRAY',items:str()}});
   /* image_lines: رقم السطر اللي كل صورة بتخدمه. الدور بيحدد المرحلة، والسطر بيحدد الكلام اللي الصورة بتشرحه. */
   p.image_lines={type:'ARRAY',items:str()};
+  /* shot_words: كلمة مستقلة لكل مشهد، من موضوع كلامه ومختلفة عن نص الجملة، بتظهر كبيرة لوحدها. */
+  p.shot_words={type:'ARRAY',items:str()};
   p.replies={type:'ARRAY',items:{type:'OBJECT',properties:{question:str(),reply:str()},required:['question','reply']}};
   return {type:'OBJECT',properties:p,required:Object.keys(p)};
 })();
@@ -1390,6 +1392,7 @@ function buildPrompt(product,offers,s,aff,buyer,mode,ptp){
   '- tts1 إلى tts5: النسخة الصوتية المُشكّلة لكل مشهد على حدة، بنفس المعنى والطول تقريباً. شكّل الكلمات العربية بالحركات قدر الإمكان للنطق القاهري؛ القاف همزة في الكلام الدارج عند اللزوم، والجيم المصرية تُكتب گ عند نطقها g، اكتب الأرقام بالحروف، واستخدم الفواصل والنقاط للوقف. لا تدمج المشاهد في حقل واحد.\n'+
   '- ov1 إلى ov5: شرح توضيحي متزامن مع كل مشهد، واضح وجاذب ويلخص فكرته دون اختصار مخل، عبارة من 4 إلى 8 كلمات تقريباً. ov1 يلخّص الهوك، ov2 الألم، ov3 آلية الحل، ov4 القيمة والفوائد، ov5 الطلب/التعليق.\n'+
   '- image_prompts: ثلاثة أوصاف إنجليزية واقعية مساعدة للقصة: المشكلة، تجربة استخدام المنتج، النتيجة؛ لا نصوص أو شعارات أو علامات تجارية، ولا تُظهر خاصية غير مؤكدة. كل وصف لازم يعكس كلام السطر اللي بيخدمه والكلمة المفتاحية بتاعته، مش وصف عام للمنتج.\n'+
+  '- shot_words: خمس كلمات مستقلة، واحدة لكل مشهد، من موضوع كلام المشهد ومختلفة عن نص جمله (مش مقتطفة منه)، من كلمة إلى كلمتين، بالعربية المصرية، بدون إيموجي وبدون علامات ترقيم. الكلمة دي بتظهر كبيرة لوحدها أول كل مشهد.\n'+
   '- image_lines: ثلاثة أرقام من 0 إلى 4 بنفس ترتيب image_prompts، كل رقم هو رقم السطر (scene1 = 0 … scene5 = 4) اللي الصورة دي بتخدمه؛ كل صورة تخدم سطراً مختلفاً.\n'+
   'الكابشنات الأربعة (فيسبوك وتيك توك وإنستغرام ووصف يوتيوب) مبنية على نفس مضمون التعليق الصوتي scene1 إلى scene5 بنفس ترتيبه، لكن بشرح أوسع وتفاصيل أكتر. كل جملة فيها مرتبطة بما يظهر ويُقال في الفيديو (المشكلة، تعميقها، الحل وطريقة الاستخدام، 3 إلى 4 فوائد مستندة إلى benefit_chain، اعتراض واحد بصدق) ولا تضف موضوعاً خارج الفيديو ولا نصاً منقولاً من مصدر. ابدأ كل كابشن بنفس سؤال الهوك أو بصيغة قريبة منه، وخاطب الجمهور المحدد في تعليمات النوع. اللهجة مصرية احترافية طبيعية مع تقسيم أسطر سهل القراءة، ولا تكرر النص نفسه حرفياً بين المنصات. ينتهي كل كابشن بعبارة «التفاصيل في التعليقات» بدل أي طلب كتابة كلمة. الهاشتاجات: اختر 5 هاشتاجات فقط مرة واحدة، مرتبطة بنوع المنتج والسوق المصري والجمهور، واستخدم نفس الـ5 حرفياً وبنفس الترتيب في الكابشنات الأربعة في قسم هاشتاجات أخير؛ لا أكثر ولا أقل من 5، ولا هاشتاجات إضافية في أي منصة، ولا تدّعِ أنها رائجة دون دليل.\n'+
   '- fb_caption: كابشن فيسبوك من 350 إلى 400 كلمة بالمواصفات أعلاه وعلى قالب الخانات المختار؛ لا تضع الرابط داخل الكابشن، وينتهي بـ«التفاصيل في التعليقات».\n'+
@@ -1683,7 +1686,7 @@ function analyze(){
       var rec={
         id:'c'+Date.now(),date:new Date().toISOString(),product:product,mode:mode,platform:plat,link:link,notes:bl.notes,
         reason:r.reason||'',price:r.price_summary||'',priceShort:String(r.price_short||'').trim(),buyer:buyer,
-        keywords:arrN(r.keywords,5).filter(Boolean),hooks:arrN(r.hooks,3),hook:0,imgPrompts:arrN(r.image_prompts,3).filter(Boolean),imgLines:arrN(r.image_lines,3).map(function(x){var n=Number(String(x).replace(/[^0-9]/g,''));return (n>=0&&n<=4)?n:null}),
+        keywords:arrN(r.keywords,5).filter(Boolean),hooks:arrN(r.hooks,3),hook:0,imgPrompts:arrN(r.image_prompts,3).filter(Boolean),shotWords:arrN(r.shot_words,5).map(function(x){return String(x==null?'':x).trim()}),imgLines:arrN(r.image_lines,3).map(function(x){var n=Number(String(x).replace(/[^0-9]/g,''));return (n>=0&&n<=4)?n:null}),
         fb:caps[0],tt:caps[1],ig:caps[2],ytTitle:String(r.yt_title||'').trim(),ytDesc:caps[3],keyword:String(r.ig_keyword||'الرابط').trim(),offers:offers,noPrice:!!pcfg.noPrice,ptp:effPtype(mode),dp:effDplat(mode),productName:String(r.product_name||'').trim(),productDesc:P(r.product_desc,0),angle:String(r.marketing_angle||'').trim(),postTime:String(r.post_time||'').trim(),
         pin:pin,scenes:scenes,tts:tts,ov:ovAll,script:scenes.join('\n'),
         replies:replies
@@ -3995,6 +3998,17 @@ function renderFrame(ctx,W,H,t,M,characterRenderer){
   if(t<3.2){capText=(M.hook||M.firstLine||'');capLocal=t}
   else{capText=ov||'';capLocal=(sc===0?t-3.2:sl)}
   if(capText)(window.kinetic||kinetic)(ctx,W,H,capText,capLocal,H*CAPTION.y,W*CAPTION.size,CAPTION.fill,CAPTION.stroke,false);
+  /* الكلمة الكبيرة المستقلة: كلمة واحدة من الموديل، بتظهر أول المشهد وتختفي قبل ما النص يكمل. النص الحالي زي ما هو. */
+  var bigWord=(M.words&&M.words[sc]!=null)?String(M.words[sc]).trim():'';
+  if(bigWord&&sl<0.9){
+    var wa=sl<0.22?(sl/0.22):(1-Math.max(0,(sl-0.5)/0.4));
+    if(wa>0){
+      ctx.save();ctx.globalAlpha=clampN(wa,0,1);ctx.font='900 '+Math.round(W*.135)+'px '+FONT;ctx.textAlign='center';ctx.textBaseline='middle';
+      try{ctx.direction='rtl'}catch(e){}
+      ctx.lineJoin='round';ctx.lineWidth=Math.max(2,W*.022);ctx.strokeStyle='rgba(0,0,0,.6)';ctx.strokeText(bigWord,W/2,H*.215);
+      ctx.fillStyle='#fff';ctx.fillText(bigWord,W/2,H*.215);ctx.restore();
+    }
+  }
   /* شريط تقدم رفيع */
   ctx.fillStyle='rgba(255,255,255,.7)';ctx.fillRect(0,H-6*u,W*clampN(t/M.total,0,1),6*u);
   ctx.restore();
@@ -4411,6 +4425,7 @@ function getModel(voice,m,cfg){
   var shots=planShots({total:m.total,items:IMGS,bounds:m.bounds,beats:beatsOut,opener:cfg.opener,seed:seed,firstMove:cfg.firstMove});
   return {shots:shots,log:shots.log||[],hits:beatsOut?beatsOut.map(function(b){return b.peak}):[],firstLine:cfg.firstLine||'',check:checkPlan(shots,m.total,IMGS.length,IMGS),seed:seed,items:IMGS,total:m.total,bounds:m.bounds,bg:$('#o-bg').value,pal:$('#o-pal').value,hook:$('#o-hook').value.trim(),
     ov:[$('#o-ov1').value.trim(),$('#o-ov2').value.trim(),$('#o-ov3').value.trim(),$('#o-ov4').value.trim(),$('#o-ov5').value.trim()],price:$('#o-price').value.trim(),
+    words:(state.last&&Array.isArray(state.last.shotWords))?state.last.shotWords:[],
     ctaMode:state.last&&state.last.link?'link':'message',
     character:({wolf3d:'wolf3d',wolfphoto:'wolfphoto',none:'none'})[$('#o-character').value]||'cartoon',psound:SND.sel||'none',
     lib:{best:$('#l-best').checked,fast:$('#l-fast').checked,excl:$('#l-excl').checked,lim:$('#l-lim').checked,arrow:$('#l-arrow').checked,mascot:$('#l-mascot').checked,mside:$('#l-mside').value,wpLeft:$('#wp-left').checked,wpRight:$('#wp-right').checked,wpSwap:$('#wp-swap').checked,g3:{size:clampN(Number($('#g3-size').value)||100,50,150),x:clampN(Number($('#g3-x').value)||0,-20,20),y:clampN(Number($('#g3-y').value)||0,-15,15),yaw:clampN(Number($('#g3-yaw').value)||0,-35,35),tilt:clampN(Number($('#g3-tilt').value)||0,-8,8)},wpSize:Number($('#wp-size').value)||100,wpTilt:Number($('#wp-tilt').value)||0}};
