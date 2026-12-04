@@ -12,6 +12,7 @@ const required=[
   '<script src="./secure-bridge.js"></script>',
   '<script src="./wolf-photo-character.js"></script>',
   '<script src="./runtime-enhancements.js"></script>',
+  '<script src="./wolf-bidi.js"></script>',
   'function planShots(',
   'function renderFrame(',
   'function buildSoundtrack(',
@@ -33,6 +34,7 @@ for(const file of ['Avatar_with_Animation.glb']){
 /* Third character option: the photo character Σ.W.C. One script plus two separately generated image sets
    (left = frontal, right = turned toward the screen centre). Nothing here is mirrored at runtime. */
 await fs.copyFile(path.join(root,'src','wolf-photo-character.js'),path.join(root,'www','wolf-photo-character.js'));
+await fs.copyFile(path.join(root,'src','wolf-bidi.js'),path.join(root,'www','wolf-bidi.js'));
 for(const setName of ['wolf-photo','wolf-photo-right']){
   const srcDir=path.join(root,'assets','characters',setName);
   const dstDir=path.join(root,'www','assets','characters',setName);
