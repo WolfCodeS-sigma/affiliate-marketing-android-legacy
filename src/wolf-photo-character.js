@@ -188,27 +188,38 @@ function createSet(opts){
     };
   });
 }
-/* Static/animated preview used by the studio card. */
-function preview(canvas){
+/* Static/animated preview used by the studio cards. side = which image set (left = front, right = turned).
+   Returns {stop,setActive}: setActive(false) pauses the animation and clears the canvas, setActive(true) resumes. */
+function preview(canvas,side){
   if(!canvas)return Promise.resolve(null);
-  return create({width:canvas.width||256,height:canvas.height||384}).then(function(r){
-    var ctx=canvas.getContext('2d'),start=performance.now(),raf=0;
+  return create({width:canvas.width||256,height:canvas.height||384,side:side==='right'?'right':'left'}).then(function(r){
+    var ctx=canvas.getContext('2d'),start=performance.now(),raf=0,active=true,gone=false;
     r.setFace({expr:'neutral',mouth:0,blink:0});
-    (function loop(){
+    function loop(){
+      if(!active||gone)return;
       var t=(performance.now()-start)/1000;
       r.setFace({expr:(t%6<3)?'happy':'neutral',mouth:0,blink:(t%3.1)<0.14?1:0});
       r.renderAt(2+(t%9.6));
       ctx.clearRect(0,0,canvas.width,canvas.height);ctx.drawImage(r.canvas,0,0);
       raf=requestAnimationFrame(loop);
-    })();
-    return {stop:function(){cancelAnimationFrame(raf);r.dispose()}};
+    }
+    loop();
+    return {
+      stop:function(){gone=true;cancelAnimationFrame(raf);r.dispose()},
+      setActive:function(on){on=!!on;if(on===active)return;active=on;if(on)loop();else{cancelAnimationFrame(raf);ctx.clearRect(0,0,canvas.width,canvas.height)}}
+    };
   });
 }
 window.WolfPhotoCharacter={create:create,createSet:createSet,drawPlaced:drawPlaced,preview:preview,inwardOf:inwardOf,resolvePoses:resolvePoses,exprFace:EXPR_FACE};
 window.WolfPhotoVideoRenderer={create:create,createSet:createSet};
 document.addEventListener('DOMContentLoaded',function(){
-  var c=document.getElementById('wolf-photo-viewer');
-  if(c&&window.WolfPhotoCharacter)preview(c).catch(function(e){var s=document.getElementById('wolf-photo-loading');if(s){s.textContent='تعذر تحميل الشخصية: '+(e&&e.message||e);s.hidden=false}});
+  var canvases=document.querySelectorAll('canvas[data-wp-side]');
+  Array.prototype.forEach.call(canvases,function(c){
+    if(!window.WolfPhotoCharacter)return;
+    preview(c,c.getAttribute('data-wp-side')).then(function(p){
+      if(!p)return;
+    }).catch(function(e){var s=document.getElementById('wolf-photo-loading');if(s){s.textContent='تعذر تحميل الشخصية: '+(e&&e.message||e);s.hidden=false}});
+  });
   var s2=document.getElementById('wolf-photo-loading');if(s2)s2.hidden=true;
 },{once:true});
 })();
