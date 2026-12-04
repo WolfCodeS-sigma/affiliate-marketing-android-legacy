@@ -773,7 +773,7 @@ details.card>summary::-webkit-details-marker{display:none}
           <div class="field">
             <label class="label" for="s-model">نموذج Gemini</label>
             <input class="input" id="s-model" list="models" dir="ltr" style="text-align:left" autocomplete="off">
-            <datalist id="models"><option value="gemini-3.1-flash-lite"><option value="gemini-3.5-flash-lite"><option value="gemini-3.8-flash"><option value="gemini-3.6-flash"><option value="gemini-4-hydrogen"></datalist>
+            <datalist id="models"><option value="gemini-4-hydrogen"><option value="gemini-4-neon"><option value="gemini-4-carbon"><option value="gemini-3.8-flash"><option value="gemini-3.5-flash-lite"><option value="gemini-3.1-flash-lite"><option value="gemini-3.6-flash"><option value="gemini-4-hydrogen"></datalist>
             <p class="hint">إذا ظهر خطأ أن النموذج غير متاح، اكتب اسم نموذج أحدث من قائمة AI Studio.</p>
           </div>
           <div class="grid2">
@@ -975,7 +975,7 @@ function shareFile(file,title){
 }
 
 /* ---------- الإعدادات ---------- */
-var DEF={key:'',model:'gemini-3.1-flash-lite',amz:'',jumia:'',noon:'',imgBase:'https://image.pollinations.ai/prompt/'};
+var DEF={key:'',model:'gemini-4-hydrogen',amz:'',jumia:'',noon:'',imgBase:'https://image.pollinations.ai/prompt/'};
 function getS(){var s=store.get('aff_settings',{}),o={};for(var k in DEF){if(k==='key')continue;o[k]=(s&&s[k]!=null&&s[k]!=='')?s[k]:DEF[k]}o.key=isNativeAndroid()?secureApiKey:((s&&s.key)||secureApiKey||'');return o}
 function getDict(){var d=store.get('aff_dict',[]);return Array.isArray(d)?d.filter(function(x){return x&&x.w&&x.p}):[]}
 
@@ -1094,6 +1094,15 @@ function buyerPrompt(product,offers){
   'حلّل: (1) الدافع الرئيسي وسبب تأثيره على العميل المصري تحديداً، (2) أكثر مشكلة يومية مزعجة يحلها المنتج وما الذي يظل متعباً أو مكلفاً من دونه، (3) لحظة اتخاذ القرار التي تدفع الشخص للشراء، (4) عامل إبهار بصري يمكن تصويره خلال أول ثانية ويوقف التمرير ويحفّز المشاركة، مع وصف لقطة عملية قابلة للتصوير، (5) سلسلة من 3 إلى 4 فوائد مرتبطة بحياة المستخدم، (6) اعتراضات العميل المتوقعة وكيف نجيب عنها بصدق.\n'+
   'مهم جداً: لا تخترع خامة أو مقاساً أو قدرة أو ضماناً أو سعراً أو خصماً أو نتيجة صحية أو مستوى أمان أو توافراً. إذا لم ترد معلومة في المدخلات أو لم تكن حقيقة عامة موثوقة، اذكرها ضمن evidence_gaps ولا تحولها إلى ادعاء. اجعل claim_guardrails قائمة بالعبارات التي يجب عدم قولها قبل التحقق. اجعل benefit_chain فوائد واقعية محددة وليست صفات دعائية عامة. اجعل viral_visual_hook مشهداً مرئياً مميزاً لهذا المنتج لا جملة تسويقية مستهلكة. لا تدّعِ أنك أجريت استطلاعاً ميدانياً أو بحثاً مباشراً في متاجر الإنترنت.';
 }
+var HARD_RULES=[
+'قواعد صارمة (قابلة للقياس، تُنفَّذ كما هي مع كل الأنواع والمنصات):',
+'1. طول كل كابشن (فيسبوك، تيك توك، إنستغرام، وصف يوتيوب) من 350 إلى 400 كلمة.',
+'2. خمسة هاشتاجات بالظبط، بنفس النص والترتيب في كل المنصات.',
+'3. ممنوع ذكر أي سعر في منتجات المفروشات.',
+'4. ممنوع اختراع ضمان أو دفع عند الاستلام أو خصم أو نتيجة صحية أو نفاد مخزون؛ تُذكر فقط لو كتبها المستخدم بنفسه.',
+'5. الدعوة في كل كابشن بصيغة «التفاصيل في التعليقات».',
+'6. ممنوع «اكتب تم» وأي طلب كتابة كلمة أو لايك أو شير.'
+].join('\n');
 var STR_KEYS=['price_short','scene1','scene2','scene3','scene4','scene5','tts1','tts2','tts3','tts4','tts5','ov1','ov2','ov3','ov4','ov5','fb_caption','fb_pinned','tt_caption','tt_pinned','ig_caption','ig_keyword','ig_pinned','yt_title','yt_description','yt_pinned','product_name','product_desc','post_time','marketing_angle'];
 var SCHEMA=(function(){
   var p={best_platform:{type:'STRING',enum:['amazon','noon','jumia']},best_url:str(),reason:str(),price_summary:str()};
@@ -1354,7 +1363,7 @@ function buildPrompt(product,offers,s,aff,buyer,mode,ptp){
   var linkGuidance=noManualLink?'لم يُدخل المستخدم رابطاً أو كوداً في خانة رابط الشراء/الأفلييت. ممنوع اختراع أو إنشاء أي رابط بحث أو رابط متجر أو رابط خارجي، وممنوع كتابة {{LINK}} أو وضع عنوان موقع في الكابشنات أو التعليقات المثبتة أو الردود. اكتب التعليقات والردود بمحتواها الطبيعي المعتاد من دون رابط ومن دون استبدالها بعبارة CTA جديدة.':'استخدم فقط الرابط أو الكود الذي أدخله المستخدم في خانة الرابط. لا تنشئ أي روابط بديلة أو روابط بحث.';
   var typeLine='نوع المنتج المختار من المستخدم: '+({general:'منتج مادي عام',affiliate:'منتج أفلييت من متجر إلكتروني',furniture:'مفروشات',service:'خدمة'}[ptp]||'منتج عام')+'.';
   var isFurn=ptp==='furniture';
-  return modeGuidance+'\n'+linkGuidance+'\n'+typeLine+'\n\n'+insBlock(ptp)+tplBlock(ptp,effDplat(mode))+'\n\n'+'أنت استراتيجي تسويق فيرال وخبير SEO وكاتب إعلانات باللهجة المصرية. هذه هي المرحلة الإبداعية الثانية، وقد انتهى تحليل Buyer Trigger الخاص بالمنتج. يجب أن تُبنى كل كلمة في الهوك والسكريبت والكابشن والشروح على هذا التحليل تحديداً، ولا تستخدم قوالب عامة أو تكراراً محفوظاً.\n\n'+
+  return modeGuidance+'\n'+linkGuidance+'\n'+typeLine+'\n\n'+insBlock(ptp)+tplBlock(ptp,effDplat(mode))+'\n\n'+HARD_RULES+'\n\n'+'أنت استراتيجي تسويق فيرال وخبير SEO وكاتب إعلانات باللهجة المصرية. هذه هي المرحلة الإبداعية الثانية، وقد انتهى تحليل Buyer Trigger الخاص بالمنتج. يجب أن تُبنى كل كلمة في الهوك والسكريبت والكابشن والشروح على هذا التحليل تحديداً، ولا تستخدم قوالب عامة أو تكراراً محفوظاً.\n\n'+
   'المنتج: '+product+'\n\nتفاصيل المنتج والعروض التي أدخلها المستخدم:\n'+(offers||'(لا توجد تفاصيل إضافية؛ لا تخترع مواصفات أو أسعاراً)')+'\n\n'+
   'تحليل سيكولوجية الشراء السابق (مرجع إلزامي للمخرجات):\n'+JSON.stringify(buyer||{})+'\n\n'+
   'أكواد خصم نون المتاحة: '+(noon.length?noon.join(' ، '):'لا يوجد')+'\n'+
@@ -1444,7 +1453,7 @@ function gemOnce(s,prompt,schema,model){
   }).then(function(v){clearTimeout(to);return v},function(e){clearTimeout(to);throw e});
 }
 /* A model to try when the one in settings cannot answer. Kept out of the user's field so his choice stays his. */
-var GEM_FALLBACK_MODELS=['gemini-3.5-flash-lite','gemini-3.8-flash'];
+var GEM_FALLBACK_MODELS=['gemini-3.8-flash','gemini-3.5-flash-lite'];
 /* Worth another try: rate limit, server trouble, dropped connection, timeout, or a model name the API does not know.
    A rejected key or a malformed request is not retried: the same request would fail again. */
 function gemRetryable(e){
@@ -4652,7 +4661,8 @@ $('#h-clear').addEventListener('click',function(){
 /* ---------- الإعدادات ---------- */
 async function loadSettings(){
   var saved=store.get('aff_settings',{})||{};
-  if(saved&&['gemini-3.8-flash','gemini-2.5-flash'].indexOf(saved.model)>=0&&saved.modelChoiceExplicit!==true){saved.model=DEF.model;saved.modelChoiceMigrated=true;store.set('aff_settings',saved)}
+  var MODEL_OLD_DEFAULTS=['gemini-3.1-flash-lite','gemini-3.5-flash-lite','gemini-3.8-flash','gemini-2.5-flash'];
+  if(saved&&saved.modelDefaultMigrated!==DEF.model&&MODEL_OLD_DEFAULTS.indexOf(saved.model)>=0){saved.model=DEF.model;saved.modelDefaultMigrated=DEF.model;store.set('aff_settings',saved)}
   if(isNativeAndroid()){
     try{
       if(!window.WolfSecureStore)throw new Error('SecureStore native bridge is unavailable');
