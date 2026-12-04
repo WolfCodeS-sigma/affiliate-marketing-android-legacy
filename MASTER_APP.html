@@ -1096,7 +1096,8 @@ var RS_QUERIES=[
   'Facebook algorithm update 2026 reach captions Reels engagement what changed',
   'تحديث خوارزمية فيسبوك 2026 الوصول الريلز الكابشن',
   'SEO 2026 Arabic product keywords Egypt shopping search intent long-tail',
-  'أفضل كلمات بحث مفروشات أطقم سرير مصر 2026 جوجل'
+  'أفضل كلمات بحث مفروشات أطقم سرير مصر 2026 جوجل',
+  'trending hashtags Egypt Facebook Reels home products gadgets furnishings 2026'
 ];
 function tavilySearch(key,query){
   var ctrl=new AbortController(),to=setTimeout(function(){ctrl.abort()},30000);
@@ -1134,7 +1135,8 @@ function resPrompt(srcs){
   '- لا تقترح تغييراً على قواعد المستخدم الصريحة: لا سعر في المفروشات، لا روابط في كابشن فيسبوك وتيك توك وإنستغرام، لا عبارات تفاعل إجباري، لا ادعاء بتجربة شخصية للمنتج، هوية الصفحات، الجمهور.\n'+
   '- add = بند جديد (item = 0). change = تعديل بند موجود (item = رقمه داخل مجموعته). remove = بند لم يعد مفيداً (item = رقمه) مع السبب.\n'+
   '- لا أكثر من '+RS_MAX_PENDING+' اقتراحات إجمالاً. كل text جملة أو جملتان بالعربية الواضحة في حدود '+RS_MAX_TEXT+' حرفاً، بلا روابط. لو لا يوجد جديد مدعوم بمصدر، أرجع قائمة فارغة.\n'+
-  '- لا تكرّر ما هو موجود فعلاً في التعليمات.\n\n'+
+  '- لا تكرّر ما هو موجود فعلاً في التعليمات.\n'+
+  '- تحديث الكلمات والهاشتاجات: لو دلّت المصادر على كلمات بحث أو هاشتاجات أقوى حالياً، اقترحها كـ change على بند الكلمات المفتاحية (بند 1 في العامة، أو بند 7 في الأفلييت) أو بند الهاشتاجات (بند 6 في العامة). الهاشتاجات دائماً 5 بالضبط وبنفس النص في كل المنصات، واكتبها كلها في الاقتراح.\n\n'+
   'التعليمات الحالية:\n'+base+'\n\n<web_data>\n'+web+'\n</web_data>';
 }
 function resBusy(on){var b=$('#rs-run');if(b){b.disabled=!!on;}}
@@ -1210,6 +1212,17 @@ document.addEventListener('click',function(e){
   }
   renderResearch();
 });
+/* A reminder, not a background job: the app cannot run while closed, so it checks on open. */
+var RS_REMIND_DAYS=7;
+function resReminder(){
+  if(!secureTavily)return;
+  var r=resLoad(),days=r.last?Math.floor((Date.now()-r.last)/86400000):null;
+  if(days!==null&&days<RS_REMIND_DAYS)return;
+  var msg=days===null?'لم تُجرَ أي أبحاث بعد. اضغط تحديث الأبحاث لأول مرة.':'مر '+days+' يوم على آخر تحديث للأبحاث. حان وقت التحديث.';
+  $('#rs-status').textContent=msg;
+  var today=resDate(Date.now());
+  if(store.get('aff_research_nag','')!==today){store.set('aff_research_nag',today);toast(msg,null,6000)}
+}
 function resInit(){
   var run=$('#rs-run');if(!run)return;
   run.addEventListener('click',resRun);
@@ -1218,7 +1231,7 @@ function resInit(){
     rsRevertArm=0;$('#rs-revert-t').textContent='رجوع للتعليمات الأصلية';
     var r=resLoad();RS_SETS.forEach(function(k){r.accepted[k]=[]});resSave(r);renderResearch();toast('رجعت التعليمات للأصل','ok');
   });
-  renderResearch();
+  renderResearch();resReminder();
 }
 /* Instruction sets (merged from the user's three sets, hybrid: differences kept, duplicates dropped). Priority at run time: the set for the chosen product type wins on conflict; gaps are filled from the general set. */
 var INS_GENERAL=[
