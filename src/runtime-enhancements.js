@@ -1055,7 +1055,7 @@ window.WolfGlbVideoRenderer={
           think:{browDownLeft:.8,browOuterUpRight:.8,eyeSquintLeft:.5,mouthPress:.4,mouthLeft:.5,mouthShrugUpper:.5,eyeLookUpLeft:.6,eyeLookUpRight:.6},
           scared:{eyeWide:.9,browInnerUp:.9,mouthStretch:.6},
           laugh:{mouthSmile:.95,jawOpen:.5,cheekSquint:.6,eyeSquint:.55},
-          smug:{mouthSmileLeft:1,eyeSquintLeft:.8,browOuterUpLeft:.8,browDownRight:.5,mouthLeft:.4,eyeSquintRight:.3},
+          smug:{mouthSmileLeft:1,eyeSquintLeft:1,browOuterUpLeft:1,browDownRight:.7,mouthLeft:.6,eyeSquintRight:.5,cheekSquintLeft:.6},
           excited:{mouthSmile:.9,eyeWide:.5,browInnerUp:.5,cheekSquint:.4},
           disgusted:{noseSneer:.8,mouthFrown:.55,browDown:.5,mouthUpperUp:.45},
           worried:{browInnerUp:.85,mouthFrown:.5,eyeWide:.3},
@@ -1064,11 +1064,11 @@ window.WolfGlbVideoRenderer={
           sleepy:{eyesClosed:.75,eyeSquint:.45,jawOpen:.18,browInnerUp:.3},
           crying:{mouthFrown:.9,browInnerUp:1,eyeSquint:.7,eyesClosed:.5},
           happy:{mouthSmile:.85,cheekSquint:.45,mouthDimple:.35},
-          confident:{mouthSmileLeft:.55,mouthSmileRight:.55,browDown:.45,eyeSquint:.3,mouthShrugLower:.2,eyeLookDownLeft:.15,eyeLookDownRight:.15},
-          proud:{mouthSmile:.8,cheekSquint:.5,browOuterUp:.6,jawForward:.3,eyeLookDownLeft:.25,eyeLookDownRight:.25},
+          confident:{mouthSmileLeft:.85,mouthSmileRight:.85,browDown:.55,eyeSquint:.45,mouthShrugLower:.3,eyeLookDownLeft:.3,eyeLookDownRight:.3,cheekSquint:.3},
+          proud:{mouthSmile:1,cheekSquint:.7,browOuterUp:.8,jawForward:.4,eyeLookDownLeft:.4,eyeLookDownRight:.4,eyeSquint:.3},
           embarrassed:{mouthSmile:.4,browInnerUp:.5,cheekSquint:.35,mouthDimple:.3,eyeLookDownLeft:.5,eyeLookDownRight:.5},
           pleading:{browInnerUp:.9,mouthFrown:.35,eyeWide:.55},
-          bored:{eyesClosed:.5,browDown:.5,mouthPress:.4,mouthFrown:.3,eyeLookDownLeft:.3,eyeLookDownRight:.3,jawOpen:.04},
+          bored:{eyesClosed:.7,browDown:.6,mouthPress:.5,mouthFrown:.5,eyeLookDownLeft:.5,eyeLookDownRight:.5,jawOpen:.05},
           relieved:{mouthSmile:.5,eyesClosed:.4,browInnerUp:.35},
           suspicious:{eyeSquint:.95,browDown:.85,browInnerUp:0,mouthPress:.55,mouthLeft:.35,mouthSmileLeft:.2,noseSneerLeft:.3},
           shocked:{eyeWide:1,browOuterUp:.95,jawOpen:.65},
@@ -1080,6 +1080,8 @@ window.WolfGlbVideoRenderer={
           thinking:{eyeSquint:.4,mouthPress:.35,browDownLeft:.5,mouthShrugUpper:.4}
         };
         var EXPR_NAMES=Object.keys(EXPR);
+        /* ميل الراس [ميل جانبي، رفع/خفض] بالدرجات: بيوضّح التعبيرات الخفيفة على مقاس الفيديو */
+        var HEAD_BY_EXPR={confident:[0,-7],proud:[0,-9],smug:[11,-4],bored:[-10,6],suspicious:[-9,5],think:[12,-3],thinking:[12,-3],confused:[10,-2],curious:[-13,-3]};
         var poseMode=false,poseName='idle',poseInward=1,blendFrom=null,blendStart=null,BLEND=.4;
         var mirrorOn=false,flipCv=null,flipCtx=null,gazeX=0,gazeY=0;
         function poseTargets(){
@@ -1102,6 +1104,8 @@ window.WolfGlbVideoRenderer={
           bend('Neck',[1,0,0],-Math.sin(t*1.5+.6)*.6);
           bend('Head',[1,0,0],-gazeY*9);
           bend('Head',[0,1,0],-gazeX*11);
+          var ht=HEAD_BY_EXPR[(faceState&&faceState.expr)||'neutral'];
+          if(ht){bend('Head',[0,0,1],ht[0]);bend('Head',[1,0,0],ht[1]);bend('Neck',[0,0,1],ht[0]*.4)}
         }
         function blit(){
           if(!mirrorOn)return renderer.domElement;
