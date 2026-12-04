@@ -4230,7 +4230,7 @@ function renderFrame(ctx,W,H,t,M,characterRenderer){
   if(lb.fast){var a2=pop(b1+.9,b2-.1);if(a2>0)drawBadge(B,'fast',W*.27,H*.29,a2*u*1.0,t,-6)}
   if(lb.excl){var a3=pop(b2+.3,M.total+1);if(a3>0)drawBadge(B,'excl',W*.7,H*.17,a3*u*1.1,t,6)}
   if(lb.lim){var a4=pop(b2+.7,M.total+1);if(a4>0)drawBadge(B,'lim',W*.3,H*.25,a4*u*1.05,t,-6)}
-  if(M.price&&t>=b2){var ps=easeBack((t-b2-.2)/.4)*(1+.04*Math.sin(t*6));if(ps>0)pill(ctx,W,H,M.price,W/2,H*.62,34*u,pal[2],'#2b1b00',ps)}
+  if(M.price&&t>=b2){var ps=easeBack((t-b2-.2)/.4)*(1+.04*Math.sin(t*6));if(ps>0)pill(ctx,W,H,M.price,W*.80,H*.15,34*u*.88,pal[2],'#2b1b00',ps)}/* الشارة في المنطقة الآمنة أعلى اليمين، بعيد عن نص الدعوة (نفس القيم اللي كان اللف في runtime-enhancements بيحاول يفرضها) */
   /* الشخصية */
   if(lb.mascot&&M.character!=='none'){
     var right=lb.mside==='right',mx=right?W*.84:W*.16;
@@ -5230,7 +5230,7 @@ async function bootApp(){
 bootApp().catch(function(e){console.error(e);toast('تعذر بدء التطبيق بالكامل: '+(e.message||e),'err')});
 
 /* النافذة الوحيدة اللي ملف التحسينات يقدر يوصل منها للتطبيق. كل خطوة تفعيل بتفتح اللي يخصها بس. */
-window.TTS=TTS;window.getDict=getDict;window.buildSoundtrack=buildSoundtrack;window.newOAC=newOAC;window.renderOAC=renderOAC;window.bufPeak=bufPeak;window.bufScale=bufScale;window.kinetic=kinetic;window.drawMascot=drawMascot;window.canShareFile=canShareFile;window.shareFile=shareFile;
+window.TTS=TTS;window.getDict=getDict;window.buildSoundtrack=buildSoundtrack;window.newOAC=newOAC;window.renderOAC=renderOAC;window.bufPeak=bufPeak;window.bufScale=bufScale;window.kinetic=kinetic;window.drawMascot=drawMascot;window.canShareFile=canShareFile;window.shareFile=shareFile;window.renderFrame=renderFrame;window.pill=pill;
 
 })();
 </script>
