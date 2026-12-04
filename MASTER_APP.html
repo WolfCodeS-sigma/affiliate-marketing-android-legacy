@@ -3534,7 +3534,7 @@ function renderFrame(ctx,W,H,t,M,characterRenderer){
       if(characterRenderer.setPose){
         var gPose=t<1.8?'wave':(GLB_STAGE_POSE[sc]||'present');
         characterRenderer.setPose(gPose,1);
-        if(characterRenderer.setGaze)characterRenderer.setGaze(.7,-.08);
+        if(characterRenderer.setGaze){var gl=clampN(sl/.35,0,1)*clampN((1.6-sl)/.35,0,1);gl=gl*gl*(3-2*gl);characterRenderer.setGaze(.8*gl,-.08*gl)}/* يبص ناحية المنتج وهو بيشاور، وبعدين يرجع يبص للمشاهد */
         if(characterRenderer.setMirror)characterRenderer.setMirror(!!right);
         if(characterRenderer.setTransform)characterRenderer.setTransform({size:1,yaw:g3.yaw*(right?-1:1),tilt:g3.tilt});
       }
