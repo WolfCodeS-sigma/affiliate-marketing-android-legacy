@@ -500,7 +500,7 @@ details.card>summary::-webkit-details-marker{display:none}
             <div class="field"><label class="label" for="o-price">السعر (يظهر كبيراً)</label><input class="input" id="o-price" type="text" placeholder="مثال: 1,750 جنيه" autocomplete="off"></div>
           </div>
           <div class="grid2">
-            <label class="check"><input type="checkbox" id="o-sfx" checked> مؤثرات صوتية نفسية (5 مؤثرات)</label>
+            <label class="check"><input type="checkbox" id="o-sfx" checked> طبقة ترددات + مؤثرات (مفيش ادعاء علاجي)</label>
             <div class="range"><label class="label" for="o-sfxv" style="margin:0">مستوى المؤثرات <span id="o-sfxv-v">60</span>%</label><input type="range" id="o-sfxv" min="0" max="100" step="5" value="60"></div>
             <div class="field" style="margin-top:10px"><label class="label">صوت المنتج عند ظهوره</label>
               <div class="hint">مكتبة أصوات جاهزة (62 صوت من 15 قسم). الاختيار بيحصل قبل كل رندر، ومفيش صوت مختار مسبقاً.</div>
@@ -3564,7 +3564,7 @@ var SFX={
   /* 5) نبضة محفزة عند الدعوة للشراء */
   pulse:function(o,dst,t,v,dur){for(var x=t,i=0;x<t+dur-.1;x+=.5,i++){tone(o,dst,'sine',140,x,.004,.22,(i%2?.28:.42)*v,48)}tone(o,dst,'triangle',523.3,t+dur-.6,.01,.5,.1*v)}
 };
-/* المسار الكامل: صوت المعلّق + المؤثرات + محدّد. bounds=[b1,b2] أزمنة بداية المشهدين 2 و3 */
+/* المسار الكامل: صوت المعلّق + طبقة ترددات أرضية + مؤثرات + هاي باص 70 هرتز + محدّد. bounds = بدايات المشاهد 2 إلى 5 */
 /* Sound effects: one hit on the stressed word of each beat plus a whoosh/pop on cuts, always ducked under the voice. */
 SFX.tick=function(o,dst,t,v){tone(o,dst,'triangle',1500,t,.002,.05,.5*v,900)};
 SFX.thud=function(o,dst,t,v){tone(o,dst,'sine',120,t,.004,.16,.7*v,50)};
@@ -3741,7 +3741,10 @@ function sndMountPicker(){
 }
 function buildSoundtrack(voice,rate,lead,bounds,total,sfxOn,sfxVol,hits,shots,psound,psoundBuf,productAt){
   var SR=44100,o=newOAC(2,total*SR,SR),master=o.createGain(),lim=o.createDynamicsCompressor();
-  lim.threshold.value=-4;lim.knee.value=0;lim.ratio.value=20;lim.attack.value=.002;lim.release.value=.08;master.connect(lim);lim.connect(o.destination);
+  lim.threshold.value=-4;lim.knee.value=0;lim.ratio.value=20;lim.attack.value=.002;lim.release.value=.08;
+  /* فلتر هاي باص 70 هرتز على المسار كله قبل المحدّد: بيشيل أي طنين أو رعشة تحت 70 هرتز من الصوت والمؤثرات */
+  var hp=o.createBiquadFilter();hp.type='highpass';hp.frequency.value=70;hp.Q.value=.707;
+  master.connect(hp);hp.connect(lim);lim.connect(o.destination);
   if(voice){var s=o.createBufferSource();s.buffer=voice;s.playbackRate.value=Math.max(.1,Math.min(2,Number(rate)||1));s.connect(master);s.start(lead)}
   if(sfxOn){
     var bus=o.createGain(),v=sfxVol;bus.gain.value=1;bus.connect(master);
@@ -3759,6 +3762,52 @@ function buildSoundtrack(voice,rate,lead,bounds,total,sfxOn,sfxVol,hits,shots,ps
     if(pAt>0&&pAt<total-.2){
       if(psoundBuf){var ps=o.createBufferSource(),pg=o.createGain();ps.buffer=psoundBuf;pg.gain.value=Math.min(1,.9*v);ps.connect(pg);pg.connect(bus);ps.start(Math.max(0,pAt-.03))}
     }
+    /* ---------- طبقة الترددات الأرضية + مؤثرات المشاهد ----------
+       نغمة أرضية ثابتة طول الفيديو بتتغير عند بدايات المشاهد:
+       110 ثم 98 في النص التاني من المشهد الأول، 87 عند المشكلة، 131 عند الحل، و131 ثابتة في القيمة والدعوة.
+       المستوى: 15 dB تحت الصوت الفعّال (وسط الاختيار 12–18). مفيش أي ادعاء إن الترددات بتشفي أو بتوقف التفكير. */
+    var starts=[Math.max(0,lead||0)];
+    if(bounds&&bounds.length>=4)starts=starts.concat(bounds.slice(0,4));
+    else starts=[Math.max(0,lead||0),total*.16,total*.34,total*.58,total*.82];
+    var actRms=0,refPeak=0;
+    if(voice){
+      var fe=voiceEnv(voice,.02),fn=fe.length,fs=Array.prototype.slice.call(fe).sort(function(x,y){return x-y}),fth=Math.max(.004,(fs[Math.floor(fn*.9)]||0)*.12),facc=0,fc=0,fi;
+      for(fi=0;fi<fn;fi++)if(fe[fi]>=fth){facc+=fe[fi]*fe[fi];fc++}
+      actRms=fc?Math.sqrt(facc/fc):0;
+      var fd=voice.getChannelData(0);
+      for(fi=0;fi<fd.length;fi++){var fa=fd[fi]<0?-fd[fi]:fd[fi];if(fa>refPeak)refPeak=fa}
+    }
+    var bedAmp=actRms?Math.min(.6,actRms*Math.pow(10,-15/20)*Math.SQRT2):.03;
+    var bedO=o.createOscillator(),bedG=o.createGain();
+    bedO.type='sine';
+    var g1=.35,t1=starts[0],t2=starts[1],t3=starts[2],mid1=Math.max(t1+.05,Math.min(t1+(t2-t1)*.5,t2-g1-.02));
+    bedO.frequency.setValueAtTime(110,0);
+    bedO.frequency.setValueAtTime(110,mid1);
+    bedO.frequency.exponentialRampToValueAtTime(98,mid1+g1);
+    bedO.frequency.setValueAtTime(98,Math.max(mid1+g1,t2));
+    bedO.frequency.exponentialRampToValueAtTime(87,Math.max(mid1+g1,t2)+g1);
+    bedO.frequency.setValueAtTime(87,Math.max(t2+g1,t3));
+    bedO.frequency.exponentialRampToValueAtTime(131,Math.max(t2+g1,t3)+g1);
+    bedG.gain.setValueAtTime(.0001,0);
+    bedG.gain.linearRampToValueAtTime(bedAmp,.5);
+    bedG.gain.setValueAtTime(bedAmp,Math.max(.5,total-.6));
+    bedG.gain.linearRampToValueAtTime(.0001,total);
+    bedO.connect(bedG);bedG.connect(master);
+    bedO.start(0);bedO.stop(total+.05);
+    /* المؤثرات المنفصلة: أول ثانية، ظهور المنتج، العرض، والدعوة. المستوى 8 dB تحت قمة الصوت في الميكس النهائي (وسط 6–10).
+       المحدّد بيرفع الإشارة الهادية شوية (حوالي 1.34x) وبيضغط الصوت العالي، فالمستوى بيتحسب على قمة الصوت بعد المحدّد */
+    var refMix=refPeak?Math.min(1.41*refPeak,.87):0;
+    var tgt=refMix*Math.pow(10,-8/20);
+    /* كل مؤثر ليه قمة داخلية ومعامل تكبير مختلف بعد المحدّد، فبنظبط كل واحد على نفس القمة النهائية.
+       الأرقام دي مقاسة على المتصفح (قمة داخلية، معامل التكبير المقاس) */
+    var EFF_CAL={whoosh:[.5,1.0],thud:[.7,1.72],chime:[.17,3.5],spark:[.35,2.25]};
+    var evOf=function(k){var c=EFF_CAL[k];return tgt?tgt/(c[0]*c[1]):v};
+    var marks=[];
+    var addSfx=function(fn2,tm){if(!(tm>=0&&tm<total-.15))return;for(var k=0;k<marks.length;k++)if(Math.abs(marks[k]-tm)<.15)return;marks.push(tm);fn2(tm)};
+    addSfx(function(tm){SFX.whoosh(o,master,tm,evOf('whoosh'))},.05);
+    if(!(psoundBuf&&Number(productAt)>0))addSfx(function(tm){SFX.thud(o,master,tm,evOf('thud'))},Number(productAt)||0);
+    addSfx(function(tm){SFX.chime(o,master,tm,evOf('chime'))},starts[3]);
+    addSfx(function(tm){SFX.spark(o,master,tm,evOf('spark'))},starts[4]);
   }
   return renderOAC(o);
 }
