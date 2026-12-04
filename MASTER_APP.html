@@ -3264,7 +3264,10 @@ function imgError(e){
    لو خدمة فشلت مرتين ورا بعض بتتشال من الاختيار باقي الجلسة، والطلب بيروح على أول خدمة جاهزة بعدها.
    OVH SDXL: مجانية بدون أي مفتاح (توثيق OVH الرسمي: Pricing: Free)، حدها المجهول طلبين في الدقيقة لكل IP،
    فاصلها 30 ثانية. بتاخد POST وبترجع صورة PNG خام 1024×1024، عشان كده نوعها 'post' مش 'url'.
-   الموديل داخل التقاعد: إعلان 2026-11-10 والإزالة 2027-02-10 — يعني بديل مؤقت، مش أساس. */
+   الموديل داخل التقاعد: إعلان 2026-11-10 والإزالة 2027-02-10 — يعني بديل مؤقت، مش أساس.
+   AI Horde (قرار المستخدم 11:23 م): مجانية بدون حساب (المفتاح المجهول 0000000000)، وبترجع لكل صورة رابط WebP موقّع على R2 (بيرجع Access-Control-Allow-Origin: *) مش base64، فبنحمّله وبنفكّه وبنحوّله PNG عندنا.
+   الطريقة: طلب واحد بمقاس 512×512 ونتيجتين (n:2)، وبعد ما يخلص بنلزق الصورتين فوق بعض على 512×1024 (اللزق بالعرض ماينفعش مع إطار طولي)، وبنرجع PNG.
+   مفيش أي قص جديد هنا: القص الموجود في الفيديو (IMG_BOX_W=.88 و IMG_BOX_H=.80) هو اللي بيعمل cover-crop للإطار وقت الرسم. */
 /* قاعدة ثابتة من المستخدم: التطبيق مجاني بالكامل. الخدمات اللي تحت كلها مجانية بس، وممنوع أي خدمة مدفوعة
    أو أي شحن/دفع جوه التطبيق، وممنوع بديل مدفوع لو خدمة وقفت. */
 var IMG_SERVICES=[
@@ -3274,7 +3277,8 @@ var IMG_SERVICES=[
   {id:'flux',name:'FLUX',gap:8000,perDay:0,kind:'api',base:''},
   {id:'sd',name:'Stable Diffusion',gap:8000,perDay:0,kind:'api',base:''},
   {id:'zimage',name:'Z-Image',gap:8000,perDay:0,kind:'api',base:''},
-  {id:'ovh_sdxl',name:'OVH SDXL (مجاني بدون مفتاح)',gap:30000,perDay:0,kind:'post',base:'https://stable-diffusion-xl.endpoints.kepler.ai.cloud.ovh.net/api/text2image'}
+  {id:'ovh_sdxl',name:'OVH SDXL (مجاني بدون مفتاح)',gap:30000,perDay:0,kind:'post',base:'https://stable-diffusion-xl.endpoints.kepler.ai.cloud.ovh.net/api/text2image'},
+  {id:'horde',name:'AI Horde (مجاني بدون مفتاح)',gap:10000,perDay:0,kind:'horde',base:'https://stablehorde.net/api/v2'}
 ];
 var IMG_USED_KEY='aff_img_used',imgQueue=[],imgBusy=false,imgLastAt={},imgFails={},imgDown={},imgCool={};
 /* تهدئة مؤقتة لما الخدمة ترجع 429/حد معدل أو 503: ماتتشالش من الاختيار، بس تستنى دقيقة قبل ما تتجرب تاني. */
@@ -3299,7 +3303,7 @@ function imgKeysOf(sv,s){return sv.keyed?keyList(s.imgKey):[]}
 function imgReady(sv,s){
   if(imgDown[sv.id])return false;
   if(imgCool[sv.id]&&imgCool[sv.id]>Date.now())return false;
-  if(sv.kind!=='url'&&sv.kind!=='post')return false;
+  if(sv.kind!=='url'&&sv.kind!=='post'&&sv.kind!=='horde')return false;
   if(!imgBaseOf(sv,s))return false;
   if(sv.keyed&&!keyAny('img:'+sv.id,imgKeysOf(sv,s)))return false;
   if(sv.perDay>0&&(Number(imgUsed().counts[sv.id])||0)>=sv.perDay)return false;
@@ -3321,7 +3325,7 @@ function imgWhy(s){
   IMG_SERVICES.forEach(function(sv){
     if(imgDown[sv.id])out.push(sv.name+': اتشالت بعد فشل متكرر');
     else if(imgCool[sv.id]&&imgCool[sv.id]>Date.now())out.push(sv.name+': في تهدئة بعد حد المعدل'+(sv.keyed&&imgKeysOf(sv,s).length?' ('+keyWhy('img:'+sv.id,imgKeysOf(sv,s))+')':''));
-    else if(sv.kind!=='url'&&sv.kind!=='post')out.push(sv.name+': محتاجة مفتاح أو نقطة نهاية');
+    else if(sv.kind!=='url'&&sv.kind!=='post'&&sv.kind!=='horde')out.push(sv.name+': محتاجة مفتاح أو نقطة نهاية');
     else if(!imgBaseOf(sv,s))out.push(sv.name+': مفيش رابط');
     else if(sv.keyed&&!imgKeysOf(sv,s).length)out.push(sv.name+': محتاج مفتاحك (اختياري)');
     else if(sv.keyed&&!keyAny('img:'+sv.id,imgKeysOf(sv,s)))out.push(sv.name+': كل المفاتيح وقفت ('+keyWhy('img:'+sv.id,imgKeysOf(sv,s))+')');
@@ -3341,7 +3345,56 @@ function imgGen(prompt,opts){
     job.run=function(sv,s){
       var ac=new AbortController(),to=setTimeout(function(){ac.abort()},60000);
       var keys=imgKeysOf(sv,s),lastErr=null;
+      /* AI Horde: طلب واحد بيرجع صورتين 512 مختلفتين، وبنلزقهم جنب لجنب على 1024×512. الانتظار بيوصل دقايق. */
+      function hordeSend(){
+        var H=sv.base,st0=Date.now();
+        function st(msg){if(opts.onStatus)try{opts.onStatus(msg)}catch(ig){}}
+        var body={prompt:prompt+IMG_STYLE,params:{width:512,height:512,steps:20,n:2,sampler_name:'k_euler'}};
+        return fetch(H+'/generate/async',{method:'POST',signal:ac.signal,headers:{'Content-Type':'application/json',apikey:'0000000000','Client-Agent':'wolf-codes-app:1.0:unknown'},body:JSON.stringify(body)})
+        .then(function(x){
+          if(!x.ok){var er=new Error(sv.name+' '+x.status);er.status=x.status;throw er}
+          return x.json();
+        }).then(function(j){
+          var id=j&&j.id;if(!id)throw new Error(sv.name+': مفيش معرّف طلب من الخدمة');
+          st('AI Horde بيولّد صورتين 512 — في الانتظار (0 ثانية)');
+          function poll(){
+            if(Date.now()-st0>240000)throw new Error(sv.name+': استنى أكتر من 4 دقايق ومفيش نتيجة');
+            return fetch(H+'/generate/check/'+id,{signal:ac.signal}).then(function(r){return r.json()}).then(function(c){
+              if(c&&c.faulted)throw new Error(sv.name+': الخدمة قالت إن الطلب فشل');
+              var secs=Math.round((Date.now()-st0)/1000);
+              st('AI Horde بيولّد صورتين 512 — في الانتظار ('+secs+' ثانية'+(c&&c.queue_position?' · ترتيبك '+c.queue_position:'')+')');
+              if(c&&c.done)return fetch(H+'/generate/status/'+id,{signal:ac.signal}).then(function(r){return r.json()});
+              return new Promise(function(res){setTimeout(res,3000)}).then(poll);
+            });
+          }
+          return poll();
+        }).then(function(stt){
+          var gens=(stt&&stt.generations)||[];
+          if(gens.length<2)throw new Error(sv.name+': رجعت '+(gens.length||0)+' صورة بس');
+          /* الخدمة بترجع رابط WebP موقّع على R2 (بيسمح بالنداء من أي أصل)، فبنحمّله وبنفكّه وبنحوّله PNG عندنا. */
+          function grab(g){
+            var src=String((g&&g.img)||'');
+            if(!src)return Promise.reject(new Error(sv.name+': صورة بدون رابط'));
+            if(src.indexOf('data:')===0)return loadImgEl(src);
+            return fetch(src,{signal:ac.signal}).then(function(r){
+              if(!r.ok)throw new Error(sv.name+': تعذر تحميل الصورة ('+r.status+')');
+              return r.blob();
+            }).then(function(bl){
+              var u=URL.createObjectURL(bl);
+              return loadImgEl(u).then(function(im){URL.revokeObjectURL(u);return im},function(e){URL.revokeObjectURL(u);throw e});
+            });
+          }
+          return Promise.all(gens.slice(0,2).map(grab))
+            .then(function(ims){
+              /* اللزق بالطول مش بالعرض: إطار الفيديو طولي (0.62)، ولو لزقناهم جنب لجنب على 1024×512 القص الموجود كان هيشيل 69% من العرض ويقطع الصورتين. */
+              var c=mkCanvas(512,1024),g2=c.getContext('2d');
+              g2.drawImage(ims[0],0,0,512,512);g2.drawImage(ims[1],0,512,512,512);
+              return new Promise(function(res,rej){c.toBlob(function(b){b?res(b):rej(new Error('تعذر تجهيز الصورة'))},'image/png')});
+            });
+        });
+      }
       function send(k){
+        if(sv.kind==='horde')return hordeSend();
         var hdr={},init,url;
         if(k)hdr.Authorization='Bearer '+k;
         if(sv.kind==='post'){/* خدمة بتاخد POST وبترجع صورة خام */
@@ -3495,7 +3548,7 @@ function genRoleImage(id){
     var where=ln!=null?(' (السطر '+(ln+1)+(kw?': '+kw:'')+')'):'';
     var attempt=function(left){
       st.textContent='جارٍ توليد صورة '+role.label+where+' ...'+(left?'':' (إعادة المحاولة)');
-      return imgGen(pr,{onWait:function(sv,ms){st.textContent='صورة '+role.label+' في الطابور على '+sv.name+' بعد '+Math.ceil(ms/1000)+' ثانية'}}).then(function(blob){
+      return imgGen(pr,{onWait:function(sv,ms){st.textContent='صورة '+role.label+' في الطابور على '+sv.name+' بعد '+Math.ceil(ms/1000)+' ثانية'},onStatus:function(msg){st.textContent='صورة '+role.label+': '+msg}}).then(function(blob){
         var u=URL.createObjectURL(blob);
         return loadImgEl(u).then(function(im){
           var c=toCanvas(im);URL.revokeObjectURL(u);
