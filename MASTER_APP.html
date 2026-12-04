@@ -763,7 +763,7 @@ details.card>summary::-webkit-details-marker{display:none}
               <input class="input" id="s-key" type="password" dir="ltr" style="text-align:left" placeholder="AIza..." autocomplete="off">
               <button class="btn" id="s-eye" type="button" aria-label="إظهار أو إخفاء المفتاح"><span class="ico" data-i="eye"></span></button>
             </div>
-            <p class="hint">احصل عليه مجاناً من <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio</a>.</p>
+            <p class="hint">احصل عليه مجاناً من <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio</a>. تقدر تحط أكتر من مفتاح، افصل بينهم بفاصلة أو مسافة — التطبيق بيبدّل تلقائياً لو مفتاح وقف أو وصل حده.</p>
           </div>
           <div class="field">
             <label class="label" for="s-tkey">مفتاح Tavily للباحث (اختياري)</label>
@@ -771,7 +771,7 @@ details.card>summary::-webkit-details-marker{display:none}
               <input class="input" id="s-tkey" type="password" dir="ltr" style="text-align:left" placeholder="tvly-..." autocomplete="off">
               <button class="btn" id="s-teye" type="button" aria-label="إظهار أو إخفاء المفتاح"><span class="ico" data-i="eye"></span></button>
             </div>
-            <p class="hint">للباحث الدوري فقط (السيو وخوارزميات فيسبوك). الحساب المجاني من <a href="https://www.tavily.com" target="_blank" rel="noopener">tavily.com</a>.</p>
+            <p class="hint">للباحث الدوري فقط (السيو وخوارزميات فيسبوك). الحساب المجاني من <a href="https://www.tavily.com" target="_blank" rel="noopener">tavily.com</a>. تقدر تحط أكتر من مفتاح، افصل بينهم بفاصلة أو مسافة.</p>
           </div>
           <div class="field">
             <label class="label" for="s-model">نموذج Gemini</label>
@@ -831,7 +831,7 @@ details.card>summary::-webkit-details-marker{display:none}
         <div class="stack" style="margin-top:12px">
           <div class="field"><label class="label" for="s-img">عنوان خدمة توليد الصور المساعدة</label>
             <input class="input" id="s-img" dir="ltr" style="text-align:left" placeholder="https://image.pollinations.ai/prompt/" autocomplete="off">
-            <p class="hint" style="margin:6px 0 2px">مفتاح Pollinations الخاص بك (اختياري). التطبيق بيشتغل من غيره على الواجهة القديمة المجانية. لو حطيته، الطلبات بتتبدل بين الواجهتين وبيتحسب على حسابك انت.</p>
+            <p class="hint" style="margin:6px 0 2px">مفتاح Pollinations الخاص بك (اختياري). التطبيق بيشتغل من غيره على الواجهة القديمة المجانية. لو حطيته، الطلبات بتتبدل بين الواجهتين وبيتحسب على حسابك انت. تقدر تحط أكتر من مفتاح، افصل بينهم بفاصلة أو مسافة.</p>
             <input class="input" id="s-imgkey" type="password" dir="ltr" style="text-align:left" placeholder="sk_..." autocomplete="off">
             <p class="hint">الافتراضي خدمة Pollinations المجانية. غيّره فقط إذا غيّرت الخدمة عنوانها.</p></div>
           <button class="btn primary" id="s-save2" type="button"><span class="ico" data-i="check"></span> حفظ</button>
@@ -981,6 +981,48 @@ function shareFile(file,title){
 
 /* ---------- الإعدادات ---------- */
 var DEF={key:'',model:'gemini-4-hydrogen',amz:'',jumia:'',noon:'',imgBase:'https://image.pollinations.ai/prompt/',imgKey:''};
+/* ---------- مفاتيح متعددة لكل خدمة (قرار المستخدم 10:53 م، تنفيذ بأمر «نفذ» 10:58 م) ----------
+   كل حقل مفتاح ممكن يحتوي على أكتر من مفتاح، مفصولين بفاصلة أو مسافة أو سطر جديد، من غير حد لعددهم.
+   لكل مفتاح حالة مستقلة: آخر استخدام، عدّاد استخدام، تهدئة مؤقتة، أو مرفوض باقي الجلسة.
+   الاختيار بيدور على أقل المفاتيح استخداماً عشان مفتاح واحد ما ياخدش كل الحمل،
+   و429 بيعمل تهدئة للمفتاح ده وبينتقل لغيره، و401/403 بيعتبر المفتاح مرفوض ويطلع من الجلسة. */
+function keyList(v){
+  var out=[],seen={};
+  String(v||'').split(/[\s,;]+/).forEach(function(k){k=k.trim();if(k&&!seen[k]){seen[k]=1;out.push(k)}});
+  return out;
+}
+var KEY_ST={};
+function keySt(id,k){var key=id+'|'+k,st=KEY_ST[key];if(!st){st={last:0,count:0,cool:0,dead:false};KEY_ST[key]=st}return st}
+function keyUsable(id,k){var st=keySt(id,k);return !st.dead&&st.cool<=Date.now()}
+function keyPick(id,list){
+  var best=null,bt=Infinity,i,st;
+  for(i=0;i<list.length;i++){st=keySt(id,list[i]);if(st.dead||st.cool>Date.now())continue;if(st.last<bt){bt=st.last;best=list[i]}}
+  if(best){st=keySt(id,best);st.last=Date.now();st.count++}
+  return best;
+}
+function keyMark(id,k,kind){
+  if(!k)return;var st=keySt(id,k);
+  if(kind==='dead')st.dead=true;
+  else if(kind==='cool')st.cool=Date.now()+60000;
+}
+function keyAny(id,list){
+  for(var i=0;i<list.length;i++)if(keyUsable(id,list[i]))return true;
+  return false;
+}
+function keyTag(k){k=String(k||'');return k.length>10?(k.slice(0,4)+'…'+k.slice(-4)):k}
+function keyWhy(id,list){
+  var out=[];
+  list.forEach(function(k){
+    var st=keySt(id,k);
+    if(st.dead)out.push(keyTag(k)+': مرفوض');
+    else if(st.cool>Date.now())out.push(keyTag(k)+': تهدئة '+Math.ceil((st.cool-Date.now())/1000)+' ثانية');
+  });
+  return out.join(' · ');
+}
+function allKeysError(service,id,list){
+  var e=new Error('كل مفاتيح '+service+' وقفت ('+keyWhy(id,list)+')');
+  e.allKeysStopped=true;return e;
+}
 function getS(){var s=store.get('aff_settings',{}),o={};for(var k in DEF){if(k==='key')continue;o[k]=(s&&s[k]!=null&&s[k]!=='')?s[k]:DEF[k]}o.key=isNativeAndroid()?secureApiKey:((s&&s.key)||secureApiKey||'');return o}
 function getDict(){var d=store.get('aff_dict',[]);return Array.isArray(d)?d.filter(function(x){return x&&x.w&&x.p}):[]}
 
@@ -1170,13 +1212,28 @@ var RS_QUERIES=[
   'trending hashtags Egypt Facebook Reels home products gadgets furnishings 2026'
 ];
 function tavilySearch(key,query){
-  var ctrl=new AbortController(),to=setTimeout(function(){ctrl.abort()},30000);
-  return fetch('https://api.tavily.com/search',{method:'POST',signal:ctrl.signal,headers:{'Content-Type':'application/json','Authorization':'Bearer '+key},
-    body:JSON.stringify({query:query,topic:'general',search_depth:'basic',max_results:4,time_range:'month',include_answer:false})})
-  .then(function(r){return r.json().catch(function(){return {}}).then(function(d){
-    if(!r.ok){var e=new Error('Tavily HTTP '+r.status);e.status=r.status;e.tavily=true;throw e}
-    return (d.results||[]).map(function(x){return {title:resClean(x.title,120),url:String(x.url||''),content:resClean(x.content,600)}}).filter(function(x){return /^https:\/\//i.test(x.url)&&x.content});
-  })}).then(function(v){clearTimeout(to);return v},function(e){clearTimeout(to);if(!e.tavily)e.tavily=true;throw e});
+  var keys=keyList(key);
+  function send(k){
+    var ctrl=new AbortController(),to=setTimeout(function(){ctrl.abort()},30000);
+    return fetch('https://api.tavily.com/search',{method:'POST',signal:ctrl.signal,headers:{'Content-Type':'application/json','Authorization':'Bearer '+k},
+      body:JSON.stringify({query:query,topic:'general',search_depth:'basic',max_results:4,time_range:'month',include_answer:false})})
+    .then(function(r){return r.json().catch(function(){return {}}).then(function(d){
+      if(!r.ok){var e=new Error('Tavily HTTP '+r.status);e.status=r.status;e.tavily=true;throw e}
+      return (d.results||[]).map(function(x){return {title:resClean(x.title,120),url:String(x.url||''),content:resClean(x.content,600)}}).filter(function(x){return /^https:\/\//i.test(x.url)&&x.content});
+    })}).then(function(v){clearTimeout(to);return v},function(e){clearTimeout(to);if(!e.tavily)e.tavily=true;throw e});
+  }
+  function attempt(){
+    var k=keys.length?keyPick('tavily',keys):key;
+    if(keys.length&&!k){var e=allKeysError('Tavily','tavily',keys);e.tavily=true;return Promise.reject(e)}
+    return send(k).then(function(v){if(keys.length)keyMark('tavily',k,'ok');return v},function(e){
+      var st=Number(e&&e.status)||0;
+      if(keys.length&&(st===401||st===403)){keyMark('tavily',k,'dead');if(keyAny('tavily',keys))return attempt()}
+      if(keys.length&&(st===429||st===432||st===433)){keyMark('tavily',k,'cool');if(keyAny('tavily',keys))return attempt()}
+      if(keys.length&&!keyAny('tavily',keys)){var ae=allKeysError('Tavily','tavily',keys);ae.tavily=true;throw ae}
+      throw e;
+    });
+  }
+  return attempt();
 }
 function resExplain(e){
   var st=e&&e.status;
@@ -1481,14 +1538,23 @@ function gemWait(ms){return new Promise(function(r){setTimeout(r,ms)})}
 function gem(s,prompt,schema){
   var t0=performance.now(),first=String(s.model||'').trim()||DEF.model,chain=[first],lastError=null;
   for(var i=0;i<GEM_FALLBACK_MODELS.length&&chain.length<2;i++){if(GEM_FALLBACK_MODELS[i]!==first)chain.push(GEM_FALLBACK_MODELS[i])}
+  var keys=keyList(s.key);
   function attempt(mi,ri){
     if(mi>=chain.length)return Promise.reject(lastError);
-    return gemOnce(s,prompt,schema,chain[mi]).then(function(v){
+    var useKey=keys.length?keyPick('gem',keys):s.key;
+    if(keys.length&&!useKey)return Promise.reject(allKeysError('Gemini','gem',keys));
+    var s2=keys.length?Object.assign({},s,{key:useKey}):s;
+    return gemOnce(s2,prompt,schema,chain[mi]).then(function(v){
+      if(keys.length)keyMark('gem',useKey,'ok');
       /* the model in settings failed; tell the user which model actually answered. The saved setting is not changed. */
       if(mi>0)toast('النموذج المختار ('+chain[0]+') فشل، والرد ده من النموذج البديل: '+chain[mi],null,7000);
       return v;
     },function(e){
       lastError=e;
+      var kst=Number(e&&e.status)||0;
+      if(keys.length&&(kst===401||kst===403)){keyMark('gem',useKey,'dead');if(keyAny('gem',keys))return attempt(mi,ri)}
+      if(keys.length&&kst===429){keyMark('gem',useKey,'cool');if(keyAny('gem',keys))return attempt(mi,ri)}
+      if(keys.length&&!keyAny('gem',keys))throw allKeysError('Gemini','gem',keys);
       if(gemModelMissing(e)){if(mi+1<chain.length)return attempt(mi+1,0);throw e}
       if(!gemRetryable(e))throw e;
       if(ri===0)return gemWait(1200).then(function(){return attempt(mi,1)});
@@ -3227,15 +3293,15 @@ function imgBaseOf(sv,s){
   if(sv.id==='pollinations')return (s.imgBase||DEF.imgBase);
   return sv.base||'';
 }
-/* المفتاح الاختياري بيخص مدخل Pollinations التاني بس، وبيتبعت في الهيدر مش في الرابط. */
-function imgKeyOf(sv,s){return sv.keyed?String((s&&s.imgKey)||'').trim():''}
+/* المفاتيح الاختيارية بتخص مدخل Pollinations التاني بس، وبتتبعت في الهيدر مش في الرابط. ممكن تكون أكتر من مفتاح. */
+function imgKeysOf(sv,s){return sv.keyed?keyList(s.imgKey):[]}
 /* الخدمة جاهزة يعني: مش مسحوبة من الاختيار، وليها نقطة نهاية، وما وصلتش حد اليوم. */
 function imgReady(sv,s){
   if(imgDown[sv.id])return false;
   if(imgCool[sv.id]&&imgCool[sv.id]>Date.now())return false;
   if(sv.kind!=='url'&&sv.kind!=='post')return false;
   if(!imgBaseOf(sv,s))return false;
-  if(sv.keyed&&!imgKeyOf(sv,s))return false;
+  if(sv.keyed&&!keyAny('img:'+sv.id,imgKeysOf(sv,s)))return false;
   if(sv.perDay>0&&(Number(imgUsed().counts[sv.id])||0)>=sv.perDay)return false;
   return true;
 }
@@ -3254,10 +3320,11 @@ function imgWhy(s){
   var out=[];
   IMG_SERVICES.forEach(function(sv){
     if(imgDown[sv.id])out.push(sv.name+': اتشالت بعد فشل متكرر');
-    else if(imgCool[sv.id]&&imgCool[sv.id]>Date.now())out.push(sv.name+': في تهدئة بعد حد المعدل');
+    else if(imgCool[sv.id]&&imgCool[sv.id]>Date.now())out.push(sv.name+': في تهدئة بعد حد المعدل'+(sv.keyed&&imgKeysOf(sv,s).length?' ('+keyWhy('img:'+sv.id,imgKeysOf(sv,s))+')':''));
     else if(sv.kind!=='url'&&sv.kind!=='post')out.push(sv.name+': محتاجة مفتاح أو نقطة نهاية');
     else if(!imgBaseOf(sv,s))out.push(sv.name+': مفيش رابط');
-    else if(sv.keyed&&!imgKeyOf(sv,s))out.push(sv.name+': محتاج مفتاحك (اختياري)');
+    else if(sv.keyed&&!imgKeysOf(sv,s).length)out.push(sv.name+': محتاج مفتاحك (اختياري)');
+    else if(sv.keyed&&!keyAny('img:'+sv.id,imgKeysOf(sv,s)))out.push(sv.name+': كل المفاتيح وقفت ('+keyWhy('img:'+sv.id,imgKeysOf(sv,s))+')');
     else if(sv.perDay>0&&(Number(imgUsed().counts[sv.id])||0)>=sv.perDay)out.push(sv.name+': خلص حد اليوم ('+sv.perDay+')');
   });
   return out.join(' · ');
@@ -3273,17 +3340,37 @@ function imgGen(prompt,opts){
     var job={prompt:prompt,opts:opts,resolve:resolve,reject:reject,tried:[]};
     job.run=function(sv,s){
       var ac=new AbortController(),to=setTimeout(function(){ac.abort()},60000);
-      var hdr={},kk=imgKeyOf(sv,s),init,url;
-      if(kk)hdr.Authorization='Bearer '+kk;
-      if(sv.kind==='post'){/* خدمة بتاخد POST وبترجع صورة خام */
-        url=imgBaseOf(sv,s);
-        hdr['Content-Type']='application/json';hdr.Accept='application/octet-stream';
-        init={method:'POST',signal:ac.signal,headers:hdr,body:JSON.stringify({prompt:prompt+IMG_STYLE,negative_prompt:'text, watermark, logo, words, letters'})};
-      }else{
-        url=imgUrl(sv,s,prompt,opts.seed);
-        init={signal:ac.signal,headers:hdr};
+      var keys=imgKeysOf(sv,s),lastErr=null;
+      function send(k){
+        var hdr={},init,url;
+        if(k)hdr.Authorization='Bearer '+k;
+        if(sv.kind==='post'){/* خدمة بتاخد POST وبترجع صورة خام */
+          url=imgBaseOf(sv,s);
+          hdr['Content-Type']='application/json';hdr.Accept='application/octet-stream';
+          init={method:'POST',signal:ac.signal,headers:hdr,body:JSON.stringify({prompt:prompt+IMG_STYLE,negative_prompt:'text, watermark, logo, words, letters'})};
+        }else{
+          url=imgUrl(sv,s,prompt,opts.seed);
+          init={signal:ac.signal,headers:hdr};
+        }
+        return fetch(url,init).then(function(x){
+          clearTimeout(to);
+          if(!x.ok){var er=new Error(sv.name+' '+x.status);er.status=x.status;throw er}
+          if(k)keyMark('img:'+sv.id,k,'ok');
+          return x.blob();
+        });
       }
-      return fetch(url,init).then(function(x){clearTimeout(to);if(!x.ok){var er=new Error(sv.name+' '+x.status);er.status=x.status;throw er}return x.blob()});
+      function attempt(){
+        var k=null;
+        if(keys.length){k=keyPick('img:'+sv.id,keys);if(!k)return Promise.reject(lastErr||allKeysError(sv.name,'img:'+sv.id,keys))}
+        return send(k).then(null,function(e){
+          lastErr=e;var st=Number(e&&e.status)||0;
+          if(k&&(st===401||st===403)){keyMark('img:'+sv.id,k,'dead');if(keyAny('img:'+sv.id,keys))return attempt()}
+          if(k&&st===429){keyMark('img:'+sv.id,k,'cool');if(keyAny('img:'+sv.id,keys))return attempt()}
+          if(k&&!keyAny('img:'+sv.id,keys))throw allKeysError(sv.name,'img:'+sv.id,keys);
+          throw e;
+        });
+      }
+      return attempt();
     };
     imgQueue.push(job);imgPump();
   });
@@ -3311,7 +3398,7 @@ function imgPump(){
   },function(e){
     imgBusy=false;
     var hst=Number(e&&e.status)||0;
-    if(hst===429||hst===503){/* حد معدل أو الخدمة مش متاحة لحظياً: تهدئة بدون فشل */
+    if(hst===429||hst===503||(e&&e.allKeysStopped)){/* حد معدل أو الخدمة مش متاحة لحظياً: تهدئة بدون فشل */
       imgCool[sv.id]=Date.now()+IMG_COOL_MS;
       job.tried.push(sv.id);
       if(imgPick(s,job.tried)){imgPump();return}
