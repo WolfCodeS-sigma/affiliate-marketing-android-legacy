@@ -784,7 +784,10 @@ details.card>summary::-webkit-details-marker{display:none}
             <div class="field"><label class="label" for="s-jumia">كود جوميا (اختياري)</label><input class="input" id="s-jumia" dir="ltr" style="text-align:left" placeholder="كود أو قالب رابط فيه {url}" autocomplete="off">
               <p class="hint">لو أعطتك جوميا رابطاً قالباً الصقه وضع {url} مكان رابط المنتج. غير ذلك يُضاف الكود كمعامل تتبع.</p></div>
           </div>
-          <div class="field"><label class="label" for="s-noon">أكواد خصم نون (اختياري)</label><textarea class="input" id="s-noon" rows="3" placeholder="كود في كل سطر، مثال:&#10;SAVE20&#10;NEW50"></textarea></div>
+          <div class="field"><label class="label" for="s-noon">أكواد خصم نون (اختياري)</label><textarea class="input" id="s-noon" rows="3" placeholder="كود في كل سطر، مثال:&#10;SAVE20&#10;NEW50"></textarea>
+            <p class="hint">دي أكواد خصم بتتكتب في تعليق تيك توك، مش كود تتبع. اختيارية.</p></div>
+          <div class="field"><label class="label" for="s-noon-tpl">قالب رابط تتبع نون (اختياري)</label><input class="input" id="s-noon-tpl" dir="ltr" style="text-align:left" placeholder="https://go.example.com/click?ref=CODE&amp;u={url}" autocomplete="off">
+            <p class="hint">الصق القالب اللي حسابك في نون بيديه بالحرف، وحط <bdi dir="ltr">{url}</bdi> مكان رابط المنتج — أو <bdi dir="ltr">{urlenc}</bdi> لو محتاج الرابط مشفّر جوه بارامتر. الخانتين (الأكواد والقالب) اختياريتين: لو القالب فاضي، أو الرابط مش من نون، الرابط بيتساب زي ما هو بالحرف.</p></div>
           <button class="btn primary" id="s-save" type="button"><span class="ico" data-i="check"></span> حفظ الإعدادات</button>
         </div>
       </div>
@@ -980,7 +983,7 @@ function shareFile(file,title){
 }
 
 /* ---------- الإعدادات ---------- */
-var DEF={key:'',model:'gemini-4-hydrogen',amz:'',jumia:'',noon:'',imgBase:'https://image.pollinations.ai/prompt/',imgKey:''};
+var DEF={key:'',model:'gemini-4-hydrogen',amz:'',jumia:'',noon:'',noonTpl:'',imgBase:'https://image.pollinations.ai/prompt/',imgKey:''};
 /* ---------- مفاتيح متعددة لكل خدمة (قرار المستخدم 10:53 م، تنفيذ بأمر «نفذ» 10:58 م) ----------
    كل حقل مفتاح ممكن يحتوي على أكتر من مفتاح، مفصولين بفاصلة أو مسافة أو سطر جديد، من غير حد لعددهم.
    لكل مفتاح حالة مستقلة: آخر استخدام، عدّاد استخدام، تهدئة مؤقتة، أو مرفوض باقي الجلسة.
@@ -1667,6 +1670,14 @@ function buildLink(platform,url,product,s){
   }else{
     link=valid?url:'https://www.noon.com/egypt-ar/search/?q='+q;
     if(!valid)notes.push('لم يصل رابط نون مباشر، تم استخدام رابط بحث.');
+    /* نون: مفيش صيغة تتبع ثابتة، فبنستخدم قالب المستخدم زي ما هو. قالب فاضي = الرابط زي ما هو */
+    var tpl=(platform==='noon'&&s.noonTpl)?String(s.noonTpl).trim():'';
+    if(tpl){
+      if(tpl.indexOf('{url}')>=0||tpl.indexOf('{urlenc}')>=0){
+        var enc=encodeURIComponent(link);
+        link=tpl.split('{urlenc}').join(enc).split('{url}').join(link);
+      }else notes.push('قالب تتبع نون مفيهوش {url}، فالرابط اتساب زي ما هو.');
+    }
   }
   if(!valid&&platform!=='noon')notes.push('لم يجد التحليل رابطاً مباشراً لهذه المنصة في ما لصقته، فتم استخدام رابط بحث.');
   return {link:link,notes:notes};
@@ -1710,6 +1721,9 @@ function analyze(){
         if(isUrl&&platOf(aff))plat=platOf(aff);
         else if(!isUrl)plat='noon';
         link=aff;bl={link:aff,notes:[]};
+        /* بند 51: كود/قالب التتبع المحفوظ بيتطبق على روابط نفس المتجر بس، والخانة الفاضية بتسيب الرابط زي ما هو بالحرف */
+        var hasTrack=isUrl&&((plat==='amazon'&&s.amz)||(plat==='jumia'&&s.jumia)||(plat==='noon'&&s.noonTpl));
+        if(hasTrack){var built=buildLink(plat,aff,product,s);if(built&&built.link){link=built.link;bl=built}}
       }
       var linkIsUrl=/^https?:\/\//i.test(link);
       function stripExternalLinks(text){
@@ -5052,7 +5066,7 @@ async function loadSettings(){
     }catch(e){secureApiKey='';logEvent('error',e.message||e,'secure-key-load');toast('تعذر فتح التخزين الآمن للمفتاح. لن يُحفظ المفتاح في التخزين العادي.','err')}
   }else{secureApiKey=(saved&&saved.key)||'';secureTavily=(saved&&saved.tkey)||''}
   $('#s-tkey').value=secureTavily;
-  var s=getS();$('#s-key').value=s.key;$('#s-model').value=s.model;$('#s-amz').value=s.amz;$('#s-jumia').value=s.jumia;$('#s-noon').value=s.noon;$('#s-img').value=s.imgBase===DEF.imgBase?'':s.imgBase;$('#s-imgkey').value=s.imgKey||'';readyHint();
+  var s=getS();$('#s-key').value=s.key;$('#s-model').value=s.model;$('#s-amz').value=s.amz;$('#s-jumia').value=s.jumia;$('#s-noon').value=s.noon;$('#s-noon-tpl').value=s.noonTpl||'';$('#s-img').value=s.imgBase===DEF.imgBase?'':s.imgBase;$('#s-imgkey').value=s.imgKey||'';readyHint();
 }
 function readyHint(){
   var s=getS(),el=$('#ready-hint');
@@ -5072,7 +5086,7 @@ function probeImgBase(base){
 }
 async function saveSettingsCore(imgBase){
   var key=$('#s-key').value.trim();
-  var settings={model:$('#s-model').value.trim()||DEF.model,modelChoiceExplicit:true,amz:$('#s-amz').value.trim(),jumia:$('#s-jumia').value.trim(),noon:$('#s-noon').value.trim(),imgBase:imgBase,imgKey:$('#s-imgkey').value.trim()};
+  var settings={model:$('#s-model').value.trim()||DEF.model,modelChoiceExplicit:true,amz:$('#s-amz').value.trim(),jumia:$('#s-jumia').value.trim(),noon:$('#s-noon').value.trim(),noonTpl:$('#s-noon-tpl').value.trim(),imgBase:imgBase,imgKey:$('#s-imgkey').value.trim()};
   if(isNativeAndroid()){
     try{
       if(!window.WolfSecureStore)throw new Error('SecureStore native bridge is unavailable');
