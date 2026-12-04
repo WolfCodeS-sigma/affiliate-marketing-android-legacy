@@ -1352,7 +1352,7 @@ function tplBlock(ptp,dp){
   var out='\n\nقالب الخانات المختار ('+(PTYPES[ptp]||PTYPES.general)+'). رتّب مضمون كابشن فيسبوك على الخانات دي بالترتيب، وكل خانة ما فيهاش معلومة في مدخلات المستخدم تتساب من غير ما تخترع حاجة ولا تكتب قوسين فاضيين:\n'+slots.map(function(x,i){return (i+1)+') '+x}).join('\n');
   if(dp&&TPL_PLAT[dp])out+='\n'+TPL_PLAT[dp];
   if(ptp==='furniture')out+='\nمهما كانت المنصة: ممنوع أي رقم سعر في المفروشات.';
-  out+='\n\nقواعد الكابشن الثابتة: كل كابشن (فيسبوك وتيك توك وإنستغرام ووصف يوتيوب) من 350 إلى 400 كلمة (عدّ الكلمات قبل ما ترد). أسلوب إنساني دافي بالمصري، قريب من قلب المشاهد، بيحاور مش بيعلن، وبالمنتج نفسه مش بكلام عام. لو في كشف (إفصاح) عن العمولة فهو سطر صادق قصير مش عيب. ممنوع «اكتب تم» وأي طلب كتابة كلمة. إيموجي قليل متوازن من هذه المجموعة فقط ('+EMO_SET+'): حد أقصى 5 في كابشن فيسبوك الطويل، و3 في أي كابشن أو تعليق مثبت أو رد قصير، وواحد كحد أقصى في كل جملة على الشاشة. 5 هاشتاجات بالظبط في الآخر. لا وعود مطلقة (أفضل، أرخص، مضمون 100%، علاج، نتيجة مضمونة).';
+  out+='\n\nقواعد الكابشن الثابتة: كل كابشن (فيسبوك وتيك توك وإنستغرام ووصف يوتيوب) من 350 إلى 400 كلمة (عدّ الكلمات قبل ما ترد). أسلوب إنساني دافي بالمصري، قريب من قلب المشاهد، بيحاور مش بيعلن، وبالمنتج نفسه مش بكلام عام. لو في كشف (إفصاح) عن العمولة فهو سطر صادق قصير مش عيب. ممنوع «اكتب تم» وأي طلب كتابة كلمة. إيموجي قليل متوازن من هذه المجموعة فقط ('+EMO_SET+'): حد أقصى 5 في كل كابشن طويل (فيسبوك وتيك توك وإنستغرام ووصف يوتيوب)، و3 في التعليق المثبت أو الرد القصير، وواحد كحد أقصى في كل جملة على الشاشة. 5 هاشتاجات بالظبط في الآخر. لا وعود مطلقة (أفضل، أرخص، مضمون 100%، علاج، نتيجة مضمونة).';
   return out;
 }
 function buildPrompt(product,offers,s,aff,buyer,mode,ptp){
@@ -1664,14 +1664,14 @@ function analyze(){
       var pcfg={noPrice:(mode==='single'&&(ptype==='furniture'||dplat==='amazon'||dplat==='noon'))||(mode!=='single'&&plat==='amazon')};
       var P=function(t,em){return polishText(t,{noPrice:pcfg.noPrice,tags:5,emoji:em})};
       ['fb','tt','ig','yt'].forEach(function(k){pin[k]=P(pin[k],3)});
-      ytDesc=P(ytDesc,3);
+      ytDesc=P(ytDesc,5);
       replies=replies.map(function(x){return {question:x.question,reply:P(x.reply,3)}});
       var ovAll=arrN([r.ov1,r.ov2,r.ov3,r.ov4,r.ov5],5),ovBudget=3;
       ovAll=ovAll.map(function(t){var c=countEmoji(t),keep=Math.min(1,ovBudget);ovBudget-=Math.min(c,keep);return capEmoji(t,keep)});
       return Promise.all([
         fixCapLength(s,P(fill(r.fb_caption),5),offers,bl.notes,'كابشن فيسبوك'),
-        fixCapLength(s,P(fillNo(r.tt_caption),3),offers,bl.notes,'كابشن تيك توك'),
-        fixCapLength(s,P(fillNo(r.ig_caption),3),offers,bl.notes,'كابشن إنستغرام'),
+        fixCapLength(s,P(fillNo(r.tt_caption),5),offers,bl.notes,'كابشن تيك توك'),
+        fixCapLength(s,P(fillNo(r.ig_caption),5),offers,bl.notes,'كابشن إنستغرام'),
         fixCapLength(s,ytDesc,offers,bl.notes,'وصف يوتيوب')
       ]).then(function(caps){
       var rec={
