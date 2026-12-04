@@ -982,6 +982,56 @@ window.WolfGlbVideoRenderer={
           if(keep==='Index')bend(pre+'Index1',[0,0,1],side==='L'?5:-5);
         }
         function relaxHand(side,amt){handShape(side,null,amt==null?24:amt)}
+        /* ===== IK للإبهام والصباع (بند 93، تنفيذ بأمر «نفذ») =====
+           السلسلة تلات عظمات ومحور كل عظمة Y على طولها. بدل زوايا ثابتة، بنوجّه السلسلة كلها
+           ناحية هدف في فراغ الشخصية بحل تكراري (CCD): كل عظمة بتلف عشان طرفها يبص على الهدف،
+           من الآخر للبداية، مرتين. النتيجة إن الصباع بيفضل مفرود وبيمشي مع اليد مهما لفّت. */
+        var _ikV=new THREE.Vector3(),_ikQ=new THREE.Quaternion(),_ikP=new THREE.Quaternion();
+        function rootSpacePoint(b){
+          var v=new THREE.Vector3();b.getWorldPosition(v);
+          var inv=new THREE.Matrix4().copy(root.matrixWorld).invert();
+          return v.applyMatrix4(inv);
+        }
+        /* مفتاح تشغيل: window.WOLF_FINGER_IK=false بيرجّع الزوايا الثابتة القديمة (للمقارنة بالصور) */
+        function fingerIK(side,which,targetRoot,opt){
+          if(typeof window!=='undefined'&&window.WOLF_FINGER_IK===false)return false;
+          opt=opt||{};
+          var pre=(side==='L'?'LeftHand':'RightHand')+which,chain=[],i,k,b;
+          for(i=1;i<=3;i++){b=bones[pre+i];if(!b)return false;chain.push(b)}
+          if(!targetRoot)return false;
+          root.updateWorldMatrix(true,true);
+          var tgt=targetRoot.clone().applyMatrix4(root.matrixWorld);
+          var passes=opt.passes||2;
+          for(k=0;k<passes;k++){
+            for(i=chain.length-1;i>=0;i--){
+              b=chain[i];
+              var bp=new THREE.Vector3();b.getWorldPosition(bp);
+              var toT=tgt.clone().sub(bp);
+              if(toT.lengthSq()<1e-9)continue;
+              var wq=new THREE.Quaternion();b.getWorldQuaternion(wq);
+              var cur=new THREE.Vector3(0,1,0).applyQuaternion(wq);
+              var want=toT.normalize();
+              var delta=new THREE.Quaternion().setFromUnitVectors(cur,want);
+              var pq=new THREE.Quaternion();b.parent.getWorldQuaternion(pq);
+              b.quaternion.copy(pq.invert().multiply(delta.multiply(wq)));
+              b.updateWorldMatrix(true,false);
+            }
+          }
+          /* انحناء بسيط عشان الصباع مايبقاش عصاية مستقيمة بشكل صناعي */
+          var c=Number(opt.curl)||0;
+          if(c){bend(pre+'1',[1,0,0],c*.5);bend(pre+'2',[1,0,0],c*.8);bend(pre+'3',[1,0,0],c)}
+          return true;
+        }
+        /* هدف = نقطة انطلاق الصباع + اتجاه في فراغ الشخصية × مسافة */
+        function fingerTarget(side,which,dir,dist){
+          var b=bones[(side==='L'?'LeftHand':'RightHand')+which+'1'];
+          if(!b||!b.parent)return null;
+          root.updateWorldMatrix(true,true);
+          var p=rootSpacePoint(b);
+          var d=new THREE.Vector3(dir[0],dir[1],dir[2]);
+          if(d.lengthSq()<1e-9)return null;
+          return p.add(d.normalize().multiplyScalar(dist||.45));
+        }
         function armDown(side){
           var s=side==='L'?1:-1;
           aim(side==='L'?'LeftArm':'RightArm',[s*.17,-1,.02]);
@@ -1006,6 +1056,8 @@ window.WolfGlbVideoRenderer={
             armDown('L');
             aim('RightArm',[-.8,-.42,.42]);aim('RightForeArm',[-.82,-.1,.56]);
             handShape('R','Index',66);
+            /* السبابة بتتوجه بالـIK على امتداد الساعد بدل زاوية ثابتة */
+            fingerIK('R','Index',fingerTarget('R','Index',[-.82,-.1,.56],.5),{curl:4});
           },
           pointin:function(inward){
             var s=inward>=0?1:-1,arm=s>0?'LeftArm':'RightArm',fore=s>0?'LeftForeArm':'RightForeArm',h=s>0?'L':'R';
@@ -1038,7 +1090,9 @@ window.WolfGlbVideoRenderer={
           thumbs:function(){
             armDown('L');
             aim('RightArm',[-.3,-.55,.78]);aim('RightForeArm',[-.02,.62,.8]);bend('RightHand',[0,1,0],-95);
-            handShape('R','Thumb',85);bend('RightHandThumb2',[0,0,1],20);bend('RightHandThumb3',[0,0,1],20);
+            handShape('R','Thumb',85);
+            /* الإبهام بيتوجه بالـIK لفوق بدل الزوايا الثابتة */
+            fingerIK('R','Thumb',fingerTarget('R','Thumb',[0,1,.12],.32),{curl:0});
           }
         };
         var POSE_NAMES=Object.keys(POSES);
@@ -1168,6 +1222,18 @@ window.WolfGlbVideoRenderer={
             return true;
           },
           setGaze:function(x,y){gazeX=Math.max(-1,Math.min(1,Number(x)||0));gazeY=Math.max(-1,Math.min(1,Number(y)||0))},
+          /* للتحقق بالصور فقط: تقريب الكاميرا على نقطة معينة */
+          setCameraView:function(o){
+            o=o||{};
+            if(o.pos)camera.position.set(o.pos[0],o.pos[1],o.pos[2]);
+            if(o.target)camera.lookAt(o.target[0],o.target[1],o.target[2]);
+            if(o.fov){camera.fov=Number(o.fov)||camera.fov;camera.updateProjectionMatrix()}
+            return true;
+          },
+          boneWorld:function(name){
+            var b=bones[name];if(!b)return null;
+            var v=new THREE.Vector3();b.getWorldPosition(v);return [v.x,v.y,v.z];
+          },
           setMirror:setMirror,
           setTransform:setTransform,
           renderAt:function(seconds){
