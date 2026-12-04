@@ -1565,7 +1565,8 @@ var state={last:store.get('aff_last',null),busy:false,ptab:'fb'};
 function pins(r){return r.pin||{fb:r.pinned||'',tt:r.pinned||'',ig:r.pinned||'',yt:r.pinned||''}}
 function setField(r,f,v){
   var m;
-  if(f.indexOf('pin.')===0){r.pin=pins(r);r.pin[f.slice(4)]=v}
+  if(f.indexOf('post.')===0){r.post=r.post||{};r.post[f.slice(5)]=v}
+  else if(f.indexOf('pin.')===0){r.pin=pins(r);r.pin[f.slice(4)]=v}
   else if((m=/^s([12345])$/.exec(f))){r.scenes=(r.scenes||['','','','','']).slice();r.scenes[m[1]-1]=v;r.script=r.scenes.join('\n')}
   else if((m=/^t([12345])$/.exec(f))){r.tts=(r.tts||['','','','','']).slice();r.tts[m[1]-1]=v}
   else if((m=/^h([012])$/.exec(f))){r.hooks=(r.hooks||['','','']).slice();r.hooks[+m[1]]=v;if((r.hook||0)===+m[1]){var oh=$('#o-hook');if(oh)oh.value=v}}
@@ -1636,7 +1637,7 @@ function analyze(){
         id:'c'+Date.now(),date:new Date().toISOString(),product:product,mode:mode,platform:plat,link:link,notes:bl.notes,
         reason:r.reason||'',price:r.price_summary||'',priceShort:String(r.price_short||'').trim(),buyer:buyer,
         keywords:arrN(r.keywords,5).filter(Boolean),hooks:arrN(r.hooks,3),hook:0,imgPrompts:arrN(r.image_prompts,3).filter(Boolean),
-        fb:P(fbText,5),ig:P(fillNo(r.ig_caption),3),tt:P(fillNo(r.tt_caption),3),ytTitle:String(r.yt_title||'').trim(),ytDesc:ytDesc,keyword:String(r.ig_keyword||'الرابط').trim(),productName:String(r.product_name||'').trim(),productDesc:P(r.product_desc,0),angle:String(r.marketing_angle||'').trim(),postTime:String(r.post_time||'').trim(),
+        fb:P(fbText,5),ig:P(fillNo(r.ig_caption),3),tt:P(fillNo(r.tt_caption),3),ytTitle:String(r.yt_title||'').trim(),ytDesc:ytDesc,keyword:String(r.ig_keyword||'الرابط').trim(),offers:offers,noPrice:!!pcfg.noPrice,ptp:effPtype(mode),dp:effDplat(mode),productName:String(r.product_name||'').trim(),productDesc:P(r.product_desc,0),angle:String(r.marketing_angle||'').trim(),postTime:String(r.post_time||'').trim(),
         pin:pin,scenes:scenes,tts:tts,ov:ovAll,script:scenes.join('\n'),
         replies:replies
       };
@@ -1677,6 +1678,42 @@ function renderPlat(){
   $('#plat-panel').innerHTML=platPanel(state.last);
   $$('#plat-seg button').forEach(function(b){b.setAttribute('aria-pressed',b.getAttribute('data-ptab')===state.ptab?'true':'false')});
 }
+var POST_SCHEMA={type:'OBJECT',properties:{post_text:{type:'STRING'},post_pinned:{type:'STRING'},post_reply:{type:'STRING'},post_time:{type:'STRING'}},required:['post_text','post_pinned','post_reply','post_time']};
+function postPrompt(r,s){
+  var ptp=r.ptp||'general',link=/^https?:\/\//i.test(r.link||'')?'استخدم {{LINK}} في التعليق المثبت والرد فقط.':'لا يوجد رابط من المستخدم: لا تكتب {{LINK}} ولا أي رابط.';
+  return 'اكتب منشور فيسبوك (Post) عادي (مش ريل) للمنتج التالي، بالعامية المصرية الدافئة القريبة من القلب، كخبير تقني موثوق مش بائع متجول.\n\n'+
+  'المنتج: '+r.product+'\nتفاصيل المستخدم (المصدر الوحيد للمعلومات):\n'+(r.offers||'(لا توجد)')+'\nوصف المنتج الجاهز: '+(r.productDesc||'')+'\nتحليل دافع الشراء: '+JSON.stringify(r.buyer||{})+'\n\n'+
+  insBlock(ptp)+tplBlock(ptp,r.dp||'')+'\n\n'+
+  'المطلوب كـ JSON:\n'+
+  '- post_text: المنشور الاحترافي: يبدأ بجملة خطافية تمنع التمرير، يليها شرح المشكلة والحل في نقاط قصيرة منظمة بإيموجي تقني مناسب، وإبراز ضمان الشراء أو الدفع عند الاستلام فقط لو المستخدم ذكرهم فعلاً في تفاصيله (لا تخترعهم)، وينتهي بسؤال نقاشي طبيعي لزيادة التعليقات مع توجيه ذكي لأول تعليق (التفاصيل في التعليقات). ممنوع الروابط داخله، 5 هاشتاجات بالظبط في الآخر، وحد أقصى 5 إيموجي.\n'+
+  '- post_pinned: نص أول تعليق مثبت يظهر أسفل المنشور. '+link+'\n'+
+  '- post_reply: نص الرد (Reply) الجاهز لوضع الرابط بداخله مع تحفيز الشراء. '+link+'\n'+
+  '- post_time: موعد النشر المقترح للمنشور: اليوم والساعة المناسبة لجمهور مصر من 25 إلى 44 سنة، اقتراح تقديري.\n'+
+  (ptp==='furniture'?'ممنوع أي سعر في أي حقل.\n':'السعر فقط لو المستخدم كتبه.\n')+
+  'ممنوع «اكتب تم» وأي طلب كتابة كلمة.';
+}
+function postCards(r){
+  var p=r.post;if(!p)return '';
+  return '<div class="stack">'+card('o-pp','المنشور الاحترافي (فيسبوك Post)','msg',p.text||'','','post.text')+card('o-ppc','التعليق المثبت للمنشور','msg',p.pinned||'','','post.pinned')+card('o-ppr','الرد الجاهز (Reply)','msg',p.reply||'','','post.reply')+card('o-ppt','موعد نشر المنشور (اقتراح تقديري)','msg',p.time||'','','post.time')+'</div>';
+}
+function genPost(){
+  var r=state.last,s=getS();if(!r)return;
+  if(!s.key){toast('أضف مفتاح Gemini أولاً من الإعدادات','err');return}
+  var b=$('#post-gen');b.disabled=true;$('#post-gen-t').textContent='جارٍ كتابة المنشور...';
+  gem(s,postPrompt(r,s),POST_SCHEMA).then(function(o){
+    var link=/^https?:\/\//i.test(r.link||'')?r.link:'';
+    var P=function(t,em){return polishText(String(t||'').split('{{LINK}}').join(link),{noPrice:r.noPrice,tags:5,emoji:em})};
+    var txt=P(o.post_text,5).replace(/https?:\/\/[^\s]+/gi,'').trim();
+    r.post={text:txt,pinned:P(o.post_pinned,3),reply:P(o.post_reply,3),time:String(o.post_time||'').trim()};
+    if(link){if(r.post.pinned.indexOf(link)<0)r.post.pinned+='\n'+link;if(r.post.reply.indexOf(link)<0)r.post.reply+='\n'+link}
+    store.set('aff_last',r);syncHistory();renderResult(r);toast('تم إنشاء منشور فيسبوك','ok');
+  }).catch(function(e){logEvent('error',(e&&e.message)||e,'gemini-post');toast(explain(e),'err');b.disabled=false;$('#post-gen-t').textContent='إنشاء منشور فيسبوك (Post)'});
+}
+document.addEventListener('click',function(e){if(e.target.closest&&e.target.closest('#post-gen'))genPost()});
+function postSection(r){
+  return '<div class="step-h" style="margin-bottom:0"><span class="step-n">★</span><h2>منشور فيسبوك (Post) لنفس المنتج</h2></div>'+
+  '<div class="stack"><button class="btn primary" id="post-gen" type="button">'+icon('sparkles')+' <span id="post-gen-t">'+(r.post?'إعادة إنشاء المنشور':'إنشاء منشور فيسبوك (Post)')+'</span></button>'+postCards(r)+'</div>';
+}
 function metaCards(r){
   if(!r.productName&&!r.productDesc&&!r.angle&&!r.postTime)return '';
   return '<div class="step-h" style="margin-bottom:0"><span class="step-n">★</span><h2>بيانات المنتج وزاوية التسويق وموعد النشر</h2></div>'+
@@ -1708,7 +1745,7 @@ function renderResult(r){
   '<label class="label" for="r-link">رابط الأفلييت / الكود</label><div class="link-box"><input class="input" id="r-link" readonly placeholder="لم يتم إدخال رابط يدوي" value="'+esc(r.link)+'">'+
   '<button class="btn sm primary" type="button" data-copy-for="r-link">'+icon('copy')+' نسخ</button>'+
   (/^https?:\/\//i.test(r.link)?'<a class="btn sm" href="'+esc(r.link)+'" target="_blank" rel="noopener">'+icon('ext')+' فتح</a>':'')+'</div>'+notes+'</section>'+
-  buyerHtml+metaCards(r)+
+  buyerHtml+metaCards(r)+postSection(r)+
   '<div class="step-h" style="margin-bottom:0"><span class="step-n">3</span><h2>أفكار النمو والسيو</h2></div>'+
   '<div class="grid2"><section class="card"><div class="card-h"><h3>'+icon('zap')+'<span>أقوى 5 كلمات بحثية (SEO)</span></h3><button class="btn sm" type="button" id="kw-all">'+icon('copy')+' نسخ الكل</button></div><div class="kw">'+kw+'</div><p class="hint">اضغط على أي كلمة لنسخها.</p></section>'+
   '<section class="card"><div class="card-h"><h3>'+icon('sparkles')+'<span>3 هوكات فيرال مبنية على دافع الشراء</span></h3></div><div class="stack" style="gap:8px">'+hk+'</div><p class="hint">الهوك المحدد يظهر في أول 3 ثوانٍ من الفيديو.</p></section></div>'+
