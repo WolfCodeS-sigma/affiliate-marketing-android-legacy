@@ -1111,6 +1111,8 @@ var SCHEMA=(function(){
   var p={best_platform:{type:'STRING',enum:['amazon','noon','jumia']},best_url:str(),reason:str(),price_summary:str()};
   STR_KEYS.forEach(function(k){p[k]=str()});
   ['keywords','hooks','image_prompts'].forEach(function(k){p[k]={type:'ARRAY',items:str()}});
+  /* image_lines: رقم السطر اللي كل صورة بتخدمه. الدور بيحدد المرحلة، والسطر بيحدد الكلام اللي الصورة بتشرحه. */
+  p.image_lines={type:'ARRAY',items:str()};
   p.replies={type:'ARRAY',items:{type:'OBJECT',properties:{question:str(),reply:str()},required:['question','reply']}};
   return {type:'OBJECT',properties:p,required:Object.keys(p)};
 })();
@@ -1387,7 +1389,8 @@ function buildPrompt(product,offers,s,aff,buyer,mode,ptp){
   '- scene5: الخاتمة وCTA، 3 إلى 5 ثوانٍ؛ جملة الدعوة «التفاصيل في التعليقات» كاملة زي ما هي، وبعدها جملة منفصلة قصيرة (4 إلى 8 كلمات) هي حلقة الوصل اللي ترجع لأول الفيديو (سؤال الهوك أو نفس الصورة الذهنية اللي بدأ بها) من غير ما تبان خاتمة، عشان الفيديو يتعاد من غير ما المشاهد يحس إنه خلص. ممنوع أن تطلب من المشاهد كتابة كلمة أو رمز معين (مثل «اكتب تم») ولا أي طلب تفاعل غير الإشارة للتفاصيل، ولا تختلق نفاد مخزون.\n'+
   '- tts1 إلى tts5: النسخة الصوتية المُشكّلة لكل مشهد على حدة، بنفس المعنى والطول تقريباً. شكّل الكلمات العربية بالحركات قدر الإمكان للنطق القاهري؛ القاف همزة في الكلام الدارج عند اللزوم، والجيم المصرية تُكتب گ عند نطقها g، اكتب الأرقام بالحروف، واستخدم الفواصل والنقاط للوقف. لا تدمج المشاهد في حقل واحد.\n'+
   '- ov1 إلى ov5: شرح توضيحي متزامن مع كل مشهد، واضح وجاذب ويلخص فكرته دون اختصار مخل، عبارة من 4 إلى 8 كلمات تقريباً. ov1 يلخّص الهوك، ov2 الألم، ov3 آلية الحل، ov4 القيمة والفوائد، ov5 الطلب/التعليق.\n'+
-  '- image_prompts: ثلاثة أوصاف إنجليزية واقعية مساعدة للقصة: المشكلة، تجربة استخدام المنتج، النتيجة؛ لا نصوص أو شعارات أو علامات تجارية، ولا تُظهر خاصية غير مؤكدة.\n'+
+  '- image_prompts: ثلاثة أوصاف إنجليزية واقعية مساعدة للقصة: المشكلة، تجربة استخدام المنتج، النتيجة؛ لا نصوص أو شعارات أو علامات تجارية، ولا تُظهر خاصية غير مؤكدة. كل وصف لازم يعكس كلام السطر اللي بيخدمه والكلمة المفتاحية بتاعته، مش وصف عام للمنتج.\n'+
+  '- image_lines: ثلاثة أرقام من 0 إلى 4 بنفس ترتيب image_prompts، كل رقم هو رقم السطر (scene1 = 0 … scene5 = 4) اللي الصورة دي بتخدمه؛ كل صورة تخدم سطراً مختلفاً.\n'+
   'الكابشنات الأربعة (فيسبوك وتيك توك وإنستغرام ووصف يوتيوب) مبنية على نفس مضمون التعليق الصوتي scene1 إلى scene5 بنفس ترتيبه، لكن بشرح أوسع وتفاصيل أكتر. كل جملة فيها مرتبطة بما يظهر ويُقال في الفيديو (المشكلة، تعميقها، الحل وطريقة الاستخدام، 3 إلى 4 فوائد مستندة إلى benefit_chain، اعتراض واحد بصدق) ولا تضف موضوعاً خارج الفيديو ولا نصاً منقولاً من مصدر. ابدأ كل كابشن بنفس سؤال الهوك أو بصيغة قريبة منه، وخاطب الجمهور المحدد في تعليمات النوع. اللهجة مصرية احترافية طبيعية مع تقسيم أسطر سهل القراءة، ولا تكرر النص نفسه حرفياً بين المنصات. ينتهي كل كابشن بعبارة «التفاصيل في التعليقات» بدل أي طلب كتابة كلمة. الهاشتاجات: اختر 5 هاشتاجات فقط مرة واحدة، مرتبطة بنوع المنتج والسوق المصري والجمهور، واستخدم نفس الـ5 حرفياً وبنفس الترتيب في الكابشنات الأربعة في قسم هاشتاجات أخير؛ لا أكثر ولا أقل من 5، ولا هاشتاجات إضافية في أي منصة، ولا تدّعِ أنها رائجة دون دليل.\n'+
   '- fb_caption: كابشن فيسبوك من 350 إلى 400 كلمة بالمواصفات أعلاه وعلى قالب الخانات المختار؛ لا تضع الرابط داخل الكابشن، وينتهي بـ«التفاصيل في التعليقات».\n'+
   '- tt_caption: كابشن تيك توك (من 350 إلى 400 كلمة) بالمواصفات أعلاه؛ لا رابط مباشر، وينتهي بـ«التفاصيل في التعليقات».\n'+
@@ -1680,7 +1683,7 @@ function analyze(){
       var rec={
         id:'c'+Date.now(),date:new Date().toISOString(),product:product,mode:mode,platform:plat,link:link,notes:bl.notes,
         reason:r.reason||'',price:r.price_summary||'',priceShort:String(r.price_short||'').trim(),buyer:buyer,
-        keywords:arrN(r.keywords,5).filter(Boolean),hooks:arrN(r.hooks,3),hook:0,imgPrompts:arrN(r.image_prompts,3).filter(Boolean),
+        keywords:arrN(r.keywords,5).filter(Boolean),hooks:arrN(r.hooks,3),hook:0,imgPrompts:arrN(r.image_prompts,3).filter(Boolean),imgLines:arrN(r.image_lines,3).map(function(x){var n=Number(String(x).replace(/[^0-9]/g,''));return (n>=0&&n<=4)?n:null}),
         fb:caps[0],tt:caps[1],ig:caps[2],ytTitle:String(r.yt_title||'').trim(),ytDesc:caps[3],keyword:String(r.ig_keyword||'الرابط').trim(),offers:offers,noPrice:!!pcfg.noPrice,ptp:effPtype(mode),dp:effDplat(mode),productName:String(r.product_name||'').trim(),productDesc:P(r.product_desc,0),angle:String(r.marketing_angle||'').trim(),postTime:String(r.post_time||'').trim(),
         pin:pin,scenes:scenes,tts:tts,ov:ovAll,script:scenes.join('\n'),
         replies:replies
@@ -3133,7 +3136,7 @@ function renderImgs(){
   L.innerHTML=IMGS.map(function(it,i){
     return '<div class="thumb"><div class="pic"><img class="'+(it.cut?'':'ph')+'" style="transform:scale('+thumbZoom(it)+')" alt="صورة '+(i+1)+'" src="'+it.th+'"><span class="no">'+(i+1)+'</span>'+(it.role?'<span class="role">'+esc(ROLES[it.role]||it.role)+'</span>':'')+'</div>'+
     '<select class="stg" data-stg="'+i+'" aria-label="مرحلة الصورة" style="width:100%;margin:2px 0;font-size:.74rem"><option value="">المرحلة: تلقائي</option>'+STAGES.map(function(n,q){return '<option value="'+q+'"'+(String(it.stage)===String(q)?' selected':'')+'>'+n+'</option>'}).join('')+'</select>'+
-    '<div style="font-size:.68rem;color:var(--muted);line-height:1.5;margin-bottom:2px">'+esc(sharpWord(it.sharp))+' · '+esc(lightWord(it.bright))+' · عمق لحد '+depthCap(it).toFixed(1)+'×'+((it.zoom&&Math.abs(it.zoom-1)>.001)?(' · زوم ×'+Number(it.zoom).toFixed(1)):'')+'</div>'+
+    '<div style="font-size:.68rem;color:var(--muted);line-height:1.5;margin-bottom:2px">'+esc(sharpWord(it.sharp))+' · '+esc(lightWord(it.bright))+' · عمق لحد '+depthCap(it).toFixed(1)+'×'+((it.kw||it.line!=null)?(' · السطر '+((Number(it.line)||0)+1)+(it.kw?': '+esc(it.kw):'')):'')+((it.zoom&&Math.abs(it.zoom-1)>.001)?(' · زوم ×'+Number(it.zoom).toFixed(1)):'')+'</div>'+
     '<div class="tools"><button class="tbtn" type="button" data-act="l" data-i="'+i+'" aria-label="تقديم"'+(i===0?' disabled':'')+'>'+icon('chevR',16)+'</button>'+
     '<button class="tbtn" type="button" data-act="r" data-i="'+i+'" aria-label="تأخير"'+(i===IMGS.length-1?' disabled':'')+'>'+icon('chevL',16)+'</button>'+
     '<button class="tbtn" type="button" data-act="cut" data-i="'+i+'" aria-label="تفريغ الخلفية" title="تفريغ الخلفية" aria-pressed="'+it.cut+'">'+icon('scissors',16)+'</button>'+
@@ -3288,8 +3291,13 @@ var IMG_ROLES=[
   {id:'use',label:'الاستخدام',stage:2,idx:1,pos:'use',extra:''},
   {id:'result',label:'النتيجة',stage:3,idx:2,pos:'end',extra:''}
 ];
-var IMG_BUSY={};
+var IMG_BUSY={},LINE_OF_ROLE={problem:0,use:2,result:3};
 function imgRole(id){for(var i=0;i<IMG_ROLES.length;i++)if(IMG_ROLES[i].id===id)return IMG_ROLES[i];return null}
+/* السطر اللي الصورة بتخدمه: من رد الموديل لو موجود، وإلا الخريطة الثابتة (المشكلة 1، الاستخدام 3، النتيجة 4). */
+function imgLineOf(r,role){
+  var ln=(r&&r.imgLines&&r.imgLines[role.idx]!=null)?Number(r.imgLines[role.idx]):LINE_OF_ROLE[role.id];
+  return (ln>=0&&ln<=4)?ln:null;
+}
 function imgHasProblem(){return (IMGS||[]).some(function(it){return Number(it.stage)===0})}
 function genRoleImage(id){
   var role=imgRole(id);
@@ -3303,16 +3311,18 @@ function genRoleImage(id){
   return prompts.then(function(ps){
     var pr=String((ps[role.idx]||ps[0]||''))+role.extra;
     if(!String(pr).trim())throw new Error('مفيش وصف صورة للسطر ده');
+    var ln=imgLineOf(r,role),kw=(ln!=null&&r.keywords&&r.keywords[ln])?String(r.keywords[ln]).trim():'';
+    var where=ln!=null?(' (السطر '+(ln+1)+(kw?': '+kw:'')+')'):'';
     var attempt=function(left){
-      st.textContent='جارٍ توليد صورة '+role.label+' ...'+(left?'':' (إعادة المحاولة)');
+      st.textContent='جارٍ توليد صورة '+role.label+where+' ...'+(left?'':' (إعادة المحاولة)');
       return imgGen(pr,{onWait:function(sv,ms){st.textContent='صورة '+role.label+' في الطابور على '+sv.name+' بعد '+Math.ceil(ms/1000)+' ثانية'}}).then(function(blob){
         var u=URL.createObjectURL(blob);
         return loadImgEl(u).then(function(im){
           var c=toCanvas(im);URL.revokeObjectURL(u);
           var pos=role.pos==='first'?0:(role.pos==='use'?Math.min(1,IMGS.length):IMGS.length);
           var gi=addCanvas(c,role.id==='problem2'?'problem':role.id,pos);
-          gi.gen=true;gi.stage=role.stage;gi.role=role.id;renderImgs();
-          st.textContent='تمت إضافة صورة '+role.label;
+          gi.gen=true;gi.stage=role.stage;gi.role=role.id==='problem2'?'problem':role.id;gi.line=ln;gi.kw=kw;renderImgs();
+          st.textContent='تمت إضافة صورة '+role.label+where;
           toast('تمت إضافة صورة '+role.label,'ok');bump('ai_images',1);
           return gi;
         });
