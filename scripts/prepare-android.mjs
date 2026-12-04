@@ -41,6 +41,12 @@ const buildGradlePath=path.join(androidDir,'app/build.gradle');
 let buildGradle=await fs.readFile(buildGradlePath,'utf8');
 let androidVersionCode=Number(process.env.ANDROID_VERSION_CODE||'');
 if(!Number.isInteger(androidVersionCode)||androidVersionCode<1){
+  /* CI checks out a shallow tree, so a commit count there is 1. GITHUB_RUN_NUMBER is monotonic
+     per workflow run, which is exactly what versionCode needs. */
+  const runNumber=Number(process.env.GITHUB_RUN_NUMBER||'');
+  if(Number.isInteger(runNumber)&&runNumber>0)androidVersionCode=runNumber;
+}
+if(!Number.isInteger(androidVersionCode)||androidVersionCode<1){
   const counted=spawnSync('git',['rev-list','--count','HEAD'],{cwd:root,encoding:'utf8'});
   androidVersionCode=counted.status===0?Number(String(counted.stdout||'').trim()):0;
   if(!Number.isInteger(androidVersionCode)||androidVersionCode<1)androidVersionCode=1;
