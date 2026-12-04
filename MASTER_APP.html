@@ -1062,7 +1062,7 @@ function buyerPrompt(product,offers){
   'حلّل: (1) الدافع الرئيسي وسبب تأثيره على العميل المصري تحديداً، (2) أكثر مشكلة يومية مزعجة يحلها المنتج وما الذي يظل متعباً أو مكلفاً من دونه، (3) لحظة اتخاذ القرار التي تدفع الشخص للشراء، (4) عامل إبهار بصري يمكن تصويره خلال أول ثانية ويوقف التمرير ويحفّز المشاركة، مع وصف لقطة عملية قابلة للتصوير، (5) سلسلة من 3 إلى 4 فوائد مرتبطة بحياة المستخدم، (6) اعتراضات العميل المتوقعة وكيف نجيب عنها بصدق.\n'+
   'مهم جداً: لا تخترع خامة أو مقاساً أو قدرة أو ضماناً أو سعراً أو خصماً أو نتيجة صحية أو مستوى أمان أو توافراً. إذا لم ترد معلومة في المدخلات أو لم تكن حقيقة عامة موثوقة، اذكرها ضمن evidence_gaps ولا تحولها إلى ادعاء. اجعل claim_guardrails قائمة بالعبارات التي يجب عدم قولها قبل التحقق. اجعل benefit_chain فوائد واقعية محددة وليست صفات دعائية عامة. اجعل viral_visual_hook مشهداً مرئياً مميزاً لهذا المنتج لا جملة تسويقية مستهلكة. لا تدّعِ أنك أجريت استطلاعاً ميدانياً أو بحثاً مباشراً في متاجر الإنترنت.';
 }
-var STR_KEYS=['price_short','scene1','scene2','scene3','scene4','scene5','tts1','tts2','tts3','tts4','tts5','ov1','ov2','ov3','ov4','ov5','fb_caption','fb_pinned','tt_caption','tt_pinned','ig_caption','ig_keyword','ig_pinned','yt_title','yt_description','yt_pinned'];
+var STR_KEYS=['price_short','scene1','scene2','scene3','scene4','scene5','tts1','tts2','tts3','tts4','tts5','ov1','ov2','ov3','ov4','ov5','fb_caption','fb_pinned','tt_caption','tt_pinned','ig_caption','ig_keyword','ig_pinned','yt_title','yt_description','yt_pinned','product_name','product_desc','post_time','marketing_angle'];
 var SCHEMA=(function(){
   var p={best_platform:{type:'STRING',enum:['amazon','noon','jumia']},best_url:str(),reason:str(),price_summary:str()};
   STR_KEYS.forEach(function(k){p[k]=str()});
@@ -1348,6 +1348,10 @@ function buildPrompt(product,offers,s,aff,buyer,mode,ptp){
   '- fb_caption: كابشن فيسبوك من 350 إلى 400 كلمة بالمواصفات أعلاه وعلى قالب الخانات المختار؛ لا تضع الرابط داخل الكابشن، وينتهي بـ«التفاصيل في التعليقات».\n'+
   '- tt_caption: كابشن تيك توك (نحو 90 إلى 140 كلمة) سريع القراءة بالمواصفات أعلاه؛ لا رابط مباشر، وينتهي بـ«التفاصيل في التعليقات».\n'+
   '- ig_caption: كابشن إنستغرام (نحو 100 إلى 150 كلمة) بالمواصفات أعلاه؛ بلا رابط مباشر، وينتهي بـ«التفاصيل في التعليقات».\n'+
+  '- product_name: اسم المنتج الدقيق والجذاب فقط، سطر واحد بلا شرح ولا تسمية.\n'+
+  '- product_desc: وصف المنتج الشامل في فقرة متكاملة بدون تكرار الاسم كعنوان: المشكلة التي يحلها، طريقة الاستخدام، المميزات المؤكدة، الخامة أو المقاس، والفئة المستهدفة (من 25 إلى 44 سنة، أو الجمهور المحدد في تعليمات النوع). '+(isFurn?'ممنوع أي سعر.':'اذكر السعر فقط لو المستخدم كتبه فعلاً، بدون تقريب أو تخمين.')+' كل معلومة من مدخلات المستخدم فقط، ولا تخترع خامة أو مقاساً أو ضماناً.\n'+
+  '- marketing_angle: زاوية التسويق الأفضل لهذا المنتج في سطر واحد، اختر من: لقطة وعرض توفير، منتج عملي لا غنى عنه، حل مشكلة، ترند تقني، مقارنة، ثم سبب الاختيار في جملة. لا تذكر زاوية للستوري.\n'+
+  '- post_time: موعد النشر المقترح للريل: اليوم والساعة المناسبة لجمهور مصر من 25 إلى 44 سنة، مع ترتيب مختصر لنشر الريل والقصص المرتبطة به في اليوم نفسه. هذا اقتراح تقديري وليس مبنياً على بيانات.\n'+
   '- yt_title: عنوان شورتس واضح وجذاب ومتوافق مع البحث، أقل من 70 حرفاً.\n'+
   '- yt_description: وصف يوتيوب تفصيلي (نحو 120 إلى 180 كلمة) يتضمن {{LINK}}، وكلمات بحث مناسبة، ومضمونه نفس مضمون التعليق الصوتي بشرح أوسع، وينتهي بـ«التفاصيل في التعليقات» ثم نفس الـ5 هاشتاجات الثابتة بالضبط (لا هاشتاجات أخرى).\n'+
   '- fb_pinned: تعليق فيسبوك يحتوي تفاصيل المنتج الأساسية ويتضمن {{LINK}} علناً، بلا طلب من أحد أن يكتب شيئاً ولا استعجال كاذب.\n'+
@@ -1626,7 +1630,7 @@ function analyze(){
         id:'c'+Date.now(),date:new Date().toISOString(),product:product,mode:mode,platform:plat,link:link,notes:bl.notes,
         reason:r.reason||'',price:r.price_summary||'',priceShort:String(r.price_short||'').trim(),buyer:buyer,
         keywords:arrN(r.keywords,5).filter(Boolean),hooks:arrN(r.hooks,3),hook:0,imgPrompts:arrN(r.image_prompts,3).filter(Boolean),
-        fb:P(fbText,5),ig:P(fillNo(r.ig_caption),3),tt:P(fillNo(r.tt_caption),3),ytTitle:String(r.yt_title||'').trim(),ytDesc:ytDesc,keyword:String(r.ig_keyword||'الرابط').trim(),
+        fb:P(fbText,5),ig:P(fillNo(r.ig_caption),3),tt:P(fillNo(r.tt_caption),3),ytTitle:String(r.yt_title||'').trim(),ytDesc:ytDesc,keyword:String(r.ig_keyword||'الرابط').trim(),productName:String(r.product_name||'').trim(),productDesc:P(r.product_desc,0),angle:String(r.marketing_angle||'').trim(),postTime:String(r.post_time||'').trim(),
         pin:pin,scenes:scenes,tts:tts,ov:ovAll,script:scenes.join('\n'),
         replies:replies
       };
@@ -1667,6 +1671,16 @@ function renderPlat(){
   $('#plat-panel').innerHTML=platPanel(state.last);
   $$('#plat-seg button').forEach(function(b){b.setAttribute('aria-pressed',b.getAttribute('data-ptab')===state.ptab?'true':'false')});
 }
+function metaCards(r){
+  if(!r.productName&&!r.productDesc&&!r.angle&&!r.postTime)return '';
+  return '<div class="step-h" style="margin-bottom:0"><span class="step-n">★</span><h2>بيانات المنتج وزاوية التسويق وموعد النشر</h2></div>'+
+  '<div class="stack">'+
+  (r.productName?card('o-pn','اسم المنتج (للنسخ)','msg',r.productName,'','productName'):'')+
+  (r.productDesc?card('o-pd','وصف المنتج الشامل (للنسخ)','msg',r.productDesc,'','productDesc'):'')+
+  (r.angle?card('o-an','زاوية التسويق المقترحة','msg',r.angle,'','angle'):'')+
+  (r.postTime?card('o-pt','موعد النشر المقترح (اقتراح تقديري مش مبني على بيانات)','msg',r.postTime,'','postTime'):'')+
+  '</div>';
+}
 function renderResult(r){
   var box=$('#results');box.hidden=false;
   var notes=(r.notes||[]).map(function(n){return '<p class="hint" style="color:var(--danger)">'+esc(n)+'</p>'}).join('');
@@ -1688,7 +1702,7 @@ function renderResult(r){
   '<label class="label" for="r-link">رابط الأفلييت / الكود</label><div class="link-box"><input class="input" id="r-link" readonly placeholder="لم يتم إدخال رابط يدوي" value="'+esc(r.link)+'">'+
   '<button class="btn sm primary" type="button" data-copy-for="r-link">'+icon('copy')+' نسخ</button>'+
   (/^https?:\/\//i.test(r.link)?'<a class="btn sm" href="'+esc(r.link)+'" target="_blank" rel="noopener">'+icon('ext')+' فتح</a>':'')+'</div>'+notes+'</section>'+
-  buyerHtml+
+  buyerHtml+metaCards(r)+
   '<div class="step-h" style="margin-bottom:0"><span class="step-n">3</span><h2>أفكار النمو والسيو</h2></div>'+
   '<div class="grid2"><section class="card"><div class="card-h"><h3>'+icon('zap')+'<span>أقوى 5 كلمات بحثية (SEO)</span></h3><button class="btn sm" type="button" id="kw-all">'+icon('copy')+' نسخ الكل</button></div><div class="kw">'+kw+'</div><p class="hint">اضغط على أي كلمة لنسخها.</p></section>'+
   '<section class="card"><div class="card-h"><h3>'+icon('sparkles')+'<span>3 هوكات فيرال مبنية على دافع الشراء</span></h3></div><div class="stack" style="gap:8px">'+hk+'</div><p class="hint">الهوك المحدد يظهر في أول 3 ثوانٍ من الفيديو.</p></section></div>'+
