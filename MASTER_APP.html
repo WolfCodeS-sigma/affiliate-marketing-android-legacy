@@ -3653,7 +3653,7 @@ function makeVideo(cfg){
     }else{
       $('#v-save-gallery').hidden=true;
       var f=new File([blob],'promo.'+V.ext,{type:blob.type});
-      $('#v-share').hidden=!canShareFile(f);
+      $('#v-share').hidden=!(window.canShareFile||canShareFile)(f);
       vProg(1,'تم إنشاء الفيديو بنجاح');
       toast('الفيديو جاهز','ok');
     }
@@ -3798,7 +3798,7 @@ $('#v-save-gallery').addEventListener('click',function(){
 });
 $('#v-share').addEventListener('click',function(){
   if(!V.blob)return;var f=new File([V.blob],'promo.'+V.ext,{type:V.blob.type});
-  shareFile(f,'فيديو ترويجي').catch(function(e){logEvent('error',(e&&e.message)||e,'share');toast('تعذرت المشاركة، استخدم التحميل','err')});
+  (window.shareFile||shareFile)(f,'فيديو ترويجي').catch(function(e){logEvent('error',(e&&e.message)||e,'share');toast('تعذرت المشاركة، استخدم التحميل','err')});
 });
 
 /* ---------- القنوات المدمجة ---------- */
@@ -4020,7 +4020,7 @@ async function bootApp(){
 bootApp().catch(function(e){console.error(e);toast('تعذر بدء التطبيق بالكامل: '+(e.message||e),'err')});
 
 /* النافذة الوحيدة اللي ملف التحسينات يقدر يوصل منها للتطبيق. كل خطوة تفعيل بتفتح اللي يخصها بس. */
-window.TTS=TTS;window.getDict=getDict;window.buildSoundtrack=buildSoundtrack;window.newOAC=newOAC;window.renderOAC=renderOAC;window.bufPeak=bufPeak;window.bufScale=bufScale;window.kinetic=kinetic;window.drawMascot=drawMascot;
+window.TTS=TTS;window.getDict=getDict;window.buildSoundtrack=buildSoundtrack;window.newOAC=newOAC;window.renderOAC=renderOAC;window.bufPeak=bufPeak;window.bufScale=bufScale;window.kinetic=kinetic;window.drawMascot=drawMascot;window.canShareFile=canShareFile;window.shareFile=shareFile;
 
 })();
 </script>
