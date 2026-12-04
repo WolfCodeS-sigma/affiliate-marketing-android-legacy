@@ -1310,7 +1310,7 @@ function tplBlock(ptp,dp){
   var out='\n\nقالب الخانات المختار ('+(PTYPES[ptp]||PTYPES.general)+'). رتّب مضمون كابشن فيسبوك على الخانات دي بالترتيب، وكل خانة ما فيهاش معلومة في مدخلات المستخدم تتساب من غير ما تخترع حاجة ولا تكتب قوسين فاضيين:\n'+slots.map(function(x,i){return (i+1)+') '+x}).join('\n');
   if(dp&&TPL_PLAT[dp])out+='\n'+TPL_PLAT[dp];
   if(ptp==='furniture')out+='\nمهما كانت المنصة: ممنوع أي رقم سعر في المفروشات.';
-  out+='\n\nقواعد الكابشن الثابتة: كابشن فيسبوك من 350 إلى 400 كلمة بالظبط تقريباً (عدّ الكلمات قبل ما ترد). أسلوب إنساني دافي بالمصري، قريب من قلب المشاهد، بيحاور مش بيعلن، وبالمنتج نفسه مش بكلام عام. لو في كشف (إفصاح) عن العمولة فهو سطر صادق قصير مش عيب. ممنوع «اكتب تم» وأي طلب كتابة كلمة. إيموجي قليل متوازن: حد أقصى 5 في كابشن فيسبوك الطويل، و3 في أي كابشن أو تعليق مثبت أو رد قصير، وواحد كحد أقصى في كل جملة على الشاشة. 5 هاشتاجات بالظبط في الآخر. لا وعود مطلقة (أفضل، أرخص، مضمون 100%، علاج، نتيجة مضمونة).';
+  out+='\n\nقواعد الكابشن الثابتة: كابشن فيسبوك من 350 إلى 400 كلمة بالظبط تقريباً (عدّ الكلمات قبل ما ترد). أسلوب إنساني دافي بالمصري، قريب من قلب المشاهد، بيحاور مش بيعلن، وبالمنتج نفسه مش بكلام عام. لو في كشف (إفصاح) عن العمولة فهو سطر صادق قصير مش عيب. ممنوع «اكتب تم» وأي طلب كتابة كلمة. إيموجي قليل متوازن من هذه المجموعة فقط ('+EMO_SET+'): حد أقصى 5 في كابشن فيسبوك الطويل، و3 في أي كابشن أو تعليق مثبت أو رد قصير، وواحد كحد أقصى في كل جملة على الشاشة. 5 هاشتاجات بالظبط في الآخر. لا وعود مطلقة (أفضل، أرخص، مضمون 100%، علاج، نتيجة مضمونة).';
   return out;
 }
 function buildPrompt(product,offers,s,aff,buyer,mode,ptp){
@@ -3093,14 +3093,26 @@ $('#bg-apply').addEventListener('click',function(){
 });
 
 /* ---------- مكتبة التسويق المتجهية: شارات + أسهم + شخصية كرتونية (Canvas و SVG بنفس الكود) ---------- */
-var FONT='Cairo,Tahoma,"Segoe UI",Arial,"Noto Color Emoji","Apple Color Emoji","Segoe UI Emoji",sans-serif',OUTL='#1d1d1b',SKIN='#f1c27d',HAIR='#3b2a20',SHIRT='#0a8f74';
+var FONT='Cairo,WolfEmoji,Tahoma,"Segoe UI",Arial,"Noto Color Emoji","Apple Color Emoji","Segoe UI Emoji",sans-serif',OUTL='#1d1d1b',SKIN='#f1c27d',HAIR='#3b2a20',SHIRT='#0a8f74';
+/* خط إيموجي صغير مضمّن (33 إيموجي، نحو 62KB، Noto Color Emoji بترخيص OFL) عشان نص الفيديو يرسمهم على أي جهاز. أي إيموجي برّه المجموعة دي، أو لو الخط ما اشتغلش، بيتشال من نص الفيديو بدل ما يطلع مربع. */
+var EMO_SET='✨👇🛒🛋🛠✅📌📋🔥❤⚠➡⭐👍😍🎉🙏💡📦🚚🏠🛏🧺😊👌💪🎁⏰📞💬✔👉',EMO_FONT_OK=false;
+try{var _ef=new FontFace('WolfEmoji','url(assets/fonts/wolf-emoji.ttf)');_ef.load().then(function(f){document.fonts.add(f);EMO_FONT_OK=true}).catch(function(){})}catch(e){}
+function emoSafe(t){
+  t=String(t==null?'':t);
+  return t.replace(EMO_RE,function(m){
+    if(!EMO_FONT_OK)return '';
+    var cps=Array.from(m).filter(function(c){return c!=='\uFE0F'&&c!=='\u200D'});
+    return cps.every(function(c){return EMO_SET.indexOf(c)>=0})?m:'';
+  }).replace(/[ \t]{2,}/g,' ');
+}
+window.WolfEmoji={safe:emoSafe,font:function(){return FONT},ok:function(){return EMO_FONT_OK},set:EMO_SET};
 function CG(ctx){
   var B={
     g:function(o,fn){ctx.save();ctx.translate(o.x||0,o.y||0);if(o.r)ctx.rotate(o.r*Math.PI/180);ctx.scale(o.sx==null?(o.s||1):o.sx,o.sy==null?(o.s||1):o.sy);if(o.a!=null)ctx.globalAlpha*=o.a;fn();ctx.restore()},
     path:function(d,fill,stroke,sw,cap){var p=new Path2D(d);if(fill){ctx.fillStyle=fill;ctx.fill(p)}if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=sw||2;ctx.lineCap=cap||'round';ctx.lineJoin='round';ctx.stroke(p)}},
     circ:function(x,y,r,fill,stroke,sw){ctx.beginPath();ctx.arc(x,y,r,0,6.2832);if(fill){ctx.fillStyle=fill;ctx.fill()}if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=sw||2;ctx.stroke()}},
     line:function(x1,y1,x2,y2,col,w){ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.strokeStyle=col;ctx.lineWidth=w;ctx.lineCap='round';ctx.stroke()},
-    text:function(s,x,y,size,fill,stroke){ctx.font='800 '+size+'px '+FONT;ctx.textAlign='center';ctx.textBaseline='middle';try{ctx.direction='rtl'}catch(e){}if(stroke){ctx.lineJoin='round';ctx.strokeStyle=stroke;ctx.lineWidth=size*.16;ctx.strokeText(s,x,y)}ctx.fillStyle=fill;ctx.fillText(s,x,y)}
+    text:function(s,x,y,size,fill,stroke){s=emoSafe(s);ctx.font='800 '+size+'px '+FONT;ctx.textAlign='center';ctx.textBaseline='middle';try{ctx.direction='rtl'}catch(e){}if(stroke){ctx.lineJoin='round';ctx.strokeStyle=stroke;ctx.lineWidth=size*.16;ctx.strokeText(s,x,y)}ctx.fillStyle=fill;ctx.fillText(s,x,y)}
   };
   return B;
 }
@@ -3114,7 +3126,7 @@ function SG(){
     path:function(d,fill,stroke,sw,cap){o.push('<path d="'+d+'"'+st(fill,stroke,sw,cap)+'/>')},
     circ:function(x,y,r,fill,stroke,sw){o.push('<circle cx="'+n(x)+'" cy="'+n(y)+'" r="'+n(r)+'"'+st(fill,stroke,sw)+'/>')},
     line:function(x1,y1,x2,y2,col,w){o.push('<line x1="'+n(x1)+'" y1="'+n(y1)+'" x2="'+n(x2)+'" y2="'+n(y2)+'" stroke="'+col+'" stroke-width="'+w+'" stroke-linecap="round"/>')},
-    text:function(s,x,y,size,fill,stroke){o.push('<text x="'+n(x)+'" y="'+n(y)+'" font-size="'+size+'" font-weight="800" font-family=\''+FONT.replace(/"/g,'')+'\' text-anchor="middle" dominant-baseline="central" direction="rtl"'+(stroke?' stroke="'+stroke+'" stroke-width="'+n(size*.16)+'" paint-order="stroke" stroke-linejoin="round"':'')+' fill="'+fill+'">'+esc(s)+'</text>')}
+    text:function(s,x,y,size,fill,stroke){s=emoSafe(s);o.push('<text x="'+n(x)+'" y="'+n(y)+'" font-size="'+size+'" font-weight="800" font-family=\''+FONT.replace(/"/g,'')+'\' text-anchor="middle" dominant-baseline="central" direction="rtl"'+(stroke?' stroke="'+stroke+'" stroke-width="'+n(size*.16)+'" paint-order="stroke" stroke-linejoin="round"':'')+' fill="'+fill+'">'+esc(s)+'</text>')}
   };
   return B;
 }
@@ -3535,7 +3547,7 @@ function drawItem(ctx,W,H,it,local,idx,t,prevFade){
   ctx.restore();
 }
 /* كتابة حركية: كلمة بكلمة من اليمين لليسار */
-function kinetic(ctx,W,H,text,local,y,size,fill,stroke,shake){
+function kinetic(ctx,W,H,text,local,y,size,fill,stroke,shake){text=emoSafe(text);
   text=String(text||'').trim();if(!text)return;
   ctx.save();ctx.font='800 '+size+'px '+FONT;try{ctx.direction='rtl'}catch(e){}ctx.textBaseline='middle';ctx.textAlign='left';
   var words=text.split(/\s+/),sp=ctx.measureText(' ').width,maxW=W*.86,lines=[],cur=[],cw=0;
@@ -3556,7 +3568,7 @@ function kinetic(ctx,W,H,text,local,y,size,fill,stroke,shake){
   });
   ctx.restore();
 }
-function pill(ctx,W,H,text,x,y,size,bg,fg,s){
+function pill(ctx,W,H,text,x,y,size,bg,fg,s){text=emoSafe(text);
   ctx.save();ctx.font='800 '+size+'px '+FONT;var w=ctx.measureText(text).width+size*1.4,h=size*1.8;ctx.translate(x,y);ctx.scale(s,s);
   ctx.fillStyle=bg;ctx.strokeStyle='#fff';ctx.lineWidth=size*.12;ctx.beginPath();var r=h/2;ctx.moveTo(-w/2+r,-h/2);ctx.arcTo(w/2,-h/2,w/2,h/2,r);ctx.arcTo(w/2,h/2,-w/2,h/2,r);ctx.arcTo(-w/2,h/2,-w/2,-h/2,r);ctx.arcTo(-w/2,-h/2,w/2,-h/2,r);ctx.closePath();ctx.fill();ctx.stroke();
   ctx.fillStyle=fg;ctx.textAlign='center';ctx.textBaseline='middle';try{ctx.direction='rtl'}catch(e){}ctx.fillText(text,0,size*.05);ctx.restore();
