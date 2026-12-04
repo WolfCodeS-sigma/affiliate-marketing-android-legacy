@@ -714,7 +714,7 @@ details.card>summary::-webkit-details-marker{display:none}
           <div class="field">
             <label class="label" for="s-model">نموذج Gemini</label>
             <input class="input" id="s-model" list="models" dir="ltr" style="text-align:left" autocomplete="off">
-            <datalist id="models"><option value="gemini-3.1-flash-lite"><option value="gemini-3.5-flash-lite"><option value="gemini-3.8-flash"><option value="gemini-3.6-flash"></datalist>
+            <datalist id="models"><option value="gemini-3.1-flash-lite"><option value="gemini-3.5-flash-lite"><option value="gemini-3.8-flash"><option value="gemini-3.6-flash"><option value="gemini-4-hydrogen"></datalist>
             <p class="hint">إذا ظهر خطأ أن النموذج غير متاح، اكتب اسم نموذج أحدث من قائمة AI Studio.</p>
           </div>
           <div class="grid2">
@@ -878,9 +878,9 @@ function isNativeAndroid(){var p=window.WolfNativePlatform;return !!(p&&p.isNati
 
 
 /* ---------- تنبيهات ونسخ وحفظ ---------- */
-function toast(msg,type){
+function toast(msg,type,ms){
   var t=document.createElement('div');t.className='toast'+(type?' '+type:'');t.textContent=msg;$('#toasts').appendChild(t);
-  setTimeout(function(){t.remove()},type==='err'?6500:2800);
+  setTimeout(function(){t.remove()},ms||(type==='err'?6500:2800));
 }
 function copyText(text,label){
   text=String(text||'');
@@ -1152,7 +1152,11 @@ function gem(s,prompt,schema){
   for(var i=0;i<GEM_FALLBACK_MODELS.length&&chain.length<2;i++){if(GEM_FALLBACK_MODELS[i]!==first)chain.push(GEM_FALLBACK_MODELS[i])}
   function attempt(mi,ri){
     if(mi>=chain.length)return Promise.reject(lastError);
-    return gemOnce(s,prompt,schema,chain[mi]).catch(function(e){
+    return gemOnce(s,prompt,schema,chain[mi]).then(function(v){
+      /* the model in settings failed; tell the user which model actually answered. The saved setting is not changed. */
+      if(mi>0)toast('النموذج المختار ('+chain[0]+') فشل، والرد ده من النموذج البديل: '+chain[mi],null,7000);
+      return v;
+    },function(e){
       lastError=e;
       if(gemModelMissing(e)){if(mi+1<chain.length)return attempt(mi+1,0);throw e}
       if(!gemRetryable(e))throw e;
