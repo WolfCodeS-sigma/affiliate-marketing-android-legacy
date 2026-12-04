@@ -3987,6 +3987,9 @@ async function bootApp(){
 }
 bootApp().catch(function(e){console.error(e);toast('تعذر بدء التطبيق بالكامل: '+(e.message||e),'err')});
 
+/* النافذة الوحيدة اللي ملف التحسينات يقدر يوصل منها للتطبيق. كل خطوة تفعيل بتفتح اللي يخصها بس. */
+window.TTS=TTS;window.getDict=getDict;
+
 })();
 </script>
 <script src="./wolf-photo-character.js"></script>
