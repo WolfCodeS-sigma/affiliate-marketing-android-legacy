@@ -3122,14 +3122,14 @@ function shotState(sh,t){
   }
   return g[g.length-1].b;
 }
-/* One image card. The frame is always the fixed box. The crop window has the same shape as the box and is stretched to fill it. */
+/* Image size rule: the box is 88% wide x 80% high of the VIDEO frame, whatever the size of the source image. A photo always covers the whole box (a small photo is scaled up to it, never shown smaller, never stretched); a cut-out is scaled to touch the box on its limiting side. One image card. The frame is always the fixed box. The crop window has the same shape as the box and is stretched to fill it. */
 function drawCard(ctx,W,H,it,sh,t,xoff,alpha){
   var bw=W*IMG_BOX_W,bh=H*IMG_BOX_H,st=shotState(sh,t),z=st.sc,c=it.c,iw=c.width,ih=c.height,uz=clampN(Number(it.zoom)||1,.8,1.6);
   ctx.save();ctx.globalAlpha=alpha;
   ctx.translate(W/2+xoff,H*IMG_BOX_CY);
   ctx.shadowColor='rgba(0,0,0,.45)';ctx.shadowBlur=W*.04;ctx.shadowOffsetY=H*.012;
   if(it.cut){
-    var k=Math.min(bw*.9/iw,bh*.9/ih)*z*uz;/* cut-out product: contain, centred, plus the product zoom the user set */
+    var k=Math.min(bw/iw,bh/ih)*z*uz;/* cut-out product: contain in the full 88x80 box of the VIDEO (any size of source is scaled to it), centred, plus the product zoom the user set */
     if(z>1.0001){var r0=W*.03;ctx.beginPath();ctx.moveTo(-bw/2+r0,-bh/2);ctx.arcTo(bw/2,-bh/2,bw/2,bh/2,r0);ctx.arcTo(bw/2,bh/2,-bw/2,bh/2,r0);ctx.arcTo(-bw/2,bh/2,-bw/2,-bh/2,r0);ctx.arcTo(-bw/2,-bh/2,bw/2,-bh/2,r0);ctx.closePath();ctx.clip()}
     if(st.mir)ctx.scale(-1,1);
     ctx.drawImage(c,-iw*k/2,-ih*k/2,iw*k,ih*k);
@@ -3137,7 +3137,7 @@ function drawCard(ctx,W,H,it,sh,t,xoff,alpha){
     var r=W*.03;
     ctx.beginPath();ctx.moveTo(-bw/2+r,-bh/2);ctx.arcTo(bw/2,-bh/2,bw/2,bh/2,r);ctx.arcTo(bw/2,bh/2,-bw/2,bh/2,r);ctx.arcTo(-bw/2,bh/2,-bw/2,-bh/2,r);ctx.arcTo(-bw/2,-bh/2,bw/2,-bh/2,r);ctx.closePath();
     ctx.fillStyle='#000';ctx.fill();ctx.shadowColor='transparent';ctx.clip();
-    var kk=Math.max(bw/iw,bh/ih)*z*uz,vw=Math.min(iw,bw/kk),vh=Math.min(ih,bh/kk),sx=(iw-vw)*st.fx,sy=(ih-vh)*st.fy;
+    var kk=Math.max(bw/iw,bh/ih)*Math.max(1,z*uz),vw=Math.min(iw,bw/kk),vh=Math.min(ih,bh/kk),sx=(iw-vw)*st.fx,sy=(ih-vh)*st.fy;
     if(st.mir)ctx.scale(-1,1);
     ctx.drawImage(c,sx,sy,vw,vh,-bw/2,-bh/2,bw,bh);
   }
