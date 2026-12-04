@@ -2578,7 +2578,7 @@ function genStoryImages(){
       return p.then(function(){
         var attempt=function(left){
           st.textContent='جارٍ توليد الصورة '+(i+1)+' من 3 ...'+(left?'':' (إعادة المحاولة)');
-          var url=(s.imgBase||DEF.imgBase)+encodeURIComponent(pr+', vertical product photo style, clean, high quality')+'?width=768&height=1024&nologo=true&seed='+(Math.floor(Math.random()*99999));
+          var url=(s.imgBase||DEF.imgBase)+encodeURIComponent(pr+', vertical product photo style, clean, high quality')+'?width=768&height=768&nologo=true&seed='+(Math.floor(Math.random()*99999));
           var ac=new AbortController(),to=setTimeout(function(){ac.abort()},60000);
           return fetch(url,{signal:ac.signal}).then(function(x){clearTimeout(to);if(!x.ok)throw new Error('pollinations '+x.status);return x.blob()}).then(function(b){
             var u=URL.createObjectURL(b);return loadImgEl(u).then(function(im){
