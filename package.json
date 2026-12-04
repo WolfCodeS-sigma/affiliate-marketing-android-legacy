@@ -5,7 +5,7 @@
   "type": "module",
   "description": "Arabic affiliate marketing studio packaged for Android with Capacitor 8",
   "scripts": {
-    "build:web": "node scripts/build-web.mjs && esbuild src/secure-bridge.js --bundle --format=iife --platform=browser --target=es2020 --outfile=www/secure-bridge.js --minify && esbuild src/runtime-enhancements.js --bundle --format=iife --platform=browser --target=es2020 --outfile=www/runtime-enhancements.js --minify",
+    "build:web": "node scripts/build-web.mjs && esbuild src/secure-bridge.js --bundle --format=iife --platform=browser --target=es2020 --outfile=www/secure-bridge.js --minify && esbuild src/runtime-enhancements.js --bundle --format=iife --platform=browser --target=es2020 --outfile=www/runtime-enhancements.js --minify && esbuild src/wolf-bidi.js --minify --format=iife --target=es2020 --outfile=www/wolf-bidi.js",
     "prepare:android": "node scripts/prepare-android.mjs",
     "build:android": "npm run build:web && npm run prepare:android && npx cap sync android",
     "android:debug": "npm run build:android && cd android && ./gradlew --no-daemon assembleDebug"
