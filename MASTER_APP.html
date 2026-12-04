@@ -477,11 +477,14 @@ details.card>summary::-webkit-details-marker{display:none}
         </div>
         <label class="drop" id="im-drop" for="im-file" style="display:block;margin-top:12px;cursor:pointer">اضغط لاختيار الصور أو اسحبها هنا</label>
         <input id="im-file" type="file" accept="image/*" multiple hidden>
-        <div class="row" style="margin-top:10px">
-          <button class="btn" id="im-gen" type="button"><span class="ico" data-i="sparkles"></span> توليد صور مساعدة للقصة (المشكلة / الاستخدام / النتيجة)</button>
+        <div class="row" style="margin-top:10px;flex-wrap:wrap;gap:8px">
+          <button class="btn" id="im-gen-problem" type="button"><span class="ico" data-i="sparkles"></span> صورة المشكلة (أساسية)</button>
+          <button class="btn" id="im-gen-problem2" type="button"><span class="ico" data-i="sparkles"></span> المشكلة — زاوية تانية</button>
+          <button class="btn" id="im-gen-use" type="button"><span class="ico" data-i="sparkles"></span> صورة الاستخدام</button>
+          <button class="btn" id="im-gen-result" type="button"><span class="ico" data-i="sparkles"></span> صورة النتيجة</button>
           <button class="btn danger sm" id="im-clear" type="button"><span class="ico" data-i="trash"></span> مسح الكل</button>
         </div>
-        <p class="hint" id="im-status">توليد الصور المساعدة يحتاج إنترنت (خدمة Pollinations المجانية). كل أدوات الصور الأخرى تعمل أوفلاين. صور الذكاء الاصطناعي: فعّل علامة "محتوى مولّد" عند النشر إذا طلبتها المنصة.</p>
+        <p class="hint" id="im-status">كل زرار بيولّد صورة واحدة لوظيفته، والطلبات بتمشي على طابور واحد بفاصل زمني حسب حدود الخدمة. التوليد يحتاج إنترنت، وباقي أدوات الصور تعمل أوفلاين.</p>
         <div class="thumbs" id="im-list"></div>
       </div>
 
@@ -3278,39 +3281,58 @@ function imgPump(){
   });
 }
 /* ---------- صور مساعدة للقصة (بتمر على طابور الخدمات) ---------- */
-function genStoryImages(){
-  var r=state.last,s=getS(),st=$('#im-status'),btn=$('#im-gen');
-  if(!r){toast('حلّل منتجاً أولاً','err');showTab('home');return}
-  btn.disabled=true;st.textContent='جارٍ كتابة مشاهد الصور بواسطة Gemini...';
-  var have=(r.imgPrompts&&r.imgPrompts.length>=3)?Promise.resolve(r.imgPrompts):
+/* ---------- توليد صورة واحدة لدور محدد: كل زرار لوظيفته، بحالة وإعادة محاولة لوحده ---------- */
+var IMG_ROLES=[
+  {id:'problem',label:'المشكلة',stage:0,idx:0,pos:'first',extra:''},
+  {id:'problem2',label:'المشكلة — زاوية تانية',stage:0,idx:0,pos:'first',extra:', same situation from a different angle, closer detail, no text in the image'},
+  {id:'use',label:'الاستخدام',stage:2,idx:1,pos:'use',extra:''},
+  {id:'result',label:'النتيجة',stage:3,idx:2,pos:'end',extra:''}
+];
+var IMG_BUSY={};
+function imgRole(id){for(var i=0;i<IMG_ROLES.length;i++)if(IMG_ROLES[i].id===id)return IMG_ROLES[i];return null}
+function imgHasProblem(){return (IMGS||[]).some(function(it){return Number(it.stage)===0})}
+function genRoleImage(id){
+  var role=imgRole(id);
+  if(!role)return Promise.resolve(null);
+  var r=state.last,s=getS(),st=$('#im-status'),btn=$('#im-gen-'+id);
+  if(!r){toast('حلّل منتجاً أولاً','err');showTab('home');return Promise.resolve(null)}
+  if(IMG_BUSY[id])return Promise.resolve(null);
+  IMG_BUSY[id]=true;if(btn)btn.disabled=true;
+  var prompts=(r.imgPrompts&&r.imgPrompts.length>=3)?Promise.resolve(r.imgPrompts):
     storyPrompts(s,r.product,r.scenes).then(function(a){a=arrN(a,3).filter(Boolean);if(a.length<3)throw new Error('لم يُنتج Gemini 3 مشاهد');r.imgPrompts=a;store.set('aff_last',r);return a});
-  have.then(function(ps){
-    var keys=['problem','use','result'],done=0,failed=[];
-    return ps.slice(0,3).reduce(function(p,pr,i){
-      return p.then(function(){
-        var attempt=function(left){
-          st.textContent='جارٍ توليد الصورة '+(i+1)+' من 3 ...'+(left?'':' (إعادة المحاولة)');
-          return imgGen(pr,{onWait:function(sv,ms){st.textContent='الصورة '+(i+1)+' في الطابور على '+sv.name+' بعد '+Math.ceil(ms/1000)+' ثانية'}}).then(function(b){
-            var u=URL.createObjectURL(b);return loadImgEl(u).then(function(im){
-              var c=toCanvas(im);URL.revokeObjectURL(u);
-              var pos=keys[i]==='problem'?0:(keys[i]==='use'?Math.min(1,IMGS.length):IMGS.length);
-              var gi=addCanvas(c,keys[i],pos);gi.gen=true;gi.stage=({problem:0,use:2,result:3})[keys[i]];done++;renderImgs();
-            });
-          }).catch(function(e){
-            if(left)return attempt(0);
-            failed.push('الصورة '+(i+1)+': '+(e&&e.imgNoService?e.message:imgError(e)));logEvent('error',(e&&e.message)||e,'ai-images-'+(i+1));
-          });
-        };
-        return attempt(1);
+  return prompts.then(function(ps){
+    var pr=String((ps[role.idx]||ps[0]||''))+role.extra;
+    if(!String(pr).trim())throw new Error('مفيش وصف صورة للسطر ده');
+    var attempt=function(left){
+      st.textContent='جارٍ توليد صورة '+role.label+' ...'+(left?'':' (إعادة المحاولة)');
+      return imgGen(pr,{onWait:function(sv,ms){st.textContent='صورة '+role.label+' في الطابور على '+sv.name+' بعد '+Math.ceil(ms/1000)+' ثانية'}}).then(function(blob){
+        var u=URL.createObjectURL(blob);
+        return loadImgEl(u).then(function(im){
+          var c=toCanvas(im);URL.revokeObjectURL(u);
+          var pos=role.pos==='first'?0:(role.pos==='use'?Math.min(1,IMGS.length):IMGS.length);
+          var gi=addCanvas(c,role.id==='problem2'?'problem':role.id,pos);
+          gi.gen=true;gi.stage=role.stage;gi.role=role.id;renderImgs();
+          st.textContent='تمت إضافة صورة '+role.label;
+          toast('تمت إضافة صورة '+role.label,'ok');bump('ai_images',1);
+          return gi;
+        });
+      }).catch(function(e){
+        if(left)return attempt(0);
+        var msg=(e&&e.imgNoService?e.message:imgError(e));
+        st.textContent='فشل توليد صورة '+role.label+': '+msg;
+        logEvent('error',(e&&e.message)||e,'ai-image-'+role.id);
+        toast('فشل توليد صورة '+role.label+': '+msg,'err');
+        return null;
       });
-    },Promise.resolve()).then(function(){
-      if(failed.length){st.textContent='';toast('نجحت '+done+' من 3 صور. '+failed.join(' — '),'err')}
-      else st.textContent='تمت إضافة '+done+' صور مساعدة (المشكلة أولاً والنتيجة أخيراً)';
-      bump('ai_images',done);
-    });
-  }).catch(function(e){logEvent('error',(e&&e.message)||e,'ai-images');st.textContent='';toast(explain(e),'err')}).then(function(){btn.disabled=false});
+    };
+    return attempt(1);
+  }).catch(function(e){
+    logEvent('error',(e&&e.message)||e,'ai-image-'+role.id);
+    if(st)st.textContent='';
+    toast(explain(e),'err');return null;
+  }).then(function(v){IMG_BUSY[id]=false;if(btn)btn.disabled=false;return v});
 }
-$('#im-gen').addEventListener('click',genStoryImages);
+IMG_ROLES.forEach(function(role){var b=$('#im-gen-'+role.id);if(b)b.addEventListener('click',function(){genRoleImage(role.id)})});
 
 /* ---------- خوارزمية تفريغ الخلفية (أوفلاين) ---------- */
 function medianBorder(w,h,d){
@@ -4595,6 +4617,7 @@ function reviewThenRender(cfg){
       '<p class="hint" style="margin:0 0 6px">الجملة اللي هتظهر على الشاشة أول ٣ ثواني — عدّلها هنا لو محتاجة:</p>'+
       '<input class="input" id="v-review-hook" type="text" value="'+esc(hook)+'" style="margin-bottom:10px">'+
       '<div class="hint">المدة '+m.total.toFixed(1)+' ث · '+IMGS.length+' صورة · '+shots.length+' لقطة'+(prodAt?(' · المنتج يظهر عند '+prodAt.toFixed(1)+' ث'):'')+'</div>';
+    if(!imgHasProblem())h+='<div class="hint warn" style="margin-top:6px"><b>مفيش صورة للمشكلة.</b> المشكلة أساسية في أول ٥ ثوانٍ، والمرحلة دي هتاخد أقرب صورة بدلها. <button class="btn sm" id="v-gen-problem" type="button">ولّد صورة المشكلة دلوقتي</button></div>';
     if(chk.notes.length)h+='<div class="hint warn" style="margin-top:6px"><b>تنبيهات (الفيديو بيكمل عادي):</b><br>'+chk.notes.map(function(x){return esc(x)}).join('<br>')+'</div>';
     if(chk.errors.length)h+='<div class="hint warn" style="margin-top:6px"><b>لازم تتحل قبل الرندر:</b><br>'+chk.errors.map(function(x){return esc(x)}).join('<br>')+'</div>';
     h+='<div id="v-snd"></div>';
@@ -4602,6 +4625,11 @@ function reviewThenRender(cfg){
     box.innerHTML=h;
     SND.goBlocked=chk.errors.length>0;
     sndMountPicker();
+    var genProblem=$('#v-gen-problem');
+    if(genProblem)genProblem.addEventListener('click',function(){
+      genProblem.disabled=true;genProblem.textContent='جارٍ التوليد…';
+      genRoleImage('problem').then(function(){reviewThenRender(cfg)});
+    });
     var go=$('#v-review-go'),back=$('#v-review-back');
     if(go)go.addEventListener('click',function(){
       if(!SND.sel){toast('اختار صوت المنتج الأول (أو «بدون صوت»)','err');return}
