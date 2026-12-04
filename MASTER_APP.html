@@ -3313,7 +3313,7 @@ function composeBadge(g,text,x,y,align){
   var bx=align==='left'?x:x-w;
   g.fillStyle='rgba(9,20,16,.82)';g.beginPath();var r=h/2;
   g.moveTo(bx+r,y-h/2);g.arcTo(bx+w,y-h/2,bx+w,y+h/2,r);g.arcTo(bx+w,y+h/2,bx,y+h/2,r);g.arcTo(bx,y+h/2,bx,y-h/2,r);g.arcTo(bx,y-h/2,bx+w,y-h/2,r);g.closePath();g.fill();
-  g.fillStyle='#fff';g.fillText(text,bx+w/2,y);g.restore();
+  g.fillStyle='#fff';g.textAlign='center';g.fillText(text,bx+w/2,y);g.restore();
 }
 var W_LBL=44;
 function composeResultImage(){
