@@ -926,7 +926,7 @@ window.WolfGlbVideoRenderer={
           var name=face.expr||'neutral';
           var expr0=EXPR[name]||EXPR[{thinking:'think',confused:'think',determined:'angry',whisper:'oo'}[name]]||{},expr={};
           /* الحواجب والعين بتتقوّى 1.45x عشان تبان على مقاس الفيديو الصغير */
-          Object.keys(expr0).forEach(function(ch){var v=expr0[ch];expr[ch]=/^(brow|eyeWide|eyeSquint|noseSneer)/.test(ch)?Math.min(1,v*1.45):v});
+          Object.keys(expr0).forEach(function(ch){var v=expr0[ch];expr[ch]=/^(brow|eyeWide|eyeSquint|noseSneer)/.test(ch)?Math.min(1.3,v*1.7):v});
           Object.keys(expr).forEach(function(ch){
             if(/Left$|Right$/.test(ch))setMorph(ch,expr[ch]);else pair(ch,expr[ch]);
           });
@@ -1052,25 +1052,25 @@ window.WolfGlbVideoRenderer={
           surprised:{eyeWide:.9,browOuterUp:.9,jawOpen:.42},
           sad:{mouthFrown:.8,browInnerUp:.85,eyeSquint:.35,mouthLowerDown:.3},
           angry:{browDown:.95,mouthPress:.6,noseSneer:.45,eyeSquint:.35},
-          think:{browDownLeft:.8,browOuterUpRight:.8,eyeSquintLeft:.5,mouthPress:.4,mouthLeft:.5,mouthShrugUpper:.5,eyeLookUpLeft:.6,eyeLookUpRight:.6},
+          think:{browDownLeft:1,browOuterUpRight:1,eyeSquintLeft:.8,mouthPress:.6,mouthLeft:.8,mouthShrugUpper:.7,eyeLookUpLeft:.8,eyeLookUpRight:.8,eyeWideRight:.3},
           scared:{eyeWide:.9,browInnerUp:.9,mouthStretch:.6},
           laugh:{mouthSmile:.95,jawOpen:.5,cheekSquint:.6,eyeSquint:.55},
-          smug:{mouthSmileLeft:1,eyeSquintLeft:1,browOuterUpLeft:1,browDownRight:.7,mouthLeft:.6,eyeSquintRight:.5,cheekSquintLeft:.6},
+          smug:{mouthSmileLeft:1,mouthSmileRight:.25,eyeSquintLeft:1,browOuterUpLeft:1,browDownRight:.9,mouthLeft:.8,eyeSquintRight:.7,cheekSquintLeft:.8,eyeLookDownLeft:.25,eyeLookDownRight:.25},
           excited:{mouthSmile:.9,eyeWide:.5,browInnerUp:.5,cheekSquint:.4},
           disgusted:{noseSneer:.8,mouthFrown:.55,browDown:.5,mouthUpperUp:.45},
           worried:{browInnerUp:.85,mouthFrown:.5,eyeWide:.3},
-          curious:{browOuterUpLeft:.95,browDownRight:.35,eyeWideLeft:.65,eyeWideRight:.3,mouthSmileLeft:.4,mouthLeft:.2,jawOpen:.08},
+          curious:{browOuterUpLeft:1,browInnerUp:.5,browDownRight:.6,eyeWideLeft:1,eyeWideRight:.5,mouthSmileLeft:.6,mouthLeft:.4,jawOpen:.14,eyeLookUpLeft:.2,eyeLookUpRight:.2},
           playful:{mouthSmile:.75,tongueOut:.3,eyeSquint:.35,mouthSmileLeft:.4},
           sleepy:{eyesClosed:.75,eyeSquint:.45,jawOpen:.18,browInnerUp:.3},
           crying:{mouthFrown:.9,browInnerUp:1,eyeSquint:.7,eyesClosed:.5},
           happy:{mouthSmile:.85,cheekSquint:.45,mouthDimple:.35},
-          confident:{mouthSmileLeft:.85,mouthSmileRight:.85,browDown:.55,eyeSquint:.45,mouthShrugLower:.3,eyeLookDownLeft:.3,eyeLookDownRight:.3,cheekSquint:.3},
-          proud:{mouthSmile:1,cheekSquint:.7,browOuterUp:.8,jawForward:.4,eyeLookDownLeft:.4,eyeLookDownRight:.4,eyeSquint:.3},
+          confident:{mouthSmileLeft:1,mouthSmileRight:1,browDown:.7,eyeSquint:.6,mouthShrugLower:.4,eyeLookDownLeft:.4,eyeLookDownRight:.4,cheekSquint:.5,jawForward:.2},
+          proud:{mouthSmile:1,cheekSquint:.9,browOuterUp:1,browInnerUp:.2,jawForward:.5,eyeLookDownLeft:.5,eyeLookDownRight:.5,eyeSquint:.45,mouthDimple:.5},
           embarrassed:{mouthSmile:.4,browInnerUp:.5,cheekSquint:.35,mouthDimple:.3,eyeLookDownLeft:.5,eyeLookDownRight:.5},
           pleading:{browInnerUp:.9,mouthFrown:.35,eyeWide:.55},
-          bored:{eyesClosed:.7,browDown:.6,mouthPress:.5,mouthFrown:.5,eyeLookDownLeft:.5,eyeLookDownRight:.5,jawOpen:.05},
+          bored:{eyesClosed:.8,browDown:.8,mouthPress:.7,mouthFrown:.7,eyeLookDownLeft:.6,eyeLookDownRight:.6,jawOpen:.07,mouthShrugLower:.3},
           relieved:{mouthSmile:.5,eyesClosed:.4,browInnerUp:.35},
-          suspicious:{eyeSquint:.95,browDown:.85,browInnerUp:0,mouthPress:.55,mouthLeft:.35,mouthSmileLeft:.2,noseSneerLeft:.3},
+          suspicious:{eyeSquint:1,browDown:1,browInnerUp:0,mouthPress:.8,mouthLeft:.6,mouthSmileLeft:.1,noseSneerLeft:.6,noseSneerRight:.2,eyeLookOutLeft:.3,eyeLookOutRight:.3},
           shocked:{eyeWide:1,browOuterUp:.95,jawOpen:.65},
           furious:{browDown:1,jawOpen:.35,noseSneer:.7,mouthPress:.7},
           wink:{eyeBlinkLeft:1,mouthSmile:.6,cheekSquintLeft:.45},
