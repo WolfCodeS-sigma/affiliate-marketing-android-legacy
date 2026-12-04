@@ -210,6 +210,24 @@ function preview(canvas,side){
     };
   });
 }
+/* Pre-computes every glow mask (both image sets, all poses) in idle slices after start, so the Studio tab opens without that work. Same cache the live renderer uses. */
+function idleRun(fn){if(window.requestIdleCallback)window.requestIdleCallback(fn,{timeout:1500});else setTimeout(fn,60)}
+function warmGlow(){
+  ['left','right'].forEach(function(side){
+    loadAssets(side).then(function(A){
+      var jobs=[];
+      Object.keys(A.body).forEach(function(pose){['sigma','wolf'].forEach(function(nm){jobs.push([nm,pose])})});
+      (function next(){
+        if(!jobs.length)return;
+        var j=jobs.shift();
+        idleRun(function(){
+          try{glowMask(j[0],j[1],A.body[j[1]],'final',(A.meta.glow||GLOW_REGIONS_LEFT)[j[0]],A.side)}catch(e){}
+          next();
+        });
+      })();
+    }).catch(function(){});
+  });
+}
 window.WolfPhotoCharacter={create:create,createSet:createSet,drawPlaced:drawPlaced,preview:preview,inwardOf:inwardOf,resolvePoses:resolvePoses,exprFace:EXPR_FACE};
 window.WolfPhotoVideoRenderer={create:create,createSet:createSet};
 document.addEventListener('DOMContentLoaded',function(){
@@ -220,6 +238,7 @@ document.addEventListener('DOMContentLoaded',function(){
       if(!p)return;
     }).catch(function(e){var s=document.getElementById('wolf-photo-loading');if(s){s.textContent='تعذر تحميل الشخصية: '+(e&&e.message||e);s.hidden=false}});
   });
+  setTimeout(warmGlow,1500);
   var s2=document.getElementById('wolf-photo-loading');if(s2)s2.hidden=true;
 },{once:true});
 })();

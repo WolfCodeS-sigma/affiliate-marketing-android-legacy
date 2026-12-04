@@ -872,6 +872,17 @@ function initWolfGlbCharacter(){
     });
     scene.remove(root);
   }
+  /* Compiles the 3D shaders and uploads the model once, in idle time after load, so the first visible frame in Studio is cheap. */
+  function warmRender(){
+    function run(){
+      if(disposed)return;
+      try{
+        if(renderer.compileAsync){renderer.compileAsync(scene,camera).then(function(){if(disposed)return;var w0=frame.clientWidth,h0=frame.clientHeight;if(!w0||!h0){renderer.setSize(300,200,false);camera.aspect=1.5;camera.updateProjectionMatrix()}if(mixer)mixer.update(.016);renderer.render(scene,camera);renderer.render(scene,camera)}).catch(function(){})}
+        else{renderer.compile(scene,camera);renderer.render(scene,camera)}
+      }catch(e){}
+    }
+    if(window.requestIdleCallback)window.requestIdleCallback(run,{timeout:2500});else setTimeout(run,300);
+  }
   function choose(type){
     if(loading||disposed)return;
     currentType=type;
@@ -899,7 +910,7 @@ function initWolfGlbCharacter(){
       }else{
         say('تم تحميل النموذج؛ لا توجد حركة مرفقة');
       }
-      loading=false;resize();
+      loading=false;resize();warmRender();
     },function(event){
       if(event&&event.total)say('تحميل الشخصية '+Math.round(event.loaded/event.total*100)+'%');
     },function(error){
