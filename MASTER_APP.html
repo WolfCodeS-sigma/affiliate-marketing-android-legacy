@@ -3297,6 +3297,44 @@ var IMG_ROLES=[
   {id:'result',label:'النتيجة',stage:3,idx:2,pos:'end',extra:''}
 ];
 var IMG_BUSY={},LINE_OF_ROLE={problem:0,use:2,result:3};
+/* صورة النتيجة = صورة واحدة فيها «قبل» (صورة المشكلة) و«بعد» (صورة المنتج الحقيقية) ولقطة قريبة لتفصيلة المنتج.
+   بتتركب محلياً على مقاس الفيديو 9:16، من غير أي خدمة صور ومن غير أي طلب شبكة. */
+function composePanel(g,src,x,y,w,h,zoom){
+  var iw=src.width,ih=src.height,k=Math.max(w/iw,h/ih)*(zoom||1),dw=iw*k,dh=ih*k;
+  g.save();g.beginPath();var r=Math.round(Math.min(w,h)*.045);
+  g.moveTo(x+r,y);g.arcTo(x+w,y,x+w,y+h,r);g.arcTo(x+w,y+h,x,y+h,r);g.arcTo(x,y+h,x,y,r);g.arcTo(x,y,x+w,y,r);g.closePath();g.clip();
+  var sw=w/k,sh=h/k,sx=Math.max(0,(iw-sw)/2),sy=Math.max(0,(ih-sh)/2);
+  g.drawImage(src,sx,sy,Math.min(iw,sw),Math.min(ih,sh),x,y,w,h);
+  g.restore();
+}
+function composeBadge(g,text,x,y,align){
+  g.save();g.font='800 '+Math.round(W_LBL)+'px '+FONT;g.textAlign=align||'right';g.textBaseline='middle';
+  var w=g.measureText(text).width+W_LBL*1.1,h=W_LBL*1.9;
+  var bx=align==='left'?x:x-w;
+  g.fillStyle='rgba(9,20,16,.82)';g.beginPath();var r=h/2;
+  g.moveTo(bx+r,y-h/2);g.arcTo(bx+w,y-h/2,bx+w,y+h/2,r);g.arcTo(bx+w,y+h/2,bx,y+h/2,r);g.arcTo(bx,y+h/2,bx,y-h/2,r);g.arcTo(bx,y-h/2,bx+w,y-h/2,r);g.closePath();g.fill();
+  g.fillStyle='#fff';g.fillText(text,bx+w/2,y);g.restore();
+}
+var W_LBL=44;
+function composeResultImage(){
+  var real=null,prob=null,i;
+  for(i=0;i<IMGS.length;i++)if(!IMGS[i].gen&&!real)real=IMGS[i];
+  for(i=0;i<IMGS.length;i++)if(Number(IMGS[i].stage)===0&&!prob)prob=IMGS[i];
+  if(!real)return {error:'محتاج صورة المنتج الحقيقية مرفوعة في الاستوديو الأول'};
+  if(!prob)return {error:'محتاج صورة المشكلة الأول — اضغط «صورة المشكلة (أساسية)»'};
+  var W=1080,H=1920,c=mkCanvas(W,H),g=c.getContext('2d');
+  g.fillStyle='#0b1410';g.fillRect(0,0,W,H);
+  var pad=Math.round(W*.04),gap=Math.round(W*.03);
+  var topH=Math.round(H*.60),halfW=Math.round((W-pad*2-gap)/2),dY=pad+topH+gap,dH=H-dY-pad;
+  /* قبل على اليمين وبعد على الشمال، زي اتجاه القراءة العربي */
+  composePanel(g,prob.c,pad+halfW+gap,pad,halfW,topH,1);
+  composePanel(g,real.c,pad,pad,halfW,topH,1);
+  composeBadge(g,'قبل',pad+halfW+gap+halfW-Math.round(W*.03),pad+Math.round(W*.055),'right');
+  composeBadge(g,'بعد',pad+Math.round(W*.03),pad+Math.round(W*.055),'left');
+  composePanel(g,real.c,pad,dY,W-pad*2,dH,1.9);
+  composeBadge(g,'تفصيلة المنتج',W-pad-Math.round(W*.03),dY+Math.round(W*.055),'right');
+  return {canvas:c};
+}
 function imgRole(id){for(var i=0;i<IMG_ROLES.length;i++)if(IMG_ROLES[i].id===id)return IMG_ROLES[i];return null}
 /* السطر اللي الصورة بتخدمه: من رد الموديل لو موجود، وإلا الخريطة الثابتة (المشكلة 1، الاستخدام 3، النتيجة 4). */
 function imgLineOf(r,role){
@@ -3311,6 +3349,20 @@ function genRoleImage(id){
   if(!r){toast('حلّل منتجاً أولاً','err');showTab('home');return Promise.resolve(null)}
   if(IMG_BUSY[id])return Promise.resolve(null);
   IMG_BUSY[id]=true;if(btn)btn.disabled=true;
+  if(id==='result'){
+    var made=composeResultImage();
+    if(made.canvas){
+      var giR=addCanvas(made.canvas,'result',IMGS.length);
+      giR.gen=true;giR.stage=3;giR.role='result';giR.compose=true;giR.kw='';giR.line=null;renderImgs();
+      st.textContent='تمت إضافة صورة النتيجة (قبل/بعد + تفصيلة) في صورة واحدة';
+      toast('صورة النتيجة اتركبت من صورتك الحقيقية','ok');bump('ai_images',1);
+      IMG_BUSY[id]=false;if(btn)btn.disabled=false;return Promise.resolve(giR);
+    }
+    if(made.error&&IMGS.some(function(x){return !x.gen})){
+      st.textContent=made.error;toast(made.error,'err');
+      IMG_BUSY[id]=false;if(btn)btn.disabled=false;return Promise.resolve(null);
+    }
+  }
   var prompts=(r.imgPrompts&&r.imgPrompts.length>=3)?Promise.resolve(r.imgPrompts):
     storyPrompts(s,r.product,r.scenes).then(function(a){a=arrN(a,3).filter(Boolean);if(a.length<3)throw new Error('لم يُنتج Gemini 3 مشاهد');r.imgPrompts=a;store.set('aff_last',r);return a});
   return prompts.then(function(ps){
