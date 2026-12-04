@@ -182,8 +182,10 @@ textarea.input{resize:vertical;line-height:1.8}
 .single-image-more{align-self:center;font-size:.78rem;color:var(--muted)}
 .thumbs{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:10px;margin-top:10px}
 .thumb{position:relative;aspect-ratio:auto;border-radius:12px;overflow:hidden;border:1px solid var(--line);background:var(--surface-2);display:flex;flex-direction:column}
-.thumb .pic{position:relative;aspect-ratio:3/4;background:repeating-conic-gradient(rgba(128,128,128,.22) 0% 25%,transparent 0% 50%) 50%/16px 16px}
+.thumb .pic{position:relative;overflow:hidden;aspect-ratio:var(--box-ar,.62);background:repeating-conic-gradient(rgba(128,128,128,.22) 0% 25%,transparent 0% 50%) 50%/16px 16px}
 .thumb .pic img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:block}
+.thumb .pic img.ph{object-fit:cover}
+.checker.bgbox canvas{cursor:default;max-height:none}
 .thumb .no{position:absolute;top:4px;right:4px;background:rgba(0,0,0,.72);color:#fff;border-radius:6px;padding:0 7px;font-size:.74rem;font-weight:700}
 .thumb .role{position:absolute;bottom:4px;right:4px;left:4px;background:rgba(0,0,0,.72);color:#fff;border-radius:6px;padding:1px 6px;font-size:.72rem;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .thumb .tools{display:flex;gap:3px;justify-content:center;padding:5px;flex-wrap:wrap}
@@ -774,6 +776,7 @@ details.card>summary::-webkit-details-marker{display:none}
     <div class="card-h"><h2><span class="ico" data-i="scissors"></span> تفريغ خلفية الصورة (أوفلاين)</h2><button class="btn sm" id="bg-cancel" type="button"><span class="ico" data-i="x"></span> إغلاق</button></div>
     <p class="sub" style="margin:0">يعمل بأفضل شكل مع الخلفيات الموحدة (بيضاء أو لون واحد). اضغط على الصورة لاختيار لون الخلفية بنفسك.</p>
     <div class="checker"><canvas id="bg-cv" aria-label="معاينة الصورة بعد التفريغ"></canvas></div>
+    <div class="row" style="justify-content:center;align-items:center"><span class="small-note">كده هتظهر في الفيديو (بعد القص، داخل إطار الفيديو)</span><div class="checker bgbox" style="min-height:0;width:132px"><canvas id="bg-box" aria-label="معاينة الصورة داخل إطار الفيديو"></canvas></div></div>
     <div class="grid2">
       <div class="range"><label class="label" for="bg-tol" style="margin:0">الحساسية <span id="bg-tol-v">24</span></label><input type="range" id="bg-tol" min="4" max="90" value="24"></div>
       <div class="range"><label class="label" for="bg-fea" style="margin:0">نعومة الحواف <span id="bg-fea-v">2</span></label><input type="range" id="bg-fea" min="0" max="6" value="2"></div>
@@ -2537,12 +2540,15 @@ function addFiles(files){
   });
 }
 var ROLES={problem:'المشكلة',use:'الاستخدام',result:'النتيجة',cta:'الدعوة'};
+function boxAR(){var d=dims(($("#o-ratio")&&$("#o-ratio").value)||"9:16"),bw=typeof IMG_BOX_W==="number"?IMG_BOX_W:.88,bh=typeof IMG_BOX_H==="number"?IMG_BOX_H:.80;return (d[0]*bw)/(d[1]*bh)}
+/* the preview frame has the shape of the image box in the video (88% x 80% of the frame); a photo covers it, a cut-out fits it on its limiting side, product zoom applies as in the video */
+function thumbZoom(it){var z=clampN(Number(it.zoom)||1,.8,1.6);return it.cut?z:Math.max(1,z)}
 function renderImgs(){
-  var L=$('#im-list');if(!L)return;
+  var L=$('#im-list');if(!L)return;L.style.setProperty('--box-ar',boxAR().toFixed(4));
   $('#im-count').textContent=IMGS.length?IMGS.length+' صورة':'';
   if(!IMGS.length){L.innerHTML='<div class="empty">لم تُضف صوراً بعد. ارفع صور المنتج أو ولّد صوراً مساعدة.</div>';vEst();renderSingleImageStatus();scheduleImagePersistence();return}
   L.innerHTML=IMGS.map(function(it,i){
-    return '<div class="thumb"><div class="pic"><img alt="صورة '+(i+1)+'" src="'+it.th+'"><span class="no">'+(i+1)+'</span>'+(it.role?'<span class="role">'+esc(ROLES[it.role]||it.role)+'</span>':'')+'</div>'+
+    return '<div class="thumb"><div class="pic"><img class="'+(it.cut?'':'ph')+'" style="transform:scale('+thumbZoom(it)+')" alt="صورة '+(i+1)+'" src="'+it.th+'"><span class="no">'+(i+1)+'</span>'+(it.role?'<span class="role">'+esc(ROLES[it.role]||it.role)+'</span>':'')+'</div>'+
     '<select class="stg" data-stg="'+i+'" aria-label="مرحلة الصورة" style="width:100%;margin:2px 0;font-size:.74rem"><option value="">المرحلة: تلقائي</option>'+STAGES.map(function(n,q){return '<option value="'+q+'"'+(String(it.stage)===String(q)?' selected':'')+'>'+n+'</option>'}).join('')+'</select>'+
     '<div style="font-size:.68rem;color:var(--muted);line-height:1.5;margin-bottom:2px">'+esc(sharpWord(it.sharp))+' · '+esc(lightWord(it.bright))+' · عمق لحد '+depthCap(it).toFixed(1)+'×'+((it.zoom&&Math.abs(it.zoom-1)>.001)?(' · زوم ×'+Number(it.zoom).toFixed(1)):'')+'</div>'+
     '<div class="tools"><button class="tbtn" type="button" data-act="l" data-i="'+i+'" aria-label="تقديم"'+(i===0?' disabled':'')+'>'+icon('chevR',16)+'</button>'+
@@ -2695,13 +2701,20 @@ function bgUpdate(){
   var sw=$('#bg-sw');if(sw){sw.style.background=rgbCss(BG.col);if(sw.tagName==='INPUT'){try{sw.value='#'+BG.col.map(function(v){return ('0'+v.toString(16)).slice(-2)}).join('')}catch(e){}}}
   clearTimeout(BG.t);BG.t=setTimeout(function(){
     var t0=performance.now(),r=cutout(BG.w,BG.h,BG.src,bgOpts()),cv=$('#bg-cv'),x=cv.getContext('2d');
-    x.clearRect(0,0,BG.w,BG.h);x.putImageData(new ImageData(r.data,BG.w,BG.h),0,0);BG.view=r;
+    x.clearRect(0,0,BG.w,BG.h);x.putImageData(new ImageData(r.data,BG.w,BG.h),0,0);BG.view=r;bgBoxDraw(r);
     $('#bg-info').textContent=r.bbox?'المعاينة جاهزة. اضغط على الصورة لاختيار لون الخلفية يدوياً':'تم حذف كل شيء! خفّض الحساسية';
     perf('bgremove',performance.now()-t0,2500);
   },60);
 }
+function bgBoxDraw(r){
+  var bc=$('#bg-box');if(!bc)return;var ar=boxAR(),w=132,h=Math.max(1,Math.round(w/ar));bc.width=w;bc.height=h;var g=bc.getContext('2d');g.clearRect(0,0,w,h);
+  if(!r||!r.bbox)return;var b=r.bbox,pad=Math.round(Math.max(b.w,b.h)*.03),cx=Math.max(0,b.x-pad),cy=Math.max(0,b.y-pad),cw=Math.min(BG.w-cx,b.w+pad*2),ch=Math.min(BG.h-cy,b.h+pad*2);
+  var tmp=mkCanvas(BG.w,BG.h);tmp.getContext('2d').putImageData(new ImageData(r.data,BG.w,BG.h),0,0);var k=Math.min(w/cw,h/ch);/* same trim and fit as the video */
+  g.drawImage(tmp,cx,cy,cw,ch,(w-cw*k)/2,(h-ch*k)/2,cw*k,ch*k);g.strokeStyle='rgba(255,255,255,.7)';g.lineWidth=2;g.strokeRect(1,1,w-2,h-2);
+}
 function bgClose(){$('#bgm').hidden=true;document.body.style.overflow='';BG.it=null;BG.src=null}
 $('#bg-cancel').addEventListener('click',bgClose);
+if($('#o-ratio'))$('#o-ratio').addEventListener('change',function(){renderImgs()});
 ['bg-tol','bg-fea'].forEach(function(id){$('#'+id).addEventListener('input',bgUpdate)});
 $('#bg-mode').addEventListener('change',bgUpdate);
 $('#bg-auto').addEventListener('click',function(){if(BG.src){BG.col=medianBorder(BG.w,BG.h,BG.src);bgUpdate()}});
