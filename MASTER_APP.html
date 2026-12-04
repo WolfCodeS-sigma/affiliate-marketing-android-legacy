@@ -322,8 +322,16 @@ details.card>summary::-webkit-details-marker{display:none}
           <button type="button" data-ptype="general" aria-pressed="true">منتجات عامة</button>
           <button type="button" data-ptype="affiliate" aria-pressed="false">منتجات أفلييت</button>
           <button type="button" data-ptype="furniture" aria-pressed="false">مفروشات</button>
+          <button type="button" data-ptype="service" aria-pressed="false">خدمة</button>
         </div>
         <p class="hint" id="ptype-hint" hidden></p>
+        <div class="seg" id="dplat" role="group" aria-label="منصة البيع أو النشر" style="margin-bottom:6px;width:100%" hidden>
+          <button type="button" data-dplat="amazon" aria-pressed="false">أمازون</button>
+          <button type="button" data-dplat="noon" aria-pressed="false">نون</button>
+          <button type="button" data-dplat="jumia" aria-pressed="false">جوميا</button>
+          <button type="button" data-dplat="own" aria-pressed="true">صفحتك / واتساب</button>
+        </div>
+        <p class="hint" id="dplat-hint" hidden></p>
         <p class="hint" id="analysis-mode-hint">قارن عروض المنتج من المتاجر المختلفة قبل إنشاء المحتوى.</p>
         <div class="stack">
           <div class="field">
@@ -1284,15 +1292,36 @@ function insBlock(ptp){
   var t=ptp==='furniture'?INS_FURNITURE:(ptp==='affiliate'?INS_AFFILIATE:'');
   return 'ترتيب تطبيق التعليمات: التعليمات العامة هي الأساس. تعليمات نوع المنتج المختار لها الأولوية، وما ينقصها يُكمَّل من العامة، وعند التعارض تُطبَّق تعليمات نوع المنتج. حدّد بنفسك متى تطبّق كل بند حسب المنتج.\n\n'+INS_GENERAL+(t?'\n\n'+t:'')+resOverlay(ptp);
 }
+/* قوالب الخانات والمنصات من بحث الوصف الموسّع. الخانة اللي مفيش لها معلومة في مدخلات المستخدم بتتساب، مش بتتخترع. */
+var TPL_SLOTS={
+ general:['الهوك: مشكلة أو رغبة في سطر','اسم المنتج زي ما الناس بتدوّر بيه','الفايدة في سطر','3 مواصفات تثبت (مقاس، خامة، وزن، عدد قطع)','اللي جوه العلبة','العناية والاستخدام','الضمان أو الاستبدال (فقط لو مذكور)','السعر أو العرض (حسب المنصة)','التوصيل (فقط لو مذكور)','الأكشن: خطوة واحدة'],
+ affiliate:['الهوك: سطر واحد أقل من 10 كلمات يسمّي مشكلة أو رغبة','اسم المنتج وفئته في سطر','الفايدة في سطر','3 مواصفات تثبت','السعر أو العرض (حسب المنصة)','الاعتراضات (توصيل، دفع عند الاستلام، استبدال، المقاس) فقط لو معلومة','الإفصاح: سطر قصير جنب الرابط في التعليق المثبت يقول إن اللينك فيه عمولة والسعر مش بيتغير على المشتري','الأكشن: خطوة واحدة (التفاصيل في التعليقات)','5 هاشتاجات ثابتة'],
+ furniture:['الهوك: مشكلة أو رغبة في سطر','اسم المنتج زي ما الناس بتدوّر بيه','الفايدة في سطر','المقاس بالسنتيمتر (العرض × الطول) وبيغطي مرتبة كام','الخامة والوزن (قطن ولا ميكروفايبر، كام جرام، بيتكمش ولا لأ)','اللون الحقيقي وإنه ممكن يختلف شوية حسب الشاشة','اللي جوه العلبة','العناية والغسيل (حرارة، ممنوع كلور، كي)','التركيب لو محتاج','دعوة للسؤال عن السعر في الرسائل الخاصة (ممنوع أي رقم سعر)','التوصيل لكل المحافظات (فقط لو مذكور)','الأكشن: خطوة واحدة'],
+ service:['العنوان باسم الشغلانة زي ما الناس بتدوّر عليها','النتيجة في سطرين: العميل هياخد إيه في الآخر','الخدمة بالظبط وبتشتغل فين','إيه اللي داخل في السعر وإيه اللي مش داخل','المدة','طريقة التسعير (زيارة، متر، قطعة، أقل سعر)','الإثبات (صور شغل حقيقي، خبرة، ترخيص) فقط لو مذكور','منطقة الخدمة','الشروط (إلغاء، تأخير، تعديلات)','الأكشن: خطوة واحدة (التفاصيل في التعليقات)']
+};
+var TPL_PLAT={
+ amazon:'المنصة: أمازون. ممنوع أي سعر أو توفر أو شحن أو كلام ترويجي زي «خصم» و«شحن مجاني» في كل النصوص. لو الكلام عن السعر اكتب «السعر النهارده على أمازون، شوفه من الرابط». الإفصاح لازم يبان جنب الرابط.',
+ noon:'المنصة: نون. ممنوع السعر والشحن والضمان في النص، وممنوع ذكر معلومات البائع. نون بتحط الكود هو اللي بيشيل العرض.',
+ jumia:'المنصة: جوميا. السعر والضمان ومحتويات العلبة مسموحين لو المستخدم ذكرهم فعلاً، بالجنيه، ومن غير تغيير في السعر المنشور. لو مفيش ضمان معلوم لا تخترع.',
+ own:'المنصة: صفحة المستخدم أو واتساب. السعر والعرض والتوصيل مسموحين لو المستخدم ذكرهم، والأكشن رسالة واتساب جاهزة. ممنوع أي وعد مش هيقدر المستخدم يلتزم بيه.'
+};
+function tplBlock(ptp,dp){
+  var slots=TPL_SLOTS[ptp]||TPL_SLOTS.general;
+  var out='\n\nقالب الخانات المختار ('+(PTYPES[ptp]||PTYPES.general)+'). رتّب مضمون كابشن فيسبوك على الخانات دي بالترتيب، وكل خانة ما فيهاش معلومة في مدخلات المستخدم تتساب من غير ما تخترع حاجة ولا تكتب قوسين فاضيين:\n'+slots.map(function(x,i){return (i+1)+') '+x}).join('\n');
+  if(dp&&TPL_PLAT[dp])out+='\n'+TPL_PLAT[dp];
+  if(ptp==='furniture')out+='\nمهما كانت المنصة: ممنوع أي رقم سعر في المفروشات.';
+  out+='\n\nقواعد الكابشن الثابتة: كابشن فيسبوك من 350 إلى 400 كلمة بالظبط تقريباً (عدّ الكلمات قبل ما ترد). أسلوب إنساني دافي بالمصري، قريب من قلب المشاهد، بيحاور مش بيعلن، وبالمنتج نفسه مش بكلام عام. لو في كشف (إفصاح) عن العمولة فهو سطر صادق قصير مش عيب. ممنوع «اكتب تم» وأي طلب كتابة كلمة. إيموجي قليل متوازن: حد أقصى 5 في كابشن فيسبوك الطويل، و3 في أي كابشن أو تعليق مثبت أو رد قصير، وواحد كحد أقصى في كل جملة على الشاشة. 5 هاشتاجات بالظبط في الآخر. لا وعود مطلقة (أفضل، أرخص، مضمون 100%، علاج، نتيجة مضمونة).';
+  return out;
+}
 function buildPrompt(product,offers,s,aff,buyer,mode,ptp){
   var noon=s.noon.split(/\n+/).map(function(x){return x.trim()}).filter(Boolean);
   var isUrl=/^https?:\/\//i.test(aff||''),isCode=!!aff&&!isUrl,isSingle=mode==='single';
   var noManualLink=!String(aff||'').trim();
   var modeGuidance=isSingle?'وضع العمل الحالي: منتج فردي مباشر. حلّل منتجاً واحداً فقط مما كتبه المستخدم. ممنوع مقارنة المتاجر أو الأسعار أو البدائل، وممنوع جداول المقارنة أو اختيار صفقة. اعتبر التفاصيل وصفاً ومميزات للمنتج، واكتب المحتوى مباشرة حوله.':'وضع العمل الحالي: مقارنة العروض. قارن البيانات التي قدمها المستخدم فقط ولا تخترع أسعاراً أو تفاصيل.';
   var linkGuidance=noManualLink?'لم يُدخل المستخدم رابطاً أو كوداً في خانة رابط الشراء/الأفلييت. ممنوع اختراع أو إنشاء أي رابط بحث أو رابط متجر أو رابط خارجي، وممنوع كتابة {{LINK}} أو وضع عنوان موقع في الكابشنات أو التعليقات المثبتة أو الردود. اكتب التعليقات والردود بمحتواها الطبيعي المعتاد من دون رابط ومن دون استبدالها بعبارة CTA جديدة.':'استخدم فقط الرابط أو الكود الذي أدخله المستخدم في خانة الرابط. لا تنشئ أي روابط بديلة أو روابط بحث.';
-  var typeLine='نوع المنتج المختار من المستخدم: '+({general:'منتج عام',affiliate:'منتج أفلييت من متجر إلكتروني',furniture:'مفروشات'}[ptp]||'منتج عام')+'.';
+  var typeLine='نوع المنتج المختار من المستخدم: '+({general:'منتج مادي عام',affiliate:'منتج أفلييت من متجر إلكتروني',furniture:'مفروشات',service:'خدمة'}[ptp]||'منتج عام')+'.';
   var isFurn=ptp==='furniture';
-  return modeGuidance+'\n'+linkGuidance+'\n'+typeLine+'\n\n'+insBlock(ptp)+'\n\n'+'أنت استراتيجي تسويق فيرال وخبير SEO وكاتب إعلانات باللهجة المصرية. هذه هي المرحلة الإبداعية الثانية، وقد انتهى تحليل Buyer Trigger الخاص بالمنتج. يجب أن تُبنى كل كلمة في الهوك والسكريبت والكابشن والشروح على هذا التحليل تحديداً، ولا تستخدم قوالب عامة أو تكراراً محفوظاً.\n\n'+
+  return modeGuidance+'\n'+linkGuidance+'\n'+typeLine+'\n\n'+insBlock(ptp)+tplBlock(ptp,effDplat(mode))+'\n\n'+'أنت استراتيجي تسويق فيرال وخبير SEO وكاتب إعلانات باللهجة المصرية. هذه هي المرحلة الإبداعية الثانية، وقد انتهى تحليل Buyer Trigger الخاص بالمنتج. يجب أن تُبنى كل كلمة في الهوك والسكريبت والكابشن والشروح على هذا التحليل تحديداً، ولا تستخدم قوالب عامة أو تكراراً محفوظاً.\n\n'+
   'المنتج: '+product+'\n\nتفاصيل المنتج والعروض التي أدخلها المستخدم:\n'+(offers||'(لا توجد تفاصيل إضافية؛ لا تخترع مواصفات أو أسعاراً)')+'\n\n'+
   'تحليل سيكولوجية الشراء السابق (مرجع إلزامي للمخرجات):\n'+JSON.stringify(buyer||{})+'\n\n'+
   'أكواد خصم نون المتاحة: '+(noon.length?noon.join(' ، '):'لا يوجد')+'\n'+
@@ -1315,7 +1344,7 @@ function buildPrompt(product,offers,s,aff,buyer,mode,ptp){
   '- ov1 إلى ov5: شرح توضيحي متزامن مع كل مشهد، واضح وجاذب ويلخص فكرته دون اختصار مخل، عبارة من 4 إلى 8 كلمات تقريباً. ov1 يلخّص الهوك، ov2 الألم، ov3 آلية الحل، ov4 القيمة والفوائد، ov5 الطلب/التعليق.\n'+
   '- image_prompts: ثلاثة أوصاف إنجليزية واقعية مساعدة للقصة: المشكلة، تجربة استخدام المنتج، النتيجة؛ لا نصوص أو شعارات أو علامات تجارية، ولا تُظهر خاصية غير مؤكدة.\n'+
   'الكابشنات الأربعة (فيسبوك وتيك توك وإنستغرام ووصف يوتيوب) مبنية على نفس مضمون التعليق الصوتي scene1 إلى scene5 بنفس ترتيبه، لكن بشرح أوسع وتفاصيل أكتر. كل جملة فيها مرتبطة بما يظهر ويُقال في الفيديو (المشكلة، تعميقها، الحل وطريقة الاستخدام، 3 إلى 4 فوائد مستندة إلى benefit_chain، اعتراض واحد بصدق) ولا تضف موضوعاً خارج الفيديو ولا نصاً منقولاً من مصدر. ابدأ كل كابشن بنفس سؤال الهوك أو بصيغة قريبة منه، وخاطب الجمهور المحدد في تعليمات النوع. اللهجة مصرية احترافية طبيعية مع تقسيم أسطر سهل القراءة، ولا تكرر النص نفسه حرفياً بين المنصات. ينتهي كل كابشن بعبارة «التفاصيل في التعليقات» بدل أي طلب كتابة كلمة. الهاشتاجات: اختر 5 هاشتاجات فقط مرة واحدة، مرتبطة بنوع المنتج والسوق المصري والجمهور، واستخدم نفس الـ5 حرفياً وبنفس الترتيب في الكابشنات الأربعة في قسم هاشتاجات أخير؛ لا أكثر ولا أقل من 5، ولا هاشتاجات إضافية في أي منصة، ولا تدّعِ أنها رائجة دون دليل.\n'+
-  '- fb_caption: كابشن فيسبوك (نحو 120 إلى 180 كلمة) بالمواصفات أعلاه؛ لا تضع الرابط داخل الكابشن، وينتهي بـ«التفاصيل في التعليقات».\n'+
+  '- fb_caption: كابشن فيسبوك من 350 إلى 400 كلمة بالمواصفات أعلاه وعلى قالب الخانات المختار؛ لا تضع الرابط داخل الكابشن، وينتهي بـ«التفاصيل في التعليقات».\n'+
   '- tt_caption: كابشن تيك توك (نحو 90 إلى 140 كلمة) سريع القراءة بالمواصفات أعلاه؛ لا رابط مباشر، وينتهي بـ«التفاصيل في التعليقات».\n'+
   '- ig_caption: كابشن إنستغرام (نحو 100 إلى 150 كلمة) بالمواصفات أعلاه؛ بلا رابط مباشر، وينتهي بـ«التفاصيل في التعليقات».\n'+
   '- yt_title: عنوان شورتس واضح وجذاب ومتوافق مع البحث، أقل من 70 حرفاً.\n'+
@@ -1326,6 +1355,37 @@ function buildPrompt(product,offers,s,aff,buyer,mode,ptp){
   '- yt_pinned: يوجه إلى الرابط في وصف الفيديو، بلا رابط مباشر.\n'+
   '- replies: من 5 إلى 6 ردود على أسئلة السعر والتوصيل والضمان والتفاصيل، لا تخترع إجابة غير مذكورة، واستخدم {{LINK}} عندما يكون مناسباً.\n'+
   'قاعدة صارمة: لا تذكر خامة أو مقاساً أو قدرة أو جودة أو ضماناً أو سعراً أو خصماً أو نتيجة غير مثبتة في مدخلات المستخدم أو معروفة بشكل موثوق. لا تزعم نفاد الكمية أو عرضاً مؤقتاً بلا دليل. اجعل الفوائد والهوكات والكابشنات خاصة بهذا المنتج وبنتيجة التحليل السيكولوجي.';
+}
+/* فلاتر ما بعد التوليد: كلها كود، مش بتعتمد على رد النموذج */
+var EMO_RE;try{EMO_RE=new RegExp('\\p{Extended_Pictographic}\\uFE0F?(?:\\u200D\\p{Extended_Pictographic}\\uFE0F?)*','gu')}catch(e){EMO_RE=/[\u2600-\u27BF]|[\uD83C-\uDBFF][\uDC00-\uDFFF]/g}
+function countEmoji(t){var m=String(t||'').match(EMO_RE);return m?m.length:0}
+function capEmoji(t,max){var n=0;return String(t||'').replace(EMO_RE,function(m){n++;return n<=max?m:''}).replace(/[ \t]{2,}/g,' ').replace(/[ \t]+\n/g,'\n')}
+function stripEmoji(t){return capEmoji(t,0)}
+function wordCount(t){return String(t||'').trim().split(/\s+/).filter(Boolean).length}
+var PRICE_RE=/(?:[0-9][0-9,.،٬]*|[٠-٩][٠-٩,.،٬]*)\s*(?:جنيه|جنية|ج\.?\s?م|EGP|LE(?![a-z]))|(?:EGP|LE)\s*[0-9٠-٩]/i;
+var NO_TAMM_RE=/اكتب\s+(?:كلمة\s+)?[«"'“]?\s*(?:تم|تمام)|اعمل\s+(?:لايك|شير)|علّق\s+بكلمة|علق\s+بكلمة/;
+var HARD_PROMISE_RE=/مضمون\s*(?:100|١٠٠)|نتيجة\s+مضمونة|نتايج\s+مضمونة|بيعالج|يعالج|علاج\b|شفاء/;
+function dropSentences(t,re){return String(t||'').split('\n').map(function(line){var out=line.replace(/[^.!؟\n]+[.!؟]?/g,function(sn){return re.test(sn)?'':sn});return out.replace(/[ \t]{2,}/g,' ').trim()}).filter(function(l,i,a){return l||(i>0&&a[i-1])}).join('\n').replace(/\n{3,}/g,'\n\n').trim()}
+function capTags(t,max){var n=0;return String(t||'').replace(/#[^\s#]+/g,function(m){n++;return n<=max?m:''}).replace(/[ \t]{2,}/g,' ').replace(/[ \t]+\n/g,'\n')}
+function polishText(t,o){
+  o=o||{};var x=String(t||'');
+  x=dropSentences(x,NO_TAMM_RE);x=dropSentences(x,HARD_PROMISE_RE);
+  if(o.noPrice)x=dropSentences(x,PRICE_RE);
+  if(o.tags)x=capTags(x,o.tags);
+  if(o.emoji!=null)x=capEmoji(x,o.emoji);
+  return x.trim();
+}
+/* كابشن فيسبوك لازم 350 إلى 400 كلمة: لو برّه المدى، محاولة واحدة لإعادة الصياغة بنفس الحقائق */
+function fixFbLength(s,text,offers,notes){
+  var n=wordCount(text);
+  if(n>=350&&n<=400)return Promise.resolve(text);
+  var p='أعد صياغة كابشن فيسبوك التالي ليصبح بين 365 و385 كلمة. احتفظ بنفس الهوك والمعنى وترتيب الأفكار، وبنفس الخاتمة «التفاصيل في التعليقات» ثم الـ5 هاشتاجات الثابتة في الآخر. ممنوع إضافة أي سعر أو مواصفة أو ضمان أو ادعاء جديد غير موجود في النص أو في معلومات المستخدم التالية، وممنوع الروابط، وحد أقصى 5 إيموجي. اللهجة مصرية دافئة. اخرج نص الكابشن فقط بدون أي شرح.\n\nمعلومات المستخدم:\n'+(offers||'(لا يوجد)')+'\n\nالكابشن الحالي ('+n+' كلمة):\n'+text;
+  return gem(s,p,null).then(function(r){
+    var t=String(r||'').replace(/^```\w*\s*/,'').replace(/```\s*$/,'').trim(),m=wordCount(t);
+    var dist=function(k){return k<350?350-k:(k>400?k-400:0)};
+    if(t&&dist(m)<dist(n)){if(dist(m)>0)notes.push('كابشن فيسبوك: عدد الكلمات '+m+' (المطلوب 350 إلى 400). عدّله يدوياً.');return t}
+    notes.push('كابشن فيسبوك: عدد الكلمات '+n+' (المطلوب 350 إلى 400). عدّله يدوياً.');return text;
+  },function(){notes.push('كابشن فيسبوك: عدد الكلمات '+n+' (المطلوب 350 إلى 400) ولم أستطع إعادة الصياغة الآن. عدّله يدوياً.');return text});
 }
 /* One request to one model. Separate from gem() so a failure can be retried and another model tried. */
 function gemOnce(s,prompt,schema,model){
@@ -1424,7 +1484,10 @@ function renderSingleImageStatus(){
   open.hidden=count===0;
 }
 var analysisMode=store.get('aff_analysis_mode','compare')==='single'?'single':'compare';
-var PTYPES={general:'منتجات عامة',affiliate:'منتجات أفلييت',furniture:'مفروشات'};
+var PTYPES={general:'منتجات عامة',affiliate:'منتجات أفلييت',furniture:'مفروشات',service:'خدمة'};
+var DPLATS={amazon:'أمازون',noon:'نون',jumia:'جوميا',own:'صفحتك / واتساب'};
+var dplat=DPLATS[store.get('aff_dplat','own')]?store.get('aff_dplat','own'):'own';
+function effDplat(mode){return mode==='single'?dplat:''}
 var ptype=PTYPES[store.get('aff_ptype','general')]?store.get('aff_ptype','general'):'general';
 /* the comparison tab is affiliate-only; the single-product tab uses the user's choice */
 function effPtype(mode){return mode==='single'?ptype:'affiliate'}
@@ -1439,7 +1502,7 @@ function setAnalysisMode(mode){
   $('#in-aff-label').textContent=single?'رابط الشراء أو الأفلييت للمنتج الفردي (اختياري)':'رابط الأفلييت الجاهز للمنتج (أو كود خصم نون)';
   $('#analysis-mode-hint').textContent=single?'منتج واحد فقط: اكتب الوصف والمميزات وارفع الصور. لا توجد مقارنة متاجر أو جداول؛ سيُبنى المحتوى مباشرة على المنتج.':'قارن عروض المنتج من المتاجر المختلفة قبل إنشاء المحتوى.';
   renderSingleImageStatus();
-  $('#ptype').hidden=!single;$('#ptype-hint').hidden=!single;setPtype(ptype);
+  $('#ptype').hidden=!single;$('#ptype-hint').hidden=!single;$('#dplat').hidden=!single;$('#dplat-hint').hidden=!single;setPtype(ptype);setDplat(dplat);
   var linkHint=$('#in-aff-hint');if(linkHint)linkHint.textContent='خانة اختيارية في الوضعين. لن يُنشأ أي رابط تلقائي إذا تركتها فارغة؛ عند إدخال رابط أو كود يدوياً فقط سيُستخدم مع المحتوى.';
   $('#btn-analyze-t').textContent=single?'إنشاء محتوى المنتج الفردي':'تحليل واختيار الصفقة الأفضل';
   $$('#analysis-mode button').forEach(function(button){button.setAttribute('aria-pressed',button.getAttribute('data-analysis-mode')===analysisMode?'true':'false')});
@@ -1449,6 +1512,12 @@ function setPtype(t){
   $$('#ptype button').forEach(function(b){b.setAttribute('aria-pressed',b.getAttribute('data-ptype')===ptype?'true':'false')});
   var h=$('#ptype-hint');if(h)h.textContent='النوع المختار: '+PTYPES[ptype]+'. التعليمات الخاصة بالنوع ليها الأولوية، والناقص بيتكمل من التعليمات العامة.';
 }
+function setDplat(d){
+  dplat=DPLATS[d]?d:'own';store.set('aff_dplat',dplat);
+  $$('#dplat button').forEach(function(b){b.setAttribute('aria-pressed',b.getAttribute('data-dplat')===dplat?'true':'false')});
+  var h=$('#dplat-hint');if(h)h.textContent='المنصة: '+DPLATS[dplat]+'. '+({amazon:'من غير سعر في النص، وإفصاح العمولة جنب الرابط.',noon:'من غير سعر ولا شحن ولا ضمان في النص.',jumia:'السعر والضمان ومحتويات العلبة مسموحين ومطلوبين لو معروفين.',own:'السعر والعرض والتوصيل مسموحين، والأكشن واتساب.'}[dplat]||'');
+}
+$('#dplat').addEventListener('click',function(event){var b=event.target.closest('[data-dplat]');if(b)setDplat(b.getAttribute('data-dplat'))});
 $('#ptype').addEventListener('click',function(event){var b=event.target.closest('[data-ptype]');if(b)setPtype(b.getAttribute('data-ptype'))});
 $('#analysis-mode').addEventListener('click',function(event){
   var button=event.target.closest('[data-analysis-mode]');if(button)setAnalysisMode(button.getAttribute('data-analysis-mode'));
@@ -1544,18 +1613,27 @@ function analyze(){
         if(linkIsUrl&&link&&t.indexOf(link)<0)t+='\n'+link;
         return {question:x.question||'',reply:t};
       });
+      var pcfg={noPrice:(mode==='single'&&(ptype==='furniture'||dplat==='amazon'||dplat==='noon'))||(mode!=='single'&&plat==='amazon')};
+      var P=function(t,em){return polishText(t,{noPrice:pcfg.noPrice,tags:5,emoji:em})};
+      ['fb','tt','ig','yt'].forEach(function(k){pin[k]=P(pin[k],3)});
+      ytDesc=P(ytDesc,3);
+      replies=replies.map(function(x){return {question:x.question,reply:P(x.reply,3)}});
+      var ovAll=arrN([r.ov1,r.ov2,r.ov3,r.ov4,r.ov5],5),ovBudget=3;
+      ovAll=ovAll.map(function(t){var c=countEmoji(t),keep=Math.min(1,ovBudget);ovBudget-=Math.min(c,keep);return capEmoji(t,keep)});
+      return fixFbLength(s,P(fill(r.fb_caption),5),offers,bl.notes).then(function(fbText){
       var rec={
         id:'c'+Date.now(),date:new Date().toISOString(),product:product,mode:mode,platform:plat,link:link,notes:bl.notes,
         reason:r.reason||'',price:r.price_summary||'',priceShort:String(r.price_short||'').trim(),buyer:buyer,
         keywords:arrN(r.keywords,5).filter(Boolean),hooks:arrN(r.hooks,3),hook:0,imgPrompts:arrN(r.image_prompts,3).filter(Boolean),
-        fb:fill(r.fb_caption),ig:fillNo(r.ig_caption),tt:fillNo(r.tt_caption),ytTitle:String(r.yt_title||'').trim(),ytDesc:ytDesc,keyword:String(r.ig_keyword||'الرابط').trim(),
-        pin:pin,scenes:scenes,tts:tts,ov:arrN([r.ov1,r.ov2,r.ov3,r.ov4,r.ov5],5),script:scenes.join('\n'),
+        fb:P(fbText,5),ig:P(fillNo(r.ig_caption),3),tt:P(fillNo(r.tt_caption),3),ytTitle:String(r.yt_title||'').trim(),ytDesc:ytDesc,keyword:String(r.ig_keyword||'الرابط').trim(),
+        pin:pin,scenes:scenes,tts:tts,ov:ovAll,script:scenes.join('\n'),
         replies:replies
       };
       state.last=rec;store.set('aff_last',rec);
       var h=store.get('aff_history',[]);h.unshift(rec);if(h.length>100){h.length=100;toast('الأرشيف اتملى (100 حملة). أقدم حملة اتشالت. صدّر CSV من الأرشيف لو عايز تحتفظ بكل حاجة','ok')}if(!store.set('aff_history',h))toast('مساحة التخزين ممتلئة: قد لا تُحفظ هذه الحملة في الأرشيف','err');
       renderResult(rec);prefillStudio(rec);renderFloat();scheduleVoice(300);bump('analyses');
       toast(mode==='single'?'تم تحليل المنتج الفردي وتوليد المحتوى. جارٍ تجهيز الصوت':'تم تحليل المنتج والعروض وحفظ الحملة. جارٍ تجهيز الصوت','ok');
+      });
     });
   }).catch(function(e){logEvent('error',(e&&e.message)||e,'gemini-buyer-or-content');toast(explain(e),'err')}).then(function(){
     state.busy=false;b.disabled=false;b.querySelector('.ico').innerHTML=icon('sparkles');
@@ -1577,11 +1655,12 @@ function pinCard(id,val,field,hint){
 }
 function platPanel(r){
   var p=pins(r),k=state.ptab;
-  if(k==='fb')return card('o-fb','كابشن فيسبوك ريلز (تفاعلي)','msg',r.fb||'','','fb')+pinCard('o-pin',p.fb,'pin.fb','رابط الأفلييت المباشر يعمل في تعليقات فيسبوك. الصق التعليق وثبّته فور النشر.');
+  if(k==='fb')return card('o-fb','كابشن فيسبوك ريلز (تفاعلي)','msg',r.fb||'','<span id="fb-wc">'+fbWcText(r.fb)+'</span>','fb')+pinCard('o-pin',p.fb,'pin.fb','رابط الأفلييت المباشر يعمل في تعليقات فيسبوك. الصق التعليق وثبّته فور النشر.');
   if(k==='tt')return card('o-tt','كابشن تيك توك (قصير مع هاشتاجات)','msg',r.tt||'','','tt')+pinCard('o-pin',p.tt,'pin.tt','الروابط لا تعمل في تعليقات تيك توك. ضع رابطك في البايو (Link in Bio) أو انسخ كود الخصم مباشرة.');
   if(k==='ig')return card('o-ig','كابشن إنستغرام ريلز','msg',r.ig||'','','ig')+pinCard('o-pin',p.ig,'pin.ig','اضبط في Manychat الكلمة المفتاحية <span class="chip warm">'+esc(r.keyword||'الرابط')+'</span> برسالة خاصة فيها رابطك، ثم ثبّت هذا التعليق.');
   return card('o-yt','عنوان الشورتس (SEO)','msg',r.ytTitle||'','','ytTitle')+card('o-ytd','وصف الفيديو','msg',r.ytDesc||'','الرابط داخل الوصف. انسخه في خانة الوصف عند الرفع.','ytDesc')+pinCard('o-pin',p.yt,'pin.yt','وجّه المشاهد للرابط في وصف الفيديو، وثبّت التعليق بعد النشر.');
 }
+function fbWcText(t){var n=wordCount(t);return 'عدد الكلمات: '+n+(n>=350&&n<=400?' (داخل 350 إلى 400)':' (المطلوب 350 إلى 400)')}
 function renderPlat(){
   if(!state.last||!$('#plat-panel'))return;
   $('#plat-panel').innerHTML=platPanel(state.last);
@@ -1649,6 +1728,7 @@ function syncHistory(){
 document.addEventListener('input',function(e){
   var f=e.target&&e.target.getAttribute&&e.target.getAttribute('data-f');if(!f||!state.last)return;
   setField(state.last,f,e.target.value);store.set('aff_last',state.last);syncHistory();
+  if(f==='fb'){var wc=$('#fb-wc');if(wc)wc.textContent=fbWcText(e.target.value)}
   if(/^t[1-5]$/.test(f))scheduleVoice(1000);
   renderFloat();
 });
