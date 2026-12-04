@@ -256,6 +256,10 @@ details.card>summary::-webkit-details-marker{display:none}
 .character-duo{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
 .char-item{border:1px solid var(--line);border-radius:12px;padding:8px;display:flex;flex-direction:column;gap:6px;align-items:center;background:var(--surface-2);min-width:0;transition:opacity .15s}
 .char-name{font-size:.85rem}
+.char-pick{display:flex;align-items:center;gap:6px;font-size:.82rem}
+.wp-scene{margin-top:12px;display:flex;flex-direction:column;align-items:center;gap:8px}
+.wp-scene[hidden]{display:none}
+.wp-scene canvas{max-width:100%;max-height:60vh;border-radius:12px;border:1px solid var(--line);background:#14161a}
 .char-pv{width:100%;height:150px;position:relative;overflow:hidden;border-radius:9px}
 .mascot-companion{display:flex;align-items:center;justify-content:center}
 .mascot-companion svg{height:100%;width:auto;max-width:100%;overflow:visible}
@@ -515,8 +519,6 @@ details.card>summary::-webkit-details-marker{display:none}
                 <label><input type="checkbox" id="wp-left" checked> شخصية Σ.W.C على اليسار</label>
                 <label><input type="checkbox" id="wp-right" checked> شخصية Σ.W.C على اليمين</label>
                 <label><input type="checkbox" id="wp-swap"> تبديل مكان الشخصيتين</label>
-                <div class="wp-range"><label for="wp-size">الحجم</label><input type="range" id="wp-size" min="10" max="130" step="1" value="100" aria-label="حجم الشخصية"><output id="wp-size-v" for="wp-size">100%</output></div>
-                <div class="wp-range"><label for="wp-tilt">الميلان</label><input type="range" id="wp-tilt" min="-15" max="15" step="1" value="0" aria-label="ميلان الشخصية"><output id="wp-tilt-v" for="wp-tilt">0°</output></div>
               </div>
             </div>
           </div>
@@ -533,6 +535,7 @@ details.card>summary::-webkit-details-marker{display:none}
           <section class="char-item" aria-label="الشخصية الكرتونية الحالية">
             <div class="char-pv mascot-companion" id="mascot-companion" role="img" aria-label="معاينة الشخصية الكرتونية الحالية"></div>
             <strong class="char-name">الشخصية الكرتونية</strong>
+            <label class="char-pick"><input type="checkbox" data-pick="cartoon" aria-label="اختيار الشخصية الكرتونية للفيديو"> اختيار للفيديو</label>
           </section>
           <section class="char-item" aria-label="شخصية WOLF CODE S ثلاثية الأبعاد">
             <div class="char-pv wolf-3d-frame">
@@ -540,6 +543,7 @@ details.card>summary::-webkit-details-marker{display:none}
               <div id="wolf-3d-loading" class="wolf-3d-status">جارٍ تحميل الشخصية ثلاثية الأبعاد…</div>
             </div>
             <strong class="char-name">WOLF CODE S · 3D</strong>
+            <label class="char-pick"><input type="checkbox" data-pick="wolf3d" aria-label="اختيار الشخصية ثلاثية الأبعاد للفيديو"> اختيار للفيديو</label>
             <div class="wolf-3d-controls">
               <button class="btn sm primary" id="wolf-model-animated" type="button" aria-pressed="true">متحركة</button>
             </div>
@@ -551,13 +555,23 @@ details.card>summary::-webkit-details-marker{display:none}
               <div id="wolf-photo-loading" class="wolf-3d-status" hidden>جارٍ تحميل الشخصية…</div>
             </div>
             <strong class="char-name">Σ.W.C · الميل الأول</strong>
+            <label class="char-pick"><input type="checkbox" data-pick="wp-left" aria-label="اختيار Σ.W.C الميل الأول للفيديو"> اختيار للفيديو</label>
           </section>
           <section class="char-item" aria-label="شخصية Σ.W.C الملتفة">
             <div class="char-pv wolf-photo-frame">
               <canvas id="wolf-photo-viewer-right" data-wp-side="right" width="256" height="384" aria-label="معاينة شخصية Σ.W.C الملتفة"></canvas>
             </div>
             <strong class="char-name">Σ.W.C · الميل التاني</strong>
+            <label class="char-pick"><input type="checkbox" data-pick="wp-right" aria-label="اختيار Σ.W.C الميل التاني للفيديو"> اختيار للفيديو</label>
           </section>
+        </div>
+        <div class="wp-scene" id="wp-scene" hidden>
+          <p class="sub">معاينة Σ.W.C بنفس أبعاد الفيديو، الحجم والميلان هنا هو اللي هيطلع في الفيديو.</p>
+          <canvas id="wp-scene-cv" aria-label="معاينة الشخصية بأبعاد الفيديو"></canvas>
+          <div class="wp-controls wp-scene-controls">
+                <div class="wp-range"><label for="wp-size">الحجم</label><input type="range" id="wp-size" min="10" max="130" step="1" value="100" aria-label="حجم الشخصية"><output id="wp-size-v" for="wp-size">100%</output></div>
+                <div class="wp-range"><label for="wp-tilt">الميلان</label><input type="range" id="wp-tilt" min="-15" max="15" step="1" value="0" aria-label="ميلان الشخصية"><output id="wp-tilt-v" for="wp-tilt">0°</output></div>
+          </div>
         </div>
       </div>
 
@@ -3517,6 +3531,54 @@ function wpSync(){
 }
 ['o-character','wp-size','wp-tilt'].forEach(function(id){var e=$('#'+id);if(e)e.addEventListener('input',wpSync)});
 wpSync();
+
+/* اختيار الشخصية من الكروت + معاينة Σ.W.C بأبعاد الفيديو. الاختيار بيشتغل على نفس عناصر الفيديو الحالية (o-character و wp-left و wp-right) ومفيش تغيير في الفيديو. */
+(function(){
+  var picks=Array.prototype.slice.call(document.querySelectorAll('input[data-pick]'));
+  function fire(id){var e=$('#'+id);if(e)e.dispatchEvent(new Event('input',{bubbles:true}))}
+  function show(){
+    var c=$('#o-character').value;
+    picks.forEach(function(p){var k=p.getAttribute('data-pick');
+      p.checked=(k==='cartoon')?c==='cartoon':(k==='wolf3d')?c==='wolf3d':(c==='wolfphoto'&&$('#'+k).checked);
+      var it=p.closest('.char-item');if(it)it.style.opacity=p.checked?'1':'.8';});
+    $('#wp-scene').hidden=c!=='wolfphoto';
+  }
+  picks.forEach(function(p){p.addEventListener('change',function(){
+    var k=p.getAttribute('data-pick');
+    if(k==='cartoon'||k==='wolf3d'){$('#o-character').value=k}
+    else{
+      if($('#o-character').value!=='wolfphoto'){$('#wp-left').checked=false;$('#wp-right').checked=false}
+      $('#o-character').value='wolfphoto';$('#'+k).checked=p.checked;
+      if(!$('#wp-left').checked&&!$('#wp-right').checked)$('#'+k).checked=true;
+    }
+    fire('o-character');fire('wp-left');fire('wp-right');show();
+  })});
+  ['o-character','wp-left','wp-right'].forEach(function(id){$('#'+id).addEventListener('input',show)});
+  show();
+  /* معاينة بأبعاد الفيديو */
+  var cv=$('#wp-scene-cv'),sx=cv.getContext('2d'),set=null,key='',start=performance.now(),building=false;
+  function ensure(){
+    var k=[$('#wp-left').checked,$('#wp-right').checked,$('#wp-swap').checked].join();
+    if(k===key||building)return;building=true;key=k;
+    var old=set;set=null;if(old&&old.dispose)old.dispose();
+    window.WolfPhotoVideoRenderer.createSet({left:$('#wp-left').checked,right:$('#wp-right').checked,swap:$('#wp-swap').checked,width:640,height:768}).then(function(r){set=r;building=false}).catch(function(){building=false});
+  }
+  function frame(){
+    requestAnimationFrame(frame);
+    if($('#wp-scene').hidden||!window.WolfPhotoVideoRenderer)return;
+    var d=dims($('#o-ratio').value),W=Math.round(d[0]/2),H=Math.round(d[1]/2);
+    if(cv.width!==W||cv.height!==H){cv.width=W;cv.height=H}
+    ensure();
+    sx.fillStyle='#14161a';sx.fillRect(0,0,W,H);
+    if(!set)return;
+    var t=(performance.now()-start)/1000,fr=clampN((Number($('#wp-size').value)||100)/100,.1,1.3),h=H*.48*fr,wi=Math.max(0,fr-1)*.2,tl=clampN(Number($('#wp-tilt').value)||0,-15,15);
+    set.setFace({expr:(t%6<3)?'happy':'neutral',mouth:0,blink:(t%3.1)<0.14?1:0});
+    set.renderAt(2+(t%9.6));
+    ['left','right'].forEach(function(pos){var r=set[pos];if(!r)return;
+      window.WolfPhotoCharacter.drawPlaced(sx,r,{x:pos==='right'?W*(.84-wi):W*(.16+wi),bottom:H*.695,height:h,tilt:tl})});
+  }
+  requestAnimationFrame(frame);
+})();
 $('#o-sfxv').addEventListener('input',function(){$('#o-sfxv-v').textContent=this.value+'%'});
 function getModel(voice,m,cfg){
   cfg=cfg||{};
