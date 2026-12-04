@@ -303,6 +303,7 @@ details.card>summary::-webkit-details-marker{display:none}
 
   <nav class="nav" id="nav" role="tablist" aria-label="أقسام التطبيق">
     <button class="tabbtn" role="tab" data-tab="home" type="button"><span class="ico" data-i="sparkles"></span><span>التحليل</span></button>
+    <button class="tabbtn" role="tab" data-tab="plan" type="button"><span class="ico" data-i="chart"></span><span>خطة الأسبوع</span></button>
     <button class="tabbtn" role="tab" data-tab="studio" type="button"><span class="ico" data-i="film"></span><span>الفيديو والصوت</span></button>
     <button class="tabbtn" role="tab" data-tab="publish" type="button"><span class="ico" data-i="send"></span><span>النشر</span></button>
     <button class="tabbtn" role="tab" data-tab="archive" type="button"><span class="ico" data-i="archive"></span><span>الأرشيف</span></button>
@@ -699,6 +700,30 @@ details.card>summary::-webkit-details-marker{display:none}
       </div>
     </section>
 
+    <!-- خطة الأسبوع -->
+    <section id="tab-plan" class="stack" role="tabpanel" hidden>
+      <div class="card">
+        <div class="step-h"><span class="step-n">1</span><h2>خطة الأسبوع</h2></div>
+        <p class="sub">خطة متوازنة للصفحة تخلط الريلز مع المنشورات التفاعلية والبيعية. الأعداد التي تكتبها هي التي تُوزَّع بالظبط، والتطبيق لا يزيد ولا يقلل العدد.</p>
+        <div class="seg" id="plan-ptype" role="group" aria-label="نوع المنتجات في الخطة" style="margin-bottom:10px;width:100%">
+          <button type="button" data-pltype="general" aria-pressed="true">منتجات عامة</button>
+          <button type="button" data-pltype="affiliate" aria-pressed="false">منتجات أفلييت</button>
+          <button type="button" data-pltype="furniture" aria-pressed="false">مفروشات</button>
+          <button type="button" data-pltype="service" aria-pressed="false">خدمة</button>
+        </div>
+        <div class="grid2">
+          <div class="field"><label class="label" for="pl-reels">عدد الريلز في الأسبوع</label><input class="input" id="pl-reels" type="number" min="0" max="60" step="1" value="4" inputmode="numeric"></div>
+          <div class="field"><label class="label" for="pl-posts">عدد المنشورات (بوستات) في الأسبوع</label><input class="input" id="pl-posts" type="number" min="0" max="60" step="1" value="3" inputmode="numeric"></div>
+          <div class="field"><label class="label" for="pl-days">عدد الأيام</label><input class="input" id="pl-days" type="number" min="1" max="30" step="1" value="7" inputmode="numeric"></div>
+          <div class="field"><label class="label" for="pl-start">يبدأ من (اختياري)</label><input class="input" id="pl-start" type="date"></div>
+        </div>
+        <div class="field" style="margin-top:10px"><label class="label" for="pl-products">قائمة المنتجات (اختياري · منتج في كل سطر)</label><textarea class="input" id="pl-products" rows="4" placeholder="مثال:&#10;مكتبة تلفزيون خشب&#10;مرتبة سرير قماش"></textarea></div>
+        <button class="btn primary big" id="plan-gen" type="button" style="margin-top:12px"><span class="ico" data-i="sparkles"></span><span id="plan-gen-t">إنشاء خطة الأسبوع</span></button>
+        <p class="hint" id="plan-hint">المواعيد المقترحة تقديرية وليست مبنية على بيانات.</p>
+      </div>
+      <div id="plan-out" class="stack" hidden></div>
+    </section>
+
     <!-- الأرشيف -->
     <section id="tab-archive" class="stack" role="tabpanel" hidden>
       <div class="card">
@@ -955,7 +980,7 @@ function getS(){var s=store.get('aff_settings',{}),o={};for(var k in DEF){if(k==
 function getDict(){var d=store.get('aff_dict',[]);return Array.isArray(d)?d.filter(function(x){return x&&x.w&&x.p}):[]}
 
 /* ---------- التبويبات ---------- */
-var TABS=['home','studio','publish','archive','setup'];
+var TABS=['home','plan','studio','publish','archive','setup'];
 function showTab(n){
   if(TABS.indexOf(n)<0)n='home';
   TABS.forEach(function(t){$('#tab-'+t).hidden=(t!==n)});
@@ -964,6 +989,7 @@ function showTab(n){
   bump('tab_'+n);
   if(n==='publish'||n==='studio')renderFloat();
   if(n==='archive')renderHistory();
+  if(n==='plan')renderPlan();
   if(n==='studio')onStudioShow();
   if(n==='setup'){renderDict();renderLog()}
   libLoop();
@@ -1710,6 +1736,127 @@ function genPost(){
   }).catch(function(e){logEvent('error',(e&&e.message)||e,'gemini-post');toast(explain(e),'err');b.disabled=false;$('#post-gen-t').textContent='إنشاء منشور فيسبوك (Post)'});
 }
 document.addEventListener('click',function(e){if(e.target.closest&&e.target.closest('#post-gen'))genPost()});
+
+/* ---------- خطة الأسبوع (وضع مستقل) ----------
+   الأعداد من المستخدم حصراً: التطبيق يبني الخانات ويوزّعها على الأيام، والنموذج يملأ المحتوى فقط.
+   لا يقرر الإيقاع ولا يزيد ولا يقلل عدد الريلز أو المنشورات. */
+var PLAN_SCHEMA={type:'OBJECT',properties:{slots:{type:'ARRAY',items:{type:'OBJECT',properties:{product_type:str(),angle:str(),time:str(),idea:str()},required:['product_type','angle','time','idea']}}},required:['slots']};
+var DAY_AR=['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];
+var planPtp='general';
+function planGet(){var p=store.get('aff_plan',null);return (p&&typeof p==='object'&&Array.isArray(p.daysArr))?p:null}
+function planNum(id,dflt,max){var el=document.getElementById(id);var v=parseInt(el&&el.value,10);if(isNaN(v)||v<0)v=dflt;return Math.min(max,v)}
+function planKinds(reels,posts){
+  var out=[],r=reels,p=posts,last='';
+  while(r>0||p>0){
+    var k;
+    if(r===0)k='post';else if(p===0)k='reel';else if(r===p)k=(last==='reel'?'post':'reel');else k=(r>p?'reel':'post');
+    out.push(k);if(k==='reel')r--;else p--;last=k;
+  }
+  return out;
+}
+function planLayout(reels,posts,dayCount){
+  var kinds=planKinds(reels,posts),n=kinds.length,ds=[],i;
+  for(i=0;i<dayCount;i++)ds.push({day:i,items:[]});
+  kinds.forEach(function(k,idx){
+    var d=n?Math.floor(idx*dayCount/n):0;if(d>dayCount-1)d=dayCount-1;
+    ds[d].items.push({day:d,kind:k,product_type:'',angle:'',time:'',idea:''});
+  });
+  var flat=[];ds.forEach(function(x){x.items.forEach(function(it){flat.push(it)})});
+  return {days:ds,flat:flat};
+}
+function planDayLabel(dayIdx,start){
+  if(!start)return 'اليوم '+(dayIdx+1);
+  var d=new Date(start+'T00:00:00');if(isNaN(d.getTime()))return 'اليوم '+(dayIdx+1);
+  d.setDate(d.getDate()+dayIdx);
+  return 'اليوم '+(dayIdx+1)+' — '+DAY_AR[d.getDay()]+' '+('0'+d.getDate()).slice(-2)+'/'+('0'+(d.getMonth()+1)).slice(-2);
+}
+function planCount(kind,layout){return layout.flat.filter(function(x){return x.kind===kind}).length}
+function planPrompt(layout,ptp,products,dayCount,start){
+  var list=layout.flat.map(function(it,i){return (i+1)+') '+planDayLabel(it.day,start)+' · '+(it.kind==='reel'?'ريل':'منشور فيسبوك')}).join('\n');
+  var prod=String(products||'').trim();
+  return 'أنت خبير تسويق محتوى للصفحات المصرية. المطلوب خطة أسبوعية متوازنة لصفحة تبيع منتجات وتنشر ريلز ومنشورات، والرد داخل JSON فقط.\n\n'+
+  'عدد الأيام: '+dayCount+'\nعدد الريلز: '+planCount('reel',layout)+'\nعدد المنشورات: '+planCount('post',layout)+'\n'+
+  'قائمة منتجات المستخدم (قد تكون فارغة، وهي المصدر الأول لاختيار المنتج):\n'+(prod||'(لا توجد قائمة: اقترح نوع منتج مناسب لكل خانة بدون اختراع اسم منتج محدد أو سعر أو مواصفات)')+'\n\n'+
+  'الخانات المطلوبة بالترتيب، والتزم بها كما هي: نفس العدد ونفس النوع (ريل أو منشور) ونفس اليوم. لا تضيف ولا تحذف ولا تغيّر ترتيب يوم:\n'+list+'\n\n'+
+  insBlock(ptp)+'\n\n'+
+  'لكل خانة اكتب:\n'+
+  '- product_type: نوع المنتج المقترح بالعربي (أو اسم منتج من قائمة المستخدم إن وُجد).\n'+
+  '- angle: زاوية التسويق، واختَر واحدة من: حل مشكلة، توفير، ترند تقني، مقارنة. استخدم زاوية أدق فقط لو المنتج يحتاجها فعلاً.\n'+
+  '- time: وقت النشر المقترح بالعامية المصرية (مثال: ٩:٣٠ م)، وهو اقتراح تقديري وليس مبنياً على بيانات.\n'+
+  '- idea: فكرة قصيرة في سطرين: الهوك واللي بيتصوّر. للريل: فيديو 20 إلى 35 ثانية. للمنشور: منشور تفاعلي أو بيعي.\n\n'+
+  'قواعد ملزمة: ممنوع أي اقتراح ستوري. ممنوع اختراع ضمان أو دفع عند الاستلام أو خصم أو نتيجة صحية. '+(ptp==='furniture'?'ممنوع أي سعر نهائياً لأنها مفروشات.':'السعر فقط لو المستخدم كتبه في القائمة.')+' لو استخدمت هاشتاجات في أي خانة فلتكن 5 هاشتاجات بالظبط. ممنوع «اكتب تم» أو أي طلب كتابة كلمة أو لايك. اللهجة مصرية دافئة، وحد أقصى 3 إيموجي في الخانة. الرد JSON فقط بالحقول المطلوبة. ولا تخترع محتوى لأي يوم ليس فيه خانة.';
+}
+function genPlan(){
+  var s=getS();if(!s.key){toast('أضف مفتاح Gemini أولاً من الإعدادات','err');showTab('setup');return}
+  var reels=planNum('pl-reels',4,60),posts=planNum('pl-posts',3,60),dayCount=Math.max(1,planNum('pl-days',7,30));
+  if(reels+posts===0){toast('اكتب عدد الريلز أو عدد المنشورات الأول','err');return}
+  var start=((document.getElementById('pl-start')||{}).value||'').trim();
+  var products=((document.getElementById('pl-products')||{}).value||'');
+  var layout=planLayout(reels,posts,dayCount);
+  var b=document.getElementById('plan-gen'),bt=document.getElementById('plan-gen-t');
+  if(b)b.disabled=true;if(bt)bt.textContent='جارٍ بناء خطة الأسبوع...';
+  gem(s,planPrompt(layout,planPtp,products,dayCount,start),PLAN_SCHEMA).then(function(o){
+    var arr=(o&&Array.isArray(o.slots))?o.slots:[];
+    var note=arr.length===layout.flat.length?'':'النموذج رجّع '+arr.length+' خانة بدل '+layout.flat.length+'. اضغط «إعادة إنشاء الخطة» لو الخطة ناقصة.';
+    layout.flat.forEach(function(it,i){
+      var x=arr[i]||{},opt={noPrice:planPtp==='furniture',tags:5,emoji:3};
+      it.product_type=polishText(x.product_type,opt).slice(0,90);
+      it.angle=polishText(x.angle,opt).slice(0,60);
+      it.time=polishText(x.time,opt).slice(0,40);
+      it.idea=polishText(x.idea,opt);
+    });
+    store.set('aff_plan',{reels:reels,posts:posts,dayCount:dayCount,ptp:planPtp,start:start,note:note,daysArr:layout.days,ts:Date.now()});
+    renderPlan();toast('تم إنشاء خطة الأسبوع','ok');
+    if(b)b.disabled=false;if(bt)bt.textContent='إعادة إنشاء الخطة';
+  }).catch(function(e){
+    logEvent('error',(e&&e.message)||e,'gemini-plan');toast(explain(e),'err');
+    if(b)b.disabled=false;if(bt)bt.textContent='إنشاء خطة الأسبوع';
+  });
+}
+function planText(p){
+  var head='خطة الأسبوع — '+p.dayCount+' يوم · '+p.reels+' ريل + '+p.posts+' منشور\nملاحظة: المواعيد المقترحة تقديرية وليست مبنية على بيانات.\n';
+  var body=p.daysArr.map(function(d){
+    var items=d.items.map(function(it){
+      return '• '+(it.kind==='reel'?'ريل':'منشور')+' · '+(it.time||'وقت مقترح')+' · '+(it.product_type||'نوع المنتج')+' · زاوية: '+(it.angle||'—')+'\n  الفكرة: '+(it.idea||'—');
+    });
+    return '\n'+planDayLabel(d.day,p.start)+'\n'+(items.length?items.join('\n'):'• لا يوجد محتوى مخصص لهذا اليوم.');
+  }).join('\n');
+  return head+body;
+}
+function renderPlan(){
+  var box=document.getElementById('plan-out');if(!box)return;
+  var p=planGet();
+  if(!p){box.hidden=true;box.innerHTML='';return}
+  var rEl=document.getElementById('pl-reels'),pEl=document.getElementById('pl-posts'),dEl=document.getElementById('pl-days'),sEl=document.getElementById('pl-start');
+  if(rEl&&document.activeElement!==rEl)rEl.value=p.reels;
+  if(pEl&&document.activeElement!==pEl)pEl.value=p.posts;
+  if(dEl&&document.activeElement!==dEl)dEl.value=p.dayCount;
+  if(sEl&&document.activeElement!==sEl)sEl.value=p.start||'';
+  planPtp=p.ptp||'general';
+  planMarkSeg();
+  var txt=planText(p);
+  var dayCards=p.daysArr.map(function(d){
+    var its=d.items.map(function(it){
+      return '<div class="reply" style="align-items:flex-start"><div style="min-width:0"><div class="q">'+(it.kind==='reel'?'ريل':'منشور')+' · '+esc(it.time||'—')+'</div><div class="a"><b>'+esc(it.product_type||'—')+'</b> · زاوية: '+esc(it.angle||'—')+'<br>'+esc(it.idea||'—')+'</div></div></div>';
+    }).join('')||'<p class="hint">لا يوجد محتوى مخصص لهذا اليوم.</p>';
+    return '<section class="card"><div class="card-h"><h3>'+icon('chart')+'<span>'+esc(planDayLabel(d.day,p.start))+'</span></h3><span class="chip">'+d.items.length+' عنصر</span></div><div class="stack" style="gap:8px">'+its+'</div></section>';
+  }).join('');
+  box.hidden=false;
+  box.innerHTML='<div class="step-h" style="margin-bottom:0"><span class="step-n">2</span><h2>الخطة</h2></div>'+
+  (p.note?'<p class="hint" style="color:var(--danger)">'+esc(p.note)+'</p>':'')+
+  '<section class="card"><div class="card-h"><h3>'+icon('copy')+'<span>الخطة الأسبوعية كنص جاهز للنسخ</span></h3><button class="btn sm" type="button" data-copy-for="o-plan">'+icon('copy')+' نسخ سريع</button></div><textarea id="o-plan" class="input" rows="'+taRows(txt,48)+'">'+esc(txt)+'</textarea><p class="hint">المواعيد تقديرية وليست مبنية على بيانات. عدّل النص كما تحب قبل النشر.</p><button class="btn primary big" type="button" data-copy-for="o-plan">'+icon('copy')+' نسخ الخطة</button></section>'+
+  '<div class="stack">'+dayCards+'</div>';
+}
+function planMarkSeg(){
+  var seg=document.getElementById('plan-ptype');if(!seg)return;
+  [].forEach.call(seg.querySelectorAll('button'),function(x){x.setAttribute('aria-pressed',x.getAttribute('data-pltype')===planPtp?'true':'false')});
+}
+document.addEventListener('click',function(e){
+  if(!e.target.closest)return;
+  if(e.target.closest('#plan-gen')){genPlan();return}
+  var pb=e.target.closest('[data-pltype]');
+  if(pb){planPtp=pb.getAttribute('data-pltype');planMarkSeg();bump('plan_type_'+planPtp)}
+});
 function postSection(r){
   return '<div class="step-h" style="margin-bottom:0"><span class="step-n">★</span><h2>منشور فيسبوك (Post) لنفس المنتج</h2></div>'+
   '<div class="stack"><button class="btn primary" id="post-gen" type="button">'+icon('sparkles')+' <span id="post-gen-t">'+(r.post?'إعادة إنشاء المنشور':'إنشاء منشور فيسبوك (Post)')+'</span></button>'+postCards(r)+'</div>';
