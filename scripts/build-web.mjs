@@ -53,6 +53,8 @@ for(const setName of ['wolf-photo','wolf-photo-right']){
 }
 
 /* Product sound library: CC0 files shipped inside the app (see assets/sfx/LICENSES.md). */
+await fs.mkdir(path.join(root,'www','assets','fonts'),{recursive:true});
+await fs.copyFile(path.join(root,'assets','fonts','wolf-emoji.ttf'),path.join(root,'www','assets','fonts','wolf-emoji.ttf'));
 const sfxDir=path.join(root,'assets','sfx');
 const sfxFiles=(await fs.readdir(sfxDir)).filter(f=>f.endsWith('.ogg')).sort();
 if(sfxFiles.length<50)throw new Error('assets/sfx is missing files: only '+sfxFiles.length+' .ogg files');
