@@ -583,6 +583,16 @@ details.card>summary::-webkit-details-marker{display:none}
             <label class="char-pick"><input type="checkbox" data-pick="wp-right" aria-label="اختيار Σ.W.C الميل التاني للفيديو"> اختيار للفيديو</label>
           </section>
         </div>
+        <div class="wp-scene" id="g3-scene" hidden>
+          <p class="sub">تحكم الشخصية ثلاثية الأبعاد: الحدود هنا بتمنع القيم اللي بتبوّظ الشكل.</p>
+          <div class="wp-controls">
+            <div class="wp-range"><label for="g3-size">الحجم</label><input type="range" id="g3-size" min="50" max="150" step="1" value="100" aria-label="الحجم"><output id="g3-size-v" for="g3-size">100%</output></div>
+            <div class="wp-range"><label for="g3-x">الإزاحة أفقي</label><input type="range" id="g3-x" min="-20" max="20" step="1" value="0" aria-label="الإزاحة أفقي"><output id="g3-x-v" for="g3-x">0%</output></div>
+            <div class="wp-range"><label for="g3-y">الإزاحة رأسي</label><input type="range" id="g3-y" min="-15" max="15" step="1" value="0" aria-label="الإزاحة رأسي"><output id="g3-y-v" for="g3-y">0%</output></div>
+            <div class="wp-range"><label for="g3-yaw">الدوران</label><input type="range" id="g3-yaw" min="-35" max="35" step="1" value="0" aria-label="الدوران"><output id="g3-yaw-v" for="g3-yaw">0°</output></div>
+            <div class="wp-range"><label for="g3-tilt">الميل</label><input type="range" id="g3-tilt" min="-8" max="8" step="1" value="0" aria-label="الميل"><output id="g3-tilt-v" for="g3-tilt">0°</output></div>
+          </div>
+        </div>
         <div class="wp-scene" id="wp-scene" hidden>
           <p class="sub">معاينة Σ.W.C بنفس أبعاد الفيديو، الحجم والميلان هنا هو اللي هيطلع في الفيديو.</p>
           <canvas id="wp-scene-cv" aria-label="معاينة الشخصية بأبعاد الفيديو"></canvas>
@@ -3515,7 +3525,8 @@ function renderFrame(ctx,W,H,t,M,characterRenderer){
         });
       }
     }else if(M.character==='wolf3d'&&characterRenderer){
-      var characterHeight=H*.48,characterWidth=characterHeight*(2/3);
+      var g3=lb.g3||{size:100,x:0,y:0,yaw:0,tilt:0},characterHeight=H*.48*(g3.size/100),characterWidth=characterHeight*(2/3);
+      mx+=W*g3.x/100*(right?-1:1);
       /* الشخصية ثلاثية الأبعاد: تعبير ووضع جسم لكل مشهد، نظر وإشارة ناحية المنتج، وميرور حسب الجهة */
       var gFace=M.faceAt?M.faceAt(t):null;
       if(gFace)gFace={mouth:gFace.mouth,blink:gFace.blink,expr:GLB_STAGE_EXPR[sc]||'neutral'};
@@ -3525,10 +3536,11 @@ function renderFrame(ctx,W,H,t,M,characterRenderer){
         characterRenderer.setPose(gPose,1);
         if(characterRenderer.setGaze)characterRenderer.setGaze(.7,-.08);
         if(characterRenderer.setMirror)characterRenderer.setMirror(!!right);
+        if(characterRenderer.setTransform)characterRenderer.setTransform({size:1,yaw:g3.yaw*(right?-1:1),tilt:g3.tilt});
       }
       characterRenderer.renderAt(t);
       ctx.save();ctx.globalAlpha=1;
-      ctx.drawImage(characterRenderer.canvas,mx-characterWidth/2,H*.455-characterHeight/2,characterWidth,characterHeight);
+      ctx.drawImage(characterRenderer.canvas,mx-characterWidth/2,H*(.455+g3.y/100)-characterHeight/2,characterWidth,characterHeight);
       ctx.restore();
     }else{
       var f=clampN((t-b1+.2)/.4,0,1)+clampN((t-b2+.2)/.4,0,1),p=poseAt(f),ms=H*.30/260;
@@ -3886,6 +3898,12 @@ function vEst(){
 ['o-per','o-ratio','o-bg','o-pal','o-sfx','o-hook','o-price','o-character','o-ov1','o-ov2','o-ov3','o-ov4','o-ov5','l-best','l-fast','l-excl','l-lim','l-arrow','l-mascot','l-mside','wp-left','wp-right','wp-swap','wp-size','wp-tilt'].forEach(function(id){
   var e=$('#'+id);if(e)e.addEventListener('input',vEst);
 });
+function g3Sync(){
+  var on=$('#o-character').value==='wolf3d',u={'g3-size':'%','g3-x':'%','g3-y':'%','g3-yaw':'°','g3-tilt':'°'};
+  $('#g3-scene').hidden=!on;
+  Object.keys(u).forEach(function(k){$('#'+k+'-v').textContent=$('#'+k).value+u[k]});
+}
+['o-character','g3-size','g3-x','g3-y','g3-yaw','g3-tilt'].forEach(function(id){var e=$('#'+id);if(e)e.addEventListener('input',g3Sync)});
 function wpSync(){
   var on=$('#o-character').value==='wolfphoto';
   $('#wp-controls').hidden=!on;$('#l-mside').hidden=on;
@@ -3952,7 +3970,7 @@ function getModel(voice,m,cfg){
     ov:[$('#o-ov1').value.trim(),$('#o-ov2').value.trim(),$('#o-ov3').value.trim(),$('#o-ov4').value.trim(),$('#o-ov5').value.trim()],price:$('#o-price').value.trim(),
     ctaMode:state.last&&state.last.link?'link':'message',
     character:({wolf3d:'wolf3d',wolfphoto:'wolfphoto',none:'none'})[$('#o-character').value]||'cartoon',psound:SND.sel||'none',
-    lib:{best:$('#l-best').checked,fast:$('#l-fast').checked,excl:$('#l-excl').checked,lim:$('#l-lim').checked,arrow:$('#l-arrow').checked,mascot:$('#l-mascot').checked,mside:$('#l-mside').value,wpLeft:$('#wp-left').checked,wpRight:$('#wp-right').checked,wpSwap:$('#wp-swap').checked,wpSize:Number($('#wp-size').value)||100,wpTilt:Number($('#wp-tilt').value)||0}};
+    lib:{best:$('#l-best').checked,fast:$('#l-fast').checked,excl:$('#l-excl').checked,lim:$('#l-lim').checked,arrow:$('#l-arrow').checked,mascot:$('#l-mascot').checked,mside:$('#l-mside').value,wpLeft:$('#wp-left').checked,wpRight:$('#wp-right').checked,wpSwap:$('#wp-swap').checked,g3:{size:clampN(Number($('#g3-size').value)||100,50,150),x:clampN(Number($('#g3-x').value)||0,-20,20),y:clampN(Number($('#g3-y').value)||0,-15,15),yaw:clampN(Number($('#g3-yaw').value)||0,-35,35),tilt:clampN(Number($('#g3-tilt').value)||0,-8,8)},wpSize:Number($('#wp-size').value)||100,wpTilt:Number($('#wp-tilt').value)||0}};
 }
 function pickMime(){
   var c=['video/mp4;codecs=avc1,mp4a.40.2','video/mp4','video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'];

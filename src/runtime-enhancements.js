@@ -891,6 +891,17 @@ window.WolfGlbVideoRenderer={
         root.scale.setScalar(scale);
         root.position.set(-center.x*scale,-bounds.min.y*scale,-center.z*scale);
         scene.add(root);
+        /* الحجم والدوران والميل: الموديل بيتطبّع على 2.5 وحدة، والنسبة بتضرب في المقاس ده */
+        var baseScale=scale,basePos=root.position.clone(),sizeFrac=1,yawRad=0,tiltRad=0;
+        var lightBase=[{l:key,p:new THREE.Vector3(3,5,4)},{l:rim,p:new THREE.Vector3(-4,2,-3)}];
+        function applyTransform(){
+          var sc=baseScale*sizeFrac;
+          root.scale.setScalar(sc);
+          root.position.set(basePos.x*sizeFrac,basePos.y*sizeFrac,basePos.z*sizeFrac);
+          root.rotation.set(0,yawRad,tiltRad);
+          var q=new THREE.Quaternion().setFromEuler(new THREE.Euler(0,yawRad,tiltRad));
+          lightBase.forEach(function(it){it.l.position.copy(it.p).applyQuaternion(q);if(mirrorOn)it.l.position.x*=-1});
+        }
         /* قنوات الوجه في الملف (ARKit blendshapes): تُجمع مرة واحدة وتُحرَّك مع الصوت والتعبير */
         var faceIndex={};
         root.traverse(function(node){
@@ -986,7 +997,7 @@ window.WolfGlbVideoRenderer={
           point:function(inward){
             var s=inward>=0?1:-1,arm=s>0?'LeftArm':'RightArm',fore=s>0?'LeftForeArm':'RightForeArm',h=s>0?'L':'R';
             armDown(s>0?'R':'L');
-            aim(arm,[s*.34,-.5,.8]);aim(fore,[s*.22,-.3,.93]);
+            aim(arm,[s*.3,-.52,.8]);aim(fore,[s*.18,-.34,.92]);
             handShape(h,'Index',66);
           },
           pointl:function(){
@@ -997,7 +1008,7 @@ window.WolfGlbVideoRenderer={
           pointin:function(inward){
             var s=inward>=0?1:-1,arm=s>0?'LeftArm':'RightArm',fore=s>0?'LeftForeArm':'RightForeArm',h=s>0?'L':'R';
             armDown(s>0?'R':'L');
-            aim(arm,[s*.8,-.18,.56]);aim(fore,[s*.64,-.12,.76]);
+            aim(arm,[s*.78,-.12,.6]);aim(fore,[s*.6,-.06,.8]);
             handShape(h,'Index',66);
           },
           hip:function(){
@@ -1006,8 +1017,8 @@ window.WolfGlbVideoRenderer={
             handShape('R',null,55);
           },
           crossed:function(){
-            aim('LeftArm',[.34,-.9,.28]);aim('RightArm',[-.34,-.9,.28]);
-            aim('LeftForeArm',[-.8,.3,.5]);aim('RightForeArm',[.8,.3,.5]);
+            aim('LeftArm',[.3,-.92,.24]);aim('RightArm',[-.3,-.92,.24]);
+            aim('LeftForeArm',[-.74,.16,.66]);aim('RightForeArm',[.74,.16,.66]);
             relaxHand('L',30);relaxHand('R',30);
           },
           present:function(){
@@ -1023,7 +1034,7 @@ window.WolfGlbVideoRenderer={
           },
           thumbs:function(){
             armDown('L');
-            aim('RightArm',[-.34,-.62,.7]);aim('RightForeArm',[-.14,.42,.9]);bend('RightHand',[0,1,0],-45);
+            aim('RightArm',[-.3,-.6,.74]);aim('RightForeArm',[-.08,.52,.85]);bend('RightHand',[0,1,0],-70);
             handShape('R','Thumb',70);
           }
         };
@@ -1100,7 +1111,15 @@ window.WolfGlbVideoRenderer={
         function setMirror(on){
           mirrorOn=!!on;
           /* الإضاءة تتقلب مع الجسم عشان الصورة المقلوبة تفضل بنفس إضاءتها النسبية */
-          key.position.x=mirrorOn?-3:3;rim.position.x=mirrorOn?4:-4;
+          applyTransform();
+        }
+        /* حجم ودوران وميل، والإضاءة بتلف مع الشخصية */
+        function setTransform(o){
+          o=o||{};
+          if(o.size!=null)sizeFrac=Math.max(.4,Math.min(1.8,Number(o.size)||1));
+          if(o.yaw!=null)yawRad=Math.max(-45,Math.min(45,Number(o.yaw)||0))*Math.PI/180;
+          if(o.tilt!=null)tiltRad=Math.max(-12,Math.min(12,Number(o.tilt)||0))*Math.PI/180;
+          applyTransform();
         }
         if(gltf.animations&&gltf.animations.length){
           mixer=new THREE.AnimationMixer(root);
@@ -1143,6 +1162,7 @@ window.WolfGlbVideoRenderer={
           },
           setGaze:function(x,y){gazeX=Math.max(-1,Math.min(1,Number(x)||0));gazeY=Math.max(-1,Math.min(1,Number(y)||0))},
           setMirror:setMirror,
+          setTransform:setTransform,
           renderAt:function(seconds){
             if(disposed)throw new Error('تم إغلاق عارض الشخصية');
             var currentTime=Math.max(0,Number(seconds)||0);
