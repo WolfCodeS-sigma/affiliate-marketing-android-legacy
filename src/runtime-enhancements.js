@@ -70,13 +70,23 @@ function mergePronunciationDictionary(userEntries){
   return Array.from(merged.values());
 }
 
-/* Fade scene edges very briefly to remove clicks at speech joins. */
+/* Egyptian pronunciation dictionary. The built-in entries are the defaults; a word the user saved in the app
+   dictionary wins over them because mergePronunciationDictionary applies the user entries last. */
 if(window.TTS&&typeof window.TTS.synthScenes==='function'){
   var originalSynthScenes=window.TTS.synthScenes;
   window.TTS.synthScenes=function(texts,options){
     options=Object.assign({},options||{});
     options.dict=mergePronunciationDictionary(options.dict||((typeof originalGetDict==='function'&&originalGetDict())||[]));
-    var result=originalSynthScenes.call(this,texts,options);
+    return originalSynthScenes.call(this,texts,options);
+  };
+}
+
+/* Fade scene edges very briefly to remove clicks at speech joins.
+   Stays off until its own activation step; set window.WOLF_ENABLE_SCENE_FADE to true to switch it on. */
+if(window.WOLF_ENABLE_SCENE_FADE===true&&window.TTS&&typeof window.TTS.synthScenes==='function'){
+  var originalSynthScenesFade=window.TTS.synthScenes;
+  window.TTS.synthScenes=function(texts,options){
+    var result=originalSynthScenesFade.call(this,texts,options);
     if(result&&result.samples&&result.sr&&Array.isArray(result.scenes)){
       var samples=result.samples,rate=result.sr,edge=Math.max(1,Math.round(rate*0.012));
       result.scenes.forEach(function(scene){
