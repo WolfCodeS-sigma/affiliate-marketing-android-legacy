@@ -503,7 +503,7 @@ details.card>summary::-webkit-details-marker{display:none}
             <label class="check"><input type="checkbox" id="o-sfx" checked> طبقة ترددات + مؤثرات (مفيش ادعاء علاجي)</label>
             <div class="range"><label class="label" for="o-sfxv" style="margin:0">مستوى المؤثرات <span id="o-sfxv-v">60</span>%</label><input type="range" id="o-sfxv" min="0" max="100" step="5" value="60"></div>
             <div class="field" style="margin-top:10px"><label class="label">صوت المنتج عند ظهوره</label>
-              <div class="hint">مكتبة أصوات جاهزة (62 صوت من 15 قسم). الاختيار بيحصل قبل كل رندر، ومفيش صوت مختار مسبقاً.</div>
+              <div class="hint">مكتبة أصوات جاهزة (81 صوت من 16 قسم). الاختيار بيحصل قبل كل رندر، ومفيش صوت مختار مسبقاً.</div>
             </div>
             <div class="field"><label class="label" for="o-psound-file">تسجيلك الخاص لصوت المنتج (اختياري)</label><input class="input" id="o-psound-file" type="file" accept="audio/*"><div class="hint">لو حمّلت ملف صوت، بيظهر أول القايمة باسم «تسجيلك الخاص» وبيتشغل بدل أي صوت من المكتبة.</div></div>
           </div>
@@ -3640,12 +3640,22 @@ var SND_LIB=[
  {id:'o-stapler',c:'office',ar:"دباسة",k:"stapler دباسة ورق مكتب",f:'assets/sfx/o-stapler.ogg'},
  {id:'c-spray',c:'cleaning',ar:"سبراي تنظيف",k:"spray clean سبراي تنظيف منظف",f:'assets/sfx/c-spray.ogg'},
  {id:'c-brush',c:'cleaning',ar:"فرشاة تنظيف",k:"brush scrub فرشاة تنظيف دعك ممسحة مكنسة vacuum",f:'assets/sfx/c-brush.ogg'},
- {id:'c-water',c:'cleaning',ar:"مياه من الحنفية",k:"water tap مياه حنفية غسيل",f:'assets/sfx/c-water.ogg'}
+ {id:'c-water',c:'cleaning',ar:"مياه من الحنفية",k:"water tap مياه حنفية غسيل",f:'assets/sfx/c-water.ogg'},
+ {id:'m-blender',c:'appliance',ar:"خلاط",k:"blender خلاط عصير سموذي smoothie مطبخ جهاز كهربائي",f:'assets/sfx/m-blender.ogg'},
+ {id:'m-fan',c:'appliance',ar:"مروحة",k:"fan مروحة هواء تبريد مراوح مروحة سقف ventilator",f:'assets/sfx/m-fan.ogg'},
+ {id:'m-dryer',c:'appliance',ar:"سشوار",k:"hair dryer سشوار شعر تجفيف hair",f:'assets/sfx/m-dryer.ogg'},
+ {id:'m-timer',c:'kitchen',ar:"مؤقت مطبخ",k:"timer مؤقت منبه مطبخ طبخ عدّاد kitchen timer",f:'assets/sfx/m-timer.ogg'},
+ {id:'m-scale',c:'kitchen',ar:"بيب ميزان مطبخ",k:"beep ميزان مطبخ بيب scale وزن تنبيه",f:'assets/sfx/m-scale.ogg'},
+ {id:'q-bottle',c:'home',ar:"زجاجة وغطا",k:"bottle زجاجة غطا قفل برطمان مياه bottle cap lid",f:'assets/sfx/q-bottle.ogg'},
+ {id:'q-scissors',c:'tools',ar:"مقص",k:"scissors مقص قص cutting",f:'assets/sfx/q-scissors.ogg'},
+ {id:'q-tape',c:'tools',ar:"شريط لاصق",k:"tape شريط لاصق لزق duct tape",f:'assets/sfx/q-tape.ogg'},
+ {id:'q-lighter',c:'tools',ar:"ولاعة",k:"lighter ولاعة نار شرارة ignite",f:'assets/sfx/q-lighter.ogg'},
+ {id:'q-bell',c:'home',ar:"جرس",k:"bell جرس رنة doorbell خدمة",f:'assets/sfx/q-bell.ogg'}
 ];
 
 /* الاختيار الحالي: null = لسه مختارش. 'none' = بدون صوت. 'own' = تسجيله. أو id من SND_LIB */
 var SND={sel:null,buf:{},goBlocked:false};
-var SND_CATS=[['electronics','إلكترونيات'],['kitchen','مطبخ وحلل'],['home','أثاث ومنزل'],['fashion','أزياء ونسيج'],['beauty','جمال وعناية'],['toys','ألعاب'],['tools','أدوات وعدد'],['sports','رياضة'],['auto','سيارات'],['grocery','بقالة وأكل'],['books','كتب وورق'],['pet','حيوانات أليفة'],['baby','أطفال'],['office','مكتب'],['cleaning','تنظيف']];
+var SND_CATS=[['electronics','إلكترونيات'],['kitchen','مطبخ وحلل'],['home','أثاث ومنزل'],['fashion','أزياء ونسيج'],['beauty','جمال وعناية'],['toys','ألعاب'],['tools','أدوات وعدد'],['sports','رياضة'],['auto','سيارات'],['grocery','بقالة وأكل'],['books','كتب وورق'],['pet','حيوانات أليفة'],['baby','أطفال'],['office','مكتب'],['cleaning','تنظيف'],['appliance','أجهزة منزلية']];
 function sndNorm(s){return String(s==null?'':s).toLowerCase().replace(/[\u064B-\u0652\u0670\u0640]/g,'').replace(/[أإآٱ]/g,'ا').replace(/ى/g,'ي').replace(/ة/g,'ه').replace(/[ؤئ]/g,'ء').replace(/[^\w\u0600-\u06FF]+/g,' ').replace(/\s+/g,' ').trim()}
 function sndHay(e){return sndNorm(e.ar+' '+e.k+' '+e.id)}
 function sndById(id){for(var i=0;i<SND_LIB.length;i++)if(SND_LIB[i].id===id)return SND_LIB[i];return null}

@@ -120,3 +120,18 @@
 - `c-spray.ogg` — سبراي تنظيف — `spray-bottle.wav` — owlishmedia — CC0 — https://opengameart.org/content/sound-effects-pack
 - `c-brush.ogg` — فرشاة تنظيف — `scrape1.wav` — owlishmedia — CC0 — https://opengameart.org/content/sound-effects-pack
 - `c-water.ogg` — مياه من الحنفية — `tap-water-1.wav` — owlishmedia — CC0 — https://opengameart.org/content/sound-effects-pack
+
+## إضافات (أجهزة منزلية ومتنوع)
+
+كل الأصوات دي من Freesound عن طريق واجهة Openverse، وكلها CC0. الملف المنزّل هو نسخة الـpreview عالية الجودة اللي Freesound بيولّدها بنفسه، واتقصّ واتوحّد مستواه هنا (mono 44.1kHz، Vorbis، -18 LUFS). كلهم تسجيلات حقيقية، مفيش صوت مولَّد صناعياً في القسم ده.
+
+- `m-blender.ogg` — خلاط — `blender mixer smoothie` — leosalom — CC0 — https://freesound.org/people/leosalom/sounds/234883
+- `m-fan.ogg` — مروحة — `Electric Fan 02` — unfa — CC0 — https://freesound.org/people/unfa/sounds/170869
+- `m-dryer.ogg` — سشوار — `Hair Dryer / Hairdryer` — Breviceps — CC0 — https://freesound.org/people/Breviceps/sounds/457028
+- `m-timer.ogg` — مؤقت مطبخ — `Kitchen Timer - Done!` — dland — CC0 — https://freesound.org/people/dland/sounds/149506
+- `m-scale.ogg` — بيب ميزان مطبخ — `2000 Hz beeps` — AlaskaRobotics — CC0 — https://freesound.org/people/AlaskaRobotics/sounds/221086
+- `q-bottle.ogg` — زجاجة وغطا — `Screwing water bottle cap on and off.wav` — DSCreative — CC0 — https://freesound.org/people/DSCreative/sounds/434735
+- `q-scissors.ogg` — مقص — `Scissors Cut` — qubodup — CC0 — https://freesound.org/people/qubodup/sounds/162901
+- `q-tape.ogg` — شريط لاصق — `duct tape tear rip` — AlaskaRobotics — CC0 — https://freesound.org/people/AlaskaRobotics/sounds/245198
+- `q-lighter.ogg` — ولاعة — `Zippo Lighter` — thedogryan420 — CC0 — https://freesound.org/people/thedogryan420/sounds/146064
+- `q-bell.ogg` — جرس — `service bell ring` — AlaskaRobotics — CC0 — https://freesound.org/people/AlaskaRobotics/sounds/221515
