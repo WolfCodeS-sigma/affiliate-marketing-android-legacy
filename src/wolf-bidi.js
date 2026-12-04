@@ -89,5 +89,10 @@
     }
     return {total:x,items:items};
   }
-  window.WOLF_BIDI={split:split,width:width,draw:draw,lineWords:lineWords,levels:levels,ok:function(){return !!api}};
+  /* مفتاح إيقاف: WOLF_BIDI.setEnabled(false) بيرجع كل الرسم لسلوك direction القديم، والاختيار محفوظ */
+  var off=false;
+  try{off=localStorage.getItem('wolf_bidi')==='off'}catch(e){}
+  function setEnabled(v){off=!v;try{localStorage.setItem('wolf_bidi',v?'on':'off')}catch(e){}}
+  window.WOLF_BIDI={split:split,width:width,draw:draw,lineWords:lineWords,levels:levels,
+    ok:function(){return !!api&&!off},enabled:function(){return !!api&&!off},setEnabled:setEnabled};
 })();
