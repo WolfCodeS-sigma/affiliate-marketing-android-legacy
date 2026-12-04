@@ -34,6 +34,24 @@ for(const entry of [['minSdkVersion',24],['compileSdkVersion',36],['targetSdkVer
 }
 await fs.writeFile(varsPath,vars);
 
+/* Android version identity: a real, monotonically increasing versionCode so an update installs
+   over the previous build, and a matching versionName. Override with ANDROID_VERSION_CODE /
+   ANDROID_VERSION_NAME; otherwise the commit count on the checked-out branch is used. */
+const buildGradlePath=path.join(androidDir,'app/build.gradle');
+let buildGradle=await fs.readFile(buildGradlePath,'utf8');
+let androidVersionCode=Number(process.env.ANDROID_VERSION_CODE||'');
+if(!Number.isInteger(androidVersionCode)||androidVersionCode<1){
+  const counted=spawnSync('git',['rev-list','--count','HEAD'],{cwd:root,encoding:'utf8'});
+  androidVersionCode=counted.status===0?Number(String(counted.stdout||'').trim()):0;
+  if(!Number.isInteger(androidVersionCode)||androidVersionCode<1)androidVersionCode=1;
+}
+const androidVersionName=process.env.ANDROID_VERSION_NAME||('1.0.'+androidVersionCode);
+if(!/versionCode\s+\d+/.test(buildGradle))throw new Error('Could not find versionCode in android/app/build.gradle');
+if(!/versionName\s+"[^"]*"/.test(buildGradle))throw new Error('Could not find versionName in android/app/build.gradle');
+buildGradle=buildGradle.replace(/versionCode\s+\d+/,'versionCode '+androidVersionCode).replace(/versionName\s+"[^"]*"/,'versionName "'+androidVersionName+'"');
+await fs.writeFile(buildGradlePath,buildGradle);
+console.log('Android version: versionCode='+androidVersionCode+' versionName='+androidVersionName);
+
 await fs.mkdir(appJavaDir,{recursive:true});
 await fs.copyFile(pluginSource,path.join(appJavaDir,'WolfSecureStorePlugin.java'));
 await fs.copyFile(mediaPluginSource,path.join(appJavaDir,'WolfMediaSaverPlugin.java'));
