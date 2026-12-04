@@ -135,13 +135,16 @@ if(typeof originalFxVoice==='function'&&typeof window.newOAC==='function'&&typeo
 /* Continuous non-musical psychological audio bed, calibrated against active speech RMS. */
 var originalBuildSoundtrack=window.buildSoundtrack;
 if(typeof originalBuildSoundtrack==='function'&&typeof window.newOAC==='function'&&typeof window.renderOAC==='function'){
-  window.buildSoundtrack=function(voice,lead,bounds,total,sfxEnabled,sfxVolume){
-    return originalBuildSoundtrack.call(this,voice,lead,bounds,total,false,0).then(function(base){
+  window.buildSoundtrack=function(voice,rate,lead,bounds,total,sfxEnabled,sfxVolume,hits,shots,psound,psoundBuf,productAt){
+    /* Pass every argument the app sends straight through, including the sound effects, the product sound and the
+       moment it plays. The old signature shifted the arguments by one and forced the effects off, which silenced the
+       product sound and all five generated effects the moment this file became active. */
+    return originalBuildSoundtrack.call(this,voice,rate,lead,bounds,total,sfxEnabled,sfxVolume,hits,shots,psound,psoundBuf,productAt).then(function(base){
       if(!sfxEnabled)return base;
       var slider=Number(sfxVolume),level=slider<=0?0:(0.8+Math.min(1,slider)*0.2);
       if(level<=0)return base;
-      var rate=44100,frames=Math.max(1,Math.ceil(total*rate));
-      var context=window.newOAC(2,frames,rate),source=context.createBufferSource();
+      var bedRate=44100,frames=Math.max(1,Math.ceil(total*bedRate));
+      var context=window.newOAC(2,frames,bedRate),source=context.createBufferSource();
       source.buffer=base;
       var mix=context.createGain(),master=context.createDynamicsCompressor();
       master.threshold.value=-9;master.knee.value=8;master.ratio.value=2.2;
