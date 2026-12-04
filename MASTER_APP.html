@@ -3195,7 +3195,10 @@ function imgError(e){
    خدمة واحدة بس بتاخد الطلب في الرابط (زي Pollinations)، والباقي محتاج مفتاح أو نقطة نهاية فمش بتشتغل
    لحد ما المستخدم يحددها. الطابور واحد لكل التطبيق: كل خدمة ليها فاصل زمني أدنى بين الطلبات
    (Pollinations 45 ثانية، Veida 7 صور في اليوم)، والطلب بيستنى دوره بدل ما يتبعت ويترفض.
-   لو خدمة فشلت مرتين ورا بعض بتتشال من الاختيار باقي الجلسة، والطلب بيروح على أول خدمة جاهزة بعدها. */
+   لو خدمة فشلت مرتين ورا بعض بتتشال من الاختيار باقي الجلسة، والطلب بيروح على أول خدمة جاهزة بعدها.
+   OVH SDXL: مجانية بدون أي مفتاح (توثيق OVH الرسمي: Pricing: Free)، حدها المجهول طلبين في الدقيقة لكل IP،
+   فاصلها 30 ثانية. بتاخد POST وبترجع صورة PNG خام 1024×1024، عشان كده نوعها 'post' مش 'url'.
+   الموديل داخل التقاعد: إعلان 2026-11-10 والإزالة 2027-02-10 — يعني بديل مؤقت، مش أساس. */
 /* قاعدة ثابتة من المستخدم: التطبيق مجاني بالكامل. الخدمات اللي تحت كلها مجانية بس، وممنوع أي خدمة مدفوعة
    أو أي شحن/دفع جوه التطبيق، وممنوع بديل مدفوع لو خدمة وقفت. */
 var IMG_SERVICES=[
@@ -3204,7 +3207,8 @@ var IMG_SERVICES=[
   {id:'veida',name:'Veida',gap:15000,perDay:7,kind:'api',base:''},
   {id:'flux',name:'FLUX',gap:8000,perDay:0,kind:'api',base:''},
   {id:'sd',name:'Stable Diffusion',gap:8000,perDay:0,kind:'api',base:''},
-  {id:'zimage',name:'Z-Image',gap:8000,perDay:0,kind:'api',base:''}
+  {id:'zimage',name:'Z-Image',gap:8000,perDay:0,kind:'api',base:''},
+  {id:'ovh_sdxl',name:'OVH SDXL (مجاني بدون مفتاح)',gap:30000,perDay:0,kind:'post',base:'https://stable-diffusion-xl.endpoints.kepler.ai.cloud.ovh.net/api/text2image'}
 ];
 var IMG_USED_KEY='aff_img_used',imgQueue=[],imgBusy=false,imgLastAt={},imgFails={},imgDown={};
 function imgDay(){var d=new Date();return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2)}
@@ -3226,7 +3230,7 @@ function imgKeyOf(sv,s){return sv.keyed?String((s&&s.imgKey)||'').trim():''}
 /* الخدمة جاهزة يعني: مش مسحوبة من الاختيار، وليها نقطة نهاية، وما وصلتش حد اليوم. */
 function imgReady(sv,s){
   if(imgDown[sv.id])return false;
-  if(sv.kind!=='url')return false;
+  if(sv.kind!=='url'&&sv.kind!=='post')return false;
   if(!imgBaseOf(sv,s))return false;
   if(sv.keyed&&!imgKeyOf(sv,s))return false;
   if(sv.perDay>0&&(Number(imgUsed().counts[sv.id])||0)>=sv.perDay)return false;
@@ -3247,15 +3251,16 @@ function imgWhy(s){
   var out=[];
   IMG_SERVICES.forEach(function(sv){
     if(imgDown[sv.id])out.push(sv.name+': اتشالت بعد فشل متكرر');
-    else if(sv.kind!=='url')out.push(sv.name+': محتاجة مفتاح أو نقطة نهاية');
+    else if(sv.kind!=='url'&&sv.kind!=='post')out.push(sv.name+': محتاجة مفتاح أو نقطة نهاية');
     else if(!imgBaseOf(sv,s))out.push(sv.name+': مفيش رابط');
     else if(sv.keyed&&!imgKeyOf(sv,s))out.push(sv.name+': محتاج مفتاحك (اختياري)');
     else if(sv.perDay>0&&(Number(imgUsed().counts[sv.id])||0)>=sv.perDay)out.push(sv.name+': خلص حد اليوم ('+sv.perDay+')');
   });
   return out.join(' · ');
 }
+var IMG_STYLE=', vertical product photo style, clean, high quality';
 function imgUrl(sv,s,prompt,seed){
-  return imgBaseOf(sv,s)+encodeURIComponent(prompt+', vertical product photo style, clean, high quality')+'?width=768&height=768&nologo=true&seed='+(seed||Math.floor(Math.random()*99999));
+  return imgBaseOf(sv,s)+encodeURIComponent(prompt+IMG_STYLE)+'?width=768&height=768&nologo=true&seed='+(seed||Math.floor(Math.random()*99999));
 }
 /* طلب واحد بيدخل الطابور ويرجع blob. الطابور بيحسب الفاصل الزمني والحد اليومي والخدمة البديلة. */
 function imgGen(prompt,opts){
@@ -3263,10 +3268,18 @@ function imgGen(prompt,opts){
   return new Promise(function(resolve,reject){
     var job={prompt:prompt,opts:opts,resolve:resolve,reject:reject,tried:[]};
     job.run=function(sv,s){
-      var ac=new AbortController(),to=setTimeout(function(){ac.abort()},60000),url=imgUrl(sv,s,prompt,opts.seed);
-      var hdr={},kk=imgKeyOf(sv,s);
+      var ac=new AbortController(),to=setTimeout(function(){ac.abort()},60000);
+      var hdr={},kk=imgKeyOf(sv,s),init,url;
       if(kk)hdr.Authorization='Bearer '+kk;
-      return fetch(url,{signal:ac.signal,headers:hdr}).then(function(x){clearTimeout(to);if(!x.ok)throw new Error(sv.name+' '+x.status);return x.blob()});
+      if(sv.kind==='post'){/* خدمة بتاخد POST وبترجع صورة خام */
+        url=imgBaseOf(sv,s);
+        hdr['Content-Type']='application/json';hdr.Accept='application/octet-stream';
+        init={method:'POST',signal:ac.signal,headers:hdr,body:JSON.stringify({prompt:prompt+IMG_STYLE,negative_prompt:'text, watermark, logo, words, letters'})};
+      }else{
+        url=imgUrl(sv,s,prompt,opts.seed);
+        init={signal:ac.signal,headers:hdr};
+      }
+      return fetch(url,init).then(function(x){clearTimeout(to);if(!x.ok)throw new Error(sv.name+' '+x.status);return x.blob()});
     };
     imgQueue.push(job);imgPump();
   });
