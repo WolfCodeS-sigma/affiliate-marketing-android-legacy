@@ -617,6 +617,7 @@ details.card>summary::-webkit-details-marker{display:none}
         <div class="row" style="margin-top:12px"><button class="btn primary big" id="v-make" type="button"><span class="ico" data-i="film"></span><span id="v-make-t">إنشاء الفيديو</span></button></div>
         <div class="bar" id="v-bar" hidden><i></i></div>
         <p class="hint" id="v-status"></p>
+        <div class="row" style="margin-top:8px"><button class="btn" id="v-copy-desc" type="button"><span class="ico" data-i="copy"></span> <span id="v-copy-desc-t">نسخ الوصف</span></button></div>
         <div class="card" id="v-openings" hidden style="margin-top:12px"></div>
         <div class="vstage" id="v-stage" hidden></div>
         <div class="card" id="v-report" hidden style="margin-top:12px"><h3 style="margin:0 0 8px">تقرير التوقيت</h3><div id="v-report-body" style="overflow-x:auto"></div><div class="row" style="margin-top:8px"><button class="btn" id="v-report-dl" type="button"><span class="ico" data-i="download"></span> تحميل التقرير (CSV)</button></div></div>
@@ -4369,12 +4370,17 @@ function renderFloat(){
   $('#fl-cap').textContent=capOf(r,capKey)||'لا يوجد كابشن بعد';
   $('#fl-com').textContent=(r&&pins(r)[capKey])||'لا يوجد تعليق بعد';
   $('#fl-cap-c-t').textContent=capKey==='yt'?'نسخ العنوان والوصف':'نسخ الكابشن';
+  var vc=$('#v-copy-desc-t');if(vc)vc.textContent='نسخ الوصف ('+({fb:'فيسبوك',tt:'تيك توك',ig:'إنستغرام',yt:'يوتيوب'}[capKey]||'')+')';
   $$('#float-bar .seg button').forEach(function(b){b.setAttribute('aria-pressed',b.getAttribute('data-cap')===capKey?'true':'false')});
 }
 $$('#float-bar .seg button').forEach(function(b){b.addEventListener('click',function(){capKey=b.getAttribute('data-cap');renderFloat()})});
 $('#fl-cap-c').addEventListener('click',function(){
   var r=state.last;if(!r)return copyText('');
   copyText(capKey==='yt'?[r.ytTitle,r.ytDesc].filter(Boolean).join('\n\n'):r[capKey],capKey==='yt'?'تم نسخ العنوان والوصف':'تم نسخ الكابشن');
+});
+$('#v-copy-desc').addEventListener('click',function(){
+  var r=state.last;if(!r)return copyText('');
+  copyText(capKey==='yt'?[r.ytTitle,r.ytDesc].filter(Boolean).join('\n\n'):r[capKey],'تم نسخ الوصف');
 });
 $('#fl-com-c').addEventListener('click',function(){
   var r=state.last;bump('pin_copy');copyText(r&&pins(r)[capKey],'تم نسخ أول تعليق. الصقه وثبّته الآن فور نشر الفيديو');
