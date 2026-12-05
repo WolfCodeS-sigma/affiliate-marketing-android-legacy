@@ -576,6 +576,7 @@ details.card>summary::-webkit-details-marker{display:none}
             <div class="lib-item"><div class="lp" id="lp-ring"></div><label>تحديد حوالين السعر: <select id="l-ring" class="input" style="width:auto;display:inline-block;padding:4px 8px"><option value="none">مفيش</option><option value="circle">دايرة</option><option value="rect">مستطيل</option></select></label></div>
             <div class="lib-item"><div class="lp" id="lp-stars"></div><label><input type="checkbox" id="l-stars"> خمس نجوم تقييم تظهر ورا بعض (م3)</label></div>
             <div class="lib-item"><div class="lp" id="lp-check"></div><label><input type="checkbox" id="l-check"> علامة صح جوه دايرة (م4)</label></div>
+            <div class="lib-item"><div class="lp" id="lp-ul"></div><label><input type="checkbox" id="l-ul"> خط سفلي تحت الكلمات المهمة (م5)</label></div>
 </div>
 <div class="lib-row lib-row3">
             <div class="lib-item"><div class="lp" data-lp="m0"></div><span class="small-note">منزعج (المشكلة)</span></div>
@@ -4051,6 +4052,8 @@ function libLoop(){
     drawStars(c3.getContext('2d'),55,22,7,9,0);ds.appendChild(c3)}
   var dc=$('#lp-check');if(dc){var c4=document.createElement('canvas');c4.width=110;c4.height=60;c4.style.width='100%';
     drawCheckCircle(c4.getContext('2d'),55,30,22,1);dc.appendChild(c4)}
+  var du=$('#lp-ul');if(du){var c5=document.createElement('canvas');c5.width=110;c5.height=40;c5.style.width='100%';
+    drawUnderline(c5.getContext('2d'),{y:24,w:90,cx:55},1);du.appendChild(c5)}
 })();
 if($('#lib-det'))$('#lib-det').addEventListener('toggle',libLoop);
 
@@ -4503,6 +4506,19 @@ function kinetic(ctx,W,H,text,local,y,size,fill,stroke,shake){text=emoSafe(text)
       });
     }
   });
+  /* مكان آخر سطر من الكابشن وعرضه — بيستخدمه الخط السفلي (٥ من الخمسة). */
+  CAP_BOX={y:y0+(lines.length-1)*lh+size*.72,w:lines[lines.length-1].wd,cx:W/2};
+  ctx.restore();
+}
+var CAP_BOX=null;
+/* خط سفلي بيترسم تحت آخر سطر من الكابشن (٥ من الخمسة) — بالكود، من غير أي مكتبة. */
+function drawUnderline(ctx,b,prog){
+  prog=clampN(prog,0,1);if(!b||prog<=0)return;
+  var w=b.w*.92,left=b.cx-w/2;
+  ctx.save();ctx.lineCap='round';
+  ctx.beginPath();ctx.moveTo(left,b.y);ctx.lineTo(left+w*prog,b.y);
+  ctx.strokeStyle=OUTL;ctx.lineWidth=13;ctx.stroke();
+  ctx.strokeStyle='#ffd166';ctx.lineWidth=7;ctx.stroke();
   ctx.restore();
 }
 function pill(ctx,W,H,text,x,y,size,bg,fg,s){text=emoSafe(text);
@@ -4616,6 +4632,7 @@ function renderFrame(ctx,W,H,t,M,characterRenderer){
   if(t<3.2){capText=(M.hook||M.firstLine||'');capLocal=t}
   else{capText=ov||'';capLocal=(sc===0?t-3.2:sl)}
   if(capText)(window.kinetic||kinetic)(ctx,W,H,capText,capLocal,H*CAPTION.y,W*CAPTION.size*(pst?pst.size:1),CAPTION.fill,CAPTION.stroke,false);
+  if(lb.ul&&capText)drawUnderline(ctx,CAP_BOX,clampN((capLocal-.9)/.5,0,1));
   /* الكلمة الكبيرة المستقلة: كلمة واحدة، في منتصف الشاشة بالظبط أفقياً ورأسياً على كل نسب الأبعاد (قرار المستخدم 5 ديسمبر 1:23 م).
      تباين كامل وقت الظهور، ولو الكلمة أعرض من 86% من عرض الفيديو بتتصغّر لحد ما تدخل كاملة من غير قص. */
   /* الكلمة الكبيرة لازم تكون كلمة مختلفة عن الجملة بتخدم معناها (قرار المستخدم 5 ديسمبر 1:24 م، وقرار PR 97 الأصلي:
@@ -5257,7 +5274,7 @@ function getModel(voice,m,cfg){
     words:(state.last&&Array.isArray(state.last.shotWords))?state.last.shotWords:[],
     ctaMode:state.last&&state.last.link?'link':'message',
     character:({wolf3d:'wolf3d',wolfphoto:'wolfphoto',none:'none'})[$('#o-character').value]||'cartoon',psound:SND.sel||'none',
-    lib:{best:$('#l-best').checked,fast:$('#l-fast').checked,excl:$('#l-excl').checked,lim:$('#l-lim').checked,arrow:$('#l-arrow').checked,curve:$('#l-curve').checked,curveFlip:$('#l-curve-flip').checked,ring:$('#l-ring').value,stars:$('#l-stars').checked,check:$('#l-check').checked,mascot:$('#l-mascot').checked,mside:$('#l-mside').value,wpLeft:$('#wp-left').checked,wpRight:$('#wp-right').checked,wpSwap:$('#wp-swap').checked,g3:{size:clampN(Number($('#g3-size').value)||100,50,150),x:clampN(Number($('#g3-x').value)||0,-20,20),y:clampN(Number($('#g3-y').value)||0,-15,15),yaw:clampN(Number($('#g3-yaw').value)||0,-35,35),tilt:clampN(Number($('#g3-tilt').value)||0,-8,8)},wpSize:Number($('#wp-size').value)||100,wpTilt:Number($('#wp-tilt').value)||0,wpOff:{lx:clampN(Number($('#wp-lx').value)||0,-20,20),ly:clampN(Number($('#wp-ly').value)||0,-15,15),rx:clampN(Number($('#wp-rx').value)||0,-20,20),ry:clampN(Number($('#wp-ry').value)||0,-15,15)}}};
+    lib:{best:$('#l-best').checked,fast:$('#l-fast').checked,excl:$('#l-excl').checked,lim:$('#l-lim').checked,arrow:$('#l-arrow').checked,curve:$('#l-curve').checked,curveFlip:$('#l-curve-flip').checked,ring:$('#l-ring').value,stars:$('#l-stars').checked,check:$('#l-check').checked,ul:$('#l-ul').checked,mascot:$('#l-mascot').checked,mside:$('#l-mside').value,wpLeft:$('#wp-left').checked,wpRight:$('#wp-right').checked,wpSwap:$('#wp-swap').checked,g3:{size:clampN(Number($('#g3-size').value)||100,50,150),x:clampN(Number($('#g3-x').value)||0,-20,20),y:clampN(Number($('#g3-y').value)||0,-15,15),yaw:clampN(Number($('#g3-yaw').value)||0,-35,35),tilt:clampN(Number($('#g3-tilt').value)||0,-8,8)},wpSize:Number($('#wp-size').value)||100,wpTilt:Number($('#wp-tilt').value)||0,wpOff:{lx:clampN(Number($('#wp-lx').value)||0,-20,20),ly:clampN(Number($('#wp-ly').value)||0,-15,15),rx:clampN(Number($('#wp-rx').value)||0,-20,20),ry:clampN(Number($('#wp-ry').value)||0,-15,15)}}};
 }
 function pickMime(){
   var c=['video/mp4;codecs=avc1,mp4a.40.2','video/mp4','video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'];
