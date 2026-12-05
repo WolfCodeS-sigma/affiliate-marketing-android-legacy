@@ -3833,46 +3833,68 @@ $('#bg-apply').addEventListener('click',function(){
 var FONT_BASE='Cairo,WolfEmoji,Tahoma,"Segoe UI",Arial,"Noto Color Emoji","Apple Color Emoji","Segoe UI Emoji",sans-serif',FONT_RE='Readex Pro,WolfEmoji,Tahoma,"Segoe UI",Arial,"Noto Color Emoji","Apple Color Emoji","Segoe UI Emoji",sans-serif',FONT=FONT_BASE,OUTL='#1d1d1b',SKIN='#f1c27d',HAIR='#3b2a20',SHIRT='#0a8f74';
 /* خط إيموجي صغير مضمّن (33 إيموجي، نحو 62KB، Noto Color Emoji بترخيص OFL) عشان نص الفيديو يرسمهم على أي جهاز. أي إيموجي برّه المجموعة دي، أو لو الخط ما اشتغلش، بيتشال من نص الفيديو بدل ما يطلع مربع. */
 
-/* مكتبة الإيموجي التسويقي (قرار المستخدم 5 ديسمبر 1:54 م و2:16 م).
+/* مكتبة الإيموجي التسويقي (قرار المستخدم 5 ديسمبر 1:54 م و2:16 م و2:18 م).
    المصدر: Noto Emoji — رخصة SIL OFL 1.1 (Copyright 2013 Google LLC)، متحققة من
    https://raw.githubusercontent.com/googlefonts/noto-emoji/main/LICENSE
-   الاختيار بالكود فقط: كلمات مفتاحية مصرية أولاً، وبعدها دور المشهد، وبعدها لا شيء.
-   مفيش عشوائية، ومفيش نفس العنصر في مشهدين متتاليين. الافتراضي: مقفول.
-   have:false معناها إن الشكل مش موجود في خط الإيموجي المضمّن دلوقتي (هيتضاف كصور WebP من Noto في المرحلة الجاية). */
+   الاختيار بالكود فقط، بنظام تقييم مش سلسلة بدائل:
+   كل إيموجي عنده كلمات مفتاحية مصرية وأدوار مشاهد. النتيجة = (٢ لكل كلمة مفتاحية مطابقة + مكافأة طول)
+   + (١.٥ لو الإيموجي من أدوار المشهد). أقل من ٢ = مفيش إيموجي في المشهد (افتراضي هادي).
+   مفيش عشوائية، ومفيش نفس الإيموجي في مشهدين متتاليين.
+   have:false معناها إن الشكل مش موجود في خط الإيموجي المضمّن (هيتضاف كصور WebP من Noto في مرحلة جاية). */
 var EMOJI_LIB=[
- {e:'🔥',name:'fire',role:'hook',have:true,kw:['ترند','حار','ساخن','نار','جامد','ملوش حل','بيبيع','مطلوب','نادر','عليه طلب','الكل عايزه','قوي','أقوى']},
- {e:'✅',name:'check mark button',role:'features',have:true,kw:['ضمان','مضمون','أصلي','أصلية','جودة','متوفر','متوفرة','تأكيد','مؤكد','معتمد','مستورد','شهادة','فحص']},
- {e:'⭐',name:'star',role:'features',have:true,kw:['تقييم','نجوم','أحسن','أفضل','ممتاز','ممتازة','ممتازه','محبوب','مشهور','الأعلى','خمسة نجوم','٥ نجوم']},
- {e:'👉',name:'backhand index pointing right',role:'cta',have:true,kw:['الرابط','اللينك','اضغط','دوس','في التعليقات','التعليقات','الرسايل','كلمنا','ابعتلنا']},
- {e:'🛒',name:'shopping cart',role:'cta',have:true,kw:['اشتري','اشترى','اطلب','اطلبه','الطلب','السلة','سلة','الكارت','اوردر','أوردر','هاته']},
- {e:'📦',name:'package',role:'features',have:true,kw:['الشحنة','شحن','توصيل','بيوصل','يوصل','العلبة','التغليف','باكدج']},
- {e:'⏰',name:'alarm clock',role:'price',have:true,kw:['لفترة محدودة','وقت محدود','بسرعة','قبل ما يخلص','يخلص','محدود','النهارده بس']},
- {e:'❤️',name:'red heart',role:'features',have:true,kw:['بحبه','حبيت','عشقه','قلبي','هتحبه','هتعشق','مريح','بيحبوه','الناس بتحبه']},
- {e:'💡',name:'light bulb',role:'features',have:true,kw:['فكرة','ذكي','حل','بيسهل','يوفر','توفير','ميزة','فايدة','بيوفرلك','مش هتحتاج']},
- {e:'🎁',name:'wrapped gift',role:'price',have:true,kw:['هدية','هديه','ببلاش','مجاناً','مجانا','فري','بونص','زيادة','كمان معاه']},
- {e:'💪',name:'flexed biceps',role:'features',have:true,kw:['متين','يتحمل','خامات','صلب','مش بيتكسر','طويل','بيكمل','شغال']},
- {e:'👍',name:'thumbs up',role:'features',have:true,kw:['تمام','عجبني','تقييم عالي','موصى','بنصح','نصيحة','أحسن اختيار']},
- {e:'🎉',name:'party popper',role:'price',have:true,kw:['عرض','خصم','تخفيض','اوفر','أوفر','سيل','مهرجان','خصومات','عروض','سعر']},
- {e:'😍',name:'smiling face with heart-eyes',role:'hook',have:true,kw:['جميل','جميلة','شكله','شكلها','حلو','حلوة','روعة','تحفة','يفتح النفس']},
- {e:'🙏',name:'folded hands',role:'cta',have:true,kw:['شكرا','شكراً','من فضلك','لو حابب','لو عايز','اتفضل','تحت أمرك']},
- {e:'🚀',name:'rocket',role:'features',have:false,kw:['سريع','سرعة','في نفس اليوم','فوري']},
- {e:'🎯',name:'bullseye',role:'features',have:false,kw:['مظبوط','بالظبط','دقيق','دقة','مخصوص','على المقاس','مناسب']},
- {e:'💯',name:'hundred points',role:'features',have:false,kw:['١٠٠٪','100%','مثالي','بيرفكت']},
- {e:'💰',name:'money bag',role:'price',have:false,kw:['بتوفر','أرخص','ارخص','فلوس','جنيه','سعره','بسعر']},
- {e:'🏷️',name:'label',role:'price',have:false,kw:['كوبون','كود خصم','عرض خاص']},
- {e:'⚡',name:'high voltage',role:'hook',have:false,kw:['لحظي','في ثانية','صدمة']},
- {e:'💥',name:'collision',role:'hook',have:false,kw:['صدمة','مفاجأة','مفاجاة','غير متوقع','مش معقول']}
+ {e:'🔥',name:'fire',roles:['hook','social'],have:true,kw:['ترند','تريند','حار','ساخن','نار','جامد','ملوش حل','بيبيع','مطلوب','مطلوبه','عليه طلب','الكل عايزه','الكل بيطلبه','نادر','كمية محدودة','نفد','خلص من المخزن','أقوى','اقوى','مش هتلاقيه','بيتخطف','ضرب السوق']},
+ {e:'✅',name:'check mark button',roles:['quality','features'],have:true,kw:['ضمان','مضمون','مضمونه','أصلي','اصلي','أصلية','اصليه','جودة','جوده','متوفر','متوفرة','تأكيد','مؤكد','معتمد','مستورد','شهادة','فحص','مختبر','مطابق','مواصفات','خامات أصلية','من المصدر','توكيل']},
+ {e:'⭐',name:'star',roles:['social','quality'],have:true,kw:['تقييم','نجوم','أحسن','احسن','أفضل','افضل','ممتاز','ممتازه','محبوب','مشهور','الأعلى','الاعلى','خمسة نجوم','٥ نجوم','أعلى تقييم','تقييمات','ريفيو','ريفيوهات','الناس بتقول','الكل بيمدحه','بيمدحوه']},
+ {e:'👉',name:'backhand index pointing right',roles:['cta'],have:true,kw:['الرابط','اللينك','اللينك في','اضغط','دوس','في التعليقات','التعليقات','الرسايل','كلمنا','ابعتلنا','ابعت رسالة','تحت في البايو','البايو','الوصف','من هنا','من هنا بالظبط','اطلبه من']},
+ {e:'🛒',name:'shopping cart',roles:['cta','price'],have:true,kw:['اشتري','اشترى','اشتريه','اطلب','اطلبه','اطلبيه','الطلب','السلة','سلة','الكارت','اوردر','أوردر','هاته','احجزه','احجز','الكاشير','اتشيك','checkout','اشتري دلوقتي','اطلب دلوقتي','اطلب حالاً']},
+ {e:'📦',name:'package',roles:['shipping'],have:true,kw:['الشحنة','شحنة','شحن','توصيل','بيوصل','يوصل','هيوصل','العلبة','العلبه','التغليف','باكدج','بيتك','الباب','المندوب','الأوردر بيوصل','التوصيل مجاني','توصيل مجانا','في يومين','في ٤٨ ساعة','في 48 ساعة']},
+ {e:'⏰',name:'alarm clock',roles:['urgency'],have:true,kw:['لفترة محدودة','وقت محدود','بسرعة','قبل ما يخلص','يخلص','محدود','النهارده بس','آخر يوم','اخر يوم','آخر كام','ساعات','يومين','الكمية بتخلص','بسعر النهارده','العرض ساري','لحد آخر الشهر','باقي','فاضل']},
+ {e:'❤️',name:'red heart',roles:['benefit','social'],have:true,kw:['بحبه','حبيت','عشقه','قلبي','هتحبه','هتعشق','مريح','مريحة','بيحبوه','الناس بتحبه','هتحبيه','بيحبها','حبيبه','قريب لقلبك']},
+ {e:'💡',name:'light bulb',roles:['benefit','features'],have:true,kw:['فكرة','فكره','ذكي','ذكية','حل','بيسهل','سهل','سهلة','يوفر','توفير','ميزة','ميزه','فايدة','فايده','بيوفرلك','مش هتحتاج','بيختصر','بيفرق','عملي','عملية','بسيط','بسيطة']},
+ {e:'🎁',name:'wrapped gift',roles:['price','cta'],have:true,kw:['هدية','هديه','ببلاش','مجاناً','مجانا','فري','بونص','زيادة','كمان معاه','هدية مع كل','ببلاش مع','مجاناً مع','بونص مع']},
+ {e:'💪',name:'flexed biceps',roles:['quality'],have:true,kw:['متين','متينة','يتحمل','بتتحمل','خامات','صلب','مش بيتكسر','طويل','بتكمل','بيكمل','شغال','معمر','عمره طويل','قوي','ثابت','مش بيهنج','بيسخنش']},
+ {e:'👍',name:'thumbs up',roles:['social','cta'],have:true,kw:['تمام','عجبني','عجبها','تقييم عالي','موصى','بنصح','نصيحة','أحسن اختيار','اختيار صح','مضمون ورخيص','كل الناس','الكل بيستخدمه','مجرّب','مجرب']},
+ {e:'🎉',name:'party popper',roles:['price'],have:true,kw:['عرض','خصم','تخفيض','اوفر','أوفر','سيل','مهرجان','خصومات','عروض','سعر','سعره','بسعر','أرخص','ارخص','بجنيه','بـ','نص السعر','ربع السعر','خصم ٢٠','خصم 20','خصم ٣٠','خصم 50','خصم ٥٠','وفر','بتوفر']},
+ {e:'😍',name:'smiling face with heart-eyes',roles:['hook','benefit'],have:true,kw:['جميل','جميلة','جميله','شكله','شكلها','حلو','حلوة','حلوة جدا','روعة','تحفة','تحفه','يفتح النفس','شيك','انيق','انيقة','حكاية','خطير','مبهر']},
+ {e:'🙏',name:'folded hands',roles:['cta'],have:true,kw:['شكرا','شكراً','من فضلك','لو حابب','لو عايز','لو عايزه','اتفضل','تحت أمرك','تحت امرك','محتاج رأيك','رأيك يهمنا','قوللي','قولي رأيك']},
+ {e:'🚀',name:'rocket',roles:['shipping','benefit'],have:false,kw:['سريع','سريعة','سرعة','في نفس اليوم','فوري','لحظي','في نص ساعة','تسليم فوري','بيوصل بسرعة']},
+ {e:'🎯',name:'bullseye',roles:['quality','features'],have:false,kw:['مظبوط','بالظبط','دقيق','دقة','مخصوص','على المقاس','مناسب','مقاس مضبوط','بالضبط']},
+ {e:'💯',name:'hundred points',roles:['quality','social'],have:false,kw:['١٠٠٪','100%','مثالي','بيرفكت','كامل','مكتمل','بدون عيوب','ملوش عيب']},
+ {e:'💰',name:'money bag',roles:['price'],have:false,kw:['فلوس','جنيه','بسعر','سعره','توفير','بتوفر','قيمة','يستاهل','يستاهل السعر','تسوى','مكسب']},
+ {e:'🏷️',name:'label',roles:['price'],have:false,kw:['كوبون','كود خصم','عرض خاص','خصم خاص','تاج','برايس','سعر خاص']},
+ {e:'⚡',name:'high voltage',roles:['urgency','hook'],have:false,kw:['لحظي','في ثانية','صدمة','برق','صاعقة']},
+ {e:'💥',name:'collision',roles:['hook'],have:false,kw:['صدمة','مفاجأة','مفاجاة','غير متوقع','مش معقول','مش طبيعي']}
 ];
-/* اختيار الإيموجي: كلمة مفتاحية (الأطول أولاً) → دور المشهد → لا شيء. مفيش عشوائية. */
-function pickEmoji(text,role,prev){
-  var t=' '+String(text==null?'':text)+' ',best=null,bestLen=0,i,j,it,k;
-  for(i=0;i<EMOJI_LIB.length;i++){it=EMOJI_LIB[i];if(!it.have||it.e===prev)continue;
-    for(j=0;j<it.kw.length;j++){k=it.kw[j];if(k.length>bestLen&&t.indexOf(k)>=0){best=it;bestLen=k.length}}}
-  if(best)return best;
-  for(i=0;i<EMOJI_LIB.length;i++){it=EMOJI_LIB[i];if(it.have&&it.role===role&&it.e!==prev)return it}
-  return null;
+/* دور المشهد: إشارات النص الأول (كل دور له كلماته)، وبعدين موضع المشهد في الخطة كمساعد.
+   أول مشهد +٢ للهوك، آخر مشهد +٢ للدعوة للشراء. الاختيار بيجمع الاثنين مع بعض. */
+var ROLE_CUES={
+  price:['سعر','سعره','بسعر','جنيه','خصم','تخفيض','عرض','كوبون','أرخص','ارخص','ببلاش','مجاناً','مجانا','وفر','بتوفر'],
+  cta:['اطلب','اشتري','اشترى','اللينك','الرابط','دوس','اضغط','التعليقات','الرسايل','كلمنا','ابعتلنا','من هنا'],
+  shipping:['شحن','توصيل','الشحنة','يوصل','بيوصل','العلبة','التغليف','المندوب','يومين'],
+  quality:['جودة','جوده','ضمان','مضمون','أصلي','اصلي','خامات','متين','يتحمل','مواصفات','معتمد'],
+  social:['تقييم','أحسن','احسن','أفضل','افضل','مشهور','الناس','ريفيو','الكل بيستخدمه','محبوب'],
+  urgency:['محدود','بسرعة','يخلص','آخر يوم','اخر يوم','النهارده بس','باقي','فاضل','ساعات'],
+  benefit:['مريح','سهل','بيسهل','يوفر','فايدة','ميزة','بيوفرلك','عملي','بسيط','يفتح النفس'],
+  hook:['ترند','حار','جامد','مطلوب','نادر','مش معقول','مفاجأة','صدمة','جديد','أول مرة','اول مرة']
+};
+function sceneRoleOf(text,i,total){
+  var t=' '+String(text==null?'':text)+' ',best='features',bestScore=0,r,k,sc;
+  for(r in ROLE_CUES){sc=0;for(k=0;k<ROLE_CUES[r].length;k++){if(t.indexOf(ROLE_CUES[r][k])>=0)sc+=1}
+    if(r==='hook'&&i===0)sc+=2;
+    if(r==='cta'&&i>=total-1)sc+=2;
+    if(sc>bestScore){bestScore=sc;best=r}}
+  return bestScore>0?best:'features';
 }
-function sceneRole(i,total){return i===0?'hook':(i>=total-1?'cta':'features')}
+/* التقييم: كلمة مفتاحية (٢ + مكافأة طول) + دور المشهد (١.٥). أقل من ٢ = مفيش إيموجي. */
+function pickEmoji(text,role,prev){
+  var t=' '+String(text==null?'':text)+' ',best=null,bestScore=0,i,j,it,sc;
+  for(i=0;i<EMOJI_LIB.length;i++){it=EMOJI_LIB[i];if(!it.have||it.e===prev)continue;
+    sc=0;
+    for(j=0;j<it.kw.length;j++){if(t.indexOf(it.kw[j])>=0)sc+=2+Math.min(.8,it.kw[j].length/25)}
+    if(it.roles&&it.roles.indexOf(role)>=0)sc+=1.5;
+    if(sc>bestScore){best=it;bestScore=sc}}
+  return bestScore>=2?best:null;
+}
 var EMO_SET='✨👇🛒🛋🛠✅📌📋🔥❤⚠➡⭐👍😍🎉🙏💡📦🚚🏠🛏🧺😊👌💪🎁⏰📞💬✔👉',EMO_FONT_OK=false;
 try{var _ef=new FontFace('WolfEmoji','url(assets/fonts/wolf-emoji.ttf)');_ef.load().then(function(f){document.fonts.add(f);EMO_FONT_OK=true}).catch(function(){})}catch(e){}
 function emoSafe(t){
@@ -5324,7 +5346,7 @@ function getModel(voice,m,cfg){
   var emoPicks=(function(){var out=[],on=false;try{on=store.get('aff_emojilib',0)===1}catch(e){}
     var texts=[$('#o-ov1').value.trim(),$('#o-ov2').value.trim(),$('#o-ov3').value.trim(),$('#o-ov4').value.trim(),$('#o-ov5').value.trim()];
     var prev=null;
-    texts.forEach(function(tx,ix){if(!on){out.push('');return}var pk=pickEmoji(tx,sceneRole(ix,texts.length),prev);out.push(pk?pk.e:'');prev=pk?pk.e:null});
+    texts.forEach(function(tx,ix){if(!on){out.push('');return}var pk=pickEmoji(tx,sceneRoleOf(tx,ix,texts.length),prev);out.push(pk?pk.e:'');prev=pk?pk.e:null});
     return out})();
   return {shots:shots,log:shots.log||[],hits:beatsOut?beatsOut.map(function(b){return b.peak}):[],firstLine:cfg.firstLine||'',check:checkPlan(shots,m.total,vItems.length,vItems),seed:seed,items:vItems,total:m.total,bounds:m.bounds,bg:$('#o-bg').value,pal:$('#o-pal').value,ptp:effPtype('single'),hook:$('#o-hook').value.trim(),
     ov:[$('#o-ov1').value.trim(),$('#o-ov2').value.trim(),$('#o-ov3').value.trim(),$('#o-ov4').value.trim(),$('#o-ov5').value.trim()],price:$('#o-price').value.trim(),
