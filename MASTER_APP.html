@@ -606,6 +606,7 @@ details.card>summary::-webkit-details-marker{display:none}
             <div class="wp-range"><label for="g3-yaw">الدوران</label><input type="range" id="g3-yaw" min="-35" max="35" step="1" value="0" aria-label="الدوران"><output id="g3-yaw-v" for="g3-yaw">0°</output></div>
             <div class="wp-range"><label for="g3-tilt">الميل</label><input type="range" id="g3-tilt" min="-8" max="8" step="1" value="0" aria-label="الميل"><output id="g3-tilt-v" for="g3-tilt">0°</output></div>
           </div>
+          <div class="row" style="margin-top:8px"><button class="btn sm" id="g3-pv" type="button">معاينة حية</button></div>
         </div>
         <div class="wp-scene" id="wp-scene" hidden>
           <p class="sub">معاينة Σ.W.C بنفس أبعاد الفيديو، الحجم والميلان هنا هو اللي هيطلع في الفيديو.</p>
@@ -614,6 +615,7 @@ details.card>summary::-webkit-details-marker{display:none}
                 <div class="wp-range"><label for="wp-size">الحجم</label><input type="range" id="wp-size" min="10" max="130" step="1" value="100" aria-label="حجم الشخصية"><output id="wp-size-v" for="wp-size">100%</output></div>
                 <div class="wp-range"><label for="wp-tilt">الميلان</label><input type="range" id="wp-tilt" min="-15" max="15" step="1" value="0" aria-label="ميلان الشخصية"><output id="wp-tilt-v" for="wp-tilt">0°</output></div>
           </div>
+          <div class="row" style="margin-top:8px"><button class="btn sm" id="wp-pv" type="button">معاينة حية</button></div>
         </div>
       </div>
 
@@ -4671,64 +4673,110 @@ wpSync();
   })});
   ['o-character','wp-left','wp-right'].forEach(function(id){$('#'+id).addEventListener('input',show)});
   show();
-  /* معاينة بأبعاد الفيديو */
-  var cv=$('#wp-scene-cv'),sx=cv.getContext('2d'),set=null,key='',start=performance.now(),building=false;
-  function ensure(){
+  /* ===== معاينة حية بأبعاد الفيديو للشخصيتين =====
+     نفس مسار الفيديو بالحرف: نفس mdl.faceAt (الفم من غلاف الصوت، والتعبير من جدول المراحل)،
+     ونفس ترتيب setFace/setPose/setGaze/setMirror/setTransform، ونفس إحداثيات الرسم في renderFrame.
+     بتشتغل بزرار «معاينة حية»، واحدة بس في نفس الوقت، سقف 30 فريم، وتقف أول ما الرندر يبدأ.
+     من غير الزرار بترسم فريم واحد ثابت عند t=2 عشان السلايدرات تفضل مفيدة. */
+  var PV={live:'',raf:0,last:0,t0:0,mdl:null,t:2,set:null,setKey:'',glb:null,busySet:false,busyGlb:false,timer:0},PV_MS=1000/30;
+  function pvDims(){var d=dims($('#o-ratio').value);return[Math.round(d[0]/2),Math.round(d[1]/2)]}
+  function pvVoice(){var v=VOICE[VOICE.src];return(v&&v.buf)?v:null}
+  function pvModel(){
+    if(PV.mdl)return PV.mdl;
+    if(!IMGS.length)return null;
+    var v=pvVoice();
+    try{var mdl=getModel(v,vModel(v),{seed:1});mdl.faceAt=makeFaceTrack(v,mdl);PV.mdl=mdl}catch(e){PV.mdl=null}
+    return PV.mdl;
+  }
+  /* نفس حساب المشهد الحالي في renderFrame (stops/bounds) عشان البوز والنظرة يطابقوا الفيديو */
+  function pvStage(M,t){
+    var stops=[0].concat(Array.isArray(M&&M.bounds)?M.bounds:[]),sc=0;
+    while(sc<stops.length-1&&t>=stops[sc+1])sc++;
+    sc=Math.min(sc,Math.max(0,((M&&M.ov)||[]).length-1));
+    var sT=stops[sc]||0;return{sc:sc,sl:t-sT};
+  }
+  function pvFace(M,t){return(M&&M.faceAt)?M.faceAt(t):{mouth:0,blink:0,expr:'neutral'}}
+  function pvSet(){
+    if(!window.WolfPhotoVideoRenderer||!window.WolfPhotoVideoRenderer.createSet)return;
     var k=[$('#wp-left').checked,$('#wp-right').checked,$('#wp-swap').checked].join();
-    if(k===key||building)return;building=true;key=k;
-    var old=set;set=null;if(old&&old.dispose)old.dispose();
-    window.WolfPhotoVideoRenderer.createSet({left:$('#wp-left').checked,right:$('#wp-right').checked,swap:$('#wp-swap').checked,width:640,height:768}).then(function(r){set=r;building=false}).catch(function(){building=false});
+    if((PV.set&&PV.setKey===k)||PV.busySet)return;
+    PV.busySet=true;PV.setKey=k;
+    var old=PV.set;PV.set=null;if(old&&old.dispose)old.dispose();
+    window.WolfPhotoVideoRenderer.createSet({left:$('#wp-left').checked,right:$('#wp-right').checked,swap:$('#wp-swap').checked,width:640,height:768}).then(function(r){PV.set=r;PV.busySet=false;pvDraw(PV.t)}).catch(function(){PV.busySet=false;PV.setKey=''});
   }
-  function frame(){
-    requestAnimationFrame(frame);
-    if($('#wp-scene').hidden||!window.WolfPhotoVideoRenderer||$('#tab-studio').hidden||!$('#v-bar').hidden)return; /* وقف زي معاينة 3D: مش بننافس التصدير على نفس الجهاز، ومش بنرسم وانت في تاب تاني */
-    var d=dims($('#o-ratio').value),W=Math.round(d[0]/2),H=Math.round(d[1]/2);
-    if(cv.width!==W||cv.height!==H){cv.width=W;cv.height=H}
-    ensure();
-    sx.fillStyle='#14161a';sx.fillRect(0,0,W,H);
-    if(!set)return;
-    var t=(performance.now()-start)/1000,fr=clampN((Number($('#wp-size').value)||100)/100,.1,1.3),h=H*.48*fr,wi=Math.max(0,fr-1)*.2,tl=clampN(Number($('#wp-tilt').value)||0,-15,15);
-    set.setFace({expr:(t%6<3)?'happy':'neutral',mouth:0,blink:(t%3.1)<0.14?1:0});
-    set.renderAt(2+(t%9.6));
-    ['left','right'].forEach(function(pos){var r=set[pos];if(!r)return;
-      window.WolfPhotoCharacter.drawPlaced(sx,r,{x:pos==='right'?W*(.84-wi):W*(.16+wi),bottom:H*.695,height:h,tilt:tl})});
+  function pvGlb(W,H){
+    if(PV.glb||PV.busyGlb||!window.WolfGlbVideoRenderer)return;
+    PV.busyGlb=true;
+    window.WolfGlbVideoRenderer.create({width:W,height:H}).then(function(x){PV.glb=x;PV.busyGlb=false;pvDraw(PV.t)}).catch(function(){PV.busyGlb=false});
   }
-  requestAnimationFrame(frame);
-
-  /* معاينة الشخصية ثلاثية الأبعاد بأبعاد الفيديو: عارض تاني على نمط عارض الفيديو، وبيطبق
-     نفس الحجم والأفقي والرأسي والدوران والميل اللي مسار الفيديو بيطبقهم في renderFrame. */
-  var g3cv=$('#g3-scene-cv'),g3x=g3cv?g3cv.getContext('2d'):null,g3r=null,g3busy=false,g3t0=performance.now();
-  function g3Ensure(W,H){
-    if(g3r||g3busy||!window.WolfGlbVideoRenderer)return;
-    g3busy=true;
-    window.WolfGlbVideoRenderer.create({width:W,height:H}).then(function(x){g3r=x;g3busy=false}).catch(function(){g3busy=false});
+  function pvSigma(t){
+    var c=$('#wp-scene-cv');if(!c)return;var g=c.getContext('2d'),WH=pvDims(),W=WH[0],H=WH[1];
+    if(c.width!==W||c.height!==H){c.width=W;c.height=H}
+    g.fillStyle='#14161a';g.fillRect(0,0,W,H);
+    pvSet();var s=PV.set;if(!s)return;
+    var fr=clampN((Number($('#wp-size').value)||100)/100,.1,1.3),h=H*.48*fr,wi=Math.max(0,fr-1)*.2,tl=clampN(Number($('#wp-tilt').value)||0,-15,15);
+    s.setFace(pvFace(PV.mdl,t));s.renderAt(t);
+    ['left','right'].forEach(function(pos){var r=s[pos];if(!r)return;
+      window.WolfPhotoCharacter.drawPlaced(g,r,{x:pos==='right'?W*(.84-wi):W*(.16+wi),bottom:H*.695,height:h,tilt:tl})});
   }
-  function g3Frame(){
-    requestAnimationFrame(g3Frame);
-    if(!g3x||$('#g3-scene').hidden||$('#tab-studio').hidden)return;
-    if(!$('#v-bar').hidden)return; /* وقف وقت الرندر: المعاينة متنافسش التصدير على نفس الجهاز */
-    var d=dims($('#o-ratio').value),W=Math.round(d[0]/2),H=Math.round(d[1]/2);
-    if(g3cv.width!==W||g3cv.height!==H){g3cv.width=W;g3cv.height=H}
-    g3Ensure(W,H);
-    g3x.fillStyle='#14161a';g3x.fillRect(0,0,W,H);
-    if(!g3r)return;
-    var t=(performance.now()-g3t0)/1000,
+  function pv3D(t){
+    var c=$('#g3-scene-cv');if(!c)return;var g=c.getContext('2d'),WH=pvDims(),W=WH[0],H=WH[1];
+    if(c.width!==W||c.height!==H){c.width=W;c.height=H}
+    g.fillStyle='#14161a';g.fillRect(0,0,W,H);
+    pvGlb(W,H);var r=PV.glb;if(!r)return;
+    var M=PV.mdl,st=pvStage(M,t),sc=st.sc,sl=st.sl,
       gs=clampN(Number($('#g3-size').value)||100,50,150)/100,
       gx=clampN(Number($('#g3-x').value)||0,-20,20),
       gy=clampN(Number($('#g3-y').value)||0,-15,15),
       gyaw=clampN(Number($('#g3-yaw').value)||0,-35,35),
       gtl=clampN(Number($('#g3-tilt').value)||0,-8,8),
-      gright=$('#l-mside').value==='right';
-    g3r.setFace({expr:'confident',mouth:0,blink:(t%3.1)<0.14?1:0});
-    g3r.setPose('present',1);
-    g3r.setGaze(0,0);
-    g3r.setMirror(!!gright);
-    g3r.setTransform({size:1,yaw:gyaw*(gright?-1:1),tilt:gtl});
-    g3r.renderAt(2+(t%9.6));
-    var ch=H*.48*gs,cw=ch*(2/3),mx=(gright?W*.84:W*.16)+W*gx/100*(gright?-1:1);
-    g3x.drawImage(g3r.canvas,mx-cw/2,H*(.455+gy/100)-ch/2,cw,ch);
+      right=$('#l-mside').value==='right',f=pvFace(M,t);
+    r.setFace({mouth:f.mouth,blink:f.blink,expr:GLB_STAGE_EXPR[sc]||'neutral'});
+    r.setPose(t<1.8?'wave':(GLB_STAGE_POSE[sc]||'present'),1);
+    var gl=clampN(sl/.35,0,1)*clampN((1.6-sl)/.35,0,1);gl=gl*gl*(3-2*gl);
+    r.setGaze(.8*gl,-.08*gl);
+    r.setMirror(!!right);
+    r.setTransform({size:1,yaw:gyaw*(right?-1:1),tilt:gtl});
+    r.renderAt(t);
+    var ch=H*.48*gs,cw=ch*(2/3),mx=(right?W*.84:W*.16)+W*gx/100*(right?-1:1);
+    g.drawImage(r.canvas,mx-cw/2,H*(.455+gy/100)-ch/2,cw,ch);
   }
-  g3Frame();
+  function pvDraw(t){
+    var c=$('#o-character').value;
+    if(c==='wolfphoto'&&!$('#wp-scene').hidden)pvSigma(t);
+    else if(c==='wolf3d'&&!$('#g3-scene').hidden)pv3D(t);
+  }
+  function pvLabels(){
+    var a=$('#g3-pv'),b=$('#wp-pv');
+    if(a)a.textContent=PV.live==='wolf3d'?'إيقاف المعاينة':'معاينة حية';
+    if(b)b.textContent=PV.live==='wolfphoto'?'إيقاف المعاينة':'معاينة حية';
+  }
+  function pvStop(){PV.live='';if(PV.raf)cancelAnimationFrame(PV.raf);PV.raf=0;pvLabels()}
+  /* فريم واحد ثابت بعد أي تغيير في السلايدرات (مش لوب) */
+  function pvStatic(){
+    if(!PV)return;
+    clearTimeout(PV.timer);
+    PV.timer=setTimeout(function(){PV.mdl=null;if(PV.live)return;PV.t=2;pvDraw(2)},140);
+  }
+  function pvLoop(){
+    if(!PV.live){PV.raf=0;return}
+    PV.raf=requestAnimationFrame(pvLoop);
+    var now=performance.now();
+    if(now-PV.last<PV_MS)return; /* سقف 30 فريم */
+    PV.last=now;
+    if($('#tab-studio').hidden)return; /* التاب مخفي: وقف مؤقت */
+    if(!$('#v-bar').hidden){pvStop();PV.t=2;pvDraw(2);return} /* الرندر بدأ: وقف فوراً */
+    var M=pvModel(),total=(M&&M.total)||9.6,t=((now-PV.t0)/1000)%total;
+    PV.t=t;pvDraw(t);
+  }
+  function pvStart(which){
+    if(PV.live===which){pvStop();PV.t=2;pvDraw(2);return}
+    pvStop();PV.live=which;PV.t0=performance.now();PV.last=0;PV.mdl=null;pvModel();
+    PV.raf=requestAnimationFrame(pvLoop);pvLabels();
+  }
+  ['g3-size','g3-x','g3-y','g3-yaw','g3-tilt','wp-size','wp-tilt','wp-left','wp-right','wp-swap','o-ratio','o-character','l-mside'].forEach(function(id){var e=$('#'+id);if(e)e.addEventListener('input',pvStatic)});
+  [['g3-pv','wolf3d'],['wp-pv','wolfphoto']].forEach(function(p){var e=$('#'+p[0]);if(e)e.addEventListener('click',function(){pvStart(p[1])})});
+  pvLabels();pvStatic();
 })();
 $('#o-sfxv').addEventListener('input',function(){$('#o-sfxv-v').textContent=this.value+'%'});
 function getModel(voice,m,cfg){
