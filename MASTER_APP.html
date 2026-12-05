@@ -1449,6 +1449,8 @@ function tplBlock(ptp,dp){
   out+='\n\nقواعد الكابشن الثابتة: كل كابشن (فيسبوك وتيك توك وإنستغرام ووصف يوتيوب) من 350 إلى 400 كلمة (عدّ الكلمات قبل ما ترد). أسلوب إنساني دافي بالمصري، قريب من قلب المشاهد، بيحاور مش بيعلن، وبالمنتج نفسه مش بكلام عام. لو في كشف (إفصاح) عن العمولة فهو سطر صادق قصير مش عيب. ممنوع «اكتب تم» وأي طلب كتابة كلمة. إيموجي قليل متوازن من هذه المجموعة فقط ('+EMO_SET+'): حد أقصى 5 في كل كابشن طويل (فيسبوك وتيك توك وإنستغرام ووصف يوتيوب)، و3 في التعليق المثبت أو الرد القصير، وواحد كحد أقصى في كل جملة على الشاشة. 5 هاشتاجات بالظبط في الآخر. لا وعود مطلقة (أفضل، أرخص، مضمون 100%، علاج، نتيجة مضمونة).';
   return out;
 }
+/* أرقام النطق والمدة في مكان واحد: متوسط سرعة الكلام بالكلمة/ثانية، وهامش التقريب على عدد الكلمات، ومدى سرعة الصوت اللي التطبيق بيقبله (نفس مدى السلايدر 0.1–2.0) */
+var WPS_SPEECH=3.1,DUR_TOL=.03,SPEED_MIN=.1,SPEED_MAX=2;
 function buildPrompt(product,offers,s,aff,buyer,mode,ptp,rate,targetSecs){
   var noon=s.noon.split(/\n+/).map(function(x){return x.trim()}).filter(Boolean);
   var isUrl=/^https?:\/\//i.test(aff||''),isCode=!!aff&&!isUrl,isSingle=mode==='single';
@@ -1459,11 +1461,11 @@ function buildPrompt(product,offers,s,aff,buyer,mode,ptp,rate,targetSecs){
   var isFurn=ptp==='furniture';
   /* سرعة النطق اللي المستخدم مختارها في التطبيق: التطبيق بيشغّل الصوت بالسرعة دي، فعدد كلمات
      التعليق الصوتي لازم يتوزن عليها عشان يفضل في حدود 25-30 ثانية. الكابشنات مش منطوقة فمش بتتأثر. */
-  var rateN=Number(rate);if(!isFinite(rateN)||rateN<0.5||rateN>2)rateN=1;
+  var rateN=Number(rate);if(!isFinite(rateN)||rateN<SPEED_MIN||rateN>SPEED_MAX)rateN=1;
   var secT=Number(targetSecs);if(!isFinite(secT)||secT<=0)secT=0;
-  var WPS=3.1,wLo=0,wHi=0,rateLine='';
+  var WPS=WPS_SPEECH,wLo=0,wHi=0,rateLine='';
   if(secT>0){
-    var wMid=Math.round(secT*rateN*WPS);wLo=Math.max(1,Math.round(wMid*0.97));wHi=Math.max(wLo+1,Math.round(wMid*1.03));
+    var wMid=Math.round(secT*rateN*WPS);wLo=Math.max(1,Math.round(wMid*(1-DUR_TOL)));wHi=Math.max(wLo+1,Math.round(wMid*(1+DUR_TOL)));
     rateLine='مدة الفيديو المستهدفة: '+Math.round(secT)+' ثانية على سرعة نطق '+rateN.toFixed(1)+'× (التطبيق بيشغّل الصوت بالسرعة دي بالظبط). المطلوب تعليق صوتي من '+wLo+' إلى '+wHi+' كلمة في الخمس مشاهد مع بعض (المدة × السرعة × '+WPS+' كلمة في الثانية)، وموزّعة على المشاهد بحسب مدتها. قواعد الـ350 إلى 400 كلمة بتاعة الكابشنات ما بتتغيرش لأنها نص مكتوب مش منطوق.';
   }
   var promptOut=modeGuidance+'\n'+linkGuidance+'\n'+typeLine+'\n'+rateLine+'\n\n'+insBlock(ptp)+tplBlock(ptp,effDplat(mode))+'\n\n'+HARD_RULES+'\n\n'+'أنت استراتيجي تسويق فيرال وخبير SEO وكاتب إعلانات باللهجة المصرية. هذه هي المرحلة الإبداعية الثانية، وقد انتهى تحليل Buyer Trigger الخاص بالمنتج. يجب أن تُبنى كل كلمة في الهوك والسكريبت والكابشن والشروح على هذا التحليل تحديداً، ولا تستخدم قوالب عامة أو تكراراً محفوظاً.\n\n'+
