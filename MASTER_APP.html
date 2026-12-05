@@ -3898,7 +3898,22 @@ function drawBg(ctx,W,H,t,kind,pal){
   var v=ctx.createRadialGradient(W/2,H/2,Math.min(W,H)*.3,W/2,H/2,Math.max(W,H)*.75);v.addColorStop(0,'rgba(0,0,0,0)');v.addColorStop(1,'rgba(0,0,0,.38)');ctx.fillStyle=v;ctx.fillRect(0,0,W,H);
 }
 /* ===== Shot engine: sentence-driven cuts, camera moves inside the fixed box, rules checked before render ===== */
-var SHOT_MAX=2.5,TOT_MIN=10,TOT_MAX=600,SOFT_T=35,SEAM_T=.5,SEAM_AT=.55;
+/* ===== أرقام توزيع اللقطات والمدة — كلها هنا في مكان واحد، ومتغيّرهاش من غير قرار ===== */
+var SHOT_MIN=1.0,          /* أقصر لقطة عادية */
+    SHOT_TARGET=1.8,       /* الهدف اللي القاطع بيقطع عنده */
+    SHOT_MAX=2.5,          /* السقف المطلق لأي لقطة */
+    SHOT_OPEN=.9,          /* اللقطة الافتتاحية — أقصر من أي لقطة تانية */
+    PRODUCT_BY=5.0,        /* المنتج لازم يظهر قبل 5 ثواني */
+    SOLUTION_BY=.4,        /* الحل قبل 40% من الفيديو */
+    SOFT_CYCLES=6,         /* فوق كده تحذير تكرار صور المرحلة */
+    CEIL_CYCLES=8,         /* فوق كده تحذير أقوى */
+    TOT_MIN=10,            /* أقصر فيديو */
+    SOFT_T=35,             /* فوق كده تحذير «فيديو طويل» */
+    SEAM_T=.5,SEAM_AT=.55;
+/* سقف المدة مربوط بجودة الرندر: الجودة العالية بتقدر على فيديو أطول، والأداء الأعلى سقفه أقل
+   (ميكس الصوت لوحده ≈ 0.35 ميجا لكل ثانية: 900 ث ≈ 318 ميجا، 300 ث ≈ 106 ميجا) */
+var TOT_MAX_Q=900,TOT_MAX_S=300;
+function totMax(){return perfMode()==='speed'?TOT_MAX_S:TOT_MAX_Q}
 var MOVES=['push','pull','panL','panR','tiltU','tiltD'],CUTS=['hard','flash','slide'];
 var MOVE_AR={push:'تقريب',pull:'ابتعاد',panL:'تحريك لليسار',panR:'تحريك لليمين',tiltU:'ميل لأعلى',tiltD:'ميل لأسفل',pause:'وقفة'};
 var CAPTION={size:.068,fill:'#fff',stroke:'#10241d',y:.84};/* the one caption style used for every on-screen text */
@@ -3947,7 +3962,6 @@ var REV_KIND={push:'pull',pull:'push',panL:'panR',panR:'panL',tiltU:'tiltD',tilt
    Each stage has its own duration and its own images. Shots fill the stage; if a stage needs more shots than it has images,
    its images repeat INSIDE that stage with a different view (direction, scale, speed, then mirrored). Nothing crosses stages. ===== */
 var STAGES=['المشكلة','المنتج','الاستخدام','النتيجة','الدعوة'];
-var PRODUCT_BY=5.0,SHOT_MIN=1.0,SHOT_TARGET=1.8,SHOT_OPEN=.9,SOFT_CYCLES=6,CEIL_CYCLES=8,SOLUTION_BY=.4;
 var KIND6=['push','panL','tiltU','pull','panR','tiltD'];
 /* Eight distinct views per image. k = preferred move (rotated per image), z = start scale band (0..1 of the allowed zoom range),
    s = speed level, m = mirrored, p = start position of the crop window. From the third view on the picture is mirrored. */
@@ -4152,7 +4166,7 @@ function planShots(o){
   if(edges[1]>PRODUCT_BY+1e-6)warn.push('المنتج يظهر عند '+edges[1].toFixed(1)+' ث (بعد 5 ث) لأن مرحلة المشكلة احتاجت وقتاً أطول كي تظهر كل صورها');
   if(edges[1]/total>=SOLUTION_BY)warn.push('الحل يظهر بعد 40% من الفيديو');
   if(total<TOT_MIN)warn.push('طول الفيديو '+total.toFixed(1)+' ث أقصر من 10 ثواني. تنبيه فقط، الطول من الصوت');
-  else if(total>TOT_MAX)warn.push('طول الفيديو '+total.toFixed(1)+' ث أطول من 10 دقايق، والتطبيق مش هيرندر أطول من كده');
+  else if(total>totMax())warn.push('طول الفيديو '+total.toFixed(1)+' ث أطول من سقف وضع «'+({quality:'جودة عالية',speed:'أداء أعلى'}[perfMode()])+'» ('+Math.round(totMax()/60)+' دقيقة)، والتطبيق مش هيرندر أطول من كده');
   else if(total>SOFT_T)warn.push('فيديو طويل ('+Math.round(total)+' ث): الرندر بيحصل بالوقت الحقيقي فالمتصفح هيفضل شغال حوالي '+(total/60).toFixed(1)+' دقيقة، والميكس الصوتي لوحده بياخد حوالي '+Math.round(total*.353)+' ميجا من الذاكرة، والجهاز هيسخن');
   log.push('الطول '+total.toFixed(1)+' ث من الصوت · '+out.length+' لقطة · كل لقطة بين 1.0 و1.8 ث (وسقف 2.5)');
   out.log=log;out.warn=warn;out.exhaust=exhaust;out.stageTable=tbl;out.edges=edges;
@@ -4667,11 +4681,11 @@ function dims(r){var s=perfScale(),d=r==='1:1'?[720,720]:(r==='16:9'?[1280,720]:
 /* جودة الرندر: الاختيار بيتحفظ، والافتراضي جودة عالية. بيتقرأ بعد تعريف PERF_SCALE عشان ما يوقفش السكربت. */
 $('#o-perf').addEventListener('change',function(){store.set('aff_perf',this.value);bump('perf_'+this.value);if(typeof vEst==='function')vEst()});
 (function(){var m=store.get('aff_perf','quality');if($('#o-perf')&&PERF_SCALE[m])$('#o-perf').value=m})();
-/* المدة المستهدفة لتعليق صوتي: خانة «مدة الفيديو» لو مليانة، وإلا عدد الصور × مدة الصورة، ومحدودة بـTOT_MIN/TOT_MAX */
+/* المدة المستهدفة لتعليق صوتي: خانة «مدة الفيديو» لو مليانة، وإلا عدد الإطارات الفعلية بعد الكولاج × مدة الإطار، ومحدودة بـTOT_MIN وسقف الوضع */
 function videoTargetSecs(){
   var el=$('#o-dur'),v=el?Number(el.value):NaN;
-  var t=(isFinite(v)&&v>0)?v:Math.max(4,IMGS.length*(+$('#o-per').value||3));
-  return clampN(t,TOT_MIN,TOT_MAX);
+  var t=(isFinite(v)&&v>0)?v:Math.max(4,collageItems(IMGS).length*(+$('#o-per').value||3));
+  return clampN(t,TOT_MIN,totMax());
 }
 function vModel(voice){
   var n=IMGS.length,total,bounds,lead=0;
@@ -4713,7 +4727,7 @@ function vEst(){
   var e=$('#v-est');if(!e)return;
   var v=VOICE[VOICE.src],n=IMGS.length,msg,warn=false;
   if(!n){msg='أضف صورة واحدة على الأقل.';warn=true}
-  else if(v){var m=vModel(voiceAtSpeed(v,v.buf,voiceSpeed())),tot=m.total;msg='المدة المتوقعة: '+tot.toFixed(1)+' ث · '+n+' صورة · سرعة الصوت '+voiceSpeed().toFixed(1)+'× · لكل صورة '+(tot/n).toFixed(1)+' ث';if(tot<TOT_MIN)msg+=' (أقصر من 10 ثواني)';else if(tot>TOT_MAX)msg+=' (أطول من 10 دقايق، مش هيرندر)';else if(tot>SOFT_T)msg+=' (فيديو طويل: رندر بالوقت الحقيقي ≈ '+(tot/60).toFixed(1)+' دقيقة، وميكس صوتي ≈ '+Math.round(tot*.353)+' ميجا في الذاكرة)';warn=tot<TOT_MIN||tot>SOFT_T}
+  else if(v){var m=vModel(voiceAtSpeed(v,v.buf,voiceSpeed())),tot=m.total;msg='المدة المتوقعة: '+tot.toFixed(1)+' ث · '+n+' صورة · سرعة الصوت '+voiceSpeed().toFixed(1)+'× · لكل صورة '+(tot/n).toFixed(1)+' ث';if(tot<TOT_MIN)msg+=' (أقصر من 10 ثواني)';else if(tot>totMax())msg+=' (أطول من سقف الوضع الحالي: '+Math.round(totMax()/60)+' دقيقة، مش هيرندر)';else if(tot>SOFT_T)msg+=' (فيديو طويل: رندر بالوقت الحقيقي ≈ '+(tot/60).toFixed(1)+' دقيقة، وميكس صوتي ≈ '+Math.round(tot*.353)+' ميجا في الذاكرة)';warn=tot<TOT_MIN||tot>SOFT_T}
   else{var m2=vModel(null);msg=(VOICE.src==='engine'&&state.last?'الصوت قيد التجهيز... ':'بدون صوت · ')+'المدة: '+m2.total.toFixed(1)+' ث · '+n+' صورة'}
   e.textContent=msg;e.className='est'+(warn?' warn':'');
 }
@@ -5008,7 +5022,7 @@ function makeVideo(cfg){
   var result=null;
   return finalVoice().then(function(v){return prepVoice(v,cfg)}).then(function(v){
     voice=v;var m=vModel(v);
-    if(m.total>TOT_MAX){toast('طول الفيديو '+(m.total/60).toFixed(1)+' دقيقة، والحد الأقصى 10 دقايق','err');throw new Error('طول الفيديو أطول من الحد المسموح (10 دقايق)')}
+    if(m.total>totMax()){toast('طول الفيديو '+(m.total/60).toFixed(1)+' دقيقة، والحد الأقصى في وضع «'+({quality:'جودة عالية',speed:'أداء أعلى'}[perfMode()])+'» '+Math.round(totMax()/60)+' دقيقة','err');throw new Error('طول الفيديو أطول من الحد المسموح ('+Math.round(totMax()/60)+' دقيقة)')}
     mdl=getModel(v,m,cfg);mdl.faceAt=makeFaceTrack(voice,mdl);
     if(mdl.check.errors.length)throw new Error('plan:'+mdl.check.errors.join(' | '));
     /* التحذيرات تظهر مرة واحدة في مراجعة ما قبل الرندر، مش متفرقة */
