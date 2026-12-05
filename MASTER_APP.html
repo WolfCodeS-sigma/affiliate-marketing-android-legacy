@@ -4450,9 +4450,13 @@ function renderFrame(ctx,W,H,t,M,characterRenderer){
   else{capText=ov||'';capLocal=(sc===0?t-3.2:sl)}
   if(capText)(window.kinetic||kinetic)(ctx,W,H,capText,capLocal,H*CAPTION.y,W*CAPTION.size,CAPTION.fill,CAPTION.stroke,false);
   /* الكلمة الكبيرة المستقلة: كلمة واحدة من الموديل، بتظهر أول المشهد وتختفي قبل ما النص يكمل. النص الحالي زي ما هو. */
+  /* بند 45 (قرار المستخدم 5 ديسمبر 1:01 م): كلمة واحدة كبيرة مع بداية كل لقطة.
+     لو الموديل مدّي كلمة للمشهد بنستخدمها، ولو مفيش (نص مكتوب بإيد المستخدم) بناخد أول كلمة من جملة المشهد.
+     الجملة نفسها بتترسم زي ما هي، ومفيش كلمتين كبار في نفس اللقطة. */
   var bigWord=(M.words&&M.words[sc]!=null)?String(M.words[sc]).trim():'';
-  if(bigWord&&sl<0.9){
-    var wa=sl<0.22?(sl/0.22):(1-Math.max(0,(sl-0.5)/0.4));
+  if(!bigWord&&capText)bigWord=String(capText).trim().split(/\s+/)[0]||'';
+  if(bigWord&&sloc<0.9){
+    var wa=sloc<0.22?(sloc/0.22):(1-Math.max(0,(sloc-0.5)/0.4));
     if(wa>0){
       ctx.save();ctx.globalAlpha=clampN(wa,0,1);ctx.font='900 '+Math.round(W*.135)+'px '+FONT;ctx.textAlign='center';ctx.textBaseline='middle';
       if(window.WOLF_BIDI&&WOLF_BIDI.ok())WOLF_BIDI.draw(ctx,bigWord,W/2,H*.215,{align:'center',fill:'#fff',stroke:'rgba(0,0,0,.6)',lineWidth:Math.max(2,W*.022)});
