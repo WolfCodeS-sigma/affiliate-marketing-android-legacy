@@ -1140,7 +1140,7 @@ function clearSkips(){SKIPPED.length=0;renderSkips()}
 /* =====================================================================
    الصندوق الأسود: سجل الأخطاء والأداء والإحصائيات (LocalStorage فقط)
    ===================================================================== */
-var LOGK='aff_log',STK='aff_stats',PFK='aff_perf';
+var LOGK='aff_log',STK='aff_stats',PFK='aff_perf_log';/* aff_perf محجوز لخيار جودة الرندر — كان بنفس المفتاح فبيكسر سجل الأداء */
 function friendly(m){
   m=String(m||'');
   if(/Failed to fetch|NetworkError|Load failed|network|ERR_/i.test(m))return 'مشكلة اتصال. هذه الميزة تحتاج إنترنت (Gemini أو توليد الصور). باقي الأدوات تعمل أوفلاين.';
@@ -1170,7 +1170,7 @@ window.addEventListener('error',function(e){
 });
 window.addEventListener('unhandledrejection',function(e){var r=e.reason;logEvent('error',(r&&r.message)||String(r),'promise')});
 function perf(name,ms,budget){
-  var p=store.get(PFK,[]);p.push({n:name,ms:Math.round(ms),t:Date.now()});store.set(PFK,p.slice(-80));bump('perf_'+name);
+  var p=store.get(PFK,[]);if(!Array.isArray(p))p=[];p.push({n:name,ms:Math.round(ms),t:Date.now()});store.set(PFK,p.slice(-80));bump('perf_'+name);
   if(budget&&ms>budget)logEvent('slow','بطء في '+name+': '+Math.round(ms)+'ms (الحد '+budget+'ms)',name);
 }
 function logReport(){

@@ -138,30 +138,9 @@ jobs:
           target: google_apis
           arch: x86_64
           disable-animations: true
-          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
-          script: |
-            set -euo pipefail
-            APK="$(find apk -name 'app-debug.apk' | head -n 1)"
-            test -n "$APK"
-            adb wait-for-device
-            adb shell 'while [ "$(getprop sys.boot_completed)" != "1" ]; do sleep 2; done'
-            adb install -r "$APK"
-            PKG=com.wolfcodes.fullstackmarketer
-            ACTIVITY="$(adb shell cmd package resolve-activity --brief "$PKG" | tail -n 1 | tr -d '\r')"
-            echo "launcher activity: $ACTIVITY"
-            adb logcat -c
-            adb shell am start -W -n "$ACTIVITY"
-            sleep 12
-            PID="$(adb shell pidof "$PKG" | tr -d '\r')"
-            echo "pid after launch: ${PID:-<none>}"
-            test -n "$PID"
-            if adb logcat -d -s AndroidRuntime:E | grep -F "FATAL EXCEPTION"; then
-              echo "::error::The app crashed on launch"
-              adb logcat -d | tail -n 200
-              exit 1
-            fi
-            adb exec-out screencap -p > emulator-launch.png
-            ls -l emulator-launch.png
+          emulator-boot-timeout: 900
+          # الـaction بينفّذ كل سطر في شيل لوحده، فالسكربت كله في ملف واحد
+          script: bash scripts/emulator-smoke.sh
 
       - name: Upload emulator screenshot
         if: always()
