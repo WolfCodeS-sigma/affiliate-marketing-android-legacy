@@ -494,6 +494,9 @@ details.card>summary::-webkit-details-marker{display:none}
         <div class="grid2">
           <div class="field"><label class="label" for="o-ratio">المقاس</label>
             <select class="input" id="o-ratio"><option value="9:16">طولي 9:16 (تيك توك وريلز وشورتس)</option><option value="1:1">مربع 1:1</option><option value="16:9">عرضي 16:9</option></select></div>
+          <div class="field"><label class="label" for="o-perf">جودة الرندر</label>
+            <select class="input" id="o-perf"><option value="quality" selected>جودة عالية (دقة كاملة)</option><option value="speed">أداء أعلى (دقة أقل)</option></select>
+            <p class="hint" style="margin:.3rem 0 0">«أداء أعلى» بيرندر بدقة أقل (70%) عشان الأجهزة الضعيفة ما تتقلش. عدد الفريمات ومدة الفيديو ما بيتغيروش. الافتراضي جودة عالية.</p></div>
           <div class="field"><label class="label" for="o-bg">خلفية الموشن جرافيك</label>
             <select class="input" id="o-bg"><option value="waves">موجات متدرجة</option><option value="bubbles">فقاعات عائمة</option><option value="rays">أشعة متوهجة</option><option value="grid">شبكة نيون</option></select></div>
           <div class="field"><label class="label" for="o-pal">لوحة الألوان</label>
@@ -4654,7 +4657,14 @@ function buildSoundtrack(voice,rate,lead,bounds,total,sfxOn,sfxVol,hits,shots,ps
 /* ---------- إنشاء الفيديو: Canvas + Web Audio + MediaRecorder (أوفلاين) ---------- */
 var V={busy:false,blob:null,ext:'webm',url:'',cancel:false,wolfVideoRenderer:null};
 var LEAD=.35,TAIL=.3;
-function dims(r){return r==='1:1'?[720,720]:(r==='16:9'?[1280,720]:[720,1280])}
+/* جودة الرندر: «جودة عالية» = دقة كاملة، «أداء أعلى» = 70% من الدقة. الافتراضي جودة عالية، والاختيار بيتحفظ. */
+var PERF_SCALE={quality:1,speed:.7};
+function perfMode(){var el=document.getElementById('o-perf');var v=el&&el.value?el.value:store.get('aff_perf','quality');return PERF_SCALE[v]?v:'quality'}
+function perfScale(){return PERF_SCALE[perfMode()]}
+function dims(r){var s=perfScale(),d=r==='1:1'?[720,720]:(r==='16:9'?[1280,720]:[720,1280]);return [Math.round(d[0]*s/2)*2,Math.round(d[1]*s/2)*2]}
+/* جودة الرندر: الاختيار بيتحفظ، والافتراضي جودة عالية. بيتقرأ بعد تعريف PERF_SCALE عشان ما يوقفش السكربت. */
+$('#o-perf').addEventListener('change',function(){store.set('aff_perf',this.value);bump('perf_'+this.value);if(typeof vEst==='function')vEst()});
+(function(){var m=store.get('aff_perf','quality');if($('#o-perf')&&PERF_SCALE[m])$('#o-perf').value=m})();
 /* المدة المستهدفة لتعليق صوتي: خانة «مدة الفيديو» لو مليانة، وإلا عدد الصور × مدة الصورة، ومحدودة بـTOT_MIN/TOT_MAX */
 function videoTargetSecs(){
   var el=$('#o-dur'),v=el?Number(el.value):NaN;
@@ -4858,7 +4868,7 @@ $('#o-sfxv').addEventListener('input',function(){$('#o-sfxv-v').textContent=this
    بيتجمّع مرة واحدة قبل التخطيط، فكل «صورة» في الموديل بتبقى إطار فيه صورتين أو أربعة. */
 var COLLAGE_MANY=8,COLLAGE_SMALL=1000;
 function collageCanvas(grp){
-  var W=1024,H=1024,cols=grp.length>=4?2:2,rows=grp.length>=4?2:1;
+  var side=Math.round(1024*perfScale()/2)*2,W=side,H=side,cols=grp.length>=4?2:2,rows=grp.length>=4?2:1;
   var c=document.createElement('canvas');c.width=W;c.height=H;var x=c.getContext('2d');
   x.fillStyle='#0f1114';x.fillRect(0,0,W,H);
   var gap=Math.round(W*0.018),cw=(W-gap*(cols+1))/cols,chh=(H-gap*(rows+1))/rows;
