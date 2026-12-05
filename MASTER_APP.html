@@ -4451,8 +4451,11 @@ function renderFrame(ctx,W,H,t,M,characterRenderer){
   if(capText)(window.kinetic||kinetic)(ctx,W,H,capText,capLocal,H*CAPTION.y,W*CAPTION.size,CAPTION.fill,CAPTION.stroke,false);
   /* الكلمة الكبيرة المستقلة: كلمة واحدة، في منتصف الشاشة بالظبط أفقياً ورأسياً على كل نسب الأبعاد (قرار المستخدم 5 ديسمبر 1:23 م).
      تباين كامل وقت الظهور، ولو الكلمة أعرض من 86% من عرض الفيديو بتتصغّر لحد ما تدخل كاملة من غير قص. */
+  /* الكلمة الكبيرة لازم تكون كلمة مختلفة عن الجملة بتخدم معناها (قرار المستخدم 5 ديسمبر 1:24 م، وقرار PR 97 الأصلي:
+     «كلمة مستقلة لكل مشهد، من موضوع كلامه ومختلفة عن نص الجملة»). فمصدرها الوحيد هو كلمات الموديل (`shot_words`).
+     لو النص مكتوب بإيد المستخدم ومفيش كلمة من الموديل، مفيش كلمة كبيرة — مش بنكرر كلمة من الجملة. */
   var bigWord=(M.words&&M.words[sc]!=null)?String(M.words[sc]).trim():'';
-  if(!bigWord&&capText)bigWord=String(capText).trim().split(/\s+/)[0]||'';
+  if(bigWord&&capText&&String(capText).indexOf(bigWord)>=0)bigWord='';
   if(bigWord&&sloc<0.9){
     var wa=sloc<0.12?(sloc/0.12):(1-Math.max(0,(sloc-0.55)/0.35));
     if(wa>0){
