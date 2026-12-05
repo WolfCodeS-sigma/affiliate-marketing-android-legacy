@@ -4317,6 +4317,20 @@ function pill(ctx,W,H,text,x,y,size,bg,fg,s){text=emoSafe(text);
   ctx.restore();
 }
 /* الإطار الكامل. M: النموذج */
+/* شخصية Σ.W.C بتاخد ~3 ثواني تحميل. بنجهّزها مرة واحدة في الخلفية من أول فتح التطبيق،
+   والمعاينة الحية والفيديو بيستخدموا الجاهز بدل ما يستنوا التحميل وقت الضغط. */
+var WP_WARM={key:'',set:null,promise:null};
+function wpWarmKey(){var L=document.getElementById('wp-left'),R=document.getElementById('wp-right'),S=document.getElementById('wp-swap');
+  return [L?L.checked:true,R?R.checked:false,S?S.checked:false].join()}
+function wpWarm(){
+  if(!window.WolfPhotoVideoRenderer||!window.WolfPhotoVideoRenderer.createSet)return;
+  var k=wpWarmKey();
+  if(WP_WARM.key===k&&(WP_WARM.set||WP_WARM.promise))return;
+  WP_WARM.key=k;WP_WARM.set=null;
+  var L=document.getElementById('wp-left'),R=document.getElementById('wp-right'),S=document.getElementById('wp-swap');
+  WP_WARM.promise=window.WolfPhotoVideoRenderer.createSet({left:L?L.checked:true,right:R?R.checked:false,swap:S?S.checked:false,width:640,height:768}).then(function(r){WP_WARM.set=r;WP_WARM.promise=null;return r},function(e){WP_WARM.promise=null;WP_WARM.key='';throw e});
+  return WP_WARM.promise;
+}
 function renderFrame(ctx,W,H,t,M,characterRenderer){
   var pal=PALS[M.pal]||PALS.green,u=W/720,B=CG(ctx);
   /* loop dissolve: the first shot is captured once it has settled (full opacity, full scale, no slide), so the last SEAM_T seconds fade into that picture and not into a half-drawn card */
@@ -4829,7 +4843,9 @@ wpSync();
     var k=[$('#wp-left').checked,$('#wp-right').checked,$('#wp-swap').checked].join();
     if((PV.set&&PV.setKey===k)||PV.busySet)return;
     PV.busySet=true;PV.setKey=k;
-    var old=PV.set;PV.set=null;if(old&&old.dispose)old.dispose();
+    var old=PV.set;PV.set=null;if(old&&old.dispose&&old!==WP_WARM.set)old.dispose();
+    /* لو سيجما اتجهزت من أول فتح التطبيق، المعاينة بتظهر على طول من غير الـ3 ثواني */
+    if(WP_WARM.key===k&&WP_WARM.set){PV.set=WP_WARM.set;PV.busySet=false;pvDraw(PV.t);return}
     window.WolfPhotoVideoRenderer.createSet({left:$('#wp-left').checked,right:$('#wp-right').checked,swap:$('#wp-swap').checked,width:640,height:768}).then(function(r){PV.set=r;PV.busySet=false;pvDraw(PV.t)}).catch(function(){PV.busySet=false;PV.setKey=''});
   }
   function pvGlb(W,H){
