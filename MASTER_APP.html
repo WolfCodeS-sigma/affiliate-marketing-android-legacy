@@ -4864,18 +4864,11 @@ function renderFrame(ctx,W,H,t,M,characterRenderer){
         if(characterRenderer.setTransform)characterRenderer.setTransform({size:1,yaw:g3.yaw*(right?-1:1),tilt:g3.tilt});
       }
       characterRenderer.renderAt(t);
-      /* صورة الرندرر فيها فراغ حوالي الجسم، فالقص بيتحدد بحدود الجسم نفسه مش بحدود الصورة.
-         بنقيسها مرة واحدة من الصورة (أول فريم = وضع wave، أوسع وضع) وبنستخدمها كهامش. */
-      if(!characterRenderer.__cb){
-        var cbCv=document.createElement('canvas');cbCv.width=128;cbCv.height=192;
-        var cbG=cbCv.getContext('2d');cbG.drawImage(characterRenderer.canvas,0,0,128,192);
-        var cbD=cbG.getImageData(0,0,128,192).data,cbMin=128,cbMax=-1,cbX,cbY;
-        for(cbY=0;cbY<192;cbY++){for(cbX=0;cbX<128;cbX++){if(cbD[(cbY*128+cbX)*4+3]>16){if(cbX<cbMin)cbMin=cbX;if(cbX>cbMax)cbMax=cbX}}}
-        characterRenderer.__cb=(cbMax>=cbMin)?{l:cbMin/128,r:1-(cbMax+1)/128}:{l:0,r:0};
-      }
-      /* الشخصية بتترجع لجوه بس لما جسمها يخرج عن الكادر (حجم كبير أو إزاحة) — غير كده مكانها مايتغيرش */
-      var cb=characterRenderer.__cb,gInset=W*.01,
-          gLo=characterWidth*(.5-cb.l)+gInset,gHi=W-characterWidth*(.5-cb.r)-gInset;
+      /* حدود الجسم جوه صورة الرندرر: الصورة فيها فراغ حوالي الجسم، فالقص بيتحدد بحدود الجسم.
+         0.274 = نسبة الفراغ من شمال الصورة، مقاسة على الرندر الحقيقي 1080×1920 (الجسم بيبدأ عند 34 بكسل
+         لما الصورة تترسم من -134). الرجوع لجوه بيحصل بس لما الجسم يخرج عن الكادر (حجم كبير أو إزاحة). */
+      var GLB_BODY_INSET=.274,
+          gLo=characterWidth*(.5-GLB_BODY_INSET)+W*.01,gHi=W-characterWidth*(.5-GLB_BODY_INSET)-W*.01;
       mx=(gLo<=gHi)?clampN(mx,gLo,gHi):W/2;
       ctx.save();ctx.globalAlpha=1;
       ctx.drawImage(characterRenderer.canvas,mx-characterWidth/2,H*(.455+g3.y/100)-characterHeight/2,characterWidth,characterHeight);
