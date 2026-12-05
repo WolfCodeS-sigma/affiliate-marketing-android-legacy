@@ -83,17 +83,25 @@ function glowLevel(name,t,first){
    glowFirst ('sigma'|'wolf'), glowMode, glowExtra, glow (false to disable), poseShift (seconds), width, height */
 /* expressions whose own patch already shows an open mouth: the open-mouth patch must not be pasted over them */
 var MOUTH_OPEN_FACE={excited:1,furious:1,laugh:1,open:1,playful:1,shocked:1,surprised:1,oo:1,scared:1,curious:1};
-/* mouth ellipse inside the face patch: centre and radii, measured from the face patches themselves */
-var MOUTH_C={x:92,y:166,rx:44,ry:32};var MOUTH_CACHE={};
-/* the mouth region of the open-mouth patch, cut to an ellipse so the eyes, brows and hair of the expression stay untouched */
+/* بيضاوي الفم جوه باتش الوش: المركز ونص القطرين وحواف ناعمة بالبكسل.
+   المقاسات متقاسة من باتش face_open نفسه: الفتحة من x45 لـx105 ومن y143 لـy174، فالمركز (75,159). */
+var MOUTH_C={x:75,y:159,rx:31,ry:17,f:7};var MOUTH_CACHE={};
+/* منطقة الفم من باتش الفم المفتوح، مقصوصة بيضاوي بحواف متلاشية عشان مايبانش خط القص على اللحية أو الشفايف */
 function mouthPatch(A){
   if(MOUTH_CACHE[A.side]!==undefined)return MOUTH_CACHE[A.side];
   var o=A.face&&A.face.open;if(!o){MOUTH_CACHE[A.side]=null;return null}
-  var c=document.createElement('canvas');c.width=MOUTH_C.rx*2;c.height=MOUTH_C.ry*2;
+  var f=MOUTH_C.f,R=MOUTH_C.rx+f,w=R*2,h=(MOUTH_C.ry+f)*2;
+  var c=document.createElement('canvas');c.width=w;c.height=h;
   var g=c.getContext('2d');
-  g.save();g.beginPath();g.ellipse(MOUTH_C.rx,MOUTH_C.ry,MOUTH_C.rx-1,MOUTH_C.ry-1,0,0,6.2832);g.clip();
-  g.drawImage(o,MOUTH_C.x-MOUTH_C.rx,MOUTH_C.y-MOUTH_C.ry,MOUTH_C.rx*2,MOUTH_C.ry*2,0,0,MOUTH_C.rx*2,MOUTH_C.ry*2);
-  g.restore();
+  g.drawImage(o,MOUTH_C.x-R,MOUTH_C.y-h/2,w,h,0,0,w,h);
+  /* قناع: معتم في القلب وبيتلاشى في آخر f بكسل، فمفيش حافة حادة */
+  g.save();g.translate(w/2,h/2);g.scale(1,(MOUTH_C.ry+f)/R);
+  var grd=g.createRadialGradient(0,0,0,0,0,R);
+  grd.addColorStop(0,'rgba(0,0,0,1)');
+  grd.addColorStop(Math.max(.01,(R-f)/R),'rgba(0,0,0,1)');
+  grd.addColorStop(1,'rgba(0,0,0,0)');
+  g.globalCompositeOperation='destination-in';g.fillStyle=grd;
+  g.beginPath();g.arc(0,0,R,0,6.2832);g.fill();g.restore();
   return MOUTH_CACHE[A.side]=c;
 }
 function create(options){
@@ -145,9 +153,9 @@ function create(options){
       if(mo>0.15&&!MOUTH_OPEN_FACE[key]){
         var mp=mouthPatch(A);
         if(mp){
-          var mAl=Math.min(1,(mo-0.15)/0.45);
+          var mAl=Math.min(1,(mo-0.15)/0.45),mR=MOUTH_C.rx+MOUTH_C.f,mW=mR*2,mH=(MOUTH_C.ry+MOUTH_C.f)*2;
           ctx.save();ctx.globalAlpha=alpha*mAl;
-          ctx.drawImage(mp,(fp.x+off[0]+MOUTH_C.x-MOUTH_C.rx)*scale,(fp.y+off[1]+MOUTH_C.y-MOUTH_C.ry)*scale,MOUTH_C.rx*2*scale,MOUTH_C.ry*2*scale);
+          ctx.drawImage(mp,(fp.x+off[0]+MOUTH_C.x-mR)*scale,(fp.y+off[1]+MOUTH_C.y-mH/2)*scale,mW*scale,mH*scale);
           ctx.restore();
         }
       }
