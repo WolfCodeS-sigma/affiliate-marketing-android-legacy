@@ -147,7 +147,9 @@ function create(options){
           ctx.restore();
         });
       }
-      /* انتقال ناعم بين التعبيرين على 0.25 ث: القديم بيتلاشى والجديد بيظهر فوقه */
+      /* انتقال ناعم بين التعبيرين على 0.15 ث: القديم بيتلاشى والجديد بيظهر فوقه.
+       0.15 مش 0.25 لأن في نص الانتقال (حوالي 60%) باتشين الوش بيبانوا فوق بعض:
+       حاجبين اتنين وخط شفتين اتنين، وده بيبان في فريم مكبّر. أقصر من كده بيبقى قطع. */
       if(fb!=null&&fb<1&&prevKey!==key){
         if(prevKey!=='neutral'&&A.face[prevKey]){ctx.save();ctx.globalAlpha=alpha*(1-fb);ctx.drawImage(A.face[prevKey],(fp.x+off[0])*scale,(fp.y+off[1])*scale,fp.w*scale,fp.h*scale);ctx.restore()}
         if(key!=='neutral'&&A.face[key]){ctx.save();ctx.globalAlpha=alpha*fb;ctx.drawImage(A.face[key],(fp.x+off[0])*scale,(fp.y+off[1])*scale,fp.w*scale,fp.h*scale);ctx.restore()}
@@ -182,12 +184,12 @@ function create(options){
             key=faceKey();
         if(pose!==lastPose){prevPose=lastPose;lastPose=pose;poseSince=t}
         else if(t<poseSince){poseSince=t;prevPose=pose}
-        /* نفس فكرة انتقال الوضعية، بس للتعبير: 0.25 ث بين باتش التعبير القديم والجديد */
+        /* نفس فكرة انتقال الوضعية، بس للتعبير: 0.15 ث بين باتش التعبير القديم والجديد */
         if(key!==lastKey){prevKey=lastKey;lastKey=key;keySince=t}
         else if(t<keySince){keySince=t;prevKey=key}
         ctx.clearRect(0,0,width,height);
         var blend=Math.max(0,Math.min(1,(t-poseSince)/0.25)),
-            fb=Math.max(0,Math.min(1,(t-keySince)/0.25));
+            fb=Math.max(0,Math.min(1,(t-keySince)/0.15));
         if(blend<1&&prevPose!==pose)drawPose(prevPose,1,key,t,fb);
         drawPose(pose,blend<1&&prevPose!==pose?blend:1,key,t,fb);
         return canvas;
