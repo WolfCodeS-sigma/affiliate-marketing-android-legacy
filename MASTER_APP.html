@@ -4317,6 +4317,22 @@ function pill(ctx,W,H,text,x,y,size,bg,fg,s){text=emoSafe(text);
   ctx.restore();
 }
 /* الإطار الكامل. M: النموذج */
+/* شخصية Σ.W.C بتاخد ~3 ثواني تحميل. بنجهّزها مرة واحدة في الخلفية من أول فتح التطبيق،
+   والمعاينة الحية والفيديو بيستخدموا الجاهز بدل ما يستنوا التحميل وقت الضغط. */
+var WP_WARM={key:'',set:null,promise:null};
+function wpWarmKey(){var L=document.getElementById('wp-left'),R=document.getElementById('wp-right'),S=document.getElementById('wp-swap');
+  return [L?L.checked:true,R?R.checked:false,S?S.checked:false].join()}
+function wpWarm(){
+  /* تحميل واحد بس لكل تركيبة (يسار/يمين/تبديل): لو التحميل شغّال بنرجّع نفس الـpromise
+     بدل ما نبدأ تحميل تاني — المعاينة والإقلاع بيسحبوا من نفس المكان. */
+  if(!window.WolfPhotoVideoRenderer||!window.WolfPhotoVideoRenderer.createSet)return null;
+  var k=wpWarmKey();
+  if(WP_WARM.key===k&&(WP_WARM.set||WP_WARM.promise))return WP_WARM.set||WP_WARM.promise;
+  WP_WARM.key=k;WP_WARM.set=null;
+  var L=document.getElementById('wp-left'),R=document.getElementById('wp-right'),S=document.getElementById('wp-swap');
+  WP_WARM.promise=window.WolfPhotoVideoRenderer.createSet({left:L?L.checked:true,right:R?R.checked:false,swap:S?S.checked:false,width:640,height:768}).then(function(r){WP_WARM.set=r;WP_WARM.promise=null;return r},function(e){WP_WARM.promise=null;WP_WARM.key='';throw e});
+  return WP_WARM.promise;
+}
 function renderFrame(ctx,W,H,t,M,characterRenderer){
   var pal=PALS[M.pal]||PALS.green,u=W/720,B=CG(ctx);
   /* loop dissolve: the first shot is captured once it has settled (full opacity, full scale, no slide), so the last SEAM_T seconds fade into that picture and not into a half-drawn card */
@@ -4829,8 +4845,13 @@ wpSync();
     var k=[$('#wp-left').checked,$('#wp-right').checked,$('#wp-swap').checked].join();
     if((PV.set&&PV.setKey===k)||PV.busySet)return;
     PV.busySet=true;PV.setKey=k;
-    var old=PV.set;PV.set=null;if(old&&old.dispose)old.dispose();
-    window.WolfPhotoVideoRenderer.createSet({left:$('#wp-left').checked,right:$('#wp-right').checked,swap:$('#wp-swap').checked,width:640,height:768}).then(function(r){PV.set=r;PV.busySet=false;pvDraw(PV.t)}).catch(function(){PV.busySet=false;PV.setKey=''});
+    var old=PV.set;PV.set=null;if(old&&old.dispose&&old!==WP_WARM.set)old.dispose();
+    /* لو سيجما اتجهزت من أول فتح التطبيق، المعاينة بتظهر على طول من غير الـ3 ثواني */
+    if(WP_WARM.key===k&&WP_WARM.set){PV.set=WP_WARM.set;PV.setKey=k;PV.busySet=false;pvDraw(PV.t);return}
+    /* نفس التحميل الجاري (سواء بدأ من الإقلاع أو من هنا) بنستناه بدل ما نفتح تحميل تاني */
+    var p=(WP_WARM.key===k&&WP_WARM.promise)?WP_WARM.promise:wpWarm();
+    if(!p){PV.busySet=false;PV.setKey='';return}
+    p.then(function(r){PV.set=r;PV.setKey=k;PV.busySet=false;pvDraw(PV.t)},function(){PV.busySet=false;PV.setKey=''});
   }
   function pvGlb(W,H){
     if(PV.glb||PV.busyGlb||!window.WolfGlbVideoRenderer)return;
@@ -4912,7 +4933,13 @@ wpSync();
   ['g3-size','g3-x','g3-y','g3-yaw','g3-tilt','wp-size','wp-tilt','wp-lx','wp-ly','wp-rx','wp-ry','wp-left','wp-right','wp-swap','o-ratio','o-character','l-mside'].forEach(function(id){var e=$('#'+id);if(e)e.addEventListener('input',pvStatic)});
   [['g3-pv','wolf3d'],['wp-pv','wolfphoto']].forEach(function(p){var e=$('#'+p[0]);if(e)e.addEventListener('click',function(){pvStart(p[1])})});
   $('#o-character').addEventListener('change',function(){if(this.value==='none'&&PV.live){pvStop();PV.t=2;pvDraw(2)}});
+   /* أي تغيير في إعدادات سيجما يجهّزها من جديد في الخلفية */
+   /* نفس التركيبة اللي اتختارت: بنجهّزها في الخلفية فوراً (input بييجي من كروت الشخصيات كمان) */
+   ['wp-left','wp-right','wp-swap'].forEach(function(id){var e=$('#'+id);if(e)e.addEventListener('input',function(){try{wpWarm()}catch(ignore){}})});
+   $('#o-character').addEventListener('change',function(){if(this.value==='wolfphoto'){try{wpWarm()}catch(ignore){}}});
 pvLabels();pvStatic();
+/* الجسر لبره الـIIFE: التجهيز في الخلفية بيتنادى من دالة الإقلاع تحت */
+window.__sigWarm=wpWarm;window.__sigWarmState=function(){return {key:WP_WARM.key,hasSet:!!WP_WARM.set,busy:!!WP_WARM.promise}};
 })();
 $('#o-sfxv').addEventListener('input',function(){$('#o-sfxv-v').textContent=this.value+'%'});
 /* الكولاج: اتنين في الفريم كأساس، وأربعة لما الدفعة فيها صور كتير أو أغلب الصور صغيرة.
@@ -5072,7 +5099,16 @@ function makeVideo(cfg){
     var prepareCharacter=mdl.character==='wolf3d'&&mdl.lib.mascot
       ?(window.WolfGlbVideoRenderer?window.WolfGlbVideoRenderer.create({width:512,height:768}):Promise.reject(new Error('عارض الشخصية ثلاثية الأبعاد غير جاهز')))
       :(mdl.character==='wolfphoto'&&mdl.lib.mascot
-        ?(window.WolfPhotoVideoRenderer&&window.WolfPhotoVideoRenderer.createSet?window.WolfPhotoVideoRenderer.createSet({left:mdl.lib.wpLeft,right:mdl.lib.wpRight,swap:mdl.lib.wpSwap,width:640,height:768}):Promise.reject(new Error('شخصية Σ.W.C غير جاهزة')))
+        ?(window.WolfPhotoVideoRenderer&&window.WolfPhotoVideoRenderer.createSet
+          ?(function(){
+              /* نفس تركيبة Σ.W.C اللي اتجهزت في الخلفية: بنستخدمها زي ما هي، فالرندر ما يدفعش
+                 تمن تحميل جديد (~3 ثواني) قبل أول فريم. التركيبة مختلفة؟ بنحمّل واحدة جديدة. */
+              var k=[!!mdl.lib.wpLeft,!!mdl.lib.wpRight,!!mdl.lib.wpSwap].join();
+              if(WP_WARM.key===k&&WP_WARM.set)return Promise.resolve(WP_WARM.set);
+              if(WP_WARM.key===k&&WP_WARM.promise)return WP_WARM.promise;
+              return window.WolfPhotoVideoRenderer.createSet({left:mdl.lib.wpLeft,right:mdl.lib.wpRight,swap:mdl.lib.wpSwap,width:640,height:768});
+            })()
+          :Promise.reject(new Error('شخصية Σ.W.C غير جاهزة')))
         :Promise.resolve(null));
     return prepareCharacter.then(function(characterRenderer){
     V.wolfVideoRenderer=characterRenderer;
@@ -5103,7 +5139,7 @@ function makeVideo(cfg){
     }).then(function(blob){return blob});
     });
   }).then(async function(blob){
-    if(V.wolfVideoRenderer){V.wolfVideoRenderer.dispose();V.wolfVideoRenderer=null;}
+    if(V.wolfVideoRenderer){if(V.wolfVideoRenderer!==WP_WARM.set)V.wolfVideoRenderer.dispose();V.wolfVideoRenderer=null;}
     if(V.cancel)throw new Error('cancel');
     V.expectedDurationMs=Math.round(mdl.total*1000);
     result={blob:blob,report:buildTimingReport(mdl,cfg.label||''),ext:V.ext};
@@ -5128,7 +5164,7 @@ function makeVideo(cfg){
     }
     perf('video',performance.now()-t0,mdl.total*1000*1.6);bump('videos');
   }).catch(function(e){
-    if(V.wolfVideoRenderer){try{V.wolfVideoRenderer.dispose()}catch(ignore){}V.wolfVideoRenderer=null;}
+    if(V.wolfVideoRenderer){if(V.wolfVideoRenderer!==WP_WARM.set){try{V.wolfVideoRenderer.dispose()}catch(ignore){}}V.wolfVideoRenderer=null;}
     if(e&&e.message==='cancel'){$('#v-status').textContent='أُلغي إنشاء الفيديو';$('#v-bar').hidden=true;$('#v-stage').hidden=true;return}
     if(e&&/^plan:/.test(e.message)){var pm='لم يبدأ التصيير: '+e.message.slice(5);$('#v-status').textContent=pm;toast(pm,'err');$('#v-bar').hidden=true;return}
     logEvent('error',(e&&e.message)||e,'video');toast(explain(e),'err');$('#v-status').textContent='فشل إنشاء الفيديو';
@@ -5501,6 +5537,8 @@ $$('.tabbtn').forEach(function(b){b.addEventListener('click',function(){showTab(
 window.addEventListener('hashchange',function(){showTab(location.hash.slice(1))});
 async function bootApp(){
   hydrate(document);await loadSettings();resInit();updateSearch();setupPWA();netChip();initDiag();
+/* تجهيز شخصية Σ.W.C في الخلفية من أول فتح التطبيق بدل ما تتحمّل وقت المعاينة */
+setTimeout(function(){try{if(window.__sigWarm)window.__sigWarm()}catch(ignore){}},1200);
   try{await restoreImages()}catch(e){logEvent('error',e.message||e,'image-db-open');toast('تعذر فتح مكتبة الصور المحفوظة','err')}
   renderImgs();renderDict();
   if(state.last&&state.last.product){
