@@ -832,6 +832,16 @@ details.card>summary::-webkit-details-marker{display:none}
             <p class="hint">للباحث الدوري فقط (السيو وخوارزميات فيسبوك). الحساب المجاني من <a href="https://www.tavily.com" target="_blank" rel="noopener">tavily.com</a>. تقدر تحط أكتر من مفتاح، افصل بينهم بفاصلة أو مسافة.</p>
           </div>
           <div class="field">
+            <label class="label" for="s-pkey">مفتاح Pixabay لصور المخزون (اختياري)</label>
+            <div class="row" style="flex-wrap:nowrap">
+              <input class="input" id="s-pkey" type="password" dir="ltr" style="text-align:left" placeholder="12345678-abcdef..." autocomplete="off">
+              <button class="btn" id="s-peye" type="button" aria-label="إظهار أو إخفاء المفتاح"><span class="ico" data-i="eye"></span></button>
+              <button class="btn" id="s-ptest" type="button">اختبار</button>
+            </div>
+            <p class="hint">صور المخزون بقت من Pixabay الأول (قرار المستخدم). المفتاح المجاني من <a href="https://pixabay.com/api/docs/" target="_blank" rel="noopener">pixabay.com/api/docs</a>. الترخيص بيسمح بالاستخدام التجاري بدون ذكر المصدر، وممنوع إعادة توزيع الملف نفسه كملف.</p>
+            <p class="hint" id="s-pstate" hidden></p>
+          </div>
+          <div class="field">
             <label class="label" for="s-model">نموذج Gemini</label>
             <input class="input" id="s-model" list="models" dir="ltr" style="text-align:left" autocomplete="off">
             <datalist id="models"><option value="gemini-4-hydrogen"><option value="gemini-4-neon"><option value="gemini-4-carbon"><option value="gemini-3.8-flash"><option value="gemini-3.5-flash-lite"><option value="gemini-3.1-flash-lite"><option value="gemini-3.6-flash"><option value="gemini-4-hydrogen"></datalist>
@@ -1009,7 +1019,7 @@ function clampN(x,a,b){return x<a?a:(x>b?b:x)}
 function fmtSec(s){s=Math.max(0,Math.round(s));var m=Math.floor(s/60),r=s%60;return (m<10?'0':'')+m+':'+(r<10?'0':'')+r}
 
 var store={mem:{},get:function(k,d){try{var v=localStorage.getItem(k);if(v!==null)return JSON.parse(v)}catch(e){}return (k in this.mem)?this.mem[k]:d},set:function(k,v){this.mem[k]=v;try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}}};
-var secureApiKey='',secureTavily='';
+var secureApiKey='',secureTavily='',securePixabay='';
 function isNativeAndroid(){var p=window.WolfNativePlatform;return !!(p&&p.isNative&&p.platform==='android')}
 
 
@@ -1305,6 +1315,32 @@ var RS_QUERIES=[
   'أفضل كلمات بحث مفروشات أطقم سرير مصر 2026 جوجل',
   'trending hashtags Egypt Facebook Reels home products gadgets furnishings 2026'
 ];
+/* بحث صور المخزون من Pixabay — أول مصدر للصور الثابتة (قرار المستخدم).
+   الترخيص: تجاري بدون ذكر مصدر، وممنوع إعادة توزيع الملف نفسه كملف.
+   بيرجّع مصفوفة {url,width,height,tags,credit} وبيرمي خطأ برسالة عربية واضحة لو المفتاح مرفوض أو الحد خلص. */
+function pixabaySearch(key,query,opt){
+  opt=opt||{};
+  var k=String(key||'').trim();
+  if(!k)return Promise.reject(new Error('مفيش مفتاح Pixabay. ضيفه من الإعدادات.'));
+  var url='https://pixabay.com/api/?key='+encodeURIComponent(k)+'&q='+encodeURIComponent(query)+'&image_type=photo&safesearch=true&per_page='+(opt.perPage||20);
+  if(opt.orientation)url+='&orientation='+encodeURIComponent(opt.orientation);
+  var ac=new AbortController(),to=setTimeout(function(){ac.abort()},20000);
+  return fetch(url,{signal:ac.signal}).then(function(r){
+    clearTimeout(to);
+    if(!r.ok){var e=new Error('Pixabay HTTP '+r.status);e.status=r.status;e.pixabay=true;throw e}
+    return r.json();
+  },function(e){clearTimeout(to);e.pixabay=true;throw e}).then(function(j){
+    var hits=(j&&j.hits)||[];
+    return hits.map(function(h){return {url:h.largeImageURL||h.webformatURL,width:h.imageWidth,height:h.imageHeight,tags:h.tags,credit:(h.user||'')+' / Pixabay'}});
+  });
+}
+function pixabayErr(e){
+  var st=e&&e.status;
+  if(st===400||st===401||st===403)return 'مفتاح Pixabay مرفوض. راجعه في الإعدادات.';
+  if(st===429)return 'وصلت للحد المجاني في Pixabay. جرّب بعد فترة.';
+  if(e&&e.name==='AbortError')return 'انتهت مهلة Pixabay، حاول مرة أخرى.';
+  return 'تعذر الاتصال بـ Pixabay. اتأكد من النت ومن المفتاح.';
+}
 function tavilySearch(key,query){
   var keys=keyList(key);
   function send(k){
@@ -5770,11 +5806,12 @@ async function loadSettings(){
       var secured=await window.WolfSecureStore.get({key:'gemini_api_key'});
       secureApiKey=(secured&&secured.value)||'';
       try{var tsec=await window.WolfSecureStore.get({key:'tavily_api_key'});secureTavily=(tsec&&tsec.value)||''}catch(e2){secureTavily=''}
+      try{var psec=await window.WolfSecureStore.get({key:'pixabay_api_key'});securePixabay=(psec&&psec.value)||''}catch(e3){securePixabay=''}
       if(!secureApiKey&&saved.key){await window.WolfSecureStore.set({key:'gemini_api_key',value:String(saved.key)});secureApiKey=String(saved.key)}
       if(Object.prototype.hasOwnProperty.call(saved,'key')){delete saved.key;store.set('aff_settings',saved)}
     }catch(e){secureApiKey='';logEvent('error',e.message||e,'secure-key-load');toast('تعذر فتح التخزين الآمن للمفتاح. لن يُحفظ المفتاح في التخزين العادي.','err')}
-  }else{secureApiKey=(saved&&saved.key)||'';secureTavily=(saved&&saved.tkey)||''}
-  $('#s-tkey').value=secureTavily;
+  }else{secureApiKey=(saved&&saved.key)||'';secureTavily=(saved&&saved.tkey)||'';securePixabay=(saved&&saved.pkey)||''}
+  $('#s-tkey').value=secureTavily;$('#s-pkey').value=securePixabay;
   var s=getS();$('#s-key').value=s.key;$('#s-model').value=s.model;$('#s-amz').value=s.amz;$('#s-jumia').value=s.jumia;$('#s-noon').value=s.noon;$('#s-noon-tpl').value=s.noonTpl||'';$('#s-img').value=s.imgBase===DEF.imgBase?'':s.imgBase;$('#s-imgkey').value=s.imgKey||'';readyHint();
 }
 function readyHint(){
@@ -5805,12 +5842,16 @@ async function saveSettingsCore(imgBase){
       var tk=$('#s-tkey').value.trim();
       if(tk)await window.WolfSecureStore.set({key:'tavily_api_key',value:tk});
       else await window.WolfSecureStore.remove({key:'tavily_api_key'});
-      secureTavily=tk;var ok=store.set('aff_settings',settings);readyHint();
+      secureTavily=tk;
+      var pk=$('#s-pkey').value.trim();
+      if(pk)await window.WolfSecureStore.set({key:'pixabay_api_key',value:pk});
+      else await window.WolfSecureStore.remove({key:'pixabay_api_key'});
+      securePixabay=pk;var ok=store.set('aff_settings',settings);readyHint();
       toast(ok?'تم حفظ المفتاح مشفراً باستخدام Android Keystore':'تعذر حفظ بقية الإعدادات محلياً','ok');
     }catch(e){logEvent('error',e.message||e,'secure-key-save');toast('فشل حفظ المفتاح الآمن؛ لم يتم تخزينه كنص مكشوف. '+(e.message||''),'err')}
     return;
   }
-  settings.key=key;secureApiKey=key;settings.tkey=$('#s-tkey').value.trim();secureTavily=settings.tkey;
+  settings.key=key;secureApiKey=key;settings.tkey=$('#s-tkey').value.trim();secureTavily=settings.tkey;settings.pkey=$('#s-pkey').value.trim();securePixabay=settings.pkey;
   var ok=store.set('aff_settings',settings);readyHint();
   toast(ok?'تم حفظ الإعدادات محلياً في المتصفح (دون تشفير أصلي)':'تعذر حفظ الإعدادات في المتصفح',ok?'ok':'err');
 }
@@ -5827,6 +5868,14 @@ function saveSettings(){
 $('#s-save').addEventListener('click',saveSettings);$('#s-save2').addEventListener('click',saveSettings);
 $('#s-eye').addEventListener('click',function(){var i=$('#s-key');i.type=i.type==='password'?'text':'password'});
 $('#s-teye').addEventListener('click',function(){var i=$('#s-tkey');i.type=i.type==='password'?'text':'password'});
+$('#s-peye').addEventListener('click',function(){var i=$('#s-pkey');i.type=i.type==='password'?'text':'password'});
+$('#s-ptest').addEventListener('click',function(){
+  var st=$('#s-pstate'),k=$('#s-pkey').value.trim();
+  st.hidden=false;st.textContent='جارٍ اختبار مفتاح Pixabay...';
+  pixabaySearch(k,'product',{perPage:3}).then(function(list){
+    st.textContent='المفتاح شغال — رجع '+list.length+' نتيجة تجريبية.';
+  }).catch(function(e){st.textContent=pixabayErr(e)});
+});
 window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();deferred=e});
 window.addEventListener('appinstalled',function(){toast('تم تثبيت التطبيق','ok');$('#btn-install').hidden=true});
 $('#btn-install').addEventListener('click',doInstall);$('#s-install').addEventListener('click',doInstall);
