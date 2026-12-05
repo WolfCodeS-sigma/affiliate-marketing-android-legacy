@@ -572,6 +572,7 @@ details.card>summary::-webkit-details-marker{display:none}
             <div class="lib-item"><div class="lp" data-lp="excl"></div><label><input type="checkbox" id="l-excl" checked> خصم حصري (م3)</label></div>
             <div class="lib-item"><div class="lp" data-lp="lim"></div><label><input type="checkbox" id="l-lim" checked> لفترة محدودة (م3)</label></div>
             <div class="lib-item"><div class="lp" data-lp="arrow"></div><label><input type="checkbox" id="l-arrow" checked> أسهم تشير للمنتج (م2)</label></div>
+            <div class="lib-item"><div class="lp" id="lp-curve"></div><label><input type="checkbox" id="l-curve"> سهم منحني يترسم تدريجياً (م2)</label><label style="margin-inline-start:6px"><input type="checkbox" id="l-curve-flip"> معكوس</label></div>
 </div>
 <div class="lib-row lib-row3">
             <div class="lib-item"><div class="lp" data-lp="m0"></div><span class="small-note">منزعج (المشكلة)</span></div>
@@ -3933,6 +3934,30 @@ function drawArrow(B,x,y,s,t,rot){
     B.path('M-14 -52 L14 -52 L14 6 L34 6 L0 52 L-34 6 L-14 6Z','#ffd166',OUTL,5);
   });
 }
+/* سهم منحني بيترسم تدريجياً من غير أي مكتبة (قرار المستخدم 5 ديسمبر 1:51 م).
+   prog من 0 لـ1: بنستخدم lineDash بطول المسار عشان الخط يظهر بالتدريج، والرأس بيظهر في آخر 20%.
+   flip: بيقلب اتجاه المنحنى (شمال/يمين) من غير ما نرسم نسخة تانية. */
+function drawCurveArrow(ctx,x,y,s,prog,flip){
+  prog=clampN(prog,0,1);if(prog<=0)return;
+  var dir=flip?-1:1,head=clampN((prog-.8)/.2,0,1);
+  ctx.save();ctx.translate(x,y);ctx.scale(s*dir,s);ctx.lineCap='round';ctx.lineJoin='round';
+  var p0=[-90,70],p1=[-30,-60],p2=[70,-30];
+  /* طول المسار الحقيقي: بنقيس المنحنى بتقريب 48 نقطة، لأن طول أضلاع التحكم أطول من المنحنى
+     وساعتها الـdash بيطلع أطول من المسار فالرسم التدريجي يطلع مقلوب. */
+  var len=0,px=p0[0],py=p0[1],i,qx,qy;
+  for(i=1;i<=48;i++){var q=i/48,u=1-q;qx=u*u*p0[0]+2*u*q*p1[0]+q*q*p2[0];qy=u*u*p0[1]+2*u*q*p1[1]+q*q*p2[1];len+=Math.hypot(qx-px,qy-py);px=qx;py=qy}
+  ctx.beginPath();ctx.moveTo(p0[0],p0[1]);ctx.quadraticCurveTo(p1[0],p1[1],p2[0],p2[1]);
+  ctx.setLineDash([len,len]);ctx.lineDashOffset=len*(1-prog);
+  ctx.strokeStyle=OUTL;ctx.lineWidth=18;ctx.stroke();
+  ctx.strokeStyle='#ffd166';ctx.lineWidth=10;ctx.stroke();
+  ctx.setLineDash([]);ctx.lineDashOffset=0;
+  if(head>0){
+    ctx.save();ctx.translate(p2[0],p2[1]);ctx.rotate(Math.atan2(p2[1]-p1[1],p2[0]-p1[0])+Math.PI/2);ctx.scale(head,head);
+    ctx.beginPath();ctx.moveTo(0,34);ctx.lineTo(-26,-10);ctx.lineTo(26,-10);ctx.closePath();
+    ctx.fillStyle='#ffd166';ctx.fill();ctx.strokeStyle=OUTL;ctx.lineWidth=8;ctx.stroke();ctx.restore();
+  }
+  ctx.restore();
+}
 /* ---------- معاينة المكتبة (SVG متحرك) ---------- */
 function libSvg(kind,t){
   var B=SG(),vb;
@@ -3956,6 +3981,10 @@ function libLoop(){
   })(performance.now())}
   else if(!on)LIB.run=false;
 }
+(function(){var d=$('#lp-curve');if(!d)return;
+  var cc=document.createElement('canvas');cc.width=110;cc.height=90;cc.style.width='100%';
+  drawCurveArrow(cc.getContext('2d'),55,45,.5,1,false);d.appendChild(cc);
+})();
 if($('#lib-det'))$('#lib-det').addEventListener('toggle',libLoop);
 
 /* ---------- محرك الحركة: خلفيات موشن + زوم/انزلاق + كتابة حركية (Canvas) ---------- */
@@ -4457,6 +4486,7 @@ function renderFrame(ctx,W,H,t,M,characterRenderer){
   function pop(at,out){var l=t-at;if(l<0||t>out)return 0;return easeBack(l/.35)*clampN((out-t)/.25,0,1)}
   var lb=M.lib;
   if(lb.arrow){var a=pop(b1+.2,b2-.1);if(a>0)drawArrow(B,W*.5,H*.14,a*u*.9,t,0)}
+  if(lb.curve){var ac=pop(b1+.35,b2-.1);if(ac>0)drawCurveArrow(ctx,W*.5,H*.17,u*1.15,clampN((t-b1-.35)/.7,0,1),!!lb.curveFlip)}
   /* مواضع الشارات على اليمين: شارة السعر فوق، وتحتها «أفضل سعر» وبعدها «حصري» — كل واحدة تحت اللي قبلها
      بمسافة ثابتة بالبكسل (مش بنسبة من الطول)، فالشارات ما تتقاطعش على أي نسبة أبعاد. */
   var yPrice=H*.15,yBest=yPrice+70*u,yExcl=yPrice+150*u;
@@ -4896,7 +4926,7 @@ function vEst(){
   else{var m2=vModel(null);msg=(VOICE.src==='engine'&&state.last?'الصوت قيد التجهيز... ':'بدون صوت · ')+'المدة: '+m2.total.toFixed(1)+' ث · '+n+' صورة'}
   e.textContent=msg;e.className='est'+(warn?' warn':'');
 }
-['o-per','o-ratio','o-bg','o-pal','o-sfx','o-hook','o-price','o-character','o-ov1','o-ov2','o-ov3','o-ov4','o-ov5','l-best','l-fast','l-excl','l-lim','l-arrow','l-mascot','l-mside','wp-left','wp-right','wp-swap','wp-size','wp-tilt'].forEach(function(id){
+['o-per','o-ratio','o-bg','o-pal','o-sfx','o-hook','o-price','o-character','o-ov1','o-ov2','o-ov3','o-ov4','o-ov5','l-best','l-fast','l-excl','l-lim','l-arrow','l-curve','l-curve-flip','l-mascot','l-mside','wp-left','wp-right','wp-swap','wp-size','wp-tilt'].forEach(function(id){
   var e=$('#'+id);if(e)e.addEventListener('input',vEst);
 });
 function g3Sync(){
@@ -5150,7 +5180,7 @@ function getModel(voice,m,cfg){
     words:(state.last&&Array.isArray(state.last.shotWords))?state.last.shotWords:[],
     ctaMode:state.last&&state.last.link?'link':'message',
     character:({wolf3d:'wolf3d',wolfphoto:'wolfphoto',none:'none'})[$('#o-character').value]||'cartoon',psound:SND.sel||'none',
-    lib:{best:$('#l-best').checked,fast:$('#l-fast').checked,excl:$('#l-excl').checked,lim:$('#l-lim').checked,arrow:$('#l-arrow').checked,mascot:$('#l-mascot').checked,mside:$('#l-mside').value,wpLeft:$('#wp-left').checked,wpRight:$('#wp-right').checked,wpSwap:$('#wp-swap').checked,g3:{size:clampN(Number($('#g3-size').value)||100,50,150),x:clampN(Number($('#g3-x').value)||0,-20,20),y:clampN(Number($('#g3-y').value)||0,-15,15),yaw:clampN(Number($('#g3-yaw').value)||0,-35,35),tilt:clampN(Number($('#g3-tilt').value)||0,-8,8)},wpSize:Number($('#wp-size').value)||100,wpTilt:Number($('#wp-tilt').value)||0,wpOff:{lx:clampN(Number($('#wp-lx').value)||0,-20,20),ly:clampN(Number($('#wp-ly').value)||0,-15,15),rx:clampN(Number($('#wp-rx').value)||0,-20,20),ry:clampN(Number($('#wp-ry').value)||0,-15,15)}}};
+    lib:{best:$('#l-best').checked,fast:$('#l-fast').checked,excl:$('#l-excl').checked,lim:$('#l-lim').checked,arrow:$('#l-arrow').checked,curve:$('#l-curve').checked,curveFlip:$('#l-curve-flip').checked,mascot:$('#l-mascot').checked,mside:$('#l-mside').value,wpLeft:$('#wp-left').checked,wpRight:$('#wp-right').checked,wpSwap:$('#wp-swap').checked,g3:{size:clampN(Number($('#g3-size').value)||100,50,150),x:clampN(Number($('#g3-x').value)||0,-20,20),y:clampN(Number($('#g3-y').value)||0,-15,15),yaw:clampN(Number($('#g3-yaw').value)||0,-35,35),tilt:clampN(Number($('#g3-tilt').value)||0,-8,8)},wpSize:Number($('#wp-size').value)||100,wpTilt:Number($('#wp-tilt').value)||0,wpOff:{lx:clampN(Number($('#wp-lx').value)||0,-20,20),ly:clampN(Number($('#wp-ly').value)||0,-15,15),rx:clampN(Number($('#wp-rx').value)||0,-20,20),ry:clampN(Number($('#wp-ry').value)||0,-15,15)}}};
 }
 function pickMime(){
   var c=['video/mp4;codecs=avc1,mp4a.40.2','video/mp4','video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'];
