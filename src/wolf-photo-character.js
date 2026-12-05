@@ -81,6 +81,21 @@ function glowLevel(name,t,first){
 }
 /* options: side ('left'|'right' = which image set), place ('left'|'right' = where it stands, defaults to the set's own side),
    glowFirst ('sigma'|'wolf'), glowMode, glowExtra, glow (false to disable), poseShift (seconds), width, height */
+/* expressions whose own patch already shows an open mouth: the open-mouth patch must not be pasted over them */
+var MOUTH_OPEN_FACE={excited:1,furious:1,laugh:1,open:1,playful:1,shocked:1,surprised:1,oo:1,scared:1,curious:1};
+/* mouth ellipse inside the face patch: centre and radii, measured from the face patches themselves */
+var MOUTH_C={x:92,y:166,rx:44,ry:32};var MOUTH_CACHE={};
+/* the mouth region of the open-mouth patch, cut to an ellipse so the eyes, brows and hair of the expression stay untouched */
+function mouthPatch(A){
+  if(MOUTH_CACHE[A.side]!==undefined)return MOUTH_CACHE[A.side];
+  var o=A.face&&A.face.open;if(!o){MOUTH_CACHE[A.side]=null;return null}
+  var c=document.createElement('canvas');c.width=MOUTH_C.rx*2;c.height=MOUTH_C.ry*2;
+  var g=c.getContext('2d');
+  g.save();g.beginPath();g.ellipse(MOUTH_C.rx,MOUTH_C.ry,MOUTH_C.rx-1,MOUTH_C.ry-1,0,0,6.2832);g.clip();
+  g.drawImage(o,MOUTH_C.x-MOUTH_C.rx,MOUTH_C.y-MOUTH_C.ry,MOUTH_C.rx*2,MOUTH_C.ry*2,0,0,MOUTH_C.rx*2,MOUTH_C.ry*2);
+  g.restore();
+  return MOUTH_CACHE[A.side]=c;
+}
 function create(options){
   options=options||{};
   var width=Math.max(256,Math.min(768,Number(options.width)||512));
@@ -125,6 +140,17 @@ function create(options){
         });
       }
       if(key!=='neutral'&&A.face[key])ctx.drawImage(A.face[key],(fp.x+off[0])*scale,(fp.y+off[1])*scale,fp.w*scale,fp.h*scale);
+      /* فتح الفم فوق التعبير: نفس باتش الوش مقصوص على منطقة الفم، فالعينين والحواجب بيفضلوا بتوع التعبير */
+      var mo=Number(face&&face.mouth)||0;
+      if(mo>0.15&&!MOUTH_OPEN_FACE[key]){
+        var mp=mouthPatch(A);
+        if(mp){
+          var mAl=Math.min(1,(mo-0.15)/0.45);
+          ctx.save();ctx.globalAlpha=alpha*mAl;
+          ctx.drawImage(mp,(fp.x+off[0]+MOUTH_C.x-MOUTH_C.rx)*scale,(fp.y+off[1]+MOUTH_C.y-MOUTH_C.ry)*scale,MOUTH_C.rx*2*scale,MOUTH_C.ry*2*scale);
+          ctx.restore();
+        }
+      }
       ctx.restore();
     }
     return {
