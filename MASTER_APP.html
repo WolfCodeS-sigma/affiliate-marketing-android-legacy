@@ -4247,6 +4247,9 @@ function drawCheckCircle(ctx,cx,cy,r,prog){
 }
 /* ---------- معاينة المكتبة (SVG متحرك) ---------- */
 function libSvg(kind,t){
+  /* بعض عناصر المعاينة (.lp) ليها كانفاس خاص بيها وملهاش data-lp — من غير الحارس ده الكود كان بيرمي
+     TypeError: Cannot read properties of null (reading 'slice') على تليفون المستخدم أول ما يفتح الاستوديو. */
+  if(!kind)return '';
   var B=SG(),vb;
   if(kind==='arrow'){drawArrow(B,0,0,1,t,0);vb='-50 -80 100 160'}
   else if(BADGES[kind]){drawBadge(B,kind,0,0,1,t,0);vb='-110 -50 220 100'}
@@ -4260,7 +4263,7 @@ function libLoop(){
     if(!LIB.run)return;
     if(now-LIB.last>70&&!document.hidden){
       LIB.last=now;var t=(now-LIB.t0)/1000;
-      $$('#lib .lp').forEach(function(e){e.innerHTML=libSvg(e.getAttribute('data-lp'),t)});
+      $$('#lib .lp').forEach(function(e){var k=e.getAttribute('data-lp');if(k)e.innerHTML=libSvg(k,t)});
       var companion=$('#mascot-companion');if(companion)companion.innerHTML=libSvg('m1',t);
     }
     if($('#tab-studio').hidden||!$('#lib-det').open){LIB.run=false;return}
