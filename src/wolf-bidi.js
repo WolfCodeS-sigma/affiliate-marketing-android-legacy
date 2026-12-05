@@ -13,8 +13,11 @@
   function hi(c){return c>=0xD800&&c<=0xDBFF}
   function lo(c){return c>=0xDC00&&c<=0xDFFF}
   /* قطع النص بترتيب بصري من اليسار لليمين: [{t,rtl}] */
+  function isoNums(t){
+    return String(t).replace(/(\d+(?:[.,:\/\u00D7xX*+]\d+)+)/g,function(m){return '\u2066'+m+'\u2069'});
+  }
   function split(s,base){
-    s=String(s==null?'':s);
+    s=isoNums(String(s==null?'':s));
     if(!api||!s)return [{t:s,rtl:true}];
     var lv,idx;
     try{lv=levels(s,base);if(!lv)return [{t:s,rtl:true}];idx=api.getReorderedIndices(s,lv)}catch(e){return [{t:s,rtl:true}]}
@@ -93,6 +96,6 @@
   var off=false;
   try{off=localStorage.getItem('wolf_bidi')==='off'}catch(e){}
   function setEnabled(v){off=!v;try{localStorage.setItem('wolf_bidi',v?'on':'off')}catch(e){}}
-  window.WOLF_BIDI={split:split,width:width,draw:draw,lineWords:lineWords,levels:levels,
+  window.WOLF_BIDI={split:split,width:width,draw:draw,lineWords:lineWords,levels:levels,isoNums:isoNums,
     ok:function(){return !!api&&!off},enabled:function(){return !!api&&!off},setEnabled:setEnabled};
 })();
