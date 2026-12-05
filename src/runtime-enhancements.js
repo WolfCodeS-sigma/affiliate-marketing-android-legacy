@@ -1136,7 +1136,7 @@ window.WolfGlbVideoRenderer={
         var EXPR_NAMES=Object.keys(EXPR);
         /* ميل الراس [ميل جانبي، رفع/خفض] بالدرجات: بيوضّح التعبيرات الخفيفة على مقاس الفيديو */
         var HEAD_BY_EXPR={confident:[0,-7],proud:[0,-9],smug:[11,-4],bored:[-10,6],suspicious:[-9,5],think:[12,-3],thinking:[12,-3],confused:[10,-2],curious:[-13,-3]};
-        var poseMode=false,poseName='idle',poseInward=1,blendFrom=null,blendStart=null,BLEND=.4;
+        var poseMode=false,poseName='idle',poseInward=1,blendFrom=null,blendStart=null,BLEND=.7;
         var mirrorOn=false,flipCv=null,flipCtx=null,gazeX=0,gazeY=0;
         function poseTargets(){
           var i;for(i=0;i<boneNames.length;i++)bones[boneNames[i]].quaternion.copy(restQ[boneNames[i]]);
@@ -1147,7 +1147,8 @@ window.WolfGlbVideoRenderer={
         function applyPoseFrame(t){
           var i,target=poseTargets();
           if(blendFrom&&blendStart!=null){
-            var a=Math.max(0,Math.min(1,(t-blendStart)/BLEND));a=a*a*(3-2*a);
+            /* انتقال أنعم: 0.7 ث بدل 0.4، ومنحنى smootherstep اللي سرعته بتوصل صفر عند الطرفين */
+            var a=Math.max(0,Math.min(1,(t-blendStart)/BLEND));a=a*a*a*(a*(a*6-15)+10);
             for(i=0;i<boneNames.length;i++){var k=boneNames[i];bones[k].quaternion.copy(blendFrom[k]||target[k]).slerp(target[k],a)}
             if(a>=1)blendFrom=null;
           }else{
@@ -1160,6 +1161,9 @@ window.WolfGlbVideoRenderer={
           bend('Head',[0,1,0],-gazeX*11);
           var ht=HEAD_BY_EXPR[(faceState&&faceState.expr)||'neutral'];
           if(ht){bend('Head',[0,0,1],ht[0]);bend('Head',[1,0,0],ht[1]);bend('Neck',[0,0,1],ht[0]*.4)}
+          /* تنفس خفيف على الكتفين بنفس طور العمود الفقري: الدراع مايفضلش متجمد بعد ما الوضع يثبت */
+          var armSway=Math.sin(t*1.5)*1.6;
+          bend('LeftArm',[1,0,0],armSway);bend('RightArm',[1,0,0],armSway);
         }
         function blit(){
           if(!mirrorOn)return renderer.domElement;
