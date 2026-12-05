@@ -3354,8 +3354,9 @@ function imgError(e){
   if(st===503)return 'الخدمة غير متاحة مؤقتاً (503)';
   if(st===500)return 'خطأ داخلي في خدمة الصور (500)';
   if(st)return 'الخدمة ردت بخطأ ('+st+')';
-  if(e&&e.name==='AbortError')return 'انتهت مهلة الاتصال';
-  if(!navigator.onLine||(e instanceof TypeError)){skipStep('توليد الصور');return 'تحقق من الاتصال بالإنترنت'}
+  if(e&&e.name==='AbortError'){skipStep('توليد الصور','انتهت مهلة الاتصال');return 'انتهت مهلة الاتصال'}
+  /* أي شكل من أشكال خطأ الشبكة (أوفلاين، status 0، net::ERR_*، fetch failed) بيتسجل في قايمة اللي اتخطى */
+  if(isNetErr(e)){skipStep('توليد الصور');return 'تحقق من الاتصال بالإنترنت'}
   return m||'خطأ غير معروف';
 }
 /* ---------- خدمات الصور والطابور ----------
