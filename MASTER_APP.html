@@ -4461,12 +4461,14 @@ function renderFrame(ctx,W,H,t,M,characterRenderer){
     if(wa>0){
       /* الحجم ثابت من غير تصغير تلقائي ومن غير قص (قرار المستخدم 5 ديسمبر 1:24 م).
          الرقم النهائي لسه مستني قياس من تحليل فيديوهات ذا سول — التحليل المحفوظ (research/45-تحليل-فيديوهات-ذا-سول.md) فيه مدة اللقطات بس، مفيهوش نسبة ارتفاع الكلمة. */
-      var bws=Math.round(Math.min(W,H)*0.135);
+      /* الحجم من مواصفات المستخدم 5 ديسمبر 1:27 م: ١٣٠ بكسل على عرض ١٠٨٠ (المدى المسموح ١١٠-١٤٠، والـ١٣٠ بتخلّي الكلمة الواحدة تغطي ٦٠% من عرض الإطار)، والحد الأسود ١١.٥ بكسل على ١٠٨٠ (المدى ٨-١٥).
+         بننسبها لعرض الفيديو نفسه عشان تثبت على كل نسب الأبعاد. مفيش تصغير تلقائي ومفيش قص. */
+      var bws=Math.round(W*130/1080),bstk=Math.max(2,Math.round(W*11.5/1080));
       ctx.save();ctx.font='900 '+bws+'px '+FONT;
       ctx.globalAlpha=clampN(wa,0,1);ctx.textAlign='center';ctx.textBaseline='middle';
-      if(window.WOLF_BIDI&&WOLF_BIDI.ok())WOLF_BIDI.draw(ctx,bigWord,W/2,H/2,{align:'center',fill:'#fff',stroke:'rgba(0,0,0,.72)',lineWidth:Math.max(3,bws*.14)});
+      if(window.WOLF_BIDI&&WOLF_BIDI.ok())WOLF_BIDI.draw(ctx,bigWord,W/2,H/2,{align:'center',fill:'#fff',stroke:'rgba(0,0,0,.72)',lineWidth:bstk});
       else{try{ctx.direction='rtl'}catch(e){}
-        ctx.lineJoin='round';ctx.lineWidth=Math.max(3,bws*.14);ctx.strokeStyle='rgba(0,0,0,.72)';ctx.strokeText(bigWord,W/2,H/2);
+        ctx.lineJoin='round';ctx.lineWidth=bstk;ctx.strokeStyle='rgba(0,0,0,.72)';ctx.strokeText(bigWord,W/2,H/2);
         ctx.fillStyle='#fff';ctx.fillText(bigWord,W/2,H/2)}
       ctx.restore();
     }
