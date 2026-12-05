@@ -4859,7 +4859,7 @@ function renderFrame(ctx,W,H,t,M,characterRenderer){
       if(gFace)gFace={mouth:gFace.mouth,blink:((t+1.9)%3.7)>3.58?1:0,expr:gFace.expr||'neutral'};
       if(characterRenderer.setFace)characterRenderer.setFace(gFace);
       if(characterRenderer.setPose){
-        var gPose=t<1.8?'wave':(GLB_STAGE_POSE[sc]||'present');
+        var gPose=glbPoseAt(M,t,sc);
         characterRenderer.setPose(gPose,1);
         if(characterRenderer.setGaze){var gl=clampN(sl/.35,0,1)*clampN((1.6-sl)/.35,0,1);gl=gl*gl*(3-2*gl);characterRenderer.setGaze(.8*gl,-.08*gl)}/* يبص ناحية المنتج وهو بيشاور، وبعدين يرجع يبص للمشاهد */
         if(characterRenderer.setMirror)characterRenderer.setMirror(!!right);
@@ -5263,7 +5263,14 @@ function vModel(voice){
 var ROLE_EXPR={hook:'curious',price:'thinking',cta:'excited',features:'confident',quality:'proud',social:'happy',shipping:'relieved',urgency:'determined',benefit:'happy'};
 /* أقل مدة يفضل فيها التعبير قبل ما يتغير، عشان التغيير يتقري مقصود مش رمشة */
 var EXPR_HOLD_MIN=1.2;
-var GLB_STAGE_POSE=['present','pointin','hip','presentr','thumbs'];
+/* وضع جسم الـ3D من معنى الجملة، بنفس الأدوار اللي الماسكوت بيستخدمها في ROLE_POSE.
+   نفس حدود مقاطع الجُمل بتاعة التعبير، فالوضعية والتعبير بيتغيروا مع بعض على بداية الجملة. */
+var GLB_ROLE_POSE={hook:'wave',price:'point',cta:'thumbs',features:'present',quality:'presentr',social:'present',shipping:'presentr',urgency:'pointin',benefit:'present'};
+function glbPoseAt(mdl,t,sc){
+  if(t<1.8)return 'wave';
+  var ov=(mdl&&mdl.ov)||[],role=sceneRoleOf(ov[sc]==null?'':String(ov[sc]),sc,Math.max(1,ov.length));
+  return GLB_ROLE_POSE[role]||'present';
+}
 /* خط زمني واحد للتعبير: مقاطع الجُمل من bounds (بدايات التعليق)، والتعبير من معنى كل جملة.
    المقطع اللي أقصر من EXPR_HOLD_MIN بياخد تعبير اللي قبله بدل ما يعمل تغيير مش مقروء. */
 function exprTimeline(mdl){
@@ -5418,7 +5425,7 @@ wpSync();
       gtl=clampN(Number($('#g3-tilt').value)||0,-8,8),
       right=$('#l-mside').value==='right',f=pvFace(M,t);
     r.setFace({mouth:f.mouth,blink:((t+1.9)%3.7)>3.58?1:0,expr:f.expr||'neutral'});
-    r.setPose(t<1.8?'wave':(GLB_STAGE_POSE[sc]||'present'),1);
+    r.setPose(glbPoseAt(M,t,sc),1);
     var gl=clampN(sl/.35,0,1)*clampN((1.6-sl)/.35,0,1);gl=gl*gl*(3-2*gl);
     r.setGaze(.8*gl,-.08*gl);
     r.setMirror(!!right);
