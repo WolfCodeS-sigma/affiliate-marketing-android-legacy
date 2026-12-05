@@ -90,6 +90,15 @@ textarea.input{resize:vertical;line-height:1.8}
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .chip.warm{color:var(--warm)}}
 :root[data-theme="dark"] .chip.warm{color:var(--warm)}
 .chip.bad{background:transparent;border:1px solid var(--danger);color:var(--danger)}
+/* الوضع الهجين: قايمة الخطوات اللي اتخطت لعدم وجود إنترنت */
+.skip-panel{margin:8px 0 0;border:1px solid var(--line);border-radius:12px;padding:8px 10px;background:var(--warm-soft)}
+.skip-panel[hidden]{display:none}
+.skip-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px}
+.skip-title{font-size:.85rem;font-weight:700;color:var(--warm-ink)}
+.skip-panel ul{margin:0;padding-inline-start:18px;display:flex;flex-direction:column;gap:4px}
+.skip-panel li{font-size:.85rem;line-height:1.6}
+.skip-panel li .skip-time{opacity:.7;font-variant-numeric:tabular-nums;margin-inline-start:6px}
+.skip-panel li .skip-why{opacity:.8}
 
 .search-links{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 @media (max-width:420px){.search-links{grid-template-columns:1fr}}
@@ -299,7 +308,11 @@ details.card>summary::-webkit-details-marker{display:none}
         <p>فيديو من 10 ثواني لـ10 دقايق (الافتراضي 20–35 ث) · تيك توك · ريلز · شورتس</p>
       </div>
     </div>
-    <div class="row"><span class="chip tiny" id="net-chip">أوفلاين جاهز</span><span class="chip tiny warm" id="skip-chip" hidden></span><button class="btn sm" id="btn-install" type="button"><span class="ico" data-i="download"></span> تثبيت التطبيق على الهاتف</button></div>
+    <div class="row"><span class="chip tiny" id="net-chip">أوفلاين جاهز</span><button class="chip tiny warm" id="skip-chip" type="button" hidden aria-expanded="false" aria-controls="skip-panel"></button><button class="btn sm" id="btn-install" type="button"><span class="ico" data-i="download"></span> تثبيت التطبيق على الهاتف</button></div>
+    <div class="skip-panel" id="skip-panel" hidden>
+      <div class="skip-head"><span class="skip-title">خطوات اتخطت — محتاجة إنترنت</span><button class="btn sm" id="skip-clear" type="button">مسح القايمة</button></div>
+      <ul id="skip-list"></ul>
+    </div>
   </header>
 
   <nav class="nav" id="nav" role="tablist" aria-label="أقسام التطبيق">
@@ -1091,16 +1104,38 @@ function doInstall(){
 }
 function netChip(){var c=$('#net-chip');if(!c)return;var on=navigator.onLine!==false;c.textContent=on?'متصل · الأدوات تعمل أوفلاين':'أوفلاين · كل الأدوات تعمل';c.className='chip tiny'+(on?'':' warm')}
 /* الوضع الهجين: أي خطوة محتاجة إنترنت وبتفشل بتتخطى وتتسجل، وباقي التطبيق بيكمل شغل. */
-var SKIPPED=[];
+var SKIPPED=[];/* {label,time,why} لكل خطوة اتخطت */
 /* خطأ شبكة ≠ فشل خدمة: النت قطع أو الطلب ما وصلش للخدمة. */
 function isNetErr(e){if(navigator.onLine===false)return true;if(!e)return false;if(e.netError||Number(e.status)===0)return true;if(e instanceof TypeError||e.name==='TypeError')return true;return /Failed to fetch|NetworkError|Load failed|net::ERR|ERR_INTERNET|ERR_NETWORK|ERR_CONNECTION|fetch failed/i.test(String(e.message||e||''))}
-function skipStep(label){
+function skipStep(label,why){
   var t=String(label||'').trim();if(!t)return;
-  if(SKIPPED.indexOf(t)<0)SKIPPED.push(t);
-  var c=$('#skip-chip');if(c){c.hidden=false;c.textContent='اتخطى: '+t;c.title='الخطوات اللي اتخطت لعدم وجود إنترنت: '+SKIPPED.join(' · ')}
+  var d=new Date(),hh=('0'+d.getHours()).slice(-2),mm=('0'+d.getMinutes()).slice(-2);
+  if(!SKIPPED.some(function(x){return x.label===t}))SKIPPED.push({label:t,time:hh+':'+mm,why:why||'محتاجة إنترنت'});
+  else return;
+  renderSkips();
   toast('اتخطى: '+t+' — محتاجة إنترنت، وباقي الشغل شغال','',6000);
 }
-function clearSkips(){SKIPPED.length=0;var c=$('#skip-chip');if(c){c.hidden=true;c.textContent='';c.title=''}}
+/* القايمة المرئية: كل خطوة اتخطت بتظهر بسطر، بالوقت وسبب التخطي، والشيب بيبقى زرار يفتحها ويقفلها. */
+function renderSkips(){
+  var c=$('#skip-chip'),panel=$('#skip-panel'),list=$('#skip-list');
+  if(c){c.hidden=SKIPPED.length===0;c.textContent=SKIPPED.length?('اتخطى: '+SKIPPED.length+' خطوة'):'';c.title=SKIPPED.length?'دوس تشوف الخطوات اللي اتخطت':''}
+  if(list){list.textContent='';SKIPPED.forEach(function(item){
+    var li=document.createElement('li');li.textContent=item.label;
+    var w=document.createElement('span');w.className='skip-why';w.textContent=' — '+item.why;li.appendChild(w);
+    var tm=document.createElement('span');tm.className='skip-time';tm.textContent=item.time;li.appendChild(tm);
+    list.appendChild(li)})}
+  if(panel&&SKIPPED.length===0)panel.hidden=true;
+  /* أول خطوة تتخطى: القايمة بتتفتح لوحدها عشان المستخدم يشوفها من غير ما يدور عليها */
+  if(panel&&SKIPPED.length===1&&panel.hidden){panel.hidden=false;if(c)c.setAttribute('aria-expanded','true')}
+}
+function toggleSkips(){
+  var panel=$('#skip-panel'),c=$('#skip-chip');
+  if(!panel)return;
+  panel.hidden=!panel.hidden;
+  if(c)c.setAttribute('aria-expanded',panel.hidden?'false':'true');
+}
+function clearSkips(){SKIPPED.length=0;renderSkips()}
+(function(){var c=$('#skip-chip');if(c)c.addEventListener('click',toggleSkips);var b=$('#skip-clear');if(b)b.addEventListener('click',function(){clearSkips();toast('القايمة اتمسحت')})})();
 
 /* =====================================================================
    الصندوق الأسود: سجل الأخطاء والأداء والإحصائيات (LocalStorage فقط)
