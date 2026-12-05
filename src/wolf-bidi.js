@@ -55,6 +55,29 @@
     for(i=0;i<rs.length;i++){r=rs[i];ctx.direction=r.rtl?'rtl':'ltr';ctx.fillText(r.t,cur,y);cur+=r.w}
     ctx.restore();
   }
+  /* قطع الكلمة الواحدة باتجاهها الصح: مستويات الحرف بتتحسب للكلمة لوحدها،
+     عشان رقم فيه علامة زي % أو × يترسم 50% و120×60 وميتقلبش 60×120. */
+  function cleanMarks(x){var o='',i,c;for(i=0;i<x.length;i++){c=x.charCodeAt(i);if(c>=0x2066&&c<=0x2069)continue;o+=x.charAt(i)}return o}
+  function wordSegs(ctx,w){
+    var lv=null,idx=null,i,c,rtl;
+    var src=isoNums(w);
+    if(api){try{lv=levels(src,'rtl');idx=lv?api.getReorderedIndices(src,lv):null}catch(e){lv=null;idx=null}}
+    if(!idx||!idx.length)return [{t:w,rtl:true,w:ctx.measureText(w).width}];
+    var out=[],cur=null;
+    for(i=0;i<idx.length;i++){
+      c=idx[i];rtl=(lv.levels[c]%2)===1;
+      if(cur&&cur.rtl===rtl&&(rtl?c===cur.a-1:c===cur.b+1)){if(c<cur.a)cur.a=c;if(c>cur.b)cur.b=c}
+      else{cur={rtl:rtl,a:c,b:c};out.push(cur)}
+    }
+    var segs=[],t;
+    for(i=0;i<out.length;i++){
+      t=cleanMarks(src.slice(out[i].a,out[i].b+1));
+      if(!t)continue;
+      segs.push({t:t,rtl:out[i].rtl,w:ctx.measureText(t).width});
+    }
+    if(!segs.length)segs=[{t:w,rtl:true,w:ctx.measureText(w).width}];
+    return segs;
+  }
   /* سطر واحد: مواقع بصرية + قطع كل كلمة. words: كلمات بالترتيب المنطقي */
   function lineWords(ctx,words){
     words=words||[];var n=words.length,i,c,p,wi;
@@ -71,21 +94,8 @@
     var items=[],x=0;
     for(i=0;i<order.length;i++){
       wi=order[i];
-      var segs,lg=ranges[wi],w=0;
-      if(idx){
-        var arr=[];
-        for(p=0;p<idx.length;p++){c=idx[p];if(c>=lg.a&&c<=lg.b)arr.push(c)}
-        var out=[],cur=null;
-        for(p=0;p<arr.length;p++){
-          c=arr[p];var rtl=(lv.levels[c]%2)===1;
-          if(cur&&cur.rtl===rtl&&(rtl?c===cur.a-1:c===cur.b+1)){if(c<cur.a)cur.a=c;if(c>cur.b)cur.b=c}
-          else{cur={rtl:rtl,a:c,b:c};out.push(cur)}
-        }
-        segs=[];
-        for(p=0;p<out.length;p++){var t=line.slice(out[p].a,out[p].b+1);segs.push({t:t,rtl:out[p].rtl,w:ctx.measureText(t).width})}
-      }else{
-        segs=[{t:words[wi],rtl:true,w:ctx.measureText(words[wi]).width}];
-      }
+      var segs,w=0;
+      segs=wordSegs(ctx,words[wi]);
       for(p=0;p<segs.length;p++)w+=segs[p].w;
       items.push({wi:wi,x:x,w:w,segs:segs});
       x+=w+(i<order.length-1?sp:0);
