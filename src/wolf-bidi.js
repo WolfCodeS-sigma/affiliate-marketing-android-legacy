@@ -14,7 +14,26 @@
   function lo(c){return c>=0xDC00&&c<=0xDFFF}
   /* قطع النص بترتيب بصري من اليسار لليمين: [{t,rtl}] */
   function isoNums(t){
-    return String(t).replace(/(\d+(?:[.,:\/\u00D7xX*+]\d+)+)/g,function(m){return '\u2066'+m+'\u2069'});
+    var d='[0-9٠-٩۰-۹]', pc='[%٪]';
+    var re=new RegExp('('+d+'+[.,:/×xX*+]'+d+'+|'+d+'+'+pc+')','g');
+    return String(t).replace(re,function(m){return '\u2066'+m+'\u2069'});
+  }
+  function isNumChar(c){return (c>=48&&c<=57)||(c>=1632&&c<=1641)||(c>=1776&&c<=1785)}
+  function numParts(tok){
+    var parts=[],cur='',i,c;
+    for(i=0;i<tok.length;i++){
+      c=tok.charCodeAt(i);
+      if(isNumChar(c)){cur+=tok.charAt(i)}
+      else{if(cur){parts.push(cur);cur=''}parts.push(tok.charAt(i))}
+    }
+    if(cur)parts.push(cur);
+    return parts;
+  }
+  var NUMRE=/[0-9٠-٩۰-۹]+[.,:/×xX*+][0-9٠-٩۰-۹]+/g;
+  function numRanges(t){
+    var out=[],m;NUMRE.lastIndex=0;
+    while((m=NUMRE.exec(t))){out.push({a:m.index,b:m.index+m[0].length-1})}
+    return out;
   }
   function split(s,base){
     s=isoNums(String(s==null?'':s));
@@ -27,7 +46,19 @@
       if(cur&&cur.rtl===rtl&&(rtl?ci===cur.a-1:ci===cur.b+1)){if(ci<cur.a)cur.a=ci;if(ci>cur.b)cur.b=ci}
       else{cur={rtl:rtl,a:ci,b:ci};out.push(cur)}
     }
-    for(i=0;i<out.length;i++)out[i].t=s.slice(out[i].a,out[i].b+1); /* a/b = مواضع الحروف في النص الأصلي */
+    var nr=numRanges(s),k,j,q,parts,merged,hit,r0;
+    for(k=0;k<nr.length;k++){
+      merged=[];hit=false;
+      for(j=0;j<out.length;j++){
+        r0=out[j];
+        if(r0.a>=nr[k].a&&r0.b<=nr[k].b){
+          if(!hit){hit=true;parts=numParts(s.slice(nr[k].a,nr[k].b+1));
+            for(q=0;q<parts.length;q++)merged.push({rtl:false,a:nr[k].a,b:nr[k].b,t:parts[q]});}
+        } else merged.push(r0);
+      }
+      if(hit)out=merged;
+    }
+    for(i=0;i<out.length;i++)if(out[i].t==null)out[i].t=s.slice(out[i].a,out[i].b+1);
     for(i=0;i<out.length-1;i++){
       var a=out[i].t.charCodeAt(out[i].t.length-1),b=out[i+1].t.charCodeAt(0);
       if(hi(a)&&lo(b)){out[i].t+=out[i+1].t;out.splice(i+1,1);i--}
@@ -60,6 +91,12 @@
   function cleanMarks(x){var o='',i,c;for(i=0;i<x.length;i++){c=x.charCodeAt(i);if(c>=0x2066&&c<=0x2069)continue;o+=x.charAt(i)}return o}
   function wordSegs(ctx,w){
     var lv=null,idx=null,i,c,rtl;
+    var nrw=numRanges(w),ps,sg;
+    if(nrw.length===1&&nrw[0].a===0&&nrw[0].b===w.length-1){
+      ps=numParts(w);sg=[];
+      for(i=0;i<ps.length;i++)sg.push({t:ps[i],rtl:false,w:ctx.measureText(ps[i]).width});
+      return sg;
+    }
     var src=isoNums(w);
     if(api){try{lv=levels(src,'rtl');idx=lv?api.getReorderedIndices(src,lv):null}catch(e){lv=null;idx=null}}
     if(!idx||!idx.length)return [{t:w,rtl:true,w:ctx.measureText(w).width}];
