@@ -575,6 +575,7 @@ details.card>summary::-webkit-details-marker{display:none}
             <div class="lib-item"><div class="lp" id="lp-curve"></div><label><input type="checkbox" id="l-curve"> سهم منحني يترسم تدريجياً (م2)</label><label style="margin-inline-start:6px"><input type="checkbox" id="l-curve-flip"> معكوس</label></div>
             <div class="lib-item"><div class="lp" id="lp-ring"></div><label>تحديد حوالين السعر: <select id="l-ring" class="input" style="width:auto;display:inline-block;padding:4px 8px"><option value="none">مفيش</option><option value="circle">دايرة</option><option value="rect">مستطيل</option></select></label></div>
             <div class="lib-item"><div class="lp" id="lp-stars"></div><label><input type="checkbox" id="l-stars"> خمس نجوم تقييم تظهر ورا بعض (م3)</label></div>
+            <div class="lib-item"><div class="lp" id="lp-check"></div><label><input type="checkbox" id="l-check"> علامة صح جوه دايرة (م4)</label></div>
 </div>
 <div class="lib-row lib-row3">
             <div class="lib-item"><div class="lp" data-lp="m0"></div><span class="small-note">منزعج (المشكلة)</span></div>
@@ -3999,6 +4000,25 @@ function drawStars(ctx,cx,cy,r,t,start){
     ctx.restore();
   }
 }
+/* علامة صح جوه دايرة (٤ من الخمسة) — بالكود. الدايرة بتترسم الأول، وبعدها العلامة. */
+function drawCheckCircle(ctx,cx,cy,r,prog){
+  prog=clampN(prog,0,1);if(prog<=0)return;
+  var circ=Math.PI*2*r,cp=clampN(prog/.55,0,1),kp=clampN((prog-.5)/.5,0,1);
+  ctx.save();ctx.translate(cx,cy);ctx.lineJoin='round';ctx.lineCap='round';
+  ctx.beginPath();ctx.arc(0,0,r,0,Math.PI*2);
+  ctx.setLineDash([circ,circ]);ctx.lineDashOffset=circ*(1-cp);
+  ctx.strokeStyle=OUTL;ctx.lineWidth=r*.34;ctx.stroke();
+  ctx.strokeStyle='#0a8f74';ctx.lineWidth=r*.22;ctx.stroke();
+  if(kp>0){
+    var p0=[-r*.42,r*.02],p1=[-r*.10,r*.34],p2=[r*.46,-r*.36];
+    var l1=Math.hypot(p1[0]-p0[0],p1[1]-p0[1]),l2=Math.hypot(p2[0]-p1[0],p2[1]-p1[1]),len=l1+l2;
+    ctx.beginPath();ctx.moveTo(p0[0],p0[1]);ctx.lineTo(p1[0],p1[1]);ctx.lineTo(p2[0],p2[1]);
+    ctx.setLineDash([len,len]);ctx.lineDashOffset=len*(1-kp);
+    ctx.strokeStyle='#fff';ctx.lineWidth=r*.30;ctx.stroke();
+    ctx.setLineDash([]);ctx.lineDashOffset=0;
+  }
+  ctx.restore();
+}
 /* ---------- معاينة المكتبة (SVG متحرك) ---------- */
 function libSvg(kind,t){
   var B=SG(),vb;
@@ -4029,6 +4049,8 @@ function libLoop(){
     drawRing(c2.getContext('2d'),55,30,42,20,1,'circle');dr.appendChild(c2)}
   var ds=$('#lp-stars');if(ds){var c3=document.createElement('canvas');c3.width=110;c3.height=44;c3.style.width='100%';
     drawStars(c3.getContext('2d'),55,22,7,9,0);ds.appendChild(c3)}
+  var dc=$('#lp-check');if(dc){var c4=document.createElement('canvas');c4.width=110;c4.height=60;c4.style.width='100%';
+    drawCheckCircle(c4.getContext('2d'),55,30,22,1);dc.appendChild(c4)}
 })();
 if($('#lib-det'))$('#lib-det').addEventListener('toggle',libLoop);
 
@@ -4533,6 +4555,7 @@ function renderFrame(ctx,W,H,t,M,characterRenderer){
   if(lb.arrow){var a=pop(b1+.2,b2-.1);if(a>0)drawArrow(B,W*.5,H*.14,a*u*.9,t,0)}
   if(lb.curve){var ac=pop(b1+.35,b2-.1);if(ac>0)drawCurveArrow(ctx,W*.5,H*.17,u*1.15,clampN((t-b1-.35)/.7,0,1),!!lb.curveFlip)}
   if(lb.stars){var ast=pop(b1+.5,b2-.1);if(ast>0)drawStars(ctx,W*.5,H*.085,25*u*ast,t,b1+.5)}
+  if(lb.check){var ach=pop(b1+.6,b2-.1);if(ach>0)drawCheckCircle(ctx,W*.18,H*.10,34*u*ach,clampN((t-b1-.6)/.6,0,1))}
   /* مواضع الشارات على اليمين: شارة السعر فوق، وتحتها «أفضل سعر» وبعدها «حصري» — كل واحدة تحت اللي قبلها
      بمسافة ثابتة بالبكسل (مش بنسبة من الطول)، فالشارات ما تتقاطعش على أي نسبة أبعاد. */
   var yPrice=H*.15,yBest=yPrice+70*u,yExcl=yPrice+150*u;
@@ -5234,7 +5257,7 @@ function getModel(voice,m,cfg){
     words:(state.last&&Array.isArray(state.last.shotWords))?state.last.shotWords:[],
     ctaMode:state.last&&state.last.link?'link':'message',
     character:({wolf3d:'wolf3d',wolfphoto:'wolfphoto',none:'none'})[$('#o-character').value]||'cartoon',psound:SND.sel||'none',
-    lib:{best:$('#l-best').checked,fast:$('#l-fast').checked,excl:$('#l-excl').checked,lim:$('#l-lim').checked,arrow:$('#l-arrow').checked,curve:$('#l-curve').checked,curveFlip:$('#l-curve-flip').checked,ring:$('#l-ring').value,stars:$('#l-stars').checked,mascot:$('#l-mascot').checked,mside:$('#l-mside').value,wpLeft:$('#wp-left').checked,wpRight:$('#wp-right').checked,wpSwap:$('#wp-swap').checked,g3:{size:clampN(Number($('#g3-size').value)||100,50,150),x:clampN(Number($('#g3-x').value)||0,-20,20),y:clampN(Number($('#g3-y').value)||0,-15,15),yaw:clampN(Number($('#g3-yaw').value)||0,-35,35),tilt:clampN(Number($('#g3-tilt').value)||0,-8,8)},wpSize:Number($('#wp-size').value)||100,wpTilt:Number($('#wp-tilt').value)||0,wpOff:{lx:clampN(Number($('#wp-lx').value)||0,-20,20),ly:clampN(Number($('#wp-ly').value)||0,-15,15),rx:clampN(Number($('#wp-rx').value)||0,-20,20),ry:clampN(Number($('#wp-ry').value)||0,-15,15)}}};
+    lib:{best:$('#l-best').checked,fast:$('#l-fast').checked,excl:$('#l-excl').checked,lim:$('#l-lim').checked,arrow:$('#l-arrow').checked,curve:$('#l-curve').checked,curveFlip:$('#l-curve-flip').checked,ring:$('#l-ring').value,stars:$('#l-stars').checked,check:$('#l-check').checked,mascot:$('#l-mascot').checked,mside:$('#l-mside').value,wpLeft:$('#wp-left').checked,wpRight:$('#wp-right').checked,wpSwap:$('#wp-swap').checked,g3:{size:clampN(Number($('#g3-size').value)||100,50,150),x:clampN(Number($('#g3-x').value)||0,-20,20),y:clampN(Number($('#g3-y').value)||0,-15,15),yaw:clampN(Number($('#g3-yaw').value)||0,-35,35),tilt:clampN(Number($('#g3-tilt').value)||0,-8,8)},wpSize:Number($('#wp-size').value)||100,wpTilt:Number($('#wp-tilt').value)||0,wpOff:{lx:clampN(Number($('#wp-lx').value)||0,-20,20),ly:clampN(Number($('#wp-ly').value)||0,-15,15),rx:clampN(Number($('#wp-rx').value)||0,-20,20),ry:clampN(Number($('#wp-ry').value)||0,-15,15)}}};
 }
 function pickMime(){
   var c=['video/mp4;codecs=avc1,mp4a.40.2','video/mp4','video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'];
