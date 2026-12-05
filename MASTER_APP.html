@@ -500,6 +500,9 @@ details.card>summary::-webkit-details-marker{display:none}
             <select class="input" id="o-pal"><option value="green">أخضر وذهبي</option><option value="violet">بنفسجي وأصفر</option><option value="blue">أزرق وبرتقالي</option><option value="red">أحمر وأصفر (عروض)</option></select></div>
           <div class="field"><label class="label" for="o-per">مدة الصورة بدون صوت (ثانية)</label>
             <input class="input" id="o-per" type="number" min="1.5" max="10" step="0.5" value="3"></div>
+          <div class="field"><label class="label" for="o-dur">مدة الفيديو المستهدفة (ثانية) — اختياري</label>
+            <input class="input" id="o-dur" type="number" min="10" max="600" step="1" placeholder="فاضي = عدد الصور × مدة الصورة" autocomplete="off">
+            <p class="hint">بتحدد طول التعليق الصوتي المطلوب من جيميني. فاضية = عدد الصور × مدة الصورة. المدة الفعلية للفيديو بتفضل بتيجي من طول الصوت.</p></div>
         </div>
         <div class="stack" style="margin-top:14px">
           <div class="field"><label class="label" for="o-hook">الهوك (يظهر في أول 3 ثوانٍ)</label>
@@ -1426,7 +1429,7 @@ function tplBlock(ptp,dp){
   out+='\n\nقواعد الكابشن الثابتة: كل كابشن (فيسبوك وتيك توك وإنستغرام ووصف يوتيوب) من 350 إلى 400 كلمة (عدّ الكلمات قبل ما ترد). أسلوب إنساني دافي بالمصري، قريب من قلب المشاهد، بيحاور مش بيعلن، وبالمنتج نفسه مش بكلام عام. لو في كشف (إفصاح) عن العمولة فهو سطر صادق قصير مش عيب. ممنوع «اكتب تم» وأي طلب كتابة كلمة. إيموجي قليل متوازن من هذه المجموعة فقط ('+EMO_SET+'): حد أقصى 5 في كل كابشن طويل (فيسبوك وتيك توك وإنستغرام ووصف يوتيوب)، و3 في التعليق المثبت أو الرد القصير، وواحد كحد أقصى في كل جملة على الشاشة. 5 هاشتاجات بالظبط في الآخر. لا وعود مطلقة (أفضل، أرخص، مضمون 100%، علاج، نتيجة مضمونة).';
   return out;
 }
-function buildPrompt(product,offers,s,aff,buyer,mode,ptp,rate){
+function buildPrompt(product,offers,s,aff,buyer,mode,ptp,rate,targetSecs){
   var noon=s.noon.split(/\n+/).map(function(x){return x.trim()}).filter(Boolean);
   var isUrl=/^https?:\/\//i.test(aff||''),isCode=!!aff&&!isUrl,isSingle=mode==='single';
   var noManualLink=!String(aff||'').trim();
@@ -1437,8 +1440,13 @@ function buildPrompt(product,offers,s,aff,buyer,mode,ptp,rate){
   /* سرعة النطق اللي المستخدم مختارها في التطبيق: التطبيق بيشغّل الصوت بالسرعة دي، فعدد كلمات
      التعليق الصوتي لازم يتوزن عليها عشان يفضل في حدود 25-30 ثانية. الكابشنات مش منطوقة فمش بتتأثر. */
   var rateN=Number(rate);if(!isFinite(rateN)||rateN<0.5||rateN>2)rateN=1;
-  var rateLine='سرعة النطق المختارة في التطبيق: '+rateN.toFixed(1)+'× — التطبيق بيشغّل التعليق الصوتي بالسرعة دي بالظبط. عشان يفضل في حدود 25 إلى 30 ثانية على السرعة دي، خلي مجموع كلمات التعليق الصوتي (scene1 إلى scene5) من '+Math.round(77*rateN)+' إلى '+Math.round(92*rateN)+' كلمة، ووزّعها على الخمس مشاهد بحسب مددها. قواعد الـ350 إلى 400 كلمة بتاعة الكابشنات ما بتتغيرش لأنها نص مكتوب مش منطوق.';
-  return modeGuidance+'\n'+linkGuidance+'\n'+typeLine+'\n'+rateLine+'\n\n'+insBlock(ptp)+tplBlock(ptp,effDplat(mode))+'\n\n'+HARD_RULES+'\n\n'+'أنت استراتيجي تسويق فيرال وخبير SEO وكاتب إعلانات باللهجة المصرية. هذه هي المرحلة الإبداعية الثانية، وقد انتهى تحليل Buyer Trigger الخاص بالمنتج. يجب أن تُبنى كل كلمة في الهوك والسكريبت والكابشن والشروح على هذا التحليل تحديداً، ولا تستخدم قوالب عامة أو تكراراً محفوظاً.\n\n'+
+  var secT=Number(targetSecs);if(!isFinite(secT)||secT<=0)secT=0;
+  var WPS=3.1,wLo=0,wHi=0,rateLine='';
+  if(secT>0){
+    var wMid=Math.round(secT*rateN*WPS);wLo=Math.max(1,Math.round(wMid*0.97));wHi=Math.max(wLo+1,Math.round(wMid*1.03));
+    rateLine='مدة الفيديو المستهدفة: '+Math.round(secT)+' ثانية على سرعة نطق '+rateN.toFixed(1)+'× (التطبيق بيشغّل الصوت بالسرعة دي بالظبط). المطلوب تعليق صوتي من '+wLo+' إلى '+wHi+' كلمة في الخمس مشاهد مع بعض (المدة × السرعة × '+WPS+' كلمة في الثانية)، وموزّعة على المشاهد بحسب مدتها. قواعد الـ350 إلى 400 كلمة بتاعة الكابشنات ما بتتغيرش لأنها نص مكتوب مش منطوق.';
+  }
+  var promptOut=modeGuidance+'\n'+linkGuidance+'\n'+typeLine+'\n'+rateLine+'\n\n'+insBlock(ptp)+tplBlock(ptp,effDplat(mode))+'\n\n'+HARD_RULES+'\n\n'+'أنت استراتيجي تسويق فيرال وخبير SEO وكاتب إعلانات باللهجة المصرية. هذه هي المرحلة الإبداعية الثانية، وقد انتهى تحليل Buyer Trigger الخاص بالمنتج. يجب أن تُبنى كل كلمة في الهوك والسكريبت والكابشن والشروح على هذا التحليل تحديداً، ولا تستخدم قوالب عامة أو تكراراً محفوظاً.\n\n'+
   'المنتج: '+product+'\n\nتفاصيل المنتج والعروض التي أدخلها المستخدم:\n'+(offers||'(لا توجد تفاصيل إضافية؛ لا تخترع مواصفات أو أسعاراً)')+'\n\n'+
   'تحليل سيكولوجية الشراء السابق (مرجع إلزامي للمخرجات):\n'+JSON.stringify(buyer||{})+'\n\n'+
   'أكواد خصم نون المتاحة: '+(noon.length?noon.join(' ، '):'لا يوجد')+'\n'+
@@ -1477,7 +1485,9 @@ function buildPrompt(product,offers,s,aff,buyer,mode,ptp,rate){
   '- ig_pinned: تعليق مثبت يلخّص التفاصيل ويوجّه للرابط في البايو، بلا رابط مباشر، وبلا طلب كتابة كلمة؛ واكتب في ig_keyword كلمة واحدة مرتبطة بالمنتج فقط (حقل تقني ولا تضعها في الكابشن).\n'+
   '- yt_pinned: يوجه إلى الرابط في وصف الفيديو، بلا رابط مباشر.\n'+
   '- replies: من 5 إلى 6 ردود على أسئلة السعر والتوصيل والضمان والتفاصيل، لا تخترع إجابة غير مذكورة، واستخدم {{LINK}} عندما يكون مناسباً.\n'+
-  'قاعدة صارمة: لا تذكر خامة أو مقاساً أو قدرة أو جودة أو ضماناً أو سعراً أو خصماً أو نتيجة غير مثبتة في مدخلات المستخدم أو معروفة بشكل موثوق. لا تزعم نفاد الكمية أو عرضاً مؤقتاً بلا دليل. اجعل الفوائد والهوكات والكابشنات خاصة بهذا المنتج وبنتيجة التحليل السيكولوجي.';
+  'قاعدة صارمة: لا تذكر خامة أو مقاساً أو قدرة أو جودة أو ضماناً أو سعراً أو خصماً أو نتيجة غير مثبتة في مدخلات المستخدم أو معروفة بشكل موثوق. لا تزعم نفاد الكمية أو عرضاً مؤقتاً بلا دليل. اجعل الفوائد والهوكات والكابشنات خاصة بهذا المنتج وبنتيجة التحليل السيكولوجي.'
+  if(secT>0)promptOut=promptOut.replace('من 25 إلى 30 ثانية تقريباً (نحو 77 إلى 92 كلمة)','من '+wLo+' إلى '+wHi+' كلمة تقريباً ('+WPS+' كلمة في الثانية على سرعة '+rateN.toFixed(1)+'×)');
+  return promptOut;;
 }
 /* فلاتر ما بعد التوليد: كلها كود، مش بتعتمد على رد النموذج */
 var EMO_RE;try{EMO_RE=new RegExp('\\p{Extended_Pictographic}\\uFE0F?(?:\\u200D\\p{Extended_Pictographic}\\uFE0F?)*','gu')}catch(e){EMO_RE=/[\u2600-\u27BF]|[\uD83C-\uDBFF][\uDC00-\uDFFF]/g}
@@ -1719,7 +1729,7 @@ function analyze(){
   $('#btn-analyze-t').textContent=mode==='single'?'جارٍ تحليل المنتج الفردي سيكولوجياً...':'جارٍ تحليل دوافع الشراء ومقارنة العروض...';
   gem(s,buyerPrompt(product,offers),BUYER_SCHEMA).then(function(buyer){
     $('#btn-analyze-t').textContent='اكتمل تحليل دوافع الشراء؛ جارٍ إنشاء المحتوى...';
-    return callGemini(s,buildPrompt(product,offers,s,aff,buyer,mode,effPtype(mode),voiceSpeed())).then(function(r){
+    return callGemini(s,buildPrompt(product,offers,s,aff,buyer,mode,effPtype(mode),voiceSpeed(),videoTargetSecs())).then(function(r){
       var noon=s.noon.split(/\n+/).map(function(x){return x.trim()}).filter(Boolean),
         plat=mode==='single'?'product':(PLAT[r.best_platform]?r.best_platform:'amazon'),
         bl={link:'',notes:[]},link='',isUrl=/^https?:\/\//i.test(aff),noManualLink=!aff;
@@ -4590,6 +4600,12 @@ function buildSoundtrack(voice,rate,lead,bounds,total,sfxOn,sfxVol,hits,shots,ps
 var V={busy:false,blob:null,ext:'webm',url:'',cancel:false,wolfVideoRenderer:null};
 var LEAD=.35,TAIL=.3;
 function dims(r){return r==='1:1'?[720,720]:(r==='16:9'?[1280,720]:[720,1280])}
+/* المدة المستهدفة لتعليق صوتي: خانة «مدة الفيديو» لو مليانة، وإلا عدد الصور × مدة الصورة، ومحدودة بـTOT_MIN/TOT_MAX */
+function videoTargetSecs(){
+  var el=$('#o-dur'),v=el?Number(el.value):NaN;
+  var t=(isFinite(v)&&v>0)?v:Math.max(4,IMGS.length*(+$('#o-per').value||3));
+  return clampN(t,TOT_MIN,TOT_MAX);
+}
 function vModel(voice){
   var n=IMGS.length,total,bounds,lead=0;
   if(voice){
