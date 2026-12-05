@@ -3858,13 +3858,13 @@ var EMOJI_LIB=[
  {e:'🎉',name:'party popper',roles:['price'],have:true,kw:['عرض','خصم','تخفيض','اوفر','أوفر','سيل','مهرجان','خصومات','عروض','سعر','سعره','بسعر','أرخص','ارخص','بجنيه','بـ','نص السعر','ربع السعر','خصم ٢٠','خصم 20','خصم ٣٠','خصم 50','خصم ٥٠','وفر','بتوفر']},
  {e:'😍',name:'smiling face with heart-eyes',roles:['hook','benefit'],have:true,kw:['جميل','جميلة','جميله','شكله','شكلها','حلو','حلوة','حلوة جدا','روعة','تحفة','تحفه','يفتح النفس','شيك','انيق','انيقة','حكاية','خطير','مبهر']},
  {e:'🙏',name:'folded hands',roles:['cta'],have:true,kw:['شكرا','شكراً','من فضلك','لو حابب','لو عايز','لو عايزه','اتفضل','تحت أمرك','تحت امرك','محتاج رأيك','رأيك يهمنا','قوللي','قولي رأيك']},
- {e:'🚀',name:'rocket',roles:['shipping','benefit'],have:false,kw:['سريع','سريعة','سرعة','في نفس اليوم','فوري','لحظي','في نص ساعة','تسليم فوري','بيوصل بسرعة']},
- {e:'🎯',name:'bullseye',roles:['quality','features'],have:false,kw:['مظبوط','بالظبط','دقيق','دقة','مخصوص','على المقاس','مناسب','مقاس مضبوط','بالضبط']},
- {e:'💯',name:'hundred points',roles:['quality','social'],have:false,kw:['١٠٠٪','100%','مثالي','بيرفكت','كامل','مكتمل','بدون عيوب','ملوش عيب']},
- {e:'💰',name:'money bag',roles:['price'],have:false,kw:['فلوس','جنيه','بسعر','سعره','توفير','بتوفر','قيمة','يستاهل','يستاهل السعر','تسوى','مكسب']},
- {e:'🏷️',name:'label',roles:['price'],have:false,kw:['كوبون','كود خصم','عرض خاص','خصم خاص','تاج','برايس','سعر خاص']},
- {e:'⚡',name:'high voltage',roles:['urgency','hook'],have:false,kw:['لحظي','في ثانية','صدمة','برق','صاعقة']},
- {e:'💥',name:'collision',roles:['hook'],have:false,kw:['صدمة','مفاجأة','مفاجاة','غير متوقع','مش معقول','مش طبيعي']}
+ {e:'🚀',name:'rocket',roles:['shipping','benefit'],have:true,kw:['سريع','سريعة','سرعة','في نفس اليوم','فوري','لحظي','في نص ساعة','تسليم فوري','بيوصل بسرعة']},
+ {e:'🎯',name:'bullseye',roles:['quality','features'],have:true,kw:['مظبوط','بالظبط','دقيق','دقة','مخصوص','على المقاس','مناسب','مقاس مضبوط','بالضبط']},
+ {e:'💯',name:'hundred points',roles:['quality','social'],have:true,kw:['١٠٠٪','100%','مثالي','بيرفكت','كامل','مكتمل','بدون عيوب','ملوش عيب']},
+ {e:'💰',name:'money bag',roles:['price'],have:true,kw:['فلوس','جنيه','بسعر','سعره','توفير','بتوفر','قيمة','يستاهل','يستاهل السعر','تسوى','مكسب']},
+ {e:'🏷️',name:'label',roles:['price'],have:true,kw:['كوبون','كود خصم','عرض خاص','خصم خاص','تاج','برايس','سعر خاص']},
+ {e:'⚡',name:'high voltage',roles:['urgency','hook'],have:true,kw:['لحظي','في ثانية','صدمة','برق','صاعقة']},
+ {e:'💥',name:'collision',roles:['hook'],have:true,kw:['صدمة','مفاجأة','مفاجاة','غير متوقع','مش معقول','مش طبيعي']}
 ];
 /* دور المشهد: إشارات النص الأول (كل دور له كلماته)، وبعدين موضع المشهد في الخطة كمساعد.
    أول مشهد +٢ للهوك، آخر مشهد +٢ للدعوة للشراء. الاختيار بيجمع الاثنين مع بعض. */
@@ -3886,6 +3886,12 @@ function sceneRoleOf(text,i,total){
     if(sc>bestScore){bestScore=sc;best=r}}
   return bestScore>0?best:'features';
 }
+/* صور WebP من Noto Emoji (نفس الرخصة SIL OFL 1.1) للإيموجي اللي مش موجود في خط WolfEmoji المضمّن.
+   بتتحمّل مرة واحدة عند فتح التطبيق، ولو ما اتحمّلتش بيرجع لرسم النص بالخط. */
+var EMOJI_FILES={'🚀':'1f680','🎯':'1f3af','💯':'1f4af','💰':'1f4b0','🏷️':'1f3f7','⚡':'26a1','💥':'1f4a5'},EMOJI_IMG={};
+(function(){Object.keys(EMOJI_FILES).forEach(function(k){
+  try{var im=new Image();im.onload=function(){EMOJI_IMG[k]=im};im.src='assets/emoji/'+EMOJI_FILES[k]+'.webp'}catch(e){}
+})})();
 /* التقييم: كلمة مفتاحية (٢ + مكافأة طول) + دور المشهد (١.٥). أقل من ٢ = مفيش إيموجي. */
 function pickEmoji(text,role,prev){
   var t=' '+String(text==null?'':text)+' ',best=null,bestScore=0,i,j,it,sc;
@@ -4709,9 +4715,11 @@ function renderFrame(ctx,W,H,t,M,characterRenderer){
   if(lb.ul&&capText)drawUnderline(ctx,CAP_BOX,clampN((capLocal-.9)/.5,0,1));
   /* إيموجي المكتبة: واحد بالكتير في المشهد، فوق الكابشن على اليمين. */
   if(M.emoji&&M.emoji[sc]){var aem=pop(b1+.75,b2-.05);
-    if(aem>0){ctx.save();ctx.textAlign='center';ctx.textBaseline='middle';
-      ctx.font=Math.round(52*u*aem)+'px WolfEmoji,sans-serif';
-      ctx.fillText(M.emoji[sc],W*.86,H*.74);ctx.restore();}}
+    if(aem>0){var emo=M.emoji[sc],emSize=52*u*aem,emImg=EMOJI_IMG[emo];
+      ctx.save();
+      if(emImg){ctx.drawImage(emImg,W*.86-emSize/2,H*.74-emSize/2,emSize,emSize)}
+      else{ctx.textAlign='center';ctx.textBaseline='middle';ctx.font=Math.round(emSize)+'px WolfEmoji,sans-serif';ctx.fillText(emo,W*.86,H*.74)}
+      ctx.restore();}}
   /* الكلمة الكبيرة المستقلة: كلمة واحدة، في منتصف الشاشة بالظبط أفقياً ورأسياً على كل نسب الأبعاد (قرار المستخدم 5 ديسمبر 1:23 م).
      تباين كامل وقت الظهور، ولو الكلمة أعرض من 86% من عرض الفيديو بتتصغّر لحد ما تدخل كاملة من غير قص. */
   /* الكلمة الكبيرة لازم تكون كلمة مختلفة عن الجملة بتخدم معناها (قرار المستخدم 5 ديسمبر 1:24 م، وقرار PR 97 الأصلي:

@@ -58,6 +58,8 @@ for(const setName of ['wolf-photo','wolf-photo-right']){
 await fs.mkdir(path.join(root,'www','assets','fonts'),{recursive:true});
 await fs.copyFile(path.join(root,'assets','fonts','wolf-emoji.ttf'),path.join(root,'www','assets','fonts','wolf-emoji.ttf'));
 /* الخط العربي الواحد: Cairo متحزّم جوه التطبيق (SIL OFL 1.1). التطبيق ما بيعتمدش على خط الجهاز ولا على الشبكة. */
+await fs.mkdir('www/assets/emoji',{recursive:true});
+for(const f of await fs.readdir('assets/emoji')){if(/\.(webp|txt)$/.test(f))await fs.copyFile('assets/emoji/'+f,'www/assets/emoji/'+f)}
 for(const f of ['cairo-arabic.woff2','cairo-latin.woff2','cairo-latin-ext.woff2','OFL-Cairo.txt','readex-arabic.woff2','readex-latin.woff2','OFL-ReadexPro.txt']){
   await fs.copyFile(path.join(root,'assets','fonts',f),path.join(root,'www','assets','fonts',f));
 }
