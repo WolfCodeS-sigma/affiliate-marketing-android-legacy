@@ -4681,10 +4681,11 @@ function dims(r){var s=perfScale(),d=r==='1:1'?[720,720]:(r==='16:9'?[1280,720]:
 /* جودة الرندر: الاختيار بيتحفظ، والافتراضي جودة عالية. بيتقرأ بعد تعريف PERF_SCALE عشان ما يوقفش السكربت. */
 $('#o-perf').addEventListener('change',function(){store.set('aff_perf',this.value);bump('perf_'+this.value);if(typeof vEst==='function')vEst()});
 (function(){var m=store.get('aff_perf','quality');if($('#o-perf')&&PERF_SCALE[m])$('#o-perf').value=m})();
-/* المدة المستهدفة لتعليق صوتي: خانة «مدة الفيديو» لو مليانة، وإلا عدد الإطارات الفعلية بعد الكولاج × مدة الإطار، ومحدودة بـTOT_MIN وسقف الوضع */
+/* المدة المستهدفة لتعليق صوتي: خانة «مدة الفيديو» لو مليانة، وإلا عدد الصور الخام × مدة الصورة، ومحدودة بـTOT_MIN وسقف الوضع.
+   الكولاج بيغيّر شكل الإطار مش طول الفيديو، فالمدة بتتحسب على عدد الصور اللي المستخدم رفعها. */
 function videoTargetSecs(){
   var el=$('#o-dur'),v=el?Number(el.value):NaN;
-  var t=(isFinite(v)&&v>0)?v:Math.max(4,collageItems(IMGS).length*(+$('#o-per').value||3));
+  var t=(isFinite(v)&&v>0)?v:Math.max(4,IMGS.length*(+$('#o-per').value||3));
   return clampN(t,TOT_MIN,totMax());
 }
 function vModel(voice){
