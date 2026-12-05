@@ -4853,8 +4853,10 @@ function renderFrame(ctx,W,H,t,M,characterRenderer){
       var g3=lb.g3||{size:100,x:0,y:0,yaw:0,tilt:0},characterHeight=H*.48*(g3.size/100),characterWidth=characterHeight*(2/3);
       mx+=W*g3.x/100*(right?-1:1);
       /* الشخصية ثلاثية الأبعاد: تعبير ووضع جسم لكل مشهد، نظر وإشارة ناحية المنتج، وميرور حسب الجهة */
-      /* نفس التعبير اللي سيجمَا واخده في اللحظة دي، من نفس الخط الزمني */
+      /* نفس التعبير اللي سيجمَا واخده في اللحظة دي، من نفس الخط الزمني.
+         الرمشة بإزاحة طور 1.9 ث عن سيجمَا عشان الشخصيتين مايغمزوش في نفس اللحظة. */
       var gFace=M.faceAt?M.faceAt(t):null;
+      if(gFace)gFace={mouth:gFace.mouth,blink:((t+1.9)%3.7)>3.58?1:0,expr:gFace.expr||'neutral'};
       if(characterRenderer.setFace)characterRenderer.setFace(gFace);
       if(characterRenderer.setPose){
         var gPose=t<1.8?'wave':(GLB_STAGE_POSE[sc]||'present');
@@ -5415,7 +5417,7 @@ wpSync();
       gyaw=clampN(Number($('#g3-yaw').value)||0,-35,35),
       gtl=clampN(Number($('#g3-tilt').value)||0,-8,8),
       right=$('#l-mside').value==='right',f=pvFace(M,t);
-    r.setFace({mouth:f.mouth,blink:f.blink,expr:f.expr||'neutral'});
+    r.setFace({mouth:f.mouth,blink:((t+1.9)%3.7)>3.58?1:0,expr:f.expr||'neutral'});
     r.setPose(t<1.8?'wave':(GLB_STAGE_POSE[sc]||'present'),1);
     var gl=clampN(sl/.35,0,1)*clampN((1.6-sl)/.35,0,1);gl=gl*gl*(3-2*gl);
     r.setGaze(.8*gl,-.08*gl);
