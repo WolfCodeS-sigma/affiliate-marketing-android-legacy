@@ -4818,12 +4818,46 @@ wpSync();
   pvLabels();pvStatic();
 })();
 $('#o-sfxv').addEventListener('input',function(){$('#o-sfxv-v').textContent=this.value+'%'});
+/* الكولاج: اتنين في الفريم كأساس، وأربعة لما الدفعة فيها صور كتير أو صور صغيرة.
+   بيتجمّع مرة واحدة قبل التخطيط، فكل «صورة» في الموديل بتبقى إطار فيه صورتين أو أربعة. */
+var COLLAGE_MANY=8,COLLAGE_SMALL=1000;
+function collageCanvas(grp){
+  var W=1024,H=1024,cols=grp.length>=4?2:2,rows=grp.length>=4?2:1;
+  var c=document.createElement('canvas');c.width=W;c.height=H;var x=c.getContext('2d');
+  x.fillStyle='#0f1114';x.fillRect(0,0,W,H);
+  var gap=Math.round(W*0.018),cw=(W-gap*(cols+1))/cols,chh=(H-gap*(rows+1))/rows;
+  grp.forEach(function(it,i){
+    var src=it&&it.c;if(!src)return;
+    var cx=gap+(i%cols)*(cw+gap),cy=gap+Math.floor(i/cols)*(chh+gap);
+    /* كل صورة بتملا خليتها (قصّ الزيادة من النص) عشان تبان كبيرة بدل ما تتساب هوامش سودة */
+    var sc=Math.max(cw/src.width,chh/src.height),dw=src.width*sc,dh=src.height*sc;
+    x.save();x.beginPath();x.rect(cx,cy,cw,chh);x.clip();
+    x.drawImage(src,cx+(cw-dw)/2,cy+(chh-dh)/2,dw,dh);x.restore();
+  });
+  return c;
+}
+function collageItems(items){
+  items=items||[];
+  var n=items.length;if(n<2)return items;
+  var small=items.some(function(it){return it&&it.c&&it.c.width<COLLAGE_SMALL});
+  var per=(n>=COLLAGE_MANY||small)?4:2;
+  if(per===4&&n<4)per=2;
+  var groups=Math.floor(n/per);if(!groups)return items;
+  var out=[];
+  for(var g=0;g<groups;g++){
+    var grp=items.slice(g*per,(g+1)*per);
+    out.push({id:'collage-'+(g+1),c:collageCanvas(grp),cut:false,fit:(grp[0]&&grp[0].fit)||'product',zoom:1,role:(grp[0]&&grp[0].role)||'',th:(grp[0]&&grp[0].th)||'',collage:true,src:grp.map(function(x){return x&&x.id})});
+  }
+  for(var r=groups*per;r<n;r++)out.push(items[r]);
+  return out;
+}
 function getModel(voice,m,cfg){
   cfg=cfg||{};
   var seed=cfg.seed!=null?cfg.seed:((+store.get('aff_tpl',0)||0)+1);if(cfg.seed==null)store.set('aff_tpl',seed);
   var beatsOut=voice&&voice.beats?voice.beats.map(function(b){return {s:b.s+m.lead,e:b.e+m.lead,peak:b.peak+m.lead}}):null;
-  var shots=planShots({total:m.total,items:IMGS,bounds:m.bounds,beats:beatsOut,opener:cfg.opener,seed:seed,firstMove:cfg.firstMove});
-  return {shots:shots,log:shots.log||[],hits:beatsOut?beatsOut.map(function(b){return b.peak}):[],firstLine:cfg.firstLine||'',check:checkPlan(shots,m.total,IMGS.length,IMGS),seed:seed,items:IMGS,total:m.total,bounds:m.bounds,bg:$('#o-bg').value,pal:$('#o-pal').value,hook:$('#o-hook').value.trim(),
+  var vItems=collageItems(IMGS);
+  var shots=planShots({total:m.total,items:vItems,bounds:m.bounds,beats:beatsOut,opener:cfg.opener,seed:seed,firstMove:cfg.firstMove});
+  return {shots:shots,log:shots.log||[],hits:beatsOut?beatsOut.map(function(b){return b.peak}):[],firstLine:cfg.firstLine||'',check:checkPlan(shots,m.total,vItems.length,vItems),seed:seed,items:vItems,total:m.total,bounds:m.bounds,bg:$('#o-bg').value,pal:$('#o-pal').value,hook:$('#o-hook').value.trim(),
     ov:[$('#o-ov1').value.trim(),$('#o-ov2').value.trim(),$('#o-ov3').value.trim(),$('#o-ov4').value.trim(),$('#o-ov5').value.trim()],price:$('#o-price').value.trim(),
     words:(state.last&&Array.isArray(state.last.shotWords))?state.last.shotWords:[],
     ctaMode:state.last&&state.last.link?'link':'message',
@@ -5034,8 +5068,9 @@ function reviewThenRender(cfg){
   box.hidden=false;box.innerHTML='<p class="hint">جارٍ تجهيز المراجعة…</p>';
   finalVoice().then(function(v){return prepVoice(v,cfg)}).then(function(v){
     var m=vModel(v),beats=v&&v.beats?v.beats.map(function(b){return {s:b.s+m.lead,e:b.e+m.lead,peak:b.peak+m.lead}}):null;
-    var shots=planShots({total:m.total,items:IMGS,bounds:m.bounds,beats:beats,opener:cfg.opener,seed:1,firstMove:cfg.firstMove});
-    var chk=checkPlan(shots,m.total,IMGS.length,IMGS),prodAt=shots.edges?shots.edges[1]:null;
+    var vItems=collageItems(IMGS);
+    var shots=planShots({total:m.total,items:vItems,bounds:m.bounds,beats:beats,opener:cfg.opener,seed:1,firstMove:cfg.firstMove});
+    var chk=checkPlan(shots,m.total,vItems.length,vItems),prodAt=shots.edges?shots.edges[1]:null;
     var hook=(($('#o-hook')&&$('#o-hook').value)||cfg.firstLine||'').trim();
     var h='<h3 style="margin:0 0 8px">قبل الرندر · راجع واختار</h3>'+
       '<p style="font-weight:700;margin:0 0 6px">هل فيه حاجة في أول ٣ ثواني تخلّيني مش قادر أسيب؟</p>'+
