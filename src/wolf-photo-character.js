@@ -116,7 +116,7 @@ function create(options){
     var meta=A.meta,sw=meta.sprite.w,sh=meta.sprite.h,fp=meta.facePatch;
     var scale=(height*0.97)/sh,dw=sw*scale,dh=sh*scale;
     var poses=resolvePoses(meta,place);
-    var face=null,prevPose='idle',poseSince=0,lastPose='idle',disposed=false;
+    var face=null,prevPose='idle',poseSince=0,lastPose='idle',disposed=false,prevKey='neutral',lastKey='neutral',keySince=0;
     function faceKey(){
       if(!face)return 'neutral';
       var key=EXPR_FACE[face.expr]||'neutral';
@@ -125,7 +125,7 @@ function create(options){
       if(mouth>0.3&&!KEEP_FACE[key])return 'open';
       return key;
     }
-    function drawPose(pose,alpha,key,t){
+    function drawPose(pose,alpha,key,t,fb){
       var off=(meta.poseHeadOffset&&meta.poseHeadOffset[pose])||[0,0];
       var breath=1+0.006*Math.sin(t*2.2),sway=Math.sin(t*1.3)*width*0.012;
       ctx.save();ctx.globalAlpha=alpha;
@@ -147,7 +147,11 @@ function create(options){
           ctx.restore();
         });
       }
-      if(key!=='neutral'&&A.face[key])ctx.drawImage(A.face[key],(fp.x+off[0])*scale,(fp.y+off[1])*scale,fp.w*scale,fp.h*scale);
+      /* انتقال ناعم بين التعبيرين على 0.25 ث: القديم بيتلاشى والجديد بيظهر فوقه */
+      if(fb!=null&&fb<1&&prevKey!==key){
+        if(prevKey!=='neutral'&&A.face[prevKey]){ctx.save();ctx.globalAlpha=alpha*(1-fb);ctx.drawImage(A.face[prevKey],(fp.x+off[0])*scale,(fp.y+off[1])*scale,fp.w*scale,fp.h*scale);ctx.restore()}
+        if(key!=='neutral'&&A.face[key]){ctx.save();ctx.globalAlpha=alpha*fb;ctx.drawImage(A.face[key],(fp.x+off[0])*scale,(fp.y+off[1])*scale,fp.w*scale,fp.h*scale);ctx.restore()}
+      }else if(key!=='neutral'&&A.face[key])ctx.drawImage(A.face[key],(fp.x+off[0])*scale,(fp.y+off[1])*scale,fp.w*scale,fp.h*scale);
       /* فتح الفم فوق التعبير: نفس باتش الوش مقصوص على منطقة الفم، فالعينين والحواجب بيفضلوا بتوع التعبير */
       var mo=Number(face&&face.mouth)||0;
       if(mo>0.15&&!MOUTH_OPEN_FACE[key]){
@@ -178,10 +182,14 @@ function create(options){
             key=faceKey();
         if(pose!==lastPose){prevPose=lastPose;lastPose=pose;poseSince=t}
         else if(t<poseSince){poseSince=t;prevPose=pose}
+        /* نفس فكرة انتقال الوضعية، بس للتعبير: 0.25 ث بين باتش التعبير القديم والجديد */
+        if(key!==lastKey){prevKey=lastKey;lastKey=key;keySince=t}
+        else if(t<keySince){keySince=t;prevKey=key}
         ctx.clearRect(0,0,width,height);
-        var blend=Math.max(0,Math.min(1,(t-poseSince)/0.25));
-        if(blend<1&&prevPose!==pose)drawPose(prevPose,1,key,t);
-        drawPose(pose,blend<1&&prevPose!==pose?blend:1,key,t);
+        var blend=Math.max(0,Math.min(1,(t-poseSince)/0.25)),
+            fb=Math.max(0,Math.min(1,(t-keySince)/0.25));
+        if(blend<1&&prevPose!==pose)drawPose(prevPose,1,key,t,fb);
+        drawPose(pose,blend<1&&prevPose!==pose?blend:1,key,t,fb);
         return canvas;
       },
       dispose:function(){disposed=true}
