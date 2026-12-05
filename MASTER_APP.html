@@ -544,6 +544,7 @@ details.card>summary::-webkit-details-marker{display:none}
           <div class="grid2">
             <label class="check"><input type="checkbox" id="o-sfx" checked> طبقة ترددات + مؤثرات (مفيش ادعاء علاجي)</label>
             <label class="check"><input type="checkbox" id="o-fontsplit"> خط الجملة مختلف (Readex) — الكلمة الكبيرة والأسعار والشارات بيفضلوا Cairo</label>
+            <label class="check"><input type="checkbox" id="o-ptstyle"> تنسيق حسب نوع المنتج (حجم نص الكابشن ولون البالِت) — مقفول = الشكل الحالي</label>
             <div class="range"><label class="label" for="o-sfxv" style="margin:0">مستوى المؤثرات <span id="o-sfxv-v">60</span>%</label><input type="range" id="o-sfxv" min="0" max="100" step="5" value="60"></div>
             <div class="field" style="margin-top:10px"><label class="label">صوت المنتج عند ظهوره</label>
               <div class="hint">مكتبة أصوات جاهزة (81 صوت من 16 قسم). الاختيار بيحصل قبل كل رندر، ومفيش صوت مختار مسبقاً.</div>
@@ -4000,6 +4001,11 @@ var FONT_TEXT=FONT,FONT_TEXT_ON='Readex Pro,WolfEmoji,Tahoma,"Segoe UI",Arial,sa
 function applyFontSplit(on){FONT_TEXT=on?FONT_TEXT_ON:FONT;return FONT_TEXT}
 try{applyFontSplit(store.get('aff_font_split',0)===1)}catch(e){}
 var CAPTION={size:.068,fill:'#fff',stroke:'#10241d',y:.84};/* the one caption style used for every on-screen text */
+/* تنسيق اختياري حسب نوع المنتج (قرار المستخدم 5 ديسمبر 1:42 م): مقفول افتراضياً، والشكل الحالي هو الافتراضي.
+   لما يتفعّل: نص الكابشن بيكبر شوية في المفروشات (كلام أقل وأوضح) وبيصغر شوية في الأفلييت (كلام أكتر على الشاشة)،
+   والبالِت بيتغيّر لنوع المنتج. الحجم نسبة على CAPTION.size الأصلي، ومفيش أي تغيير في مكان النص ولا في الكلمة الكبيرة. */
+var PT_STYLE={general:{size:1,pal:null},affiliate:{size:.94,pal:'blue'},furniture:{size:1.07,pal:'green'},service:{size:.97,pal:'violet'}};
+function ptStyle(ptp){try{if(store.get('aff_ptstyle',0)!==1)return null}catch(e){return null}return PT_STYLE[ptp]||null}
 function moveEase(u){u=clampN(u,0,1);return .55*u+.45*Math.pow(u,8)}/* steady, then accelerating over the last frames before the cut */
 function isProductItem(it){return !!(it&&(it.cut||it.role==='use'||it.role==='result'))}
 function voiceEnv(buf,hop){
@@ -4390,7 +4396,7 @@ function wpWarm(){
   return WP_WARM.promise;
 }
 function renderFrame(ctx,W,H,t,M,characterRenderer){
-  var pal=PALS[M.pal]||PALS.green,u=W/720,B=CG(ctx);
+  var pst=ptStyle(M.ptp),pal=PALS[(pst&&pst.pal)||M.pal]||PALS.green,u=W/720,B=CG(ctx);
   /* loop dissolve: the first shot is captured once it has settled (full opacity, full scale, no slide), so the last SEAM_T seconds fade into that picture and not into a half-drawn card */
   if(!M.seamCv&&!M.seamBusy&&t<.05&&M.shots){M.seamBusy=true;try{var scv=document.createElement('canvas');scv.width=W;scv.height=H;var f0=M.shots[0],at=Math.min(SEAM_AT,Math.max(.2,(f0.end-f0.start)*.6));renderFrame(scv.getContext('2d'),W,H,at,M,(M.character==='wolfphoto'||M.character==='wolf3d')?characterRenderer:null);M.seamCv=scv}catch(e){}M.seamBusy=false}
   ctx.save();
@@ -4463,7 +4469,7 @@ function renderFrame(ctx,W,H,t,M,characterRenderer){
   var ov=M.ov[sc],capText='',capLocal=0;
   if(t<3.2){capText=(M.hook||M.firstLine||'');capLocal=t}
   else{capText=ov||'';capLocal=(sc===0?t-3.2:sl)}
-  if(capText)(window.kinetic||kinetic)(ctx,W,H,capText,capLocal,H*CAPTION.y,W*CAPTION.size,CAPTION.fill,CAPTION.stroke,false);
+  if(capText)(window.kinetic||kinetic)(ctx,W,H,capText,capLocal,H*CAPTION.y,W*CAPTION.size*(pst?pst.size:1),CAPTION.fill,CAPTION.stroke,false);
   /* الكلمة الكبيرة المستقلة: كلمة واحدة، في منتصف الشاشة بالظبط أفقياً ورأسياً على كل نسب الأبعاد (قرار المستخدم 5 ديسمبر 1:23 م).
      تباين كامل وقت الظهور، ولو الكلمة أعرض من 86% من عرض الفيديو بتتصغّر لحد ما تدخل كاملة من غير قص. */
   /* الكلمة الكبيرة لازم تكون كلمة مختلفة عن الجملة بتخدم معناها (قرار المستخدم 5 ديسمبر 1:24 م، وقرار PR 97 الأصلي:
@@ -5023,6 +5029,11 @@ $('#o-sfxv').addEventListener('input',function(){$('#o-sfxv-v').textContent=this
   e.checked=store.get('aff_font_split',0)===1;applyFontSplit(e.checked);
   e.addEventListener('change',function(){store.set('aff_font_split',this.checked?1:0);applyFontSplit(this.checked);try{vEst()}catch(ignore){}});
 })();
+/* تنسيق نوع المنتج: افتراضياً مقفول، والتبديل بيأثر على الرندر الجاي على طول. */
+(function(){var e=$('#o-ptstyle');if(!e)return;
+  e.checked=store.get('aff_ptstyle',0)===1;
+  e.addEventListener('change',function(){store.set('aff_ptstyle',this.checked?1:0);try{vEst()}catch(ignore){}});
+})();
 /* الكولاج: اتنين في الفريم كأساس، وأربعة لما الدفعة فيها صور كتير أو أغلب الصور صغيرة.
    كل صورة بتتقص لوحدها: لو نسبة عرضها لطولها قريبة من نسبة خليتها بتتقص عادي (cover)،
    ولو الفرق أكبر من COLLAGE_CROP_TOL بتظهر كاملة (contain) على خلفية من نفس الصورة مموّهة ومعتّمة. */
@@ -5091,7 +5102,7 @@ function getModel(voice,m,cfg){
   var beatsOut=voice&&voice.beats?voice.beats.map(function(b){return {s:b.s+m.lead,e:b.e+m.lead,peak:b.peak+m.lead}}):null;
   var vItems=collageItems(IMGS);
   var shots=planShots({total:m.total,items:vItems,bounds:m.bounds,beats:beatsOut,opener:cfg.opener,seed:seed,firstMove:cfg.firstMove});
-  return {shots:shots,log:shots.log||[],hits:beatsOut?beatsOut.map(function(b){return b.peak}):[],firstLine:cfg.firstLine||'',check:checkPlan(shots,m.total,vItems.length,vItems),seed:seed,items:vItems,total:m.total,bounds:m.bounds,bg:$('#o-bg').value,pal:$('#o-pal').value,hook:$('#o-hook').value.trim(),
+  return {shots:shots,log:shots.log||[],hits:beatsOut?beatsOut.map(function(b){return b.peak}):[],firstLine:cfg.firstLine||'',check:checkPlan(shots,m.total,vItems.length,vItems),seed:seed,items:vItems,total:m.total,bounds:m.bounds,bg:$('#o-bg').value,pal:$('#o-pal').value,ptp:effPtype('single'),hook:$('#o-hook').value.trim(),
     ov:[$('#o-ov1').value.trim(),$('#o-ov2').value.trim(),$('#o-ov3').value.trim(),$('#o-ov4').value.trim(),$('#o-ov5').value.trim()],price:$('#o-price').value.trim(),
     words:(state.last&&Array.isArray(state.last.shotWords))?state.last.shotWords:[],
     ctaMode:state.last&&state.last.link?'link':'message',
