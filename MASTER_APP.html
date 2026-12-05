@@ -919,7 +919,9 @@ details.card>summary::-webkit-details-marker{display:none}
             <input class="input" id="s-img" dir="ltr" style="text-align:left" placeholder="https://image.pollinations.ai/prompt/" autocomplete="off">
             <p class="hint" style="margin:6px 0 2px">مفتاح Pollinations الخاص بك (اختياري). التطبيق بيشتغل من غيره على الواجهة القديمة المجانية. لو حطيته، الطلبات بتتبدل بين الواجهتين وبيتحسب على حسابك انت. تقدر تحط أكتر من مفتاح، افصل بينهم بفاصلة أو مسافة.</p>
             <input class="input" id="s-imgkey" type="password" dir="ltr" style="text-align:left" placeholder="sk_..." autocomplete="off">
-            <p class="hint">الافتراضي خدمة Pollinations المجانية. غيّره فقط إذا غيّرت الخدمة عنوانها.</p></div>
+            <p class="hint">الافتراضي خدمة Pollinations المجانية القديمة. غيّره فقط إذا غيّرت الخدمة عنوانها. لو حطيت مفتاح، التطبيق بيستخدم الواجهة الجديدة gen.pollinations.ai الأول، ودي بترجع صور من غير علامة مائية.</p>
+            <label class="check" style="margin-top:10px"><input type="checkbox" id="s-imgcrop"> قص علامة Pollinations المائية من الصور المولّدة</label>
+            <p class="hint" style="margin:6px 0 2px">مقفول افتراضياً. محتاجه بس لو رجعت للواجهة القديمة image.pollinations.ai، لأن الواجهة الجديدة بترجع صور من غير علامة. بيعمل قص لشريط ٢٥ بكسل من تحت الصورة، والقياس على ثلاث صور حقيقية إن العلامة ١٢٧×١٥ بكسل ثابتة مهما كان مقاس الصورة وبتبعد ١٠ بكسل عن اليمين وتحت. صور بيكسا باي والصور اللي بترفعها ما بتتلمسش.</p></div>
           <button class="btn primary" id="s-save2" type="button"><span class="ico" data-i="check"></span> حفظ</button>
         </div>
       </details>
@@ -1066,7 +1068,7 @@ function shareFile(file,title){
 }
 
 /* ---------- الإعدادات ---------- */
-var DEF={key:'',model:'gemini-4-hydrogen',amz:'',jumia:'',noon:'',noonTpl:'',imgBase:'https://image.pollinations.ai/prompt/',imgKey:''};
+var DEF={key:'',model:'gemini-4-hydrogen',amz:'',jumia:'',noon:'',noonTpl:'',imgBase:'https://image.pollinations.ai/prompt/',imgKey:'',imgCrop:false};
 /* ---------- مفاتيح متعددة لكل خدمة (قرار المستخدم 10:53 م، تنفيذ بأمر «نفذ» 10:58 م) ----------
    كل حقل مفتاح ممكن يحتوي على أكتر من مفتاح، مفصولين بفاصلة أو مسافة أو سطر جديد، من غير حد لعددهم.
    لكل مفتاح حالة مستقلة: آخر استخدام، عدّاد استخدام، تهدئة مؤقتة، أو مرفوض باقي الجلسة.
@@ -3463,8 +3465,12 @@ function imgError(e){
 var IMG_SERVICES=[
   /* صور المخزون من Pixabay بقت أول اختيار (قرار المستخدم): صور حقيقية، تجاري بدون ذكر مصدر، ومفتاحها في الإعدادات. */
   {id:'pixabay',name:'Pixabay (صور مخزون)',gap:1200,perDay:0,kind:'stock',base:'https://pixabay.com/api/'},
-  {id:'pollinations',name:'Pollinations (المجانية بدون مفتاح)',gap:45000,perDay:0,kind:'url',base:''},
+  /* الواجهة الجديدة (gen.pollinations.ai) بقت قبل القديمة (قرار المستخدم ١:١٤ صباحًا): بترجع صور من غير علامة مائية،
+     وبترجع في ٦٫٦ ثانية في المتوسط على 768×768. ومحتاجة مفتاح إلزامي — من غيره الخدمة بترد 401 (اتقاس: ٤ محاولات بدون
+     مفتاح كلها 401، ومحاولة واحدة قديمة رجعت 200 كانت رد متخزن للبرومبت نفسه مش وصول مجهول).
+     عشان كده القديمة المجانية فضلت موجودة كاحتياطي: التطبيق مجاني ومينفعش يتوقف على مفتاح. */
   {id:'pollinations_key',name:'Pollinations (بمفتاحك)',gap:6000,perDay:0,kind:'url',base:'https://gen.pollinations.ai/image/',keyed:true},
+  {id:'pollinations',name:'Pollinations (المجانية بدون مفتاح)',gap:45000,perDay:0,kind:'url',base:''},
   /* Veida: اتجربت فعلاً — أول صورة مجانية بدون تسجيل على الموقع، بس مفيش واجهة برمجية عامة (الـAPI عندهم MCP وبيحتاج تسجيل دخول)،
      يعني مش ينفع تتندى من كود التطبيق. سايبينها مطفية لحد ما يبقى ليها نقطة نهاية مجانية. */
   {id:'veida',name:'Veida',gap:15000,perDay:7,kind:'api',base:''},
@@ -3582,6 +3588,28 @@ function imgUrl(sv,s,prompt,seed){
   return imgBaseOf(sv,s)+encodeURIComponent(prompt+IMG_STYLE)+'?width=768&height=768&nologo=true&seed='+(seed||Math.floor(Math.random()*99999));
 }
 /* طلب واحد بيدخل الطابور ويرجع blob. الطابور بيحسب الفاصل الزمني والحد اليومي والخدمة البديلة. */
+/* ---------- قص علامة Pollinations المائية (اختياري، مقفول افتراضياً) ----------
+   القياس على ثلاث صور حقيقية من الواجهة القديمة (512×512، 768×1365، 1365×768): عرض العلامة 127 بكسل وارتفاعها حوالي 15 بكسل
+   ثابتين مهما كان مقاس الصورة، وبتبعد 10 بكسل عن الحرف اليمين و10 بكسل عن تحت — يعني مش نسبة من الصورة.
+   فبنقص شريط بعرض الصورة كلها وارتفاعه 25 بكسل (15 + 10) من تحت، فبيتشال أي أثر للعلامة مهما كان مكانها أفقيًا.
+   بنسيب باقي الصورة بمقاسها الحقيقي من غير تكبير ولا تمطيط، عشان نسبة الصورة تفضل صح والكولاج وصورة النتيجة ما يتشوهوش.
+   بتتنادى على صور الواجهة القديمة بس (image.pollinations.ai)، لأن الواجهة الجديدة gen.pollinations.ai بترجع صور
+   من غير علامة أصلاً (اتقاس: صفر بكسل غامق في ركن الصورة). صور بيكسا باي والصور اللي بترفعها ما بتوصلش للدالة دي. */
+var WM_LOGO_H=15,WM_INSET=10;
+function cropPollinationsLogo(blob,sv){
+  if(!blob||!sv||sv.id!=='pollinations')return Promise.resolve(blob);
+  if(getS().imgCrop!==true)return Promise.resolve(blob);
+  var base=String(imgBaseOf(sv,getS())||'');
+  if(base.indexOf('pollinations.ai')<0)return Promise.resolve(blob);
+  var u=URL.createObjectURL(blob);
+  return loadImgEl(u).then(function(im){
+    var W=im.naturalWidth||im.width,H=im.naturalHeight||im.height,cut=WM_LOGO_H+WM_INSET;
+    if(W<2||H-cut<2||H-cut<Math.round(H*0.8))return blob;/* صورة صغيرة أوي: القص هيشيل جزء كبير منها، فنسيبها زي ما هي */
+    var c=mkCanvas(W,H-cut);
+    c.getContext('2d').drawImage(im,0,0);
+    return new Promise(function(res,rej){c.toBlob(function(b){b?res(b):rej(new Error('تعذر تجهيز الصورة بعد القص'))},'image/png')});
+  }).then(function(b){URL.revokeObjectURL(u);return b},function(e){URL.revokeObjectURL(u);throw e});
+}
 function imgGen(prompt,opts){
   opts=opts||{};
   return new Promise(function(resolve,reject){
@@ -3729,7 +3757,7 @@ function imgGen(prompt,opts){
           if(!x.ok){var er=new Error(sv.name+' '+x.status);er.status=x.status;throw er}
           if(k)keyMark('img:'+sv.id,k,'ok');
           return x.blob();
-        });
+        }).then(function(b){return cropPollinationsLogo(b,sv)});
       }
       function attempt(){
         var k=null;
@@ -6091,7 +6119,7 @@ async function loadSettings(){
     }catch(e){secureApiKey='';logEvent('error',e.message||e,'secure-key-load');toast('تعذر فتح التخزين الآمن للمفتاح. لن يُحفظ المفتاح في التخزين العادي.','err')}
   }else{secureApiKey=(saved&&saved.key)||'';secureTavily=(saved&&saved.tkey)||'';securePixabay=(saved&&saved.pkey)||'';secureHf=(saved&&saved.hftoken)||''}
   $('#s-tkey').value=secureTavily;$('#s-pkey').value=securePixabay;$('#s-hf').value=secureHf;
-  var s=getS();$('#s-key').value=s.key;$('#s-model').value=s.model;$('#s-amz').value=s.amz;$('#s-jumia').value=s.jumia;$('#s-noon').value=s.noon;$('#s-noon-tpl').value=s.noonTpl||'';$('#s-img').value=s.imgBase===DEF.imgBase?'':s.imgBase;$('#s-imgkey').value=s.imgKey||'';readyHint();
+  var s=getS();$('#s-key').value=s.key;$('#s-model').value=s.model;$('#s-amz').value=s.amz;$('#s-jumia').value=s.jumia;$('#s-noon').value=s.noon;$('#s-noon-tpl').value=s.noonTpl||'';$('#s-img').value=s.imgBase===DEF.imgBase?'':s.imgBase;$('#s-imgkey').value=s.imgKey||'';$('#s-imgcrop').checked=s.imgCrop===true;readyHint();
 }
 function readyHint(){
   var s=getS(),el=$('#ready-hint');
@@ -6111,7 +6139,7 @@ function probeImgBase(base){
 }
 async function saveSettingsCore(imgBase){
   var key=$('#s-key').value.trim();
-  var settings={model:$('#s-model').value.trim()||DEF.model,modelChoiceExplicit:true,amz:$('#s-amz').value.trim(),jumia:$('#s-jumia').value.trim(),noon:$('#s-noon').value.trim(),noonTpl:$('#s-noon-tpl').value.trim(),imgBase:imgBase,imgKey:$('#s-imgkey').value.trim()};
+  var settings={model:$('#s-model').value.trim()||DEF.model,modelChoiceExplicit:true,amz:$('#s-amz').value.trim(),jumia:$('#s-jumia').value.trim(),noon:$('#s-noon').value.trim(),noonTpl:$('#s-noon-tpl').value.trim(),imgBase:imgBase,imgKey:$('#s-imgkey').value.trim(),imgCrop:$('#s-imgcrop').checked===true};
   if(isNativeAndroid()){
     try{
       if(!window.WolfSecureStore)throw new Error('SecureStore native bridge is unavailable');
