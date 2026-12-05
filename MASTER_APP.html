@@ -299,7 +299,7 @@ details.card>summary::-webkit-details-marker{display:none}
         <p>فيديو من 10 ثواني لـ10 دقايق (الافتراضي 20–35 ث) · تيك توك · ريلز · شورتس</p>
       </div>
     </div>
-    <div class="row"><span class="chip tiny" id="net-chip">أوفلاين جاهز</span><button class="btn sm" id="btn-install" type="button"><span class="ico" data-i="download"></span> تثبيت التطبيق على الهاتف</button></div>
+    <div class="row"><span class="chip tiny" id="net-chip">أوفلاين جاهز</span><span class="chip tiny warm" id="skip-chip" hidden></span><button class="btn sm" id="btn-install" type="button"><span class="ico" data-i="download"></span> تثبيت التطبيق على الهاتف</button></div>
   </header>
 
   <nav class="nav" id="nav" role="tablist" aria-label="أقسام التطبيق">
@@ -1086,6 +1086,16 @@ function doInstall(){
   else{showTab('setup');setTimeout(function(){var c=$('#install-card');if(c&&c.scrollIntoView)c.scrollIntoView({behavior:'smooth'})},50);toast('اتبع خطوات التثبيت اليدوية لجهازك')}
 }
 function netChip(){var c=$('#net-chip');if(!c)return;var on=navigator.onLine!==false;c.textContent=on?'متصل · الأدوات تعمل أوفلاين':'أوفلاين · كل الأدوات تعمل';c.className='chip tiny'+(on?'':' warm')}
+/* الوضع الهجين: أي خطوة محتاجة إنترنت وبتفشل بتتخطى وتتسجل، وباقي التطبيق بيكمل شغل. */
+var SKIPPED=[];
+function isNetErr(e){return !navigator.onLine||(e instanceof TypeError)||!!(e&&e.name==='TypeError')}
+function skipStep(label){
+  var t=String(label||'').trim();if(!t)return;
+  if(SKIPPED.indexOf(t)<0)SKIPPED.push(t);
+  var c=$('#skip-chip');if(c){c.hidden=false;c.textContent='اتخطى: '+t;c.title='الخطوات اللي اتخطت لعدم وجود إنترنت: '+SKIPPED.join(' · ')}
+  toast('اتخطى: '+t+' — محتاجة إنترنت، وباقي الشغل شغال','',6000);
+}
+function clearSkips(){SKIPPED.length=0;var c=$('#skip-chip');if(c){c.hidden=true;c.textContent='';c.title=''}}
 
 /* =====================================================================
    الصندوق الأسود: سجل الأخطاء والأداء والإحصائيات (LocalStorage فقط)
@@ -1290,7 +1300,7 @@ async function resRun(){
   try{
     var seen={},srcs=[];
     for(var i=0;i<RS_QUERIES.length;i++){
-      var list=await tavilySearch(tkey,RS_QUERIES[i]);
+      var list=await tavilySearch(tkey,RS_QUERIES[i]).catch(function(e){if(isNetErr(e)){skipStep('بحث Tavily');return []}throw e});
       list.forEach(function(x){if(!seen[x.url]&&srcs.length<14){seen[x.url]=1;srcs.push(x)}});
     }
     if(!srcs.length){$('#rs-status').textContent='لم يرجع البحث بنتائج حديثة. لم يتغير شيء.';return}
@@ -1601,7 +1611,7 @@ function explain(e){
   if(st===404)return 'النموذج غير متاح. غيّر اسم النموذج في الإعدادات.';
   if(st===429)return 'تجاوزت الحد المجاني للطلبات، انتظر دقيقة وحاول مرة أخرى.';
   if(st>=500)return 'خدمة Gemini مشغولة حالياً، حاول بعد قليل.';
-  if(e instanceof TypeError)return 'تعذر الاتصال بـ Gemini. تحقق من الإنترنت. إذا كنت داخل نافذة معاينة، قد تمنع المعاينة الاتصالات الخارجية، وسيعمل بعد رفعه على GitHub Pages.';
+  if(e instanceof TypeError){skipStep('تحليل Gemini');return 'تعذر الاتصال بـ Gemini. تحقق من الإنترنت. إذا كنت داخل نافذة معاينة، قد تمنع المعاينة الاتصالات الخارجية، وسيعمل بعد رفعه على GitHub Pages.'}
   if(e instanceof SyntaxError)return 'رد النموذج غير مفهوم، أعد المحاولة.';
   return m||'حدث خطأ غير متوقع';
 }
@@ -3291,7 +3301,7 @@ function imgError(e){
   if(st===500)return 'خطأ داخلي في خدمة الصور (500)';
   if(st)return 'الخدمة ردت بخطأ ('+st+')';
   if(e&&e.name==='AbortError')return 'انتهت مهلة الاتصال';
-  if(!navigator.onLine||(e instanceof TypeError))return 'تحقق من الاتصال بالإنترنت';
+  if(!navigator.onLine||(e instanceof TypeError)){skipStep('توليد الصور');return 'تحقق من الاتصال بالإنترنت'}
   return m||'خطأ غير معروف';
 }
 /* ---------- خدمات الصور والطابور ----------
@@ -5268,7 +5278,7 @@ window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();def
 window.addEventListener('appinstalled',function(){toast('تم تثبيت التطبيق','ok');$('#btn-install').hidden=true});
 $('#btn-install').addEventListener('click',doInstall);$('#s-install').addEventListener('click',doInstall);
 try{if(window.matchMedia('(display-mode: standalone)').matches)$('#btn-install').hidden=true}catch(e){}
-window.addEventListener('online',netChip);window.addEventListener('offline',netChip);
+window.addEventListener('online',function(){netChip();clearSkips()});window.addEventListener('offline',netChip);
 
 /* ---------- قاموس تصحيح النطق الشخصي ---------- */
 function renderDict(){
