@@ -139,36 +139,8 @@ jobs:
           arch: x86_64
           disable-animations: true
           emulator-boot-timeout: 900
-          script: |
-            set -euo pipefail
-            APK="$(find apk -name 'app-debug.apk' | head -n 1)"
-            test -n "$APK"
-            # انتظار صريح للجهاز وللإقلاع مع إعادة محاولة، لأن adb بيرجّع device offline أول ثواني
-            for i in $(seq 1 120); do
-              state="$(adb get-state 2>/dev/null || true)"
-              boot="$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)"
-              echo "try $i: state=${state:-none} boot=${boot:-none}"
-              if [ "$boot" = "1" ]; then break; fi
-              sleep 5
-            done
-            adb wait-for-device
-            adb install -r "$APK"
-            PKG=com.wolfcodes.fullstackmarketer
-            ACTIVITY="$(adb shell cmd package resolve-activity --brief "$PKG" | tail -n 1 | tr -d '\r')"
-            echo "launcher activity: $ACTIVITY"
-            adb logcat -c
-            adb shell am start -W -n "$ACTIVITY"
-            sleep 12
-            PID="$(adb shell pidof "$PKG" | tr -d '\r')"
-            echo "pid after launch: ${PID:-<none>}"
-            test -n "$PID"
-            if adb logcat -d -s AndroidRuntime:E | grep -F "FATAL EXCEPTION"; then
-              echo "::error::The app crashed on launch"
-              adb logcat -d | tail -n 200
-              exit 1
-            fi
-            adb exec-out screencap -p > emulator-launch.png
-            ls -l emulator-launch.png
+          # الـaction بينفّذ كل سطر في شيل لوحده، فالسكربت كله في ملف واحد
+          script: bash scripts/emulator-smoke.sh
 
       - name: Upload emulator screenshot
         if: always()
