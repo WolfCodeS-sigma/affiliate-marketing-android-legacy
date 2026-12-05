@@ -3447,12 +3447,19 @@ var IMG_SERVICES=[
   {id:'pixabay',name:'Pixabay (صور مخزون)',gap:1200,perDay:0,kind:'stock',base:'https://pixabay.com/api/'},
   {id:'pollinations',name:'Pollinations (المجانية بدون مفتاح)',gap:45000,perDay:0,kind:'url',base:''},
   {id:'pollinations_key',name:'Pollinations (بمفتاحك)',gap:6000,perDay:0,kind:'url',base:'https://gen.pollinations.ai/image/',keyed:true},
+  /* Veida: اتجربت فعلاً — أول صورة مجانية بدون تسجيل على الموقع، بس مفيش واجهة برمجية عامة (الـAPI عندهم MCP وبيحتاج تسجيل دخول)،
+     يعني مش ينفع تتندى من كود التطبيق. سايبينها مطفية لحد ما يبقى ليها نقطة نهاية مجانية. */
   {id:'veida',name:'Veida',gap:15000,perDay:7,kind:'api',base:''},
-  {id:'flux',name:'FLUX',gap:8000,perDay:0,kind:'api',base:''},
   {id:'sd',name:'Stable Diffusion',gap:8000,perDay:0,kind:'api',base:''},
-  {id:'zimage',name:'Z-Image',gap:8000,perDay:0,kind:'api',base:''},
   {id:'ovh_sdxl',name:'OVH SDXL (مجاني بدون مفتاح)',gap:30000,perDay:0,kind:'post',base:'https://stable-diffusion-xl.endpoints.kepler.ai.cloud.ovh.net/api/text2image'},
-  {id:'horde',name:'AI Horde (مجاني بدون مفتاح)',gap:10000,perDay:0,kind:'horde',base:'https://stablehorde.net/api/v2'}
+  {id:'horde',name:'AI Horde (مجاني بدون مفتاح)',gap:10000,perDay:0,kind:'horde',base:'https://stablehorde.net/api/v2'},
+  /* FLUX و Z-Image على Hugging Face: مجانيين بدون مفتاح ولا حساب، والـCORS بيوافق على الأصل فبيشتغلوا من جوه التطبيق.
+     اتجربوا فعلاً ورجّعوا صور حقيقية (1152×864)، بس الحصة المجانية المجهولة صغيرة جداً (تقريباً صورتين تلاتة وبعدها الخدمة بترفض
+     برسالة ZeroGPU quota exceeded)، فمكانهم آخر القائمة: احتياطي أخير مش أساسي. */
+  {id:'flux',name:'FLUX.1 schnell (Hugging Face مجاني بدون مفتاح)',gap:8000,perDay:0,kind:'hf',base:'https://black-forest-labs-flux-1-schnell.hf.space',api:'infer',timeoutMs:150000,
+   hfData:function(p){return [p,Math.floor(Math.random()*1e6),false,1152,864,4]}},
+  {id:'zimage',name:'Z-Image Turbo (Hugging Face مجاني بدون مفتاح)',gap:8000,perDay:0,kind:'hf',base:'https://tongyi-mai-z-image-turbo.hf.space',api:'generate',timeoutMs:180000,
+   hfData:function(p){return [p,'1152x864 ( 4:3 )',Math.floor(Math.random()*1e6),9,3,false,null]}}
 ];
 var IMG_USED_KEY='aff_img_used',imgQueue=[],imgBusy=false,imgLastAt={},imgFails={},imgDown={},imgCool={};
 /* تهدئة مؤقتة لما الخدمة ترجع 429/حد معدل أو 503: ماتتشالش من الاختيار، بس تستنى دقيقة قبل ما تتجرب تاني. */
@@ -3483,7 +3490,7 @@ function imgKeysOf(sv,s){return sv.keyed?keyList(s.imgKey):[]}
 function imgReady(sv,s){
   if(imgDown[sv.id])return false;
   if(imgCool[sv.id]&&imgCool[sv.id]>Date.now())return false;
-  if(sv.kind!=='url'&&sv.kind!=='post'&&sv.kind!=='horde'&&sv.kind!=='stock')return false;
+  if(sv.kind!=='url'&&sv.kind!=='post'&&sv.kind!=='horde'&&sv.kind!=='stock'&&sv.kind!=='hf')return false;
   if(sv.kind==='stock'&&!securePixabay)return false;
   if(!imgBaseOf(sv,s))return false;
   if(sv.keyed&&!keyAny('img:'+sv.id,imgKeysOf(sv,s)))return false;
@@ -3506,7 +3513,7 @@ function imgWhy(s){
   IMG_SERVICES.forEach(function(sv){
     if(imgDown[sv.id])out.push(sv.name+': اتشالت بعد فشل متكرر');
     else if(imgCool[sv.id]&&imgCool[sv.id]>Date.now())out.push(sv.name+': في تهدئة بعد حد المعدل'+(sv.keyed&&imgKeysOf(sv,s).length?' ('+keyWhy('img:'+sv.id,imgKeysOf(sv,s))+')':''));
-    else if(sv.kind!=='url'&&sv.kind!=='post'&&sv.kind!=='horde')out.push(sv.name+': محتاجة مفتاح أو نقطة نهاية');
+    else if(sv.kind!=='url'&&sv.kind!=='post'&&sv.kind!=='horde'&&sv.kind!=='stock'&&sv.kind!=='hf')out.push(sv.name+': محتاجة مفتاح أو نقطة نهاية');
     else if(!imgBaseOf(sv,s))out.push(sv.name+': مفيش رابط');
     else if(sv.keyed&&!imgKeysOf(sv,s).length)out.push(sv.name+': محتاج مفتاحك (اختياري)');
     else if(sv.keyed&&!keyAny('img:'+sv.id,imgKeysOf(sv,s)))out.push(sv.name+': كل المفاتيح وقفت ('+keyWhy('img:'+sv.id,imgKeysOf(sv,s))+')');
@@ -3515,6 +3522,44 @@ function imgWhy(s){
   return out.join(' · ');
 }
 var IMG_STYLE=', vertical product photo style, clean, high quality';
+/* استخراج رابط الصورة من رد Gradio (SSE): الشكل بيختلف من مساحة لمساحة — [{image:{url}}] أو [{url}] أو متداخل في مصفوفة. */
+function hfWalk(v){
+  if(!v)return '';
+  if(typeof v==='string')return /^https?:\/\/\S+\.(png|jpe?g|webp)(\?\S*)?$/i.test(v)?v:'';
+  if(Object.prototype.toString.call(v)==='[object Array]'){
+    for(var i=0;i<v.length;i++){var r=hfWalk(v[i]);if(r)return r}
+    return '';
+  }
+  if(typeof v==='object'){
+    if(v.image){var a=hfWalk(v.image);if(a)return a}
+    if(typeof v.url==='string'){var b=hfWalk(v.url);if(b)return b}
+    for(var k in v){if(Object.prototype.hasOwnProperty.call(v,k)){var c=hfWalk(v[k]);if(c)return c}}
+  }
+  return '';
+}
+function hfError(txt){
+  var lines=String(txt||'').split('\n'),i,L,obj,msg='';
+  for(i=lines.length-1;i>=0;i--){
+    L=lines[i].trim();
+    if(L.indexOf('data:')!==0)continue;
+    try{obj=JSON.parse(L.slice(5).trim())}catch(e){continue}
+    if(obj&&typeof obj==='object'&&obj.error)msg=String(obj.error);
+  }
+  if(!msg)return '';
+  if(/ZeroGPU|quota|exceeded/i.test(msg))return 'خلصت الحصة المجانية للخدمة (ZeroGPU). هترجع تشتغل بعد شوية أو بحساب Hugging Face مجاني';
+  return 'الخدمة رفضت الطلب: '+msg.slice(0,140);
+}
+function hfFindUrl(txt){
+  var lines=String(txt||'').split('\n'),i,L,obj,u;
+  for(i=lines.length-1;i>=0;i--){
+    L=lines[i].trim();
+    if(L.indexOf('data:')!==0)continue;
+    try{obj=JSON.parse(L.slice(5).trim())}catch(e){continue}
+    u=hfWalk(obj);
+    if(u)return u;
+  }
+  return '';
+}
 function imgUrl(sv,s,prompt,seed){
   return imgBaseOf(sv,s)+encodeURIComponent(prompt+IMG_STYLE)+'?width=768&height=768&nologo=true&seed='+(seed||Math.floor(Math.random()*99999));
 }
@@ -3524,7 +3569,8 @@ function imgGen(prompt,opts){
   return new Promise(function(resolve,reject){
     var job={prompt:prompt,opts:opts,resolve:resolve,reject:reject,tried:[]};
     job.run=function(sv,s){
-      var ac=new AbortController(),to=setTimeout(function(){ac.abort()},60000);
+      /* الخدمات اللي بتولّد على طابور مشترك (Hugging Face) ممكن تستنى أكتر من دقيقة، فكل خدمة بتحدد وقتها. */
+      var ac=new AbortController(),to=setTimeout(function(){ac.abort()},sv.timeoutMs||60000);
       var keys=imgKeysOf(sv,s),lastErr=null;
       /* AI Horde: طلب واحد بيرجع صورتين 512 مختلفتين، وبنلزقهم جنب لجنب على 1024×512. الانتظار بيوصل دقايق. */
       function hordeSend(){
@@ -3592,8 +3638,41 @@ function imgGen(prompt,opts){
           });
         });
       }
+      /* Hugging Face: الخدمة على Gradio — POST بيرجّع event_id، وبعدها بنقرا النتيجة من مسار SSE وبنستخرج رابط الصورة.
+         مجانية بدون مفتاح ولا حساب، والـCORS بيوافق على الأصل فبتشتغل من جوه التطبيق. */
+      function hfSend(){
+        var base=String(sv.base||'').replace(/\/$/,''),api=sv.api||'generate';
+        var mk=sv.hfData||function(p){return [p]};
+        if(opts.onStatus)try{opts.onStatus(sv.name+': بيولّد الصورة…')}catch(ig){}
+        return fetch(base+'/gradio_api/call/'+api,{method:'POST',signal:ac.signal,headers:{'Content-Type':'application/json'},
+          body:JSON.stringify({data:mk(prompt+IMG_STYLE)})})
+        .then(function(r){
+          if(!r.ok){var er=new Error(sv.name+' '+r.status);er.status=r.status;throw er}
+          return r.json();
+        }).then(function(j){
+          var id=j&&j.event_id;
+          if(!id)throw new Error(sv.name+': مفيش معرّف طلب من الخدمة');
+          return fetch(base+'/gradio_api/call/'+api+'/'+id,{signal:ac.signal}).then(function(r){
+            if(!r.ok){var er=new Error(sv.name+' '+r.status);er.status=r.status;throw er}
+            return r.text();
+          });
+        }).then(function(txt){
+          var u=hfFindUrl(txt);
+          if(!u){
+            /* الخدمة بتبعت خطأها في حدث event: error — أشهره خلاص حصة ZeroGPU المجانية. */
+            var why=hfError(txt);
+            throw new Error(sv.name+': '+(why||'الخدمة رفضت الطلب (خطأ بدون تفاصيل)'));
+          }
+          return fetch(u,{signal:ac.signal}).then(function(r){
+            clearTimeout(to);
+            if(!r.ok)throw new Error(sv.name+': تعذر تحميل الصورة ('+r.status+')');
+            return r.blob();
+          });
+        });
+      }
       function send(k){
         if(sv.kind==='stock')return stockSend();
+        if(sv.kind==='hf')return hfSend();
         if(sv.kind==='horde')return hordeSend();
         var hdr={},init,url;
         if(k)hdr.Authorization='Bearer '+k;
