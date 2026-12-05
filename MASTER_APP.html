@@ -4449,20 +4449,22 @@ function renderFrame(ctx,W,H,t,M,characterRenderer){
   if(t<3.2){capText=(M.hook||M.firstLine||'');capLocal=t}
   else{capText=ov||'';capLocal=(sc===0?t-3.2:sl)}
   if(capText)(window.kinetic||kinetic)(ctx,W,H,capText,capLocal,H*CAPTION.y,W*CAPTION.size,CAPTION.fill,CAPTION.stroke,false);
-  /* الكلمة الكبيرة المستقلة: كلمة واحدة من الموديل، بتظهر أول المشهد وتختفي قبل ما النص يكمل. النص الحالي زي ما هو. */
-  /* بند 45 (قرار المستخدم 5 ديسمبر 1:01 م): كلمة واحدة كبيرة مع بداية كل لقطة.
-     لو الموديل مدّي كلمة للمشهد بنستخدمها، ولو مفيش (نص مكتوب بإيد المستخدم) بناخد أول كلمة من جملة المشهد.
-     الجملة نفسها بتترسم زي ما هي، ومفيش كلمتين كبار في نفس اللقطة. */
+  /* الكلمة الكبيرة المستقلة: كلمة واحدة، في منتصف الشاشة بالظبط أفقياً ورأسياً على كل نسب الأبعاد (قرار المستخدم 5 ديسمبر 1:23 م).
+     تباين كامل وقت الظهور، ولو الكلمة أعرض من 86% من عرض الفيديو بتتصغّر لحد ما تدخل كاملة من غير قص. */
   var bigWord=(M.words&&M.words[sc]!=null)?String(M.words[sc]).trim():'';
   if(!bigWord&&capText)bigWord=String(capText).trim().split(/\s+/)[0]||'';
   if(bigWord&&sloc<0.9){
-    var wa=sloc<0.22?(sloc/0.22):(1-Math.max(0,(sloc-0.5)/0.4));
+    var wa=sloc<0.12?(sloc/0.12):(1-Math.max(0,(sloc-0.55)/0.35));
     if(wa>0){
-      ctx.save();ctx.globalAlpha=clampN(wa,0,1);ctx.font='900 '+Math.round(W*.135)+'px '+FONT;ctx.textAlign='center';ctx.textBaseline='middle';
-      if(window.WOLF_BIDI&&WOLF_BIDI.ok())WOLF_BIDI.draw(ctx,bigWord,W/2,H*.215,{align:'center',fill:'#fff',stroke:'rgba(0,0,0,.6)',lineWidth:Math.max(2,W*.022)});
+      var bws=Math.round(Math.min(W,H)*0.135),bMax=W*0.86;
+      ctx.save();ctx.font='900 '+bws+'px '+FONT;
+      var bwid=(window.WOLF_BIDI&&WOLF_BIDI.ok())?WOLF_BIDI.width(ctx,bigWord):ctx.measureText(bigWord).width;
+      if(bwid>bMax&&bwid>0){bws=Math.max(12,Math.floor(bws*bMax/bwid));ctx.font='900 '+bws+'px '+FONT}
+      ctx.globalAlpha=clampN(wa,0,1);ctx.textAlign='center';ctx.textBaseline='middle';
+      if(window.WOLF_BIDI&&WOLF_BIDI.ok())WOLF_BIDI.draw(ctx,bigWord,W/2,H/2,{align:'center',fill:'#fff',stroke:'rgba(0,0,0,.72)',lineWidth:Math.max(3,bws*.14)});
       else{try{ctx.direction='rtl'}catch(e){}
-        ctx.lineJoin='round';ctx.lineWidth=Math.max(2,W*.022);ctx.strokeStyle='rgba(0,0,0,.6)';ctx.strokeText(bigWord,W/2,H*.215);
-        ctx.fillStyle='#fff';ctx.fillText(bigWord,W/2,H*.215)}
+        ctx.lineJoin='round';ctx.lineWidth=Math.max(3,bws*.14);ctx.strokeStyle='rgba(0,0,0,.72)';ctx.strokeText(bigWord,W/2,H/2);
+        ctx.fillStyle='#fff';ctx.fillText(bigWord,W/2,H/2)}
       ctx.restore();
     }
   }
