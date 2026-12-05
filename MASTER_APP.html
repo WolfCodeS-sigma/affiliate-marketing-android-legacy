@@ -921,7 +921,7 @@ details.card>summary::-webkit-details-marker{display:none}
             <input class="input" id="s-imgkey" type="password" dir="ltr" style="text-align:left" placeholder="sk_..." autocomplete="off">
             <p class="hint">الافتراضي خدمة Pollinations المجانية القديمة. غيّره فقط إذا غيّرت الخدمة عنوانها. لو حطيت مفتاح، التطبيق بيستخدم الواجهة الجديدة gen.pollinations.ai الأول، ودي بترجع صور من غير علامة مائية.</p>
             <label class="check" style="margin-top:10px"><input type="checkbox" id="s-imgcrop"> قص علامة Pollinations المائية من الصور المولّدة</label>
-            <p class="hint" style="margin:6px 0 2px">مقفول افتراضياً. محتاجه بس لو رجعت للواجهة القديمة image.pollinations.ai، لأن الواجهة الجديدة بترجع صور من غير علامة. بيعمل قص لشريط ٢٥ بكسل من تحت الصورة، والقياس على ثلاث صور حقيقية إن العلامة ١٢٧×١٥ بكسل ثابتة مهما كان مقاس الصورة وبتبعد ١٠ بكسل عن اليمين وتحت. صور بيكسا باي والصور اللي بترفعها ما بتتلمسش.</p></div>
+            <p class="hint" style="margin:6px 0 2px">مقفول افتراضياً. محتاجه بس لو رجعت للواجهة القديمة image.pollinations.ai، لأن الواجهة الجديدة بترجع صور من غير علامة. بيعمل قص لشريط ٣٢ بكسل من تحت الصورة (٩ مسافة العلامة + ١٨ ارتفاعها + ٥ هامش)، والقياس على صور حقيقية إن العلامة ١٣٢×١٨ بكسل ثابتة مهما كان مقاس الصورة وبتبعد ٩ بكسل عن اليمين وتحت. صور بيكسا باي والصور اللي بترفعها ما بتتلمسش.</p></div>
           <button class="btn primary" id="s-save2" type="button"><span class="ico" data-i="check"></span> حفظ</button>
         </div>
       </details>
@@ -3595,7 +3595,12 @@ function imgUrl(sv,s,prompt,seed){
    بنسيب باقي الصورة بمقاسها الحقيقي من غير تكبير ولا تمطيط، عشان نسبة الصورة تفضل صح والكولاج وصورة النتيجة ما يتشوهوش.
    بتتنادى على صور الواجهة القديمة بس (image.pollinations.ai)، لأن الواجهة الجديدة gen.pollinations.ai بترجع صور
    من غير علامة أصلاً (اتقاس: صفر بكسل غامق في ركن الصورة). صور بيكسا باي والصور اللي بترفعها ما بتوصلش للدالة دي. */
-var WM_LOGO_H=15,WM_INSET=10;
+/* قياس العلامة نفسها على صور حقيقية من الواجهة القديمة (خلفية سودا وخلفية بيضا، 512×512 و768×1365 و1365×768):
+   عرضها 132 بكسل، وارتفاعها 18 بكسل، وبتبدأ على بعد 9 بكسل من تحت، وبتبعد 9 بكسل عن اليمين. الأرقام دي ثابتة مهما
+   كان مقاس الصورة — يعني مش نسبة من الصورة. فالقص = المسافة من تحت (9) + ارتفاع العلامة (18) + هامش 5 بكسل = 32 بكسل،
+   محسوب من القياس مش رقم عشوائي، وبيكفي إنه يشيل العلامة بالكامل لو اتغير ارتفاعها بكسل أو اتنين في المستقبل. */
+var WM_LOGO_W=132,WM_LOGO_H=18,WM_INSET=9,WM_MARGIN=5;
+var WM_CUT=WM_INSET+WM_LOGO_H+WM_MARGIN;
 function cropPollinationsLogo(blob,sv){
   if(!blob||!sv||sv.id!=='pollinations')return Promise.resolve(blob);
   if(getS().imgCrop!==true)return Promise.resolve(blob);
@@ -3603,7 +3608,7 @@ function cropPollinationsLogo(blob,sv){
   if(base.indexOf('pollinations.ai')<0)return Promise.resolve(blob);
   var u=URL.createObjectURL(blob);
   return loadImgEl(u).then(function(im){
-    var W=im.naturalWidth||im.width,H=im.naturalHeight||im.height,cut=WM_LOGO_H+WM_INSET;
+    var W=im.naturalWidth||im.width,H=im.naturalHeight||im.height,cut=WM_CUT;
     if(W<2||H-cut<2||H-cut<Math.round(H*0.8))return blob;/* صورة صغيرة أوي: القص هيشيل جزء كبير منها، فنسيبها زي ما هي */
     var c=mkCanvas(W,H-cut);
     c.getContext('2d').drawImage(im,0,0);
