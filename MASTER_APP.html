@@ -4017,6 +4017,30 @@ function assignStages(items,opener,log){
   if(opener!=null){var p=st[0].indexOf(opener);if(p>0){st[0].splice(p,1);st[0].unshift(opener)}}
   return st;
 }
+/* Each stage that has images must get at least SHOT_MIN per image; extra time is taken from the stages that can spare it, so an even split never produces a flash-length shot (0.3 s). */
+function fitStageFloors(edges,stages,total){
+  var n=5,d=[],fl=stages.map(function(l){return l.length?l.length*SHOT_MIN:0}),i,sumF=0;
+  for(i=0;i<n;i++){d.push(edges[i+1]-edges[i]);sumF+=fl[i]}
+  var over=sumF>total+1e-9;
+  /* لو الوقت مايكفيش الحد الأدنى لكل صورة: بنوزّع الوقت بالتناسب مع عدد صور كل مرحلة، فاللي فاضل بيتوزّع بالتساوي مش على آخر مرحلة */
+  if(over)for(i=0;i<n;i++)fl[i]=total*fl[i]/sumF;
+  var guard=0;
+  while(guard++<40){
+    var deficit=0,slack=0;
+    for(i=0;i<n;i++){if(d[i]<fl[i]-1e-9)deficit+=fl[i]-d[i];else slack+=d[i]-fl[i]}
+    if(deficit<1e-9)break;
+    if(slack<1e-9)break;
+    var take=Math.min(deficit,slack);
+    for(i=0;i<n;i++)if(d[i]>fl[i]+1e-9)d[i]-=take*(d[i]-fl[i])/slack;
+    var give=deficit;
+    for(i=0;i<n;i++)if(d[i]<fl[i]-1e-9){var add=Math.min(fl[i]-d[i],give);d[i]+=add;give-=add;if(give<=1e-9)break}
+  }
+  var acc=0,e2=[edges[0]];
+  for(i=0;i<n;i++){acc+=d[i];e2.push(i===n-1?total:Math.min(acc,total-((n-1-i)*1e-6)))}
+  for(i=1;i<e2.length;i++)if(e2[i]<=e2[i-1])e2[i]=e2[i-1]+1e-6;
+  e2[e2.length-1]=total;
+  return {edges:e2,ok:!over,need:sumF};
+}
 /* Cut one stage into shots of 1.0-1.8 s (the measured median of the reference videos is 1.0-1.8 s): the last narration pause inside [t0+1.0, t0+1.75], else a cut at 1.8 s. 2.5 s stays a hard ceiling that a single short stage may still reach. A short tail joins the shot before it or splits with it. */
 function cutStage(a,b,beats){
   var edges=[a],t0=a;
@@ -4058,24 +4082,34 @@ function planShots(o){
     for(j=s+1;j<5&&!src;j++)if(filled[j])src=stages[j];
     if(src&&src.length){l.push(src[src.length-1]);warn.push('مرحلة '+STAGES[s]+' بلا صورة؛ استُخدمت '+imgName(items,src[src.length-1])+' بدل ما تتوقف');log.push('مرحلة '+STAGES[s]+' بلا صورة: تكرار '+imgName(items,src[src.length-1]))}
   });
+  /* الوقت بيتوزّع قبل التقسيم: كل مرحلة تاخد حدها الأدنى لكل صورها، والزيادة تتنقل من المراحل اللي عندها سعة */
+  var fit=fitStageFloors(edges,stages,total);
+  edges=fit.edges;
+  if(!fit.ok)warn.push('الصور أكتر من الوقت: محتاجة '+(fit.need/total).toFixed(2)+'× طول الفيديو عشان كل صورة تاخد '+SHOT_MIN+' ث على الأقل');
   var out=[],appear={},prevType=null,lastKindOfImg={},tbl=[];
   for(var s=0;s<5;s++){
     var L=stages[s];
     if(!L.length)continue;
     var m=L.length,ed=cutStage(edges[s],edges[s+1],o.beats),S=ed.length-1;
-    if(S<m){/* more images than shots: the stage gets one shot per image, down to 1.0 s each, and takes more time if it must; later stages shift */
-      var dur=edges[s+1]-edges[s],need=m*1.0;
-      if(dur<need){
-        var delta=need-dur,jj;
-        for(jj=s+1;jj<=4;jj++)edges[jj]=Math.min(edges[jj]+delta,total-(5-jj)*.3);
-        if(edges[s+1]-edges[s]<need-1e-6)warn.push('مرحلة '+STAGES[s]+': الصور أكتر من الوقت المتاح؛ كل صورة أقل من ثانية');
-        log.push('مرحلة '+STAGES[s]+' أخدت وقت أطول ('+delta.toFixed(1)+' ث) عشان كل صورها تظهر، والمراحل بعدها اتأخرت');
+    var seqSpread=null;
+    if(S<m){/* more images than shots: the stage gets one shot per image, down to SHOT_MIN each, and takes more time if it must; later stages shift */
+      /* الوقت اتوزّع قبل الحلقة (fitStageFloors)، فمفيش سحب وقت من المراحل اللي بعدها هنا */
+      var e0=edges[s],e1=edges[s+1];
+      if((e1-e0)/m>=SHOT_MIN-1e-6){
+        ed=[];for(k=0;k<=m;k++)ed.push(e0+(e1-e0)*k/m);S=m;
+      }else{
+        /* الوقت مش كافي لكل صورة بحد أدنى: بنعرض عدد الصور اللي الوقت يحملها ونوزّعها بالتساوي، بدل ومضة أقصر من الحد */
+        var kfit=Math.max(1,Math.floor((e1-e0)/SHOT_MIN+1e-9));
+        ed=[];for(k=0;k<=kfit;k++)ed.push(e0+(e1-e0)*k/kfit);S=kfit;
+        seqSpread=[];
+        for(k=0;k<kfit;k++)seqSpread.push(L[Math.min(m-1,Math.round(k*(m-1)/Math.max(1,kfit-1)))]);
+        warn.push('مرحلة '+STAGES[s]+': الوقت مش كافي — '+m+' صورة في '+(e1-e0).toFixed(1)+' ث. اتعرضت '+kfit+' صورة بمدة '+(Math.round((e1-e0)/kfit*100)/100)+' ث، و'+(m-kfit)+' صورة اتدمجت مع اللي بعدها بدل ما تطلع ومضة');
+        log.push('مرحلة '+STAGES[s]+': اتعرضت '+kfit+' صورة من '+m+' عشان مفيش لقطة أقصر من '+SHOT_MIN+' ث');
       }
-      var e0=edges[s],e1=edges[s+1];ed=[];for(k=0;k<=m;k++)ed.push(e0+(e1-e0)*k/m);S=m;
-      if((e1-e0)/m<SHOT_MIN)warn.push('مرحلة '+STAGES[s]+': لقطات أقصر من 1.0 ثانية لأن كل الصور لازم تظهر');
     }
     var seq=[],full=Math.floor(S/m),r=S%m,c;
-    {for(c=0;c<full;c++)seq=seq.concat(L);if(r)seq=seq.concat(L.slice(m-r))}/* a partial last cycle takes the LAST images of the stage */
+    if(seqSpread)seq=seqSpread;
+    else{for(c=0;c<full;c++)seq=seq.concat(L);if(r)seq=seq.concat(L.slice(m-r))}/* a partial last cycle takes the LAST images of the stage */
     var Dmin=99,stageCyc=0;
     for(k=0;k<S;k++){
       var img=seq[k],it=items[img],zr=itemZoom(it),D=viewCount(zr),a=appear[s+':'+img]||0;appear[s+':'+img]=a+1;/* views are counted per stage: a picture never repeats a view inside its stage */
