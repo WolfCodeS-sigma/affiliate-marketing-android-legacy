@@ -3999,7 +3999,7 @@ var FONT_BASE='Cairo,WolfEmoji,Tahoma,"Segoe UI",Arial,"Noto Color Emoji","Apple
    have:false معناها إن الشكل مش موجود في خط الإيموجي المضمّن (هيتضاف كصور WebP من Noto في مرحلة جاية). */
 var EMOJI_LIB=[
  {e:'🔥',name:'fire',roles:['hook','social'],have:true,kw:['ترند','تريند','حار','ساخن','نار','جامد','ملوش حل','بيبيع','مطلوب','مطلوبه','عليه طلب','الكل عايزه','الكل بيطلبه','نادر','كمية محدودة','نفد','خلص من المخزن','أقوى','اقوى','مش هتلاقيه','بيتخطف','ضرب السوق']},
- {e:'✅',name:'check mark button',roles:['quality','features'],have:true,kw:['ضمان','مضمون','مضمونه','أصلي','اصلي','أصلية','اصليه','جودة','جوده','متوفر','متوفرة','تأكيد','مؤكد','معتمد','مستورد','شهادة','فحص','مختبر','مطابق','مواصفات','خامات أصلية','من المصدر','توكيل']},
+ {e:'✅',name:'check mark button',roles:['quality','features','problem'],have:true,kw:['ضمان','مضمون','مضمونه','أصلي','اصلي','أصلية','اصليه','جودة','جوده','متوفر','متوفرة','تأكيد','مؤكد','معتمد','مستورد','شهادة','فحص','مختبر','مطابق','مواصفات','خامات أصلية','من المصدر','توكيل']},
  {e:'⭐',name:'star',roles:['social','quality'],have:true,kw:['تقييم','نجوم','أحسن','احسن','أفضل','افضل','ممتاز','ممتازه','محبوب','مشهور','الأعلى','الاعلى','خمسة نجوم','٥ نجوم','أعلى تقييم','تقييمات','ريفيو','ريفيوهات','الناس بتقول','الكل بيمدحه','بيمدحوه']},
  {e:'👉',name:'backhand index pointing right',roles:['cta'],have:true,kw:['الرابط','اللينك','اللينك في','اضغط','دوس','في التعليقات','التعليقات','الرسايل','كلمنا','ابعتلنا','ابعت رسالة','تحت في البايو','البايو','الوصف','من هنا','من هنا بالظبط','اطلبه من']},
  {e:'🛒',name:'shopping cart',roles:['cta','price'],have:true,kw:['اشتري','اشترى','اشتريه','اطلب','اطلبه','اطلبيه','الطلب','السلة','سلة','الكارت','اوردر','أوردر','هاته','احجزه','احجز','الكاشير','اتشيك','checkout','اشتري دلوقتي','اطلب دلوقتي','اطلب حالاً']},
@@ -4014,7 +4014,7 @@ var EMOJI_LIB=[
  {e:'😍',name:'smiling face with heart-eyes',roles:['hook','benefit'],have:true,kw:['جميل','جميلة','جميله','شكله','شكلها','حلو','حلوة','حلوة جدا','روعة','تحفة','تحفه','يفتح النفس','شيك','انيق','انيقة','حكاية','خطير','مبهر']},
  {e:'🙏',name:'folded hands',roles:['cta'],have:true,kw:['شكرا','شكراً','من فضلك','لو حابب','لو عايز','لو عايزه','اتفضل','تحت أمرك','تحت امرك','محتاج رأيك','رأيك يهمنا','قوللي','قولي رأيك']},
  {e:'🚀',name:'rocket',roles:['shipping','benefit'],have:true,kw:['سريع','سريعة','سرعة','في نفس اليوم','فوري','لحظي','في نص ساعة','تسليم فوري','بيوصل بسرعة']},
- {e:'🎯',name:'bullseye',roles:['quality','features'],have:true,kw:['مظبوط','بالظبط','دقيق','دقة','مخصوص','على المقاس','مناسب','مقاس مضبوط','بالضبط']},
+ {e:'🎯',name:'bullseye',roles:['quality','features','problem'],have:true,kw:['مظبوط','بالظبط','دقيق','دقة','مخصوص','على المقاس','مناسب','مقاس مضبوط','بالضبط']},
  {e:'💯',name:'hundred points',roles:['quality','social'],have:true,kw:['١٠٠٪','100%','مثالي','بيرفكت','كامل','مكتمل','بدون عيوب','ملوش عيب']},
  {e:'💰',name:'money bag',roles:['price'],have:true,kw:['فلوس','جنيه','بسعر','سعره','توفير','بتوفر','قيمة','يستاهل','يستاهل السعر','تسوى','مكسب']},
  {e:'🏷️',name:'label',roles:['price'],have:true,kw:['كوبون','كود خصم','عرض خاص','خصم خاص','تاج','برايس','سعر خاص']},
@@ -4031,13 +4031,18 @@ var ROLE_CUES={
   social:['تقييم','أحسن','احسن','أفضل','افضل','مشهور','الناس','ريفيو','الكل بيستخدمه','محبوب'],
   urgency:['محدود','بسرعة','يخلص','آخر يوم','اخر يوم','النهارده بس','باقي','فاضل','ساعات'],
   benefit:['مريح','سهل','بيسهل','يوفر','فايدة','ميزة','بيوفرلك','عملي','بسيط','يفتح النفس'],
-  hook:['ترند','حار','جامد','مطلوب','نادر','مش معقول','مفاجأة','صدمة','جديد','أول مرة','اول مرة']
+  hook:['ترند','حار','جامد','مطلوب','نادر','مش معقول','مفاجأة','صدمة','جديد','أول مرة','اول مرة'],
+  /* كلام المشكلة/الألم اللي الجمهور بيتكلم بيه قبل الحل. آخر مفتاح في القايمة عمدًا:
+     لو الجملة فيها كلمة مشكلة وكلمة بيع (سعر/جودة/شحن) بنفس العدد، البيع بيكسب زي الأول. */
+  problem:['مشكلة','مشكله','بيوجع','وجع','وجعني','تعبان','تعبت','بتعب','بيعرق','بعرق','زهقت','زهقان','مضايق','ضايقني','مش شغال','مابيشتغلش','خربان','باظ','معاناة','صعوبة','قلق','خايف','محتار','مش عارف']
 };
 function sceneRoleOf(text,i,total){
   var t=' '+String(text==null?'':text)+' ',best='features',bestScore=0,r,k,sc;
   for(r in ROLE_CUES){sc=0;for(k=0;k<ROLE_CUES[r].length;k++){if(t.indexOf(ROLE_CUES[r][k])>=0)sc+=1}
     if(r==='hook'&&i===0)sc+=2;
     if(r==='cta'&&i>=total-1)sc+=2;
+    /* جملة فيها كلمتين ألم/مشكلة أو أكتر = جملة مشكلة بجد، وبتغلب مكافأة الـhook في أول جملة */
+    if(r==='problem'&&sc>=2)sc+=2;
     if(sc>bestScore){bestScore=sc;best=r}}
   return bestScore>0?best:'features';
 }
@@ -4106,7 +4111,7 @@ var POSES=[
   {brow:.2,c:.4,o:.2,sweat:0,spark:0,look:.1,a1L:35,a2L:10,a1R:145,a2R:120,tilt:0,bob:.9}
 ];
 /* ربط دور المشهد بالوضع: بيشاور على السعر، بيحتفل مع العرض، بيبص للكابشن في المميزات. */
-var ROLE_POSE={hook:1,price:3,cta:2,features:5,quality:1,social:2,shipping:5,urgency:1,benefit:5};
+var ROLE_POSE={hook:1,price:3,cta:2,features:5,quality:1,social:2,shipping:5,urgency:1,benefit:5,problem:5};
 function poseAt(f){
   f=clampN(f,0,POSES.length-1);var i=Math.min(POSES.length-2,Math.floor(f)),t=f-i,A=POSES[i],Bp=POSES[i+1],o={};
   for(var k in A)o[k]=lerp(A[k],Bp[k],t);return o;
@@ -5260,12 +5265,12 @@ function vModel(voice){
 /* مسار الوجه: فتح الفم من غلاف الصوت الحقيقي، والتعبير من المرحلة، والرمشة بإيقاع ثابت */
 /* تعبير الوش من معنى الجملة، بنفس sceneRoleOf بتاع الإيموجي ووضعية الماسكوت (سطر 4036).
    الاتنين (سيجمَا والـ3D) بياخدوا نفس التعبير في نفس اللحظة من نفس الخط الزمني. */
-var ROLE_EXPR={hook:'curious',price:'thinking',cta:'excited',features:'confident',quality:'proud',social:'happy',shipping:'relieved',urgency:'determined',benefit:'happy'};
+var ROLE_EXPR={hook:'curious',price:'thinking',cta:'excited',features:'confident',quality:'proud',social:'happy',shipping:'relieved',urgency:'determined',benefit:'happy',problem:'worried'};
 /* أقل مدة يفضل فيها التعبير قبل ما يتغير، عشان التغيير يتقري مقصود مش رمشة */
 var EXPR_HOLD_MIN=1.2;
 /* وضع جسم الـ3D من معنى الجملة، بنفس الأدوار اللي الماسكوت بيستخدمها في ROLE_POSE.
    نفس حدود مقاطع الجُمل بتاعة التعبير، فالوضعية والتعبير بيتغيروا مع بعض على بداية الجملة. */
-var GLB_ROLE_POSE={hook:'wave',price:'point',cta:'thumbs',features:'present',quality:'presentr',social:'present',shipping:'presentr',urgency:'pointin',benefit:'present'};
+var GLB_ROLE_POSE={hook:'wave',price:'point',cta:'thumbs',features:'present',quality:'presentr',social:'present',shipping:'presentr',urgency:'pointin',benefit:'present',problem:'present'};
 function glbPoseAt(mdl,t,sc){
   if(t<1.8)return 'wave';
   var ov=(mdl&&mdl.ov)||[],role=sceneRoleOf(ov[sc]==null?'':String(ov[sc]),sc,Math.max(1,ov.length));
