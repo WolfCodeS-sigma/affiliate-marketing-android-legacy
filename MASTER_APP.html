@@ -578,6 +578,7 @@ details.card>summary::-webkit-details-marker{display:none}
             <div class="lib-item"><div class="lp" id="lp-stars"></div><label><input type="checkbox" id="l-stars"> خمس نجوم تقييم تظهر ورا بعض (م3)</label></div>
             <div class="lib-item"><div class="lp" id="lp-check"></div><label><input type="checkbox" id="l-check"> علامة صح جوه دايرة (م4)</label></div>
             <div class="lib-item"><div class="lp" id="lp-ul"></div><label><input type="checkbox" id="l-ul"> خط سفلي تحت الكلمات المهمة (م5)</label></div>
+            <div class="lib-item"><label><input type="checkbox" id="l-poseauto"> وضع الشخصية حسب دور المشهد (تلقائي)</label><label style="margin-inline-start:8px">حجم الشخصية: <select id="l-msize" class="input" style="width:auto;display:inline-block;padding:4px 8px"><option value="100">كامل (افتراضي)</option><option value="75">٠.٧٥</option><option value="55">٠.٥٥</option><option value="40">٠.٤٠</option></select></label></div>
 </div>
 <div class="lib-row lib-row3">
             <div class="lib-item"><div class="lp" data-lp="m0"></div><span class="small-note">منزعج (المشكلة)</span></div>
@@ -3937,10 +3938,16 @@ function lerp(a,b,t){return a+(b-a)*t}
 var POSES=[
   {brow:1,c:-.85,o:0,sweat:1,spark:0,look:-.4,a1L:18,a2L:-78,a1R:18,a2R:-78,tilt:-3,bob:.4},
   {brow:.1,c:.7,o:.35,sweat:0,spark:0,look:.7,a1L:12,a2L:20,a1R:98,a2R:112,tilt:2,bob:1},
-  {brow:-.6,c:1,o:1,sweat:0,spark:1,look:0,a1L:150,a2L:172,a1R:150,a2R:172,tilt:0,bob:2}
+  {brow:-.6,c:1,o:1,sweat:0,spark:1,look:0,a1L:150,a2L:172,a1R:150,a2R:172,tilt:0,bob:2},
+  /* أوضاع إضافية بالكود (قرار المستخدم 5 ديسمبر 2:16 م): مفيش توليد صور، نفس دالة الرسم بنفس المتغيرات. */
+  {brow:.6,c:.35,o:.15,sweat:0,spark:0,look:.8,a1L:10,a2L:-20,a1R:150,a2R:158,tilt:-2,bob:.8},
+  {brow:0,c:.25,o:0,sweat:0,spark:0,look:-.2,a1L:25,a2L:-55,a1R:25,a2R:-55,tilt:4,bob:.5},
+  {brow:.2,c:.4,o:.2,sweat:0,spark:0,look:.1,a1L:35,a2L:10,a1R:145,a2R:120,tilt:0,bob:.9}
 ];
+/* ربط دور المشهد بالوضع: بيشاور على السعر، بيحتفل مع العرض، بيبص للكابشن في المميزات. */
+var ROLE_POSE={hook:1,price:3,cta:2,features:5,quality:1,social:2,shipping:5,urgency:1,benefit:5};
 function poseAt(f){
-  f=clampN(f,0,2);var i=Math.min(1,Math.floor(f)),t=f-i,A=POSES[i],Bp=POSES[i+1],o={};
+  f=clampN(f,0,POSES.length-1);var i=Math.min(POSES.length-2,Math.floor(f)),t=f-i,A=POSES[i],Bp=POSES[i+1],o={};
   for(var k in A)o[k]=lerp(A[k],Bp[k],t);return o;
 }
 var STAR='M0 -10 Q2 -2 10 0 Q2 2 0 10 Q-2 2 -10 0 Q-2 -2 0 -10Z';
@@ -4687,7 +4694,10 @@ function renderFrame(ctx,W,H,t,M,characterRenderer){
       ctx.drawImage(characterRenderer.canvas,mx-characterWidth/2,H*(.455+g3.y/100)-characterHeight/2,characterWidth,characterHeight);
       ctx.restore();
     }else{
-      var f=clampN((t-b1+.2)/.4,0,1)+clampN((t-b2+.2)/.4,0,1),p=poseAt(f),ms=H*.30/260;
+      var f=clampN((t-b1+.2)/.4,0,1)+clampN((t-b2+.2)/.4,0,1),ms=H*.30/260*(lb.msize||100)/100;
+      /* وضع حسب دور المشهد لما الاختيار يتفعّل — بيستخدم نفس دالة sceneRoleOf بتاعة الإيموجي. */
+      if(lb.poseAuto){var rr=sceneRoleOf(ov,sc,(M.ov||[]).length);f=ROLE_POSE[rr]!=null?ROLE_POSE[rr]:1}
+      var p=poseAt(f);
       (window.drawMascot||drawMascot)(B,p,mx,H*.455,ms,t,right);
     }
   }
@@ -5353,7 +5363,7 @@ function getModel(voice,m,cfg){
     words:(state.last&&Array.isArray(state.last.shotWords))?state.last.shotWords:[],
     ctaMode:state.last&&state.last.link?'link':'message',emoji:emoPicks,
     character:({wolf3d:'wolf3d',wolfphoto:'wolfphoto',none:'none'})[$('#o-character').value]||'cartoon',psound:SND.sel||'none',
-    lib:{best:$('#l-best').checked,fast:$('#l-fast').checked,excl:$('#l-excl').checked,lim:$('#l-lim').checked,arrow:$('#l-arrow').checked,curve:$('#l-curve').checked,curveFlip:$('#l-curve-flip').checked,ring:$('#l-ring').value,stars:$('#l-stars').checked,check:$('#l-check').checked,ul:$('#l-ul').checked,mascot:$('#l-mascot').checked,mside:$('#l-mside').value,wpLeft:$('#wp-left').checked,wpRight:$('#wp-right').checked,wpSwap:$('#wp-swap').checked,g3:{size:clampN(Number($('#g3-size').value)||100,50,150),x:clampN(Number($('#g3-x').value)||0,-20,20),y:clampN(Number($('#g3-y').value)||0,-15,15),yaw:clampN(Number($('#g3-yaw').value)||0,-35,35),tilt:clampN(Number($('#g3-tilt').value)||0,-8,8)},wpSize:Number($('#wp-size').value)||100,wpTilt:Number($('#wp-tilt').value)||0,wpOff:{lx:clampN(Number($('#wp-lx').value)||0,-20,20),ly:clampN(Number($('#wp-ly').value)||0,-15,15),rx:clampN(Number($('#wp-rx').value)||0,-20,20),ry:clampN(Number($('#wp-ry').value)||0,-15,15)}}};
+    lib:{best:$('#l-best').checked,fast:$('#l-fast').checked,excl:$('#l-excl').checked,lim:$('#l-lim').checked,arrow:$('#l-arrow').checked,curve:$('#l-curve').checked,curveFlip:$('#l-curve-flip').checked,ring:$('#l-ring').value,stars:$('#l-stars').checked,check:$('#l-check').checked,ul:$('#l-ul').checked,poseAuto:$('#l-poseauto').checked,msize:Number($('#l-msize').value)||100,mascot:$('#l-mascot').checked,mside:$('#l-mside').value,wpLeft:$('#wp-left').checked,wpRight:$('#wp-right').checked,wpSwap:$('#wp-swap').checked,g3:{size:clampN(Number($('#g3-size').value)||100,50,150),x:clampN(Number($('#g3-x').value)||0,-20,20),y:clampN(Number($('#g3-y').value)||0,-15,15),yaw:clampN(Number($('#g3-yaw').value)||0,-35,35),tilt:clampN(Number($('#g3-tilt').value)||0,-8,8)},wpSize:Number($('#wp-size').value)||100,wpTilt:Number($('#wp-tilt').value)||0,wpOff:{lx:clampN(Number($('#wp-lx').value)||0,-20,20),ly:clampN(Number($('#wp-ly').value)||0,-15,15),rx:clampN(Number($('#wp-rx').value)||0,-20,20),ry:clampN(Number($('#wp-ry').value)||0,-15,15)}}};
 }
 function pickMime(){
   var c=['video/mp4;codecs=avc1,mp4a.40.2','video/mp4','video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'];
