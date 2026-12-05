@@ -4681,7 +4681,7 @@ wpSync();
   }
   function frame(){
     requestAnimationFrame(frame);
-    if($('#wp-scene').hidden||!window.WolfPhotoVideoRenderer)return;
+    if($('#wp-scene').hidden||!window.WolfPhotoVideoRenderer||$('#tab-studio').hidden||!$('#v-bar').hidden)return; /* وقف زي معاينة 3D: مش بننافس التصدير على نفس الجهاز، ومش بنرسم وانت في تاب تاني */
     var d=dims($('#o-ratio').value),W=Math.round(d[0]/2),H=Math.round(d[1]/2);
     if(cv.width!==W||cv.height!==H){cv.width=W;cv.height=H}
     ensure();
