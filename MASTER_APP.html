@@ -4853,8 +4853,8 @@ function renderFrame(ctx,W,H,t,M,characterRenderer){
       var g3=lb.g3||{size:100,x:0,y:0,yaw:0,tilt:0},characterHeight=H*.48*(g3.size/100),characterWidth=characterHeight*(2/3);
       mx+=W*g3.x/100*(right?-1:1);
       /* الشخصية ثلاثية الأبعاد: تعبير ووضع جسم لكل مشهد، نظر وإشارة ناحية المنتج، وميرور حسب الجهة */
+      /* نفس التعبير اللي سيجمَا واخده في اللحظة دي، من نفس الخط الزمني */
       var gFace=M.faceAt?M.faceAt(t):null;
-      if(gFace)gFace={mouth:gFace.mouth,blink:gFace.blink,expr:GLB_STAGE_EXPR[sc]||'neutral'};
       if(characterRenderer.setFace)characterRenderer.setFace(gFace);
       if(characterRenderer.setPose){
         var gPose=t<1.8?'wave':(GLB_STAGE_POSE[sc]||'present');
@@ -5256,10 +5256,34 @@ function vModel(voice){
   return {total:total,bounds:bounds,lead:lead};
 }
 /* مسار الوجه: فتح الفم من غلاف الصوت الحقيقي، والتعبير من المرحلة، والرمشة بإيقاع ثابت */
-var FACE_STAGE_EXPR=['worried','confident','determined','happy','excited'];
-/* تعبير ووضع الجسم للشخصية ثلاثية الأبعاد لكل مشهد: هوك، مشكلة، حل، فايدة، ختام */
-var GLB_STAGE_EXPR=['excited','worried','confident','happy','confident'];
+/* تعبير الوش من معنى الجملة، بنفس sceneRoleOf بتاع الإيموجي ووضعية الماسكوت (سطر 4036).
+   الاتنين (سيجمَا والـ3D) بياخدوا نفس التعبير في نفس اللحظة من نفس الخط الزمني. */
+var ROLE_EXPR={hook:'curious',price:'thinking',cta:'excited',features:'confident',quality:'proud',social:'happy',shipping:'relieved',urgency:'determined',benefit:'happy'};
+/* أقل مدة يفضل فيها التعبير قبل ما يتغير، عشان التغيير يتقري مقصود مش رمشة */
+var EXPR_HOLD_MIN=1.2;
 var GLB_STAGE_POSE=['present','pointin','hip','presentr','thumbs'];
+/* خط زمني واحد للتعبير: مقاطع الجُمل من bounds (بدايات التعليق)، والتعبير من معنى كل جملة.
+   المقطع اللي أقصر من EXPR_HOLD_MIN بياخد تعبير اللي قبله بدل ما يعمل تغيير مش مقروء. */
+function exprTimeline(mdl){
+  var ov=(mdl&&mdl.ov)||[],bnd=(mdl&&Array.isArray(mdl.bounds))?mdl.bounds:[],total=(mdl&&mdl.total)||0;
+  var stops=[0].concat(bnd).concat([total]),n=Math.max(1,stops.length-1),out=[],prev=null,prevStart=0,i,a,b,ex,role;
+  for(i=0;i<n;i++){
+    a=stops[i];b=stops[i+1];
+    if(!(b>a))continue;
+    role=sceneRoleOf(ov[i]==null?'':String(ov[i]),i,n);
+    ex=ROLE_EXPR[role]||'neutral';
+    if(prev!==null&&(b-prevStart)<EXPR_HOLD_MIN)ex=prev;
+    if(prev!==null&&ex===prev){out[out.length-1].b=b}
+    else{out.push({a:a,b:b,expr:ex});prevStart=a;prev=ex}
+  }
+  if(!out.length)out.push({a:0,b:total||1,expr:'neutral'});
+  return out;
+}
+function exprAt(list,t){
+  var k;
+  for(k=0;k<list.length;k++){if(t>=list[k].a&&t<=list[k].b)return list[k].expr}
+  return list.length?list[list.length-1].expr:'neutral';
+}
 function makeFaceTrack(voice,mdl){
   var env=null;
   if(voice&&voice.buf){
@@ -5270,12 +5294,11 @@ function makeFaceTrack(voice,mdl){
       env={e:e,hop:hop,lead:(mdl&&mdl.lead)||0};
     }catch(err){env=null}
   }
+  var exps=exprTimeline(mdl);
   return function(t){
     var mouth=0;
     if(env){var idx=Math.round((t-env.lead)/env.hop);if(idx>=0&&idx<env.e.length){var raw=env.e[idx];mouth=Math.max(0,Math.min(1,(raw-.10)/.55))}}
-    var stage=0,tbl=mdl&&mdl.shots&&mdl.shots.stageTable;
-    if(tbl){for(var k=0;k<tbl.length;k++){if(t>=tbl[k].a&&t<=tbl[k].b){stage=k;break}}}
-    return {mouth:mouth,blink:((t%3.7)>3.58)?1:0,expr:FACE_STAGE_EXPR[stage]||'neutral'};
+    return {mouth:mouth,blink:((t%3.7)>3.58)?1:0,expr:exprAt(exps,t)};
   };
 }
 function vEst(){
@@ -5392,7 +5415,7 @@ wpSync();
       gyaw=clampN(Number($('#g3-yaw').value)||0,-35,35),
       gtl=clampN(Number($('#g3-tilt').value)||0,-8,8),
       right=$('#l-mside').value==='right',f=pvFace(M,t);
-    r.setFace({mouth:f.mouth,blink:f.blink,expr:GLB_STAGE_EXPR[sc]||'neutral'});
+    r.setFace({mouth:f.mouth,blink:f.blink,expr:f.expr||'neutral'});
     r.setPose(t<1.8?'wave':(GLB_STAGE_POSE[sc]||'present'),1);
     var gl=clampN(sl/.35,0,1)*clampN((1.6-sl)/.35,0,1);gl=gl*gl*(3-2*gl);
     r.setGaze(.8*gl,-.08*gl);
