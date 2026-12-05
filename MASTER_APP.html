@@ -3443,6 +3443,8 @@ function imgError(e){
 /* قاعدة ثابتة من المستخدم: التطبيق مجاني بالكامل. الخدمات اللي تحت كلها مجانية بس، وممنوع أي خدمة مدفوعة
    أو أي شحن/دفع جوه التطبيق، وممنوع بديل مدفوع لو خدمة وقفت. */
 var IMG_SERVICES=[
+  /* صور المخزون من Pixabay بقت أول اختيار (قرار المستخدم): صور حقيقية، تجاري بدون ذكر مصدر، ومفتاحها في الإعدادات. */
+  {id:'pixabay',name:'Pixabay (صور مخزون)',gap:1200,perDay:0,kind:'stock',base:'https://pixabay.com/api/'},
   {id:'pollinations',name:'Pollinations (المجانية بدون مفتاح)',gap:45000,perDay:0,kind:'url',base:''},
   {id:'pollinations_key',name:'Pollinations (بمفتاحك)',gap:6000,perDay:0,kind:'url',base:'https://gen.pollinations.ai/image/',keyed:true},
   {id:'veida',name:'Veida',gap:15000,perDay:7,kind:'api',base:''},
@@ -3481,7 +3483,8 @@ function imgKeysOf(sv,s){return sv.keyed?keyList(s.imgKey):[]}
 function imgReady(sv,s){
   if(imgDown[sv.id])return false;
   if(imgCool[sv.id]&&imgCool[sv.id]>Date.now())return false;
-  if(sv.kind!=='url'&&sv.kind!=='post'&&sv.kind!=='horde')return false;
+  if(sv.kind!=='url'&&sv.kind!=='post'&&sv.kind!=='horde'&&sv.kind!=='stock')return false;
+  if(sv.kind==='stock'&&!securePixabay)return false;
   if(!imgBaseOf(sv,s))return false;
   if(sv.keyed&&!keyAny('img:'+sv.id,imgKeysOf(sv,s)))return false;
   if(sv.perDay>0&&(Number(imgUsed().counts[sv.id])||0)>=sv.perDay)return false;
@@ -3571,7 +3574,26 @@ function imgGen(prompt,opts){
             });
         });
       }
+      /* كلمات البحث: بناخد أول ٦ كلمات من الوصف من غير ستايل الصورة، لأن بيكسا باي بتبحث بكلمات مش ببرومبت كامل. */
+      function stockQuery(){
+        var t=String(prompt||'').replace(IMG_STYLE,'').replace(/[.,;:!?\n]+/g,' ').trim();
+        var w=t.split(/\s+/).filter(function(x){return x.length>1}).slice(0,6);
+        return w.join(' ')||'product';
+      }
+      function stockSend(){
+        return pixabaySearch(securePixabay,stockQuery(),{perPage:20,orientation:'vertical'}).then(function(list){
+          if(!list.length)throw new Error('Pixabay: مفيش نتايج للكلمات: '+stockQuery());
+          var pick=list[0];
+          if(opts.onStatus)try{opts.onStatus('Pixabay: صورة مخزون ('+pick.tags+')')}catch(ig){}
+          return fetch(pick.url,{signal:ac.signal}).then(function(r){
+            clearTimeout(to);
+            if(!r.ok)throw new Error('Pixabay: تعذر تحميل الصورة ('+r.status+')');
+            return r.blob();
+          });
+        });
+      }
       function send(k){
+        if(sv.kind==='stock')return stockSend();
         if(sv.kind==='horde')return hordeSend();
         var hdr={},init,url;
         if(k)hdr.Authorization='Bearer '+k;
