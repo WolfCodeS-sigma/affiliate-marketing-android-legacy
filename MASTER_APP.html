@@ -4456,10 +4456,10 @@ function renderFrame(ctx,W,H,t,M,characterRenderer){
   if(bigWord&&sloc<0.9){
     var wa=sloc<0.12?(sloc/0.12):(1-Math.max(0,(sloc-0.55)/0.35));
     if(wa>0){
-      var bws=Math.round(Math.min(W,H)*0.135),bMax=W*0.86;
+      /* الحجم ثابت من غير تصغير تلقائي ومن غير قص (قرار المستخدم 5 ديسمبر 1:24 م).
+         الرقم النهائي لسه مستني قياس من تحليل فيديوهات ذا سول — التحليل المحفوظ (research/45-تحليل-فيديوهات-ذا-سول.md) فيه مدة اللقطات بس، مفيهوش نسبة ارتفاع الكلمة. */
+      var bws=Math.round(Math.min(W,H)*0.135);
       ctx.save();ctx.font='900 '+bws+'px '+FONT;
-      var bwid=(window.WOLF_BIDI&&WOLF_BIDI.ok())?WOLF_BIDI.width(ctx,bigWord):ctx.measureText(bigWord).width;
-      if(bwid>bMax&&bwid>0){bws=Math.max(12,Math.floor(bws*bMax/bwid));ctx.font='900 '+bws+'px '+FONT}
       ctx.globalAlpha=clampN(wa,0,1);ctx.textAlign='center';ctx.textBaseline='middle';
       if(window.WOLF_BIDI&&WOLF_BIDI.ok())WOLF_BIDI.draw(ctx,bigWord,W/2,H/2,{align:'center',fill:'#fff',stroke:'rgba(0,0,0,.72)',lineWidth:Math.max(3,bws*.14)});
       else{try{ctx.direction='rtl'}catch(e){}
