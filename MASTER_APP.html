@@ -598,6 +598,7 @@ details.card>summary::-webkit-details-marker{display:none}
         </div>
         <div class="wp-scene" id="g3-scene" hidden>
           <p class="sub">تحكم الشخصية ثلاثية الأبعاد: الحدود هنا بتمنع القيم اللي بتبوّظ الشكل.</p>
+          <canvas id="g3-scene-cv" aria-label="معاينة الشخصية ثلاثية الأبعاد بأبعاد الفيديو"></canvas>
           <div class="wp-controls">
             <div class="wp-range"><label for="g3-size">الحجم</label><input type="range" id="g3-size" min="50" max="150" step="1" value="100" aria-label="الحجم"><output id="g3-size-v" for="g3-size">100%</output></div>
             <div class="wp-range"><label for="g3-x">الإزاحة أفقي</label><input type="range" id="g3-x" min="-20" max="20" step="1" value="0" aria-label="الإزاحة أفقي"><output id="g3-x-v" for="g3-x">0%</output></div>
@@ -4693,6 +4694,41 @@ wpSync();
       window.WolfPhotoCharacter.drawPlaced(sx,r,{x:pos==='right'?W*(.84-wi):W*(.16+wi),bottom:H*.695,height:h,tilt:tl})});
   }
   requestAnimationFrame(frame);
+
+  /* معاينة الشخصية ثلاثية الأبعاد بأبعاد الفيديو: عارض تاني على نمط عارض الفيديو، وبيطبق
+     نفس الحجم والأفقي والرأسي والدوران والميل اللي مسار الفيديو بيطبقهم في renderFrame. */
+  var g3cv=$('#g3-scene-cv'),g3x=g3cv?g3cv.getContext('2d'):null,g3r=null,g3busy=false,g3t0=performance.now();
+  function g3Ensure(W,H){
+    if(g3r||g3busy||!window.WolfGlbVideoRenderer)return;
+    g3busy=true;
+    window.WolfGlbVideoRenderer.create({width:W,height:H}).then(function(x){g3r=x;g3busy=false}).catch(function(){g3busy=false});
+  }
+  function g3Frame(){
+    requestAnimationFrame(g3Frame);
+    if(!g3x||$('#g3-scene').hidden||$('#tab-studio').hidden)return;
+    if(!$('#v-bar').hidden)return; /* وقف وقت الرندر: المعاينة متنافسش التصدير على نفس الجهاز */
+    var d=dims($('#o-ratio').value),W=Math.round(d[0]/2),H=Math.round(d[1]/2);
+    if(g3cv.width!==W||g3cv.height!==H){g3cv.width=W;g3cv.height=H}
+    g3Ensure(W,H);
+    g3x.fillStyle='#14161a';g3x.fillRect(0,0,W,H);
+    if(!g3r)return;
+    var t=(performance.now()-g3t0)/1000,
+      gs=clampN(Number($('#g3-size').value)||100,50,150)/100,
+      gx=clampN(Number($('#g3-x').value)||0,-20,20),
+      gy=clampN(Number($('#g3-y').value)||0,-15,15),
+      gyaw=clampN(Number($('#g3-yaw').value)||0,-35,35),
+      gtl=clampN(Number($('#g3-tilt').value)||0,-8,8),
+      gright=$('#l-mside').value==='right';
+    g3r.setFace({expr:'confident',mouth:0,blink:(t%3.1)<0.14?1:0});
+    g3r.setPose('present',1);
+    g3r.setGaze(0,0);
+    g3r.setMirror(!!gright);
+    g3r.setTransform({size:1,yaw:gyaw*(gright?-1:1),tilt:gtl});
+    g3r.renderAt(2+(t%9.6));
+    var ch=H*.48*gs,cw=ch*(2/3),mx=(gright?W*.84:W*.16)+W*gx/100*(gright?-1:1);
+    g3x.drawImage(g3r.canvas,mx-cw/2,H*(.455+gy/100)-ch/2,cw,ch);
+  }
+  g3Frame();
 })();
 $('#o-sfxv').addEventListener('input',function(){$('#o-sfxv-v').textContent=this.value+'%'});
 function getModel(voice,m,cfg){
