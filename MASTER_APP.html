@@ -1735,7 +1735,12 @@ function buildLink(platform,url,product,s){
   if(valid&&platOf(url)&&platOf(url)!==platform)valid=false;
   if(platform==='amazon'){
     var base=valid?url:'https://www.amazon.eg/s?k='+q;
-    try{var u=new URL(base);if(s.amz)u.searchParams.set('tag',s.amz);else notes.push('لم تضع كود أمازون في الإعدادات، الرابط بدون عمولة.');if(/amzn\./.test(u.hostname))notes.push('الروابط المختصرة amzn.to لا تقبل إضافة الكود، استخدم رابط المنتج الكامل.');link=u.toString()}catch(e){link=base}
+    try{var u=new URL(base),short=/^amzn\./.test(u.hostname);
+      /* amzn.to رابط مختصر: الكود مش بيتحط فيه أصلاً، فمنضيفوش ومنقولش إننا ضفناه */
+      if(short)notes.push('الروابط المختصرة amzn.to لا تقبل إضافة الكود، استخدم رابط المنتج الكامل.');
+      else if(s.amz)u.searchParams.set('tag',s.amz);
+      else notes.push('لم تضع كود أمازون في الإعدادات، الرابط بدون عمولة.');
+      link=u.toString()}catch(e){link=base}
   }else if(platform==='jumia'){
     var b=valid?url:'https://www.jumia.com.eg/catalog/?q='+q;
     if(!s.jumia){notes.push('لم تضع كود جوميا في الإعدادات.');link=b}
