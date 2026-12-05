@@ -4397,11 +4397,14 @@ function renderFrame(ctx,W,H,t,M,characterRenderer){
   function pop(at,out){var l=t-at;if(l<0||t>out)return 0;return easeBack(l/.35)*clampN((out-t)/.25,0,1)}
   var lb=M.lib;
   if(lb.arrow){var a=pop(b1+.2,b2-.1);if(a>0)drawArrow(B,W*.5,H*.14,a*u*.9,t,0)}
-  if(lb.best){var a1=pop(b1+.4,b2-.1);if(a1>0)drawBadge(B,'best',W*.74,H*.2,a1*u*1.05,t,7)}
+  /* مواضع الشارات على اليمين: شارة السعر فوق، وتحتها «أفضل سعر» وبعدها «حصري» — كل واحدة تحت اللي قبلها
+     بمسافة ثابتة بالبكسل (مش بنسبة من الطول)، فالشارات ما تتقاطعش على أي نسبة أبعاد. */
+  var yPrice=H*.15,yBest=yPrice+70*u,yExcl=yPrice+150*u;
+  if(lb.best){var a1=pop(b1+.4,b2-.1);if(a1>0)drawBadge(B,'best',W*.74,yBest,a1*u*1.05,t,7)}
   if(lb.fast){var a2=pop(b1+.9,b2-.1);if(a2>0)drawBadge(B,'fast',W*.27,H*.29,a2*u*1.0,t,-6)}
-  if(lb.excl){var a3=pop(b2+.3,M.total+1);if(a3>0)drawBadge(B,'excl',W*.7,H*.17,a3*u*1.1,t,6)}
+  if(lb.excl){var a3=pop(b2+.3,M.total+1);if(a3>0)drawBadge(B,'excl',W*.7,yExcl,a3*u*1.1,t,6)}
   if(lb.lim){var a4=pop(b2+.7,M.total+1);if(a4>0)drawBadge(B,'lim',W*.3,H*.25,a4*u*1.05,t,-6)}
-  if(M.price&&t>=b2){var ps=easeBack((t-b2-.2)/.4)*(1+.04*Math.sin(t*6));if(ps>0)pill(ctx,W,H,M.price,W*.80,H*.15,34*u*.88,pal[2],'#2b1b00',ps)}/* الشارة في المنطقة الآمنة أعلى اليمين، بعيد عن نص الدعوة (نفس القيم اللي كان اللف في runtime-enhancements بيحاول يفرضها) */
+  if(M.price&&t>=b2){var ps=easeBack((t-b2-.2)/.4)*(1+.04*Math.sin(t*6));if(ps>0)pill(ctx,W,H,M.price,W*.80,yPrice,34*u*.88,pal[2],'#2b1b00',ps)}/* الشارة في المنطقة الآمنة أعلى اليمين، بعيد عن نص الدعوة (نفس القيم اللي كان اللف في runtime-enhancements بيحاول يفرضها) */
   /* الشخصية */
   if(lb.mascot&&M.character!=='none'){
     var right=lb.mside==='right',mx=right?W*.84:W*.16;
