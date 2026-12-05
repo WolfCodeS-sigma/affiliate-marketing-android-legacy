@@ -543,7 +543,12 @@ details.card>summary::-webkit-details-marker{display:none}
           </div>
           <div class="grid2">
             <label class="check"><input type="checkbox" id="o-sfx" checked> طبقة ترددات + مؤثرات (مفيش ادعاء علاجي)</label>
-            <label class="check"><input type="checkbox" id="o-fontsplit"> خط الجملة مختلف (Readex) — الكلمة الكبيرة والأسعار والشارات بيفضلوا Cairo</label>
+            <div class="field"><label class="label" for="o-fontmode">الخطوط</label>
+              <select class="input" id="o-fontmode">
+                <option value="split">تقسيم (افتراضي): Readex للجملة + Cairo للكلمة الكبيرة والأسعار والشارات</option>
+                <option value="cairo">Cairo في كل حاجة (الشكل القديم)</option>
+                <option value="readex">Readex Pro في كل حاجة</option>
+              </select></div>
             <label class="check"><input type="checkbox" id="o-ptstyle"> تنسيق حسب نوع المنتج (حجم نص الكابشن ولون البالِت) — مقفول = الشكل الحالي</label>
             <div class="range"><label class="label" for="o-sfxv" style="margin:0">مستوى المؤثرات <span id="o-sfxv-v">60</span>%</label><input type="range" id="o-sfxv" min="0" max="100" step="5" value="60"></div>
             <div class="field" style="margin-top:10px"><label class="label">صوت المنتج عند ظهوره</label>
@@ -3813,7 +3818,7 @@ $('#bg-apply').addEventListener('click',function(){
 /* ---------- مكتبة التسويق المتجهية: شارات + أسهم + شخصية كرتونية (Canvas و SVG بنفس الكود) ---------- */
 /* FONT = خط العرض (الكلمة الكبيرة والأسعار والشارات) — Cairo دايماً.
    FONT_TEXT = خط الجملة. افتراضياً نفس Cairo (الشكل الحالي بالحرف)، وبيبقى Readex Pro لو المستخدم فعّل «خط الجملة». */
-var FONT='Cairo,WolfEmoji,Tahoma,"Segoe UI",Arial,"Noto Color Emoji","Apple Color Emoji","Segoe UI Emoji",sans-serif',OUTL='#1d1d1b',SKIN='#f1c27d',HAIR='#3b2a20',SHIRT='#0a8f74';
+var FONT_BASE='Cairo,WolfEmoji,Tahoma,"Segoe UI",Arial,"Noto Color Emoji","Apple Color Emoji","Segoe UI Emoji",sans-serif',FONT_RE='Readex Pro,WolfEmoji,Tahoma,"Segoe UI",Arial,"Noto Color Emoji","Apple Color Emoji","Segoe UI Emoji",sans-serif',FONT=FONT_BASE,OUTL='#1d1d1b',SKIN='#f1c27d',HAIR='#3b2a20',SHIRT='#0a8f74';
 /* خط إيموجي صغير مضمّن (33 إيموجي، نحو 62KB، Noto Color Emoji بترخيص OFL) عشان نص الفيديو يرسمهم على أي جهاز. أي إيموجي برّه المجموعة دي، أو لو الخط ما اشتغلش، بيتشال من نص الفيديو بدل ما يطلع مربع. */
 var EMO_SET='✨👇🛒🛋🛠✅📌📋🔥❤⚠➡⭐👍😍🎉🙏💡📦🚚🏠🛏🧺😊👌💪🎁⏰📞💬✔👉',EMO_FONT_OK=false;
 try{var _ef=new FontFace('WolfEmoji','url(assets/fonts/wolf-emoji.ttf)');_ef.load().then(function(f){document.fonts.add(f);EMO_FONT_OK=true}).catch(function(){})}catch(e){}
@@ -3997,9 +4002,27 @@ var TOT_MAX_Q=900,TOT_MAX_S=300;
 function totMax(){return perfMode()==='speed'?TOT_MAX_S:TOT_MAX_Q}
 var MOVES=['push','pull','panL','panR','tiltU','tiltD'],CUTS=['hard','flash','slide'];
 var MOVE_AR={push:'تقريب',pull:'ابتعاد',panL:'تحريك لليسار',panR:'تحريك لليمين',tiltU:'ميل لأعلى',tiltD:'ميل لأسفل',pause:'وقفة'};
-var FONT_TEXT=FONT,FONT_TEXT_ON='Readex Pro,WolfEmoji,Tahoma,"Segoe UI",Arial,sans-serif';
-function applyFontSplit(on){FONT_TEXT=on?FONT_TEXT_ON:FONT;return FONT_TEXT}
-try{applyFontSplit(store.get('aff_font_split',0)===1)}catch(e){}
+/* خطوط التطبيق — ٣ أوضاع (قرار المستخدم 5 ديسمبر 1:52 م):
+   split (الافتراضي): Readex Pro للجملة + Cairo للكلمة الكبيرة والأسعار والشارات.
+   cairo: Cairo في كل حاجة (الشكل القديم).
+   readex: Readex Pro في كل حاجة.
+   الاختيار بيتحفظ في aff_fontmode. الإعداد القديم aff_font_split (0/1) بيتقرا مرة واحدة لو مفيش aff_fontmode،
+   فإعداد أي مستخدم محفوظ من قبل ما يتغيّر. */
+var FONT_TEXT=FONT_BASE;
+function applyFontMode(mode){
+  mode=(mode==='cairo'||mode==='readex')?mode:'split';
+  FONT=(mode==='readex')?FONT_RE:FONT_BASE;
+  FONT_TEXT=(mode==='cairo')?FONT_BASE:FONT_RE;
+  return mode;
+}
+function fontMode(){
+  try{var m=store.get('aff_fontmode','');if(m==='split'||m==='cairo'||m==='readex')return m;
+    var old=store.get('aff_font_split',null);if(old!==null&&old!==undefined)return (old===1||old==='1')?'split':'cairo';
+  }catch(e){}
+  return 'split';
+}
+function applyFontSplit(on){return applyFontMode(on?'split':'cairo')}
+try{applyFontMode(fontMode())}catch(e){}
 var CAPTION={size:.068,fill:'#fff',stroke:'#10241d',y:.84};/* the one caption style used for every on-screen text */
 /* تنسيق اختياري حسب نوع المنتج (قرار المستخدم 5 ديسمبر 1:42 م): مقفول افتراضياً، والشكل الحالي هو الافتراضي.
    لما يتفعّل: نص الكابشن بيكبر شوية في المفروشات (كلام أقل وأوضح) وبيصغر شوية في الأفلييت (كلام أكتر على الشاشة)،
@@ -5025,9 +5048,9 @@ window.__sigWarm=wpWarm;window.__sigWarmState=function(){return {key:WP_WARM.key
 })();
 $('#o-sfxv').addEventListener('input',function(){$('#o-sfxv-v').textContent=this.value+'%'});
 /* خط الجملة الاختياري: افتراضياً مقفول (الشكل الحالي). التفعيل بيغيّر خط الجملة بس، مش خط الكلمة الكبيرة ولا الأسعار ولا الشارات. */
-(function(){var e=$('#o-fontsplit');if(!e)return;
-  e.checked=store.get('aff_font_split',0)===1;applyFontSplit(e.checked);
-  e.addEventListener('change',function(){store.set('aff_font_split',this.checked?1:0);applyFontSplit(this.checked);try{vEst()}catch(ignore){}});
+(function(){var e=$('#o-fontmode');if(!e)return;
+  e.value=applyFontMode(fontMode());
+  e.addEventListener('change',function(){store.set('aff_fontmode',applyFontMode(this.value));try{vEst()}catch(ignore){}});
 })();
 /* تنسيق نوع المنتج: افتراضياً مقفول، والتبديل بيأثر على الرندر الجاي على طول. */
 (function(){var e=$('#o-ptstyle');if(!e)return;
