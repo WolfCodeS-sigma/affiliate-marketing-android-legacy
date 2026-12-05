@@ -1346,7 +1346,7 @@ function pixabaySearch(key,query,opt){
     return r.json();
   },function(e){clearTimeout(to);e.pixabay=true;throw e}).then(function(j){
     var hits=(j&&j.hits)||[];
-    return hits.map(function(h){return {url:h.largeImageURL||h.webformatURL,width:h.imageWidth,height:h.imageHeight,tags:h.tags,credit:(h.user||'')+' / Pixabay'}});
+    return hits.map(function(h){return {id:h.id,url:h.largeImageURL||h.webformatURL,width:h.imageWidth,height:h.imageHeight,tags:h.tags,credit:(h.user||'')+' / Pixabay'}});
   });
 }
 function pixabayErr(e){
@@ -3644,10 +3644,29 @@ function imgGen(prompt,opts){
         var w=t.split(/\s+/).filter(function(x){return x.length>1}).slice(0,6);
         return w.join(' ')||'product';
       }
+      /* بند 103: فلترة الوسوم — بنختار من نتايج بيكسا باي النتيجة اللي وسومها بتطابق كلمات البحث، ومن غير تكرار لصورة اتاخدت قبل كده في نفس الجلسة. */
+      var PIX_USED={};
+      function stockPick(list,query){
+        var words=normAr(query).split(' ').filter(function(x){return x.length>=3}),best=null,bestScore=-1,i,q,h,sc,tags,area;
+        for(i=0;i<list.length;i++){
+          h=list[i];
+          if(!h||!h.url)continue;
+          if(h.id&&PIX_USED[h.id])continue;
+          tags=normAr(h.tags||'');
+          sc=0;
+          for(q=0;q<words.length;q++)if(tags.indexOf(words[q])>=0)sc+=2;
+          area=(Math.min(h.width||0,1200)*Math.min(h.height||0,2133))/(1200*2133);
+          sc+=area;
+          if(sc>bestScore){bestScore=sc;best=h}
+        }
+        if(best&&best.id)PIX_USED[best.id]=1;
+        return best;
+      }
       function stockSend(){
         return pixabaySearch(securePixabay,stockQuery(),{perPage:20,orientation:'vertical'}).then(function(list){
           if(!list.length)throw new Error('Pixabay: مفيش نتايج للكلمات: '+stockQuery());
-          var pick=list[0];
+          var pick=stockPick(list,stockQuery());
+          if(!pick)throw new Error('Pixabay: كل النتايج اتاخدت قبل كده للكلمات: '+stockQuery());
           if(opts.onStatus)try{opts.onStatus('Pixabay: صورة مخزون ('+pick.tags+')')}catch(ig){}
           return fetch(pick.url,{signal:ac.signal}).then(function(r){
             clearTimeout(to);
