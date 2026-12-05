@@ -556,6 +556,7 @@ details.card>summary::-webkit-details-marker{display:none}
                 <option value="type">ظهور تدريجي من غير تكبير</option>
               </select></div>
             <label class="check"><input type="checkbox" id="o-ptstyle"> تنسيق حسب نوع المنتج (حجم نص الكابشن ولون البالِت) — مقفول = الشكل الحالي</label>
+            <label class="check"><input type="checkbox" id="o-emojilib"> إيموجي تسويقي تلقائي حسب معنى الكابشن — مقفول = الشكل الحالي</label>
             <div class="range"><label class="label" for="o-sfxv" style="margin:0">مستوى المؤثرات <span id="o-sfxv-v">60</span>%</label><input type="range" id="o-sfxv" min="0" max="100" step="5" value="60"></div>
             <div class="field" style="margin-top:10px"><label class="label">صوت المنتج عند ظهوره</label>
               <div class="hint">مكتبة أصوات جاهزة (81 صوت من 16 قسم). الاختيار بيحصل قبل كل رندر، ومفيش صوت مختار مسبقاً.</div>
@@ -3831,6 +3832,47 @@ $('#bg-apply').addEventListener('click',function(){
    FONT_TEXT = خط الجملة. افتراضياً نفس Cairo (الشكل الحالي بالحرف)، وبيبقى Readex Pro لو المستخدم فعّل «خط الجملة». */
 var FONT_BASE='Cairo,WolfEmoji,Tahoma,"Segoe UI",Arial,"Noto Color Emoji","Apple Color Emoji","Segoe UI Emoji",sans-serif',FONT_RE='Readex Pro,WolfEmoji,Tahoma,"Segoe UI",Arial,"Noto Color Emoji","Apple Color Emoji","Segoe UI Emoji",sans-serif',FONT=FONT_BASE,OUTL='#1d1d1b',SKIN='#f1c27d',HAIR='#3b2a20',SHIRT='#0a8f74';
 /* خط إيموجي صغير مضمّن (33 إيموجي، نحو 62KB، Noto Color Emoji بترخيص OFL) عشان نص الفيديو يرسمهم على أي جهاز. أي إيموجي برّه المجموعة دي، أو لو الخط ما اشتغلش، بيتشال من نص الفيديو بدل ما يطلع مربع. */
+
+/* مكتبة الإيموجي التسويقي (قرار المستخدم 5 ديسمبر 1:54 م و2:16 م).
+   المصدر: Noto Emoji — رخصة SIL OFL 1.1 (Copyright 2013 Google LLC)، متحققة من
+   https://raw.githubusercontent.com/googlefonts/noto-emoji/main/LICENSE
+   الاختيار بالكود فقط: كلمات مفتاحية مصرية أولاً، وبعدها دور المشهد، وبعدها لا شيء.
+   مفيش عشوائية، ومفيش نفس العنصر في مشهدين متتاليين. الافتراضي: مقفول.
+   have:false معناها إن الشكل مش موجود في خط الإيموجي المضمّن دلوقتي (هيتضاف كصور WebP من Noto في المرحلة الجاية). */
+var EMOJI_LIB=[
+ {e:'🔥',name:'fire',role:'hook',have:true,kw:['ترند','حار','ساخن','نار','جامد','ملوش حل','بيبيع','مطلوب','نادر','عليه طلب','الكل عايزه','قوي','أقوى']},
+ {e:'✅',name:'check mark button',role:'features',have:true,kw:['ضمان','مضمون','أصلي','أصلية','جودة','متوفر','متوفرة','تأكيد','مؤكد','معتمد','مستورد','شهادة','فحص']},
+ {e:'⭐',name:'star',role:'features',have:true,kw:['تقييم','نجوم','أحسن','أفضل','ممتاز','ممتازة','ممتازه','محبوب','مشهور','الأعلى','خمسة نجوم','٥ نجوم']},
+ {e:'👉',name:'backhand index pointing right',role:'cta',have:true,kw:['الرابط','اللينك','اضغط','دوس','في التعليقات','التعليقات','الرسايل','كلمنا','ابعتلنا']},
+ {e:'🛒',name:'shopping cart',role:'cta',have:true,kw:['اشتري','اشترى','اطلب','اطلبه','الطلب','السلة','سلة','الكارت','اوردر','أوردر','هاته']},
+ {e:'📦',name:'package',role:'features',have:true,kw:['الشحنة','شحن','توصيل','بيوصل','يوصل','العلبة','التغليف','باكدج']},
+ {e:'⏰',name:'alarm clock',role:'price',have:true,kw:['لفترة محدودة','وقت محدود','بسرعة','قبل ما يخلص','يخلص','محدود','النهارده بس']},
+ {e:'❤️',name:'red heart',role:'features',have:true,kw:['بحبه','حبيت','عشقه','قلبي','هتحبه','هتعشق','مريح','بيحبوه','الناس بتحبه']},
+ {e:'💡',name:'light bulb',role:'features',have:true,kw:['فكرة','ذكي','حل','بيسهل','يوفر','توفير','ميزة','فايدة','بيوفرلك','مش هتحتاج']},
+ {e:'🎁',name:'wrapped gift',role:'price',have:true,kw:['هدية','هديه','ببلاش','مجاناً','مجانا','فري','بونص','زيادة','كمان معاه']},
+ {e:'💪',name:'flexed biceps',role:'features',have:true,kw:['متين','يتحمل','خامات','صلب','مش بيتكسر','طويل','بيكمل','شغال']},
+ {e:'👍',name:'thumbs up',role:'features',have:true,kw:['تمام','عجبني','تقييم عالي','موصى','بنصح','نصيحة','أحسن اختيار']},
+ {e:'🎉',name:'party popper',role:'price',have:true,kw:['عرض','خصم','تخفيض','اوفر','أوفر','سيل','مهرجان','خصومات','عروض','سعر']},
+ {e:'😍',name:'smiling face with heart-eyes',role:'hook',have:true,kw:['جميل','جميلة','شكله','شكلها','حلو','حلوة','روعة','تحفة','يفتح النفس']},
+ {e:'🙏',name:'folded hands',role:'cta',have:true,kw:['شكرا','شكراً','من فضلك','لو حابب','لو عايز','اتفضل','تحت أمرك']},
+ {e:'🚀',name:'rocket',role:'features',have:false,kw:['سريع','سرعة','في نفس اليوم','فوري']},
+ {e:'🎯',name:'bullseye',role:'features',have:false,kw:['مظبوط','بالظبط','دقيق','دقة','مخصوص','على المقاس','مناسب']},
+ {e:'💯',name:'hundred points',role:'features',have:false,kw:['١٠٠٪','100%','مثالي','بيرفكت']},
+ {e:'💰',name:'money bag',role:'price',have:false,kw:['بتوفر','أرخص','ارخص','فلوس','جنيه','سعره','بسعر']},
+ {e:'🏷️',name:'label',role:'price',have:false,kw:['كوبون','كود خصم','عرض خاص']},
+ {e:'⚡',name:'high voltage',role:'hook',have:false,kw:['لحظي','في ثانية','صدمة']},
+ {e:'💥',name:'collision',role:'hook',have:false,kw:['صدمة','مفاجأة','مفاجاة','غير متوقع','مش معقول']}
+];
+/* اختيار الإيموجي: كلمة مفتاحية (الأطول أولاً) → دور المشهد → لا شيء. مفيش عشوائية. */
+function pickEmoji(text,role,prev){
+  var t=' '+String(text==null?'':text)+' ',best=null,bestLen=0,i,j,it,k;
+  for(i=0;i<EMOJI_LIB.length;i++){it=EMOJI_LIB[i];if(!it.have||it.e===prev)continue;
+    for(j=0;j<it.kw.length;j++){k=it.kw[j];if(k.length>bestLen&&t.indexOf(k)>=0){best=it;bestLen=k.length}}}
+  if(best)return best;
+  for(i=0;i<EMOJI_LIB.length;i++){it=EMOJI_LIB[i];if(it.have&&it.role===role&&it.e!==prev)return it}
+  return null;
+}
+function sceneRole(i,total){return i===0?'hook':(i>=total-1?'cta':'features')}
 var EMO_SET='✨👇🛒🛋🛠✅📌📋🔥❤⚠➡⭐👍😍🎉🙏💡📦🚚🏠🛏🧺😊👌💪🎁⏰📞💬✔👉',EMO_FONT_OK=false;
 try{var _ef=new FontFace('WolfEmoji','url(assets/fonts/wolf-emoji.ttf)');_ef.load().then(function(f){document.fonts.add(f);EMO_FONT_OK=true}).catch(function(){})}catch(e){}
 function emoSafe(t){
@@ -4633,6 +4675,11 @@ function renderFrame(ctx,W,H,t,M,characterRenderer){
   else{capText=ov||'';capLocal=(sc===0?t-3.2:sl)}
   if(capText)(window.kinetic||kinetic)(ctx,W,H,capText,capLocal,H*CAPTION.y,W*CAPTION.size*(pst?pst.size:1),CAPTION.fill,CAPTION.stroke,false);
   if(lb.ul&&capText)drawUnderline(ctx,CAP_BOX,clampN((capLocal-.9)/.5,0,1));
+  /* إيموجي المكتبة: واحد بالكتير في المشهد، فوق الكابشن على اليمين. */
+  if(M.emoji&&M.emoji[sc]){var aem=pop(b1+.75,b2-.05);
+    if(aem>0){ctx.save();ctx.textAlign='center';ctx.textBaseline='middle';
+      ctx.font=Math.round(52*u*aem)+'px WolfEmoji,sans-serif';
+      ctx.fillText(M.emoji[sc],W*.86,H*.74);ctx.restore();}}
   /* الكلمة الكبيرة المستقلة: كلمة واحدة، في منتصف الشاشة بالظبط أفقياً ورأسياً على كل نسب الأبعاد (قرار المستخدم 5 ديسمبر 1:23 م).
      تباين كامل وقت الظهور، ولو الكلمة أعرض من 86% من عرض الفيديو بتتصغّر لحد ما تدخل كاملة من غير قص. */
   /* الكلمة الكبيرة لازم تكون كلمة مختلفة عن الجملة بتخدم معناها (قرار المستخدم 5 ديسمبر 1:24 م، وقرار PR 97 الأصلي:
@@ -5201,6 +5248,11 @@ $('#o-sfxv').addEventListener('input',function(){$('#o-sfxv-v').textContent=this
   e.checked=store.get('aff_ptstyle',0)===1;
   e.addEventListener('change',function(){store.set('aff_ptstyle',this.checked?1:0);try{vEst()}catch(ignore){}});
 })();
+/* إيموجي المكتبة: افتراضياً مقفول. الاختيار بيحصل وقت بناء الموديل (كلمة → دور المشهد → لا شيء). */
+(function(){var e=$('#o-emojilib');if(!e)return;
+  e.checked=store.get('aff_emojilib',0)===1;
+  e.addEventListener('change',function(){store.set('aff_emojilib',this.checked?1:0);try{vEst()}catch(ignore){}});
+})();
 /* الكولاج: اتنين في الفريم كأساس، وأربعة لما الدفعة فيها صور كتير أو أغلب الصور صغيرة.
    كل صورة بتتقص لوحدها: لو نسبة عرضها لطولها قريبة من نسبة خليتها بتتقص عادي (cover)،
    ولو الفرق أكبر من COLLAGE_CROP_TOL بتظهر كاملة (contain) على خلفية من نفس الصورة مموّهة ومعتّمة. */
@@ -5269,10 +5321,15 @@ function getModel(voice,m,cfg){
   var beatsOut=voice&&voice.beats?voice.beats.map(function(b){return {s:b.s+m.lead,e:b.e+m.lead,peak:b.peak+m.lead}}):null;
   var vItems=collageItems(IMGS);
   var shots=planShots({total:m.total,items:vItems,bounds:m.bounds,beats:beatsOut,opener:cfg.opener,seed:seed,firstMove:cfg.firstMove});
+  var emoPicks=(function(){var out=[],on=false;try{on=store.get('aff_emojilib',0)===1}catch(e){}
+    var texts=[$('#o-ov1').value.trim(),$('#o-ov2').value.trim(),$('#o-ov3').value.trim(),$('#o-ov4').value.trim(),$('#o-ov5').value.trim()];
+    var prev=null;
+    texts.forEach(function(tx,ix){if(!on){out.push('');return}var pk=pickEmoji(tx,sceneRole(ix,texts.length),prev);out.push(pk?pk.e:'');prev=pk?pk.e:null});
+    return out})();
   return {shots:shots,log:shots.log||[],hits:beatsOut?beatsOut.map(function(b){return b.peak}):[],firstLine:cfg.firstLine||'',check:checkPlan(shots,m.total,vItems.length,vItems),seed:seed,items:vItems,total:m.total,bounds:m.bounds,bg:$('#o-bg').value,pal:$('#o-pal').value,ptp:effPtype('single'),hook:$('#o-hook').value.trim(),
     ov:[$('#o-ov1').value.trim(),$('#o-ov2').value.trim(),$('#o-ov3').value.trim(),$('#o-ov4').value.trim(),$('#o-ov5').value.trim()],price:$('#o-price').value.trim(),
     words:(state.last&&Array.isArray(state.last.shotWords))?state.last.shotWords:[],
-    ctaMode:state.last&&state.last.link?'link':'message',
+    ctaMode:state.last&&state.last.link?'link':'message',emoji:emoPicks,
     character:({wolf3d:'wolf3d',wolfphoto:'wolfphoto',none:'none'})[$('#o-character').value]||'cartoon',psound:SND.sel||'none',
     lib:{best:$('#l-best').checked,fast:$('#l-fast').checked,excl:$('#l-excl').checked,lim:$('#l-lim').checked,arrow:$('#l-arrow').checked,curve:$('#l-curve').checked,curveFlip:$('#l-curve-flip').checked,ring:$('#l-ring').value,stars:$('#l-stars').checked,check:$('#l-check').checked,ul:$('#l-ul').checked,mascot:$('#l-mascot').checked,mside:$('#l-mside').value,wpLeft:$('#wp-left').checked,wpRight:$('#wp-right').checked,wpSwap:$('#wp-swap').checked,g3:{size:clampN(Number($('#g3-size').value)||100,50,150),x:clampN(Number($('#g3-x').value)||0,-20,20),y:clampN(Number($('#g3-y').value)||0,-15,15),yaw:clampN(Number($('#g3-yaw').value)||0,-35,35),tilt:clampN(Number($('#g3-tilt').value)||0,-8,8)},wpSize:Number($('#wp-size').value)||100,wpTilt:Number($('#wp-tilt').value)||0,wpOff:{lx:clampN(Number($('#wp-lx').value)||0,-20,20),ly:clampN(Number($('#wp-ly').value)||0,-15,15),rx:clampN(Number($('#wp-rx').value)||0,-20,20),ry:clampN(Number($('#wp-ry').value)||0,-15,15)}}};
 }
