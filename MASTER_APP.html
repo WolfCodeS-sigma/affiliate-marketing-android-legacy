@@ -4871,13 +4871,20 @@ wpSync();
     PV.t=t;pvDraw(t);
   }
   function pvStart(which){
+    /* الشخصية مطفية في إعدادات الفيديو: المعاينة الحية ما تشغّلش شخصية، زي الفيديو بالظبط */
+    if($('#o-character').value==='none'){
+      pvStop();PV.t=2;pvDraw(2);
+      toast('الشخصية مطفية («بدون شخصية») في إعدادات الفيديو، فالمعاينة الحية ما بتعرضش شخصية. اختار شخصية الأول.','');
+      return;
+    }
     if(PV.live===which){pvStop();PV.t=2;pvDraw(2);return}
     pvStop();PV.live=which;PV.t0=performance.now();PV.last=0;PV.mdl=null;pvModel();
     PV.raf=requestAnimationFrame(pvLoop);pvLabels();
   }
   ['g3-size','g3-x','g3-y','g3-yaw','g3-tilt','wp-size','wp-tilt','wp-lx','wp-ly','wp-rx','wp-ry','wp-left','wp-right','wp-swap','o-ratio','o-character','l-mside'].forEach(function(id){var e=$('#'+id);if(e)e.addEventListener('input',pvStatic)});
   [['g3-pv','wolf3d'],['wp-pv','wolfphoto']].forEach(function(p){var e=$('#'+p[0]);if(e)e.addEventListener('click',function(){pvStart(p[1])})});
-  pvLabels();pvStatic();
+  $('#o-character').addEventListener('change',function(){if(this.value==='none'&&PV.live){pvStop();PV.t=2;pvDraw(2)}});
+pvLabels();pvStatic();
 })();
 $('#o-sfxv').addEventListener('input',function(){$('#o-sfxv-v').textContent=this.value+'%'});
 /* الكولاج: اتنين في الفريم كأساس، وأربعة لما الدفعة فيها صور كتير أو أغلب الصور صغيرة.
