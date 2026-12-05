@@ -842,6 +842,14 @@ details.card>summary::-webkit-details-marker{display:none}
             <p class="hint" id="s-pstate" hidden></p>
           </div>
           <div class="field">
+            <label class="label" for="s-hf">توكن Hugging Face (اختياري)</label>
+            <div class="row" style="flex-wrap:nowrap">
+              <input class="input" id="s-hf" type="password" dir="ltr" style="text-align:left" placeholder="hf_..." autocomplete="off">
+              <button class="btn" id="s-hfeye" type="button" aria-label="إظهار أو إخفاء التوكن"><span class="ico" data-i="eye"></span></button>
+            </div>
+            <p class="hint">مش مطلوب للتشغيل: FLUX وZ-Image بيشتغلوا من غيره. التوكن المجاني من <a href="https://huggingface.co/settings/tokens" target="_blank" rel="noopener">huggingface.co/settings/tokens</a> بيرفع الحصة اليومية — من غير توكن الخدمة بترفض بعد كام صورة برسالة حصة.</p>
+          </div>
+          <div class="field">
             <label class="label" for="s-model">نموذج Gemini</label>
             <input class="input" id="s-model" list="models" dir="ltr" style="text-align:left" autocomplete="off">
             <datalist id="models"><option value="gemini-4-hydrogen"><option value="gemini-4-neon"><option value="gemini-4-carbon"><option value="gemini-3.8-flash"><option value="gemini-3.5-flash-lite"><option value="gemini-3.1-flash-lite"><option value="gemini-3.6-flash"><option value="gemini-4-hydrogen"></datalist>
@@ -1019,7 +1027,7 @@ function clampN(x,a,b){return x<a?a:(x>b?b:x)}
 function fmtSec(s){s=Math.max(0,Math.round(s));var m=Math.floor(s/60),r=s%60;return (m<10?'0':'')+m+':'+(r<10?'0':'')+r}
 
 var store={mem:{},get:function(k,d){try{var v=localStorage.getItem(k);if(v!==null)return JSON.parse(v)}catch(e){}return (k in this.mem)?this.mem[k]:d},set:function(k,v){this.mem[k]=v;try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}}};
-var secureApiKey='',secureTavily='',securePixabay='';
+var secureApiKey='',secureTavily='',securePixabay='',secureHf='';
 function isNativeAndroid(){var p=window.WolfNativePlatform;return !!(p&&p.isNative&&p.platform==='android')}
 
 
@@ -3644,7 +3652,10 @@ function imgGen(prompt,opts){
         var base=String(sv.base||'').replace(/\/$/,''),api=sv.api||'generate';
         var mk=sv.hfData||function(p){return [p]};
         if(opts.onStatus)try{opts.onStatus(sv.name+': بيولّد الصورة…')}catch(ig){}
-        return fetch(base+'/gradio_api/call/'+api,{method:'POST',signal:ac.signal,headers:{'Content-Type':'application/json'},
+        /* التوكن اختياري: بيرفع حصة ZeroGPU المجانية. من غيره الخدمة بتشتغل لحد ما الحصة تخلص. */
+        var hdr={'Content-Type':'application/json'};
+        if(secureHf)hdr.Authorization='Bearer '+secureHf;
+        return fetch(base+'/gradio_api/call/'+api,{method:'POST',signal:ac.signal,headers:hdr,
           body:JSON.stringify({data:mk(prompt+IMG_STYLE)})})
         .then(function(r){
           if(!r.ok){var er=new Error(sv.name+' '+r.status);er.status=r.status;throw er}
@@ -5908,11 +5919,12 @@ async function loadSettings(){
       secureApiKey=(secured&&secured.value)||'';
       try{var tsec=await window.WolfSecureStore.get({key:'tavily_api_key'});secureTavily=(tsec&&tsec.value)||''}catch(e2){secureTavily=''}
       try{var psec=await window.WolfSecureStore.get({key:'pixabay_api_key'});securePixabay=(psec&&psec.value)||''}catch(e3){securePixabay=''}
+      try{var hsec=await window.WolfSecureStore.get({key:'hf_token'});secureHf=(hsec&&hsec.value)||''}catch(e4){secureHf=''}
       if(!secureApiKey&&saved.key){await window.WolfSecureStore.set({key:'gemini_api_key',value:String(saved.key)});secureApiKey=String(saved.key)}
       if(Object.prototype.hasOwnProperty.call(saved,'key')){delete saved.key;store.set('aff_settings',saved)}
     }catch(e){secureApiKey='';logEvent('error',e.message||e,'secure-key-load');toast('تعذر فتح التخزين الآمن للمفتاح. لن يُحفظ المفتاح في التخزين العادي.','err')}
-  }else{secureApiKey=(saved&&saved.key)||'';secureTavily=(saved&&saved.tkey)||'';securePixabay=(saved&&saved.pkey)||''}
-  $('#s-tkey').value=secureTavily;$('#s-pkey').value=securePixabay;
+  }else{secureApiKey=(saved&&saved.key)||'';secureTavily=(saved&&saved.tkey)||'';securePixabay=(saved&&saved.pkey)||'';secureHf=(saved&&saved.hftoken)||''}
+  $('#s-tkey').value=secureTavily;$('#s-pkey').value=securePixabay;$('#s-hf').value=secureHf;
   var s=getS();$('#s-key').value=s.key;$('#s-model').value=s.model;$('#s-amz').value=s.amz;$('#s-jumia').value=s.jumia;$('#s-noon').value=s.noon;$('#s-noon-tpl').value=s.noonTpl||'';$('#s-img').value=s.imgBase===DEF.imgBase?'':s.imgBase;$('#s-imgkey').value=s.imgKey||'';readyHint();
 }
 function readyHint(){
@@ -5947,12 +5959,16 @@ async function saveSettingsCore(imgBase){
       var pk=$('#s-pkey').value.trim();
       if(pk)await window.WolfSecureStore.set({key:'pixabay_api_key',value:pk});
       else await window.WolfSecureStore.remove({key:'pixabay_api_key'});
-      securePixabay=pk;var ok=store.set('aff_settings',settings);readyHint();
+      securePixabay=pk;
+      var hf=$('#s-hf').value.trim();
+      if(hf)await window.WolfSecureStore.set({key:'hf_token',value:hf});
+      else await window.WolfSecureStore.remove({key:'hf_token'});
+      secureHf=hf;var ok=store.set('aff_settings',settings);readyHint();
       toast(ok?'تم حفظ المفتاح مشفراً باستخدام Android Keystore':'تعذر حفظ بقية الإعدادات محلياً','ok');
     }catch(e){logEvent('error',e.message||e,'secure-key-save');toast('فشل حفظ المفتاح الآمن؛ لم يتم تخزينه كنص مكشوف. '+(e.message||''),'err')}
     return;
   }
-  settings.key=key;secureApiKey=key;settings.tkey=$('#s-tkey').value.trim();secureTavily=settings.tkey;settings.pkey=$('#s-pkey').value.trim();securePixabay=settings.pkey;
+  settings.key=key;secureApiKey=key;settings.tkey=$('#s-tkey').value.trim();secureTavily=settings.tkey;settings.pkey=$('#s-pkey').value.trim();securePixabay=settings.pkey;settings.hftoken=$('#s-hf').value.trim();secureHf=settings.hftoken;
   var ok=store.set('aff_settings',settings);readyHint();
   toast(ok?'تم حفظ الإعدادات محلياً في المتصفح (دون تشفير أصلي)':'تعذر حفظ الإعدادات في المتصفح',ok?'ok':'err');
 }
@@ -5970,6 +5986,7 @@ $('#s-save').addEventListener('click',saveSettings);$('#s-save2').addEventListen
 $('#s-eye').addEventListener('click',function(){var i=$('#s-key');i.type=i.type==='password'?'text':'password'});
 $('#s-teye').addEventListener('click',function(){var i=$('#s-tkey');i.type=i.type==='password'?'text':'password'});
 $('#s-peye').addEventListener('click',function(){var i=$('#s-pkey');i.type=i.type==='password'?'text':'password'});
+$('#s-hfeye').addEventListener('click',function(){var i=$('#s-hf');i.type=i.type==='password'?'text':'password'});
 $('#s-ptest').addEventListener('click',function(){
   var st=$('#s-pstate'),k=$('#s-pkey').value.trim();
   st.hidden=false;st.textContent='جارٍ اختبار مفتاح Pixabay...';
