@@ -3792,7 +3792,7 @@ function composePanel(g,src,x,y,w,h,zoom){
 }
 function composeBadge(g,text,x,y,align){
   g.save();g.font='800 '+Math.round(W_LBL)+'px '+FONT;g.textAlign=align||'right';g.textBaseline='middle';
-  var w=g.measureText(text).width+W_LBL*1.1,h=W_LBL*1.9;
+  var w=g.measureText(text).width+W_LBL*1.9,h=W_LBL*1.9;
   var bx=align==='left'?x:x-w;
   g.fillStyle='rgba(9,20,16,.82)';g.beginPath();var r=h/2;
   g.moveTo(bx+r,y-h/2);g.arcTo(bx+w,y-h/2,bx+w,y+h/2,r);g.arcTo(bx+w,y+h/2,bx,y+h/2,r);g.arcTo(bx,y+h/2,bx,y-h/2,r);g.arcTo(bx,y-h/2,bx+w,y-h/2,r);g.closePath();g.fill();
@@ -3802,23 +3802,39 @@ function composeBadge(g,text,x,y,align){
   g.restore();
 }
 var W_LBL=44;
+/* مسار مستدير لأي مستطيل */
+function roundRectPath(g,x,y,w,h,r){
+  r=Math.min(r,w/2,h/2);
+  g.beginPath();g.moveTo(x+r,y);g.arcTo(x+w,y,x+w,y+h,r);g.arcTo(x+w,y+h,x,y+h,r);g.arcTo(x,y+h,x,y,r);g.arcTo(x,y,x+w,y,r);g.closePath();
+}
+/* RESULT_IMG: top half problem with badge, bottom half solution with badge, product photo small centered */
 function composeResultImage(){
-  var real=null,prob=null,i;
-  for(i=0;i<IMGS.length;i++)if(!IMGS[i].gen&&!real)real=IMGS[i];
-  for(i=0;i<IMGS.length;i++)if(Number(IMGS[i].stage)===0&&!prob)prob=IMGS[i];
+  var real=null,prob=null,sol=null,i,it;
+  for(i=0;i<IMGS.length;i++){it=IMGS[i];if(!real&&!it.gen&&!it.compose&&!it.collage)real=it}
+  for(i=0;i<IMGS.length;i++){it=IMGS[i];if(!prob&&it!==real&&Number(it.stage)===0)prob=it}
+  for(i=0;i<IMGS.length;i++){it=IMGS[i];if(it===real||it===prob||it.compose||it.collage)continue;if(it.role==='use'||Number(it.stage)===2||it.role==='result'||Number(it.stage)===3){sol=it;break}}
   if(!real)return {error:'محتاج صورة المنتج الحقيقية مرفوعة في الاستوديو الأول'};
-  if(!prob)return {error:'محتاج صورة المشكلة الأول — اضغط «صورة المشكلة (أساسية)»'};
+  if(!prob)return {error:'محتاج صورة المشكلة الأول'};
+  if(!sol)return {error:'محتاج صورة الحل — اضغط صورة الاستخدام أو صورة النتيجة الأول'};
   var W=1080,H=1920,c=mkCanvas(W,H),g=c.getContext('2d');
   g.fillStyle='#0b1410';g.fillRect(0,0,W,H);
-  var pad=Math.round(W*.04),gap=Math.round(W*.03);
-  var topH=Math.round(H*.60),halfW=Math.round((W-pad*2-gap)/2),dY=pad+topH+gap,dH=H-dY-pad;
-  /* قبل على اليمين وبعد على الشمال، زي اتجاه القراءة العربي */
-  composePanel(g,prob.c,pad+halfW+gap,pad,halfW,topH,1);
-  composePanel(g,real.c,pad,pad,halfW,topH,1);
-  composeBadge(g,'قبل',pad+halfW+gap+halfW-Math.round(W*.03),pad+Math.round(W*.055),'right');
-  composeBadge(g,'بعد',pad+Math.round(W*.03),pad+Math.round(W*.055),'left');
-  composePanel(g,real.c,pad,dY,W-pad*2,dH,1.9);
-  composeBadge(g,'تفصيلة المنتج',W-pad-Math.round(W*.03),dY+Math.round(W*.055),'right');
+  var pad=Math.round(W*.035),gap=Math.round(W*.022);
+  var topY=pad,topH=Math.round(H*.5)-pad-Math.round(gap/2);
+  var botY=Math.round(H*.5)+Math.round(gap/2),botH=H-pad-botY;
+  composePanel(g,prob.c,pad,topY,W-pad*2,topH,1);
+  composePanel(g,sol.c,pad,botY,W-pad*2,botH,1);
+  composeBadge(g,'قبل',W-pad-Math.round(W*.03),topY+Math.round(W*.055),'right');
+  composeBadge(g,'بعد',W-pad-Math.round(W*.03),botY+Math.round(W*.055),'right');
+  var ps=Math.round(Math.min(W,H)*.30),px=Math.round((W-ps)/2),py=Math.round((H-ps)/2);
+  var fr=Math.round(ps*.03),rr=Math.round(ps*.10);
+  g.save();
+  g.shadowColor='rgba(0,0,0,.55)';g.shadowBlur=Math.round(ps*.14);g.shadowOffsetY=Math.round(ps*.03);
+  g.fillStyle='#fff';roundRectPath(g,px-fr,py-fr,ps+fr*2,ps+fr*2,rr);g.fill();
+  g.restore();
+  g.save();roundRectPath(g,px,py,ps,ps,Math.round(ps*.08));g.clip();
+  var iw=real.c.width,ih=real.c.height,k=Math.max(ps/iw,ps/ih),dw=iw*k,dh=ih*k;
+  g.drawImage(real.c,(px+ps/2)-dw/2,(py+ps/2)-dh/2,dw,dh);
+  g.restore();
   return {canvas:c};
 }
 function imgRole(id){for(var i=0;i<IMG_ROLES.length;i++)if(IMG_ROLES[i].id===id)return IMG_ROLES[i];return null}
