@@ -549,6 +549,12 @@ details.card>summary::-webkit-details-marker{display:none}
                 <option value="cairo">Cairo في كل حاجة (الشكل القديم)</option>
                 <option value="readex">Readex Pro في كل حاجة</option>
               </select></div>
+            <div class="field"><label class="label" for="o-textmotion">حركة النص</label>
+              <select class="input" id="o-textmotion">
+                <option value="pop">ظهور بتكبير (افتراضي)</option>
+                <option value="slide">الكلمة تطلع من تحت</option>
+                <option value="type">ظهور تدريجي من غير تكبير</option>
+              </select></div>
             <label class="check"><input type="checkbox" id="o-ptstyle"> تنسيق حسب نوع المنتج (حجم نص الكابشن ولون البالِت) — مقفول = الشكل الحالي</label>
             <div class="range"><label class="label" for="o-sfxv" style="margin:0">مستوى المؤثرات <span id="o-sfxv-v">60</span>%</label><input type="range" id="o-sfxv" min="0" max="100" step="5" value="60"></div>
             <div class="field" style="margin-top:10px"><label class="label">صوت المنتج عند ظهوره</label>
@@ -4351,10 +4357,20 @@ function drawItem(ctx,W,H,it,local,idx,t,prevFade){
   ctx.restore();
 }
 /* كتابة حركية: كلمة بكلمة من اليمين لليسار */
+/* حركة النص (اختياري — قرار المستخدم 5 ديسمبر 1:42 م): الافتراضي «pop» = الشكل الحالي بالظبط.
+   slide: الكلمة بتطلع من تحت وتثبت. type: بتظهر في مكانها بالتدريج من غير تكبير. */
+var TEXT_MOTION={pop:1,slide:1,type:1};
+function textMotion(){try{var m=store.get('aff_textmotion','pop');return TEXT_MOTION[m]?m:'pop'}catch(e){return 'pop'}}
+function wordIn(style,local,idx){
+  var p=(local-idx*.11)/.3;
+  if(style==='slide'){var a=clampN(p,0,1);return {a:a,dy:(1-easeOut(a))*1.1,sc:1}}
+  if(style==='type'){return {a:clampN(p,0,1),dy:0,sc:1}}
+  var b=easeBack(p);return {a:b,dy:0,sc:b}
+}
 function kinetic(ctx,W,H,text,local,y,size,fill,stroke,shake){text=emoSafe(text);
   text=String(text||'').trim();if(!text)return;
   ctx.save();ctx.font='800 '+size+'px '+FONT_TEXT;ctx.textBaseline='middle';ctx.textAlign='left';
-  var bidi=(window.WOLF_BIDI&&WOLF_BIDI.ok())?WOLF_BIDI:null;
+  var mot=textMotion(),bidi=(window.WOLF_BIDI&&WOLF_BIDI.ok())?WOLF_BIDI:null;
   if(!bidi)try{ctx.direction='rtl'}catch(e){}
   var words=text.split(/\s+/),sp=ctx.measureText(' ').width,maxW=W*.86,lines=[],cur=[],cw=0;
   words.forEach(function(w){var m=bidi?bidi.width(ctx,w):ctx.measureText(w).width;if(cur.length&&cw+sp+m>maxW){lines.push({w:cur,wd:cw});cur=[];cw=0}cur.push({t:w,m:m});cw+=(cur.length>1?sp:0)+m});
@@ -4366,10 +4382,10 @@ function kinetic(ctx,W,H,text,local,y,size,fill,stroke,shake){text=emoSafe(text)
       /* السطر كله بيتحسب بترتيب بصري واحد (عشان الأقواس والأرقام تتقفل صح)، والكلمة بتظهر بترتيبها المنطقي */
       var L=bidi.lineWords(ctx,ln.w.map(function(w){return w.t})),left=right-L.total;
       L.items.forEach(function(it){
-        var a=easeBack((local-it.wi*.11)/.3);
+        var wm=wordIn(mot,local,it.wi),a=wm.a;
         if(a>0){
-          ctx.save();var cx=left+it.x+it.w/2,cy=cy0+(shake?Math.sin(local*40+it.wi+1)*2:0),sx=left+it.x-cx;
-          ctx.translate(cx,cy);ctx.scale(a,a);ctx.globalAlpha=clampN(a,0,1);
+          ctx.save();var cx=left+it.x+it.w/2,cy=cy0+wm.dy*size+(shake?Math.sin(local*40+it.wi+1)*2:0),sx=left+it.x-cx;
+          ctx.translate(cx,cy);ctx.scale(wm.sc,wm.sc);ctx.globalAlpha=clampN(a,0,1);
           ctx.lineJoin='round';ctx.lineWidth=size*.2;ctx.strokeStyle=stroke;
           it.segs.forEach(function(sg){ctx.direction=sg.rtl?'rtl':'ltr';ctx.strokeText(sg.t,sx,0);sx+=sg.w});
           ctx.fillStyle=fill;sx=left+it.x-cx;
@@ -4381,10 +4397,10 @@ function kinetic(ctx,W,H,text,local,y,size,fill,stroke,shake){text=emoSafe(text)
     }else{
       var x=right;
       ln.w.forEach(function(w){
-        var a=easeBack((local-k*.11)/.3);k++;
+        var wm=wordIn(mot,local,k),a=wm.a;k++;
         if(a>0){
-          ctx.save();var cx=x-w.m/2,cy=cy0+(shake?Math.sin(local*40+k)*2:0);
-          ctx.translate(cx,cy);ctx.scale(a,a);ctx.globalAlpha=clampN(a,0,1);
+          ctx.save();var cx=x-w.m/2,cy=cy0+wm.dy*size+(shake?Math.sin(local*40+k)*2:0);
+          ctx.translate(cx,cy);ctx.scale(wm.sc,wm.sc);ctx.globalAlpha=clampN(a,0,1);
           ctx.lineJoin='round';ctx.lineWidth=size*.2;ctx.strokeStyle=stroke;ctx.strokeText(w.t,-w.m/2,0);ctx.fillStyle=fill;ctx.fillText(w.t,-w.m/2,0);ctx.restore();
         }
         x-=w.m+sp;
@@ -5048,6 +5064,10 @@ window.__sigWarm=wpWarm;window.__sigWarmState=function(){return {key:WP_WARM.key
 })();
 $('#o-sfxv').addEventListener('input',function(){$('#o-sfxv-v').textContent=this.value+'%'});
 /* خط الجملة الاختياري: افتراضياً مقفول (الشكل الحالي). التفعيل بيغيّر خط الجملة بس، مش خط الكلمة الكبيرة ولا الأسعار ولا الشارات. */
+(function(){var e=$('#o-textmotion');if(!e)return;
+  e.value=textMotion();
+  e.addEventListener('change',function(){store.set('aff_textmotion',TEXT_MOTION[this.value]?this.value:'pop');try{vEst()}catch(ignore){}});
+})();
 (function(){var e=$('#o-fontmode');if(!e)return;
   e.value=applyFontMode(fontMode());
   e.addEventListener('change',function(){store.set('aff_fontmode',applyFontMode(this.value));try{vEst()}catch(ignore){}});
