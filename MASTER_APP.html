@@ -410,6 +410,7 @@ details.card>summary::-webkit-details-marker{display:none}
           </div>
           <div class="row"><button class="btn primary" id="v-gen" type="button"><span class="ico" data-i="mic"></span> توليد الصوت</button></div>
           <p class="hint" id="v-eng-status" style="margin:0"></p>
+          <p class="hint warn" id="v-target-check" hidden style="margin:.35rem 0 0"></p>
         </div>
 
         <div id="vp-mic" class="stack" style="margin-top:14px" hidden>
@@ -2959,6 +2960,18 @@ function updateVoiceUI(){
   var vi=$('#vf-info');if(vi)vi.textContent=VOICE.external?'الملف جاهز · '+VOICE.external.dur.toFixed(1)+' ث':'لم يتم رفع ملف صوت خارجي بعد';
   var script=$('#v-external-text');if(script)script.value=(voiceTexts()||[]).filter(Boolean).join('\n\n');
   if(typeof vEst==='function')vEst();
+  voiceTargetCheck();
+}
+/* مقارنة طول الصوت الناتج بالمدة المستهدفة بعد التوليد: تحذير لو الفرق كبير (أكبر من VOICE_DUR_TOL) */
+var VOICE_DUR_TOL=.25;
+function voiceTargetCheck(){
+  var el=$('#v-target-check');if(!el)return;
+  var v=VOICE[VOICE.src],target=videoTargetSecs();
+  if(!v||!v.dur||!target){el.hidden=true;el.textContent='';return}
+  var diff=(v.dur-target)/target;
+  if(Math.abs(diff)<VOICE_DUR_TOL){el.hidden=true;el.textContent='';return}
+  el.hidden=false;
+  el.textContent='طول الصوت '+v.dur.toFixed(1)+' ث والمدة المستهدفة '+Math.round(target)+' ث — '+(diff>0?'أطول':'أقصر')+' بنسبة '+Math.round(Math.abs(diff)*100)+'%. الفيديو بيطلع بطول الصوت، فلو مش ده المطلوب عدّل عدد الكلمات أو سرعة النطق أو المدة المستهدفة.';
 }
 /* الصوت النهائي بعد الفلتر وتغيير السرعة، مع تحديث توقيت المشاهد */
 function finalVoice(){
