@@ -109,3 +109,65 @@ jobs:
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
+
+  emulator-smoke:
+    name: Android Emulator smoke (install + launch)
+    needs: build-debug-apk
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Enable KVM for the emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Download the Debug APK built above
+        uses: actions/download-artifact@v6
+        with:
+          name: affiliate-marketing-debug-apk
+          path: apk
+
+      - name: Boot emulator, install the APK, launch it and check it stays alive
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          script: |
+            set -euo pipefail
+            APK="$(find apk -name 'app-debug.apk' | head -n 1)"
+            test -n "$APK"
+            adb wait-for-device
+            adb shell 'while [ "$(getprop sys.boot_completed)" != "1" ]; do sleep 2; done'
+            adb install -r "$APK"
+            PKG=com.wolfcodes.fullstackmarketer
+            ACTIVITY="$(adb shell cmd package resolve-activity --brief "$PKG" | tail -n 1 | tr -d '\r')"
+            echo "launcher activity: $ACTIVITY"
+            adb logcat -c
+            adb shell am start -W -n "$ACTIVITY"
+            sleep 12
+            PID="$(adb shell pidof "$PKG" | tr -d '\r')"
+            echo "pid after launch: ${PID:-<none>}"
+            test -n "$PID"
+            if adb logcat -d -s AndroidRuntime:E | grep -F "FATAL EXCEPTION"; then
+              echo "::error::The app crashed on launch"
+              adb logcat -d | tail -n 200
+              exit 1
+            fi
+            adb exec-out screencap -p > emulator-launch.png
+            ls -l emulator-launch.png
+
+      - name: Upload emulator screenshot
+        if: always()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: emulator-launch-screenshot
+          path: emulator-launch.png
+          if-no-files-found: warn
+          retention-days: 7
