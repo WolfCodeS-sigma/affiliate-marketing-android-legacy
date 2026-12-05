@@ -3942,7 +3942,7 @@ var REV_KIND={push:'pull',pull:'push',panL:'panR',panR:'panL',tiltU:'tiltD',tilt
    Each stage has its own duration and its own images. Shots fill the stage; if a stage needs more shots than it has images,
    its images repeat INSIDE that stage with a different view (direction, scale, speed, then mirrored). Nothing crosses stages. ===== */
 var STAGES=['المشكلة','المنتج','الاستخدام','النتيجة','الدعوة'];
-var PRODUCT_BY=5.0,SHOT_MIN=1.0,SHOT_TARGET=1.8,SOFT_CYCLES=6,CEIL_CYCLES=8,SOLUTION_BY=.4;
+var PRODUCT_BY=5.0,SHOT_MIN=1.0,SHOT_TARGET=1.8,SHOT_OPEN=.9,SOFT_CYCLES=6,CEIL_CYCLES=8,SOLUTION_BY=.4;
 var KIND6=['push','panL','tiltU','pull','panR','tiltD'];
 /* Eight distinct views per image. k = preferred move (rotated per image), z = start scale band (0..1 of the allowed zoom range),
    s = speed level, m = mirrored, p = start position of the crop window. From the third view on the picture is mirrored. */
@@ -4041,9 +4041,11 @@ function fitStageFloors(edges,stages,total){
   e2[e2.length-1]=total;
   return {edges:e2,ok:!over,need:sumF};
 }
-/* Cut one stage into shots of 1.0-1.8 s (the measured median of the reference videos is 1.0-1.8 s): the last narration pause inside [t0+1.0, t0+1.75], else a cut at 1.8 s. 2.5 s stays a hard ceiling that a single short stage may still reach. A short tail joins the shot before it or splits with it. */
-function cutStage(a,b,beats){
+/* Cut one stage into shots of 1.0-1.8 s (the measured median of the reference videos is 1.0-1.8 s): the last narration pause inside [t0+1.0, t0+1.75], else a cut at 1.8 s. The very first shot of the video is shorter (SHOT_OPEN) so the opening is faster than the rest. 2.5 s stays a hard ceiling that a single short stage may still reach. A short tail joins the shot before it or splits with it. */
+function cutStage(a,b,beats,open){
   var edges=[a],t0=a;
+  /* الافتتاحية أقصر من أي لقطة تانية: قطع إجباري عند SHOT_OPEN قبل ما نكمل بالقاطع العادي، وبس لو باقي المرحلة يستحمل لقطة كاملة */
+  if(open&&b-a>SHOT_OPEN+SHOT_MIN+1e-6){t0=a+SHOT_OPEN;edges.push(t0)}
   while(b-t0>SHOT_TARGET+1e-6){
     var lo=t0+SHOT_MIN,hi=t0+SHOT_TARGET-.05,best=null;
     (beats||[]).forEach(function(bt,bi){if(bi===0)return;if(bt.s>=lo&&bt.s<=hi)best=bt.s});
@@ -4090,7 +4092,7 @@ function planShots(o){
   for(var s=0;s<5;s++){
     var L=stages[s];
     if(!L.length)continue;
-    var m=L.length,ed=cutStage(edges[s],edges[s+1],o.beats),S=ed.length-1;
+    var m=L.length,ed=cutStage(edges[s],edges[s+1],o.beats,s===0),S=ed.length-1;
     var seqSpread=null;
     if(S<m){/* more images than shots: the stage gets one shot per image, down to SHOT_MIN each, and takes more time if it must; later stages shift */
       /* الوقت اتوزّع قبل الحلقة (fitStageFloors)، فمفيش سحب وقت من المراحل اللي بعدها هنا */
