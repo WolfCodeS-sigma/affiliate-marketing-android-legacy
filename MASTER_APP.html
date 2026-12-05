@@ -573,6 +573,7 @@ details.card>summary::-webkit-details-marker{display:none}
             <div class="lib-item"><div class="lp" data-lp="lim"></div><label><input type="checkbox" id="l-lim" checked> لفترة محدودة (م3)</label></div>
             <div class="lib-item"><div class="lp" data-lp="arrow"></div><label><input type="checkbox" id="l-arrow" checked> أسهم تشير للمنتج (م2)</label></div>
             <div class="lib-item"><div class="lp" id="lp-curve"></div><label><input type="checkbox" id="l-curve"> سهم منحني يترسم تدريجياً (م2)</label><label style="margin-inline-start:6px"><input type="checkbox" id="l-curve-flip"> معكوس</label></div>
+            <div class="lib-item"><div class="lp" id="lp-ring"></div><label>تحديد حوالين السعر: <select id="l-ring" class="input" style="width:auto;display:inline-block;padding:4px 8px"><option value="none">مفيش</option><option value="circle">دايرة</option><option value="rect">مستطيل</option></select></label></div>
 </div>
 <div class="lib-row lib-row3">
             <div class="lib-item"><div class="lp" data-lp="m0"></div><span class="small-note">منزعج (المشكلة)</span></div>
@@ -3958,6 +3959,25 @@ function drawCurveArrow(ctx,x,y,s,prog,flip){
   }
   ctx.restore();
 }
+/* دايرة أو مستطيل تحديد بيترسم حوالين السعر (قرار المستخدم 5 ديسمبر 1:51 م) — بالكود، بدون مكتبة.
+   الشكل بيتبني كنقاط والطول بيتجمع منها، فالرسم التدريجي بيكمل بالظبط عند 100% من غير فجوة. */
+function drawRing(ctx,cx,cy,rx,ry,prog,shape){
+  prog=clampN(prog,0,1);if(prog<=0)return;
+  var pts=[],i,n=40,per=0;
+  function arc(ax,ay,ar,a0,a1){for(var j=0;j<=n/4;j++){var a=a0+(a1-a0)*(j/(n/4));pts.push([ax+ar*Math.cos(a),ay+ar*Math.sin(a)])}}
+  if(shape==='rect'){
+    var r=Math.min(rx,ry)*.55;
+    arc(rx-r,-ry+r,r,-Math.PI/2,0);arc(rx-r,ry-r,r,0,Math.PI/2);
+    arc(-rx+r,ry-r,r,Math.PI/2,Math.PI);arc(-rx+r,-ry+r,r,Math.PI,Math.PI*1.5);
+  }else{for(i=0;i<=160;i++){var th=Math.PI*2*(i/160);pts.push([rx*Math.cos(th),ry*Math.sin(th)])}}
+  for(i=1;i<pts.length;i++)per+=Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]);
+  ctx.save();ctx.translate(cx,cy);ctx.lineJoin='round';ctx.lineCap='round';
+  ctx.beginPath();pts.forEach(function(q,k){if(k)ctx.lineTo(q[0],q[1]);else ctx.moveTo(q[0],q[1])});ctx.closePath();
+  ctx.setLineDash([per,per]);ctx.lineDashOffset=per*(1-prog);
+  ctx.strokeStyle=OUTL;ctx.lineWidth=15;ctx.stroke();
+  ctx.strokeStyle='#ffd166';ctx.lineWidth=9;ctx.stroke();
+  ctx.setLineDash([]);ctx.lineDashOffset=0;ctx.restore();
+}
 /* ---------- معاينة المكتبة (SVG متحرك) ---------- */
 function libSvg(kind,t){
   var B=SG(),vb;
@@ -3984,6 +4004,8 @@ function libLoop(){
 (function(){var d=$('#lp-curve');if(!d)return;
   var cc=document.createElement('canvas');cc.width=110;cc.height=90;cc.style.width='100%';
   drawCurveArrow(cc.getContext('2d'),55,45,.5,1,false);d.appendChild(cc);
+  var dr=$('#lp-ring');if(dr){var c2=document.createElement('canvas');c2.width=110;c2.height=60;c2.style.width='100%';
+    drawRing(c2.getContext('2d'),55,30,42,20,1,'circle');dr.appendChild(c2)}
 })();
 if($('#lib-det'))$('#lib-det').addEventListener('toggle',libLoop);
 
@@ -4494,7 +4516,15 @@ function renderFrame(ctx,W,H,t,M,characterRenderer){
   if(lb.fast){var a2=pop(b1+.9,b2-.1);if(a2>0)drawBadge(B,'fast',W*.27,H*.29,a2*u*1.0,t,-6)}
   if(lb.excl){var a3=pop(b2+.3,M.total+1);if(a3>0)drawBadge(B,'excl',W*.7,yExcl,a3*u*1.1,t,6)}
   if(lb.lim){var a4=pop(b2+.7,M.total+1);if(a4>0)drawBadge(B,'lim',W*.3,H*.25,a4*u*1.05,t,-6)}
-  if(M.price&&t>=b2){var ps=easeBack((t-b2-.2)/.4)*(1+.04*Math.sin(t*6));if(ps>0)pill(ctx,W,H,M.price,W*.80,yPrice,34*u*.88,pal[2],'#2b1b00',ps)}/* الشارة في المنطقة الآمنة أعلى اليمين، بعيد عن نص الدعوة (نفس القيم اللي كان اللف في runtime-enhancements بيحاول يفرضها) */
+  if(M.price&&t>=b2){var ps=easeBack((t-b2-.2)/.4)*(1+.04*Math.sin(t*6));if(ps>0)pill(ctx,W,H,M.price,W*.80,yPrice,34*u*.88,pal[2],'#2b1b00',ps)}
+  /* تحديد حوالين السعر: بيبدأ بعد ما الشارة تستقر، وبيترسم في نص ثانية. */
+  if(lb.ring&&lb.ring!=='none'&&M.price&&t>=b2){
+    var rs=34*u*.88,rv=clampN((t-b2-.55)/.55,0,1);
+    if(rv>0){
+      ctx.save();ctx.font='800 '+rs+'px '+FONT;var pw=ctx.measureText(emoSafe(M.price)).width+rs*1.4;ctx.restore();
+      drawRing(ctx,W*.80,yPrice,pw/2+15*u,rs*.9+11*u,rv,lb.ring);
+    }
+  }/* الشارة في المنطقة الآمنة أعلى اليمين، بعيد عن نص الدعوة (نفس القيم اللي كان اللف في runtime-enhancements بيحاول يفرضها) */
   /* الشخصية */
   if(lb.mascot&&M.character!=='none'){
     var right=lb.mside==='right',mx=right?W*.84:W*.16;
@@ -5180,7 +5210,7 @@ function getModel(voice,m,cfg){
     words:(state.last&&Array.isArray(state.last.shotWords))?state.last.shotWords:[],
     ctaMode:state.last&&state.last.link?'link':'message',
     character:({wolf3d:'wolf3d',wolfphoto:'wolfphoto',none:'none'})[$('#o-character').value]||'cartoon',psound:SND.sel||'none',
-    lib:{best:$('#l-best').checked,fast:$('#l-fast').checked,excl:$('#l-excl').checked,lim:$('#l-lim').checked,arrow:$('#l-arrow').checked,curve:$('#l-curve').checked,curveFlip:$('#l-curve-flip').checked,mascot:$('#l-mascot').checked,mside:$('#l-mside').value,wpLeft:$('#wp-left').checked,wpRight:$('#wp-right').checked,wpSwap:$('#wp-swap').checked,g3:{size:clampN(Number($('#g3-size').value)||100,50,150),x:clampN(Number($('#g3-x').value)||0,-20,20),y:clampN(Number($('#g3-y').value)||0,-15,15),yaw:clampN(Number($('#g3-yaw').value)||0,-35,35),tilt:clampN(Number($('#g3-tilt').value)||0,-8,8)},wpSize:Number($('#wp-size').value)||100,wpTilt:Number($('#wp-tilt').value)||0,wpOff:{lx:clampN(Number($('#wp-lx').value)||0,-20,20),ly:clampN(Number($('#wp-ly').value)||0,-15,15),rx:clampN(Number($('#wp-rx').value)||0,-20,20),ry:clampN(Number($('#wp-ry').value)||0,-15,15)}}};
+    lib:{best:$('#l-best').checked,fast:$('#l-fast').checked,excl:$('#l-excl').checked,lim:$('#l-lim').checked,arrow:$('#l-arrow').checked,curve:$('#l-curve').checked,curveFlip:$('#l-curve-flip').checked,ring:$('#l-ring').value,mascot:$('#l-mascot').checked,mside:$('#l-mside').value,wpLeft:$('#wp-left').checked,wpRight:$('#wp-right').checked,wpSwap:$('#wp-swap').checked,g3:{size:clampN(Number($('#g3-size').value)||100,50,150),x:clampN(Number($('#g3-x').value)||0,-20,20),y:clampN(Number($('#g3-y').value)||0,-15,15),yaw:clampN(Number($('#g3-yaw').value)||0,-35,35),tilt:clampN(Number($('#g3-tilt').value)||0,-8,8)},wpSize:Number($('#wp-size').value)||100,wpTilt:Number($('#wp-tilt').value)||0,wpOff:{lx:clampN(Number($('#wp-lx').value)||0,-20,20),ly:clampN(Number($('#wp-ly').value)||0,-15,15),rx:clampN(Number($('#wp-rx').value)||0,-20,20),ry:clampN(Number($('#wp-ry').value)||0,-15,15)}}};
 }
 function pickMime(){
   var c=['video/mp4;codecs=avc1,mp4a.40.2','video/mp4','video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'];
