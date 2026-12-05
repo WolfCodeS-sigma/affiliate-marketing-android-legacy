@@ -5377,6 +5377,9 @@ wpSync();
     if(PV.mdl)return PV.mdl;
     if(!IMGS.length)return null;
     var v=pvVoice();
+    /* نفس سرعة الصوت اللي الرندر بيستخدمها (voiceSpeed)، وإلا الخط الزمني في المعاينة
+       بيبقى أطول/أقصر من الفيديو: مقاطع الجُمل والتعبير والوضعية بيتحركوا في لحظات مختلفة. */
+    if(v){var rate=voiceSpeed();if(rate!==1){try{v=voiceAtSpeed(v,v.buf,rate)}catch(e){}}}
     try{var mdl=getModel(v,vModel(v),{seed:1});mdl.faceAt=makeFaceTrack(v,mdl);PV.mdl=mdl}catch(e){PV.mdl=null}
     return PV.mdl;
   }
@@ -5478,7 +5481,7 @@ wpSync();
     pvStop();PV.live=which;PV.t0=performance.now();PV.last=0;PV.mdl=null;pvModel();
     PV.raf=requestAnimationFrame(pvLoop);pvLabels();
   }
-  ['g3-size','g3-x','g3-y','g3-yaw','g3-tilt','wp-size','wp-tilt','wp-lx','wp-ly','wp-rx','wp-ry','wp-left','wp-right','wp-swap','o-ratio','o-character','l-mside'].forEach(function(id){var e=$('#'+id);if(e)e.addEventListener('input',pvStatic)});
+  ['g3-size','g3-x','g3-y','g3-yaw','g3-tilt','wp-size','wp-tilt','wp-lx','wp-ly','wp-rx','wp-ry','wp-left','wp-right','wp-swap','o-ratio','o-character','l-mside','v-speed'].forEach(function(id){var e=$('#'+id);if(e)e.addEventListener('input',pvStatic)});
   [['g3-pv','wolf3d'],['wp-pv','wolfphoto']].forEach(function(p){var e=$('#'+p[0]);if(e)e.addEventListener('click',function(){pvStart(p[1])})});
   $('#o-character').addEventListener('change',function(){if(this.value==='none'&&PV.live){pvStop();PV.t=2;pvDraw(2)}});
    /* أي تغيير في إعدادات سيجما يجهّزها من جديد في الخلفية */
