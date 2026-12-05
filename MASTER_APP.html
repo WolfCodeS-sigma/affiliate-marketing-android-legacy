@@ -581,16 +581,28 @@ details.card>summary::-webkit-details-marker{display:none}
             <div class="lib-item"><label><input type="checkbox" id="l-poseauto"> وضع الشخصية حسب دور المشهد (تلقائي)</label><label style="margin-inline-start:8px">حجم الشخصية: <select id="l-msize" class="input" style="width:auto;display:inline-block;padding:4px 8px"><option value="100">كامل (افتراضي)</option><option value="75">٠.٧٥</option><option value="55">٠.٥٥</option><option value="40">٠.٤٠</option></select></label></div>
 </div>
 <div class="lib-row lib-row3">
-            <div class="lib-item"><div class="lp" data-lp="m0"></div><span class="small-note">منزعج (المشكلة)</span></div>
+            <div class="lib-item"><div class="lp" data-lp="m0"></div><span class="small-note">متضايق (المشكلة)</span></div>
             <div class="lib-item"><div class="lp" data-lp="m1"></div><span class="small-note">يشرح (المنتج)</span></div>
             <div class="lib-item"><div class="lp" data-lp="m2"></div><span class="small-note">متحمس (الشراء)</span></div>
+            <div class="lib-item"><div class="lp" data-lp="m3"></div><span class="small-note">بيشاور على السعر</span></div>
+            <div class="lib-item"><div class="lp" data-lp="m4"></div><span class="small-note">إيديه قدامه (هادي)</span></div>
+            <div class="lib-item"><div class="lp" data-lp="m5"></div><span class="small-note">بيوضح (مميزات)</span></div>
 </div>
             <div class="lib-item" style="justify-content:center">
-              <label><input type="checkbox" id="l-mascot"> إظهار الشخصية المختارة</label>
+              <label><input type="checkbox" id="l-mascot"> إظهار الشخصية الكرتونية (ستيكر)</label>
+              <label for="l-mshape" class="small-note">شكل الشخصية</label>
+              <select class="input sel-sm" id="l-mshape" aria-label="شكل الشخصية الكرتونية">
+                <option value="auto" selected>تلقائي مع الكلام</option>
+                <option value="0">متضايق (المشكلة)</option>
+                <option value="1">يشرح (المنتج)</option>
+                <option value="2">متحمس (الشراء)</option>
+                <option value="3">بيشاور على السعر</option>
+                <option value="4">إيديه قدامه (هادي)</option>
+                <option value="5">بيوضح (مميزات)</option>
+              </select>
               <label for="o-character" class="small-note">الشخصية داخل الفيديو</label>
               <select class="input sel-sm" id="o-character" aria-label="اختيار الشخصية داخل الفيديو">
                 <option value="none" selected>بدون شخصية</option>
-                <option value="cartoon">الشخصية الكرتونية الحالية</option>
                 <option value="wolf3d">شخصية WOLF CODE S ثلاثية الأبعاد المتحركة</option>
                 <option value="wolfphoto">شخصية Σ.W.C (صورة متحركة)</option>
               </select>
@@ -610,13 +622,8 @@ details.card>summary::-webkit-details-marker{display:none}
           <h3>الشخصيات داخل الاستوديو</h3>
           <span class="chip warm">معاينة مباشرة</span>
         </div>
-        <p class="sub">أربع شخصيات: الكرتونية، ثلاثية الأبعاد، وΣ.W.C بنسختيها (الميل الأول والميل التاني).</p>
+        <p class="sub">تلات شخصيات: ثلاثية الأبعاد، وΣ.W.C بنسختيها (الميل الأول والميل التاني). الشخصية الكرتونية بقت ستيكر في مكتبة التسويق.</p>
         <div class="character-duo" id="character-cards">
-          <section class="char-item" aria-label="الشخصية الكرتونية الحالية">
-            <div class="char-pv mascot-companion" id="mascot-companion" role="img" aria-label="معاينة الشخصية الكرتونية الحالية"></div>
-            <strong class="char-name">الشخصية الكرتونية</strong>
-            <label class="char-pick"><input type="checkbox" data-pick="cartoon" aria-label="اختيار الشخصية الكرتونية للفيديو"> اختيار للفيديو</label>
-          </section>
           <section class="char-item" aria-label="شخصية WOLF CODE S ثلاثية الأبعاد">
             <div class="char-pv wolf-3d-frame">
               <canvas id="wolf-3d-viewer" aria-label="عارض الشخصية ثلاثية الأبعاد"></canvas>
@@ -4112,10 +4119,20 @@ function drawArm(B,sx,sy,s,a1,a2){
   B.circ(hx,hy,10,SKIN,OUTL,3);
 }
 /* الشخصية: صندوق 200×260، المركز الأفقي 100 */
+/* أقصى بعد أفقي للشخصية عن مركزها بوحدات الصندوق (الصندوق 200 عرضه ومركزه 100):
+   أوسع نقطة بين الكفين والراس والنجوم، مضاف إليها نصف قطر الكف ونصف عرض خط الذراع. */
+function mascotReach(p){
+  var lx=62-46*Math.sin(p.a1L*Math.PI/180)-40*Math.sin(p.a2L*Math.PI/180);
+  var rx=138+46*Math.sin(p.a1R*Math.PI/180)+40*Math.sin(p.a2R*Math.PI/180);
+  var r=Math.max(56,Math.abs(lx-100)+20,Math.abs(rx-100)+20);
+  if(p.spark>.2)r=Math.max(r,88);
+  return r;
+}
 function drawMascot(B,p,x,y,s,t,flip){
   var bob=Math.sin(t*5)*3*p.bob,blink=(t%3.2)>3.08?.12:1;
-  B.g({x:x,y:y+bob*s,sx:s*(flip?-1:1),sy:s,r:p.tilt},function(){
-    B.g({x:-100,y:0,s:1},function(){
+  /* الدوران حوالين خط الرجلين (y+250s) مش حوالين الراس، فالرجلين تفضل ثابتة في مكانها */
+  B.g({x:x,y:y+bob*s+250*s,sx:s*(flip?-1:1),sy:s,r:p.tilt},function(){
+    B.g({x:-100,y:-250,s:1},function(){
       drawArm(B,62,152,-1,p.a1L,p.a2L);
       B.path('M58 138 Q58 128 70 128 L130 128 Q142 128 142 138 L146 250 L54 250Z',SHIRT,OUTL,4);
       B.path('M88 128 L100 146 L112 128',null,OUTL,3);
@@ -4253,7 +4270,7 @@ function libSvg(kind,t){
   var B=SG(),vb;
   if(kind==='arrow'){drawArrow(B,0,0,1,t,0);vb='-50 -80 100 160'}
   else if(BADGES[kind]){drawBadge(B,kind,0,0,1,t,0);vb='-110 -50 220 100'}
-  else{var i=+kind.slice(1),p=poseAt(i);drawMascot(B,p,0,0,1,t,false);vb='-110 -20 220 290'}
+  else{var i=+kind.slice(1),p=poseAt(i);drawMascot(B,p,0,0,1,t,false);vb='-145 -25 290 300'}
   return '<svg viewBox="'+vb+'" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="معاينة">'+B.out()+'</svg>';
 }
 var LIB={run:false,t0:0,last:0};
@@ -4817,7 +4834,7 @@ function renderFrame(ctx,W,H,t,M,characterRenderer){
     }
   }/* الشارة في المنطقة الآمنة أعلى اليمين، بعيد عن نص الدعوة (نفس القيم اللي كان اللف في runtime-enhancements بيحاول يفرضها) */
   /* الشخصية */
-  if(lb.mascot&&M.character!=='none'){
+  if(lb.mascot){
     var right=lb.mside==='right',mx=right?W*.84:W*.16;
     if(M.character==='wolfphoto'){
       /* Σ.W.C: up to two characters, one on each side; the pose set follows the side, size and in-plane tilt come from the studio settings */
@@ -4854,7 +4871,12 @@ function renderFrame(ctx,W,H,t,M,characterRenderer){
       var f=clampN((t-b1+.2)/.4,0,1)+clampN((t-b2+.2)/.4,0,1),ms=H*.30/260*(lb.msize||100)/100;
       /* وضع حسب دور المشهد لما الاختيار يتفعّل — بيستخدم نفس دالة sceneRoleOf بتاعة الإيموجي. */
       if(lb.poseAuto){var rr=sceneRoleOf(ov,sc,(M.ov||[]).length);f=ROLE_POSE[rr]!=null?ROLE_POSE[rr]:1}
+      /* شكل ثابت مختار من مكتبة التسويق: بيغلب الحركة التلقائية، و«حسب دور المشهد» لسه بيغلب الكل */
+      else if(lb.mshape!=null&&lb.mshape!=='auto'&&isFinite(Number(lb.mshape)))f=clampN(Number(lb.mshape),0,POSES.length-1);
       var p=poseAt(f);
+      /* الشخصية بتتزحزح للداخل بالحد الأدنى اللي يخلي الكف والنجوم جوه الكادر */
+      var mHalf=mascotReach(p)*ms,mLo=mHalf+W*.01,mHi=W-mHalf-W*.01;
+      mx=(mLo<=mHi)?clampN(mx,mLo,mHi):W/2;
       (window.drawMascot||drawMascot)(B,p,mx,H*.455,ms,t,right);
     }
   }
@@ -5521,8 +5543,8 @@ function getModel(voice,m,cfg){
     ov:[$('#o-ov1').value.trim(),$('#o-ov2').value.trim(),$('#o-ov3').value.trim(),$('#o-ov4').value.trim(),$('#o-ov5').value.trim()],price:$('#o-price').value.trim(),
     words:(state.last&&Array.isArray(state.last.shotWords))?state.last.shotWords:[],
     ctaMode:state.last&&state.last.link?'link':'message',emoji:emoPicks,
-    character:({wolf3d:'wolf3d',wolfphoto:'wolfphoto',none:'none'})[$('#o-character').value]||'cartoon',psound:SND.sel||'none',
-    lib:{best:$('#l-best').checked,fast:$('#l-fast').checked,excl:$('#l-excl').checked,lim:$('#l-lim').checked,arrow:$('#l-arrow').checked,curve:$('#l-curve').checked,curveFlip:$('#l-curve-flip').checked,ring:$('#l-ring').value,stars:$('#l-stars').checked,check:$('#l-check').checked,ul:$('#l-ul').checked,poseAuto:$('#l-poseauto').checked,msize:Number($('#l-msize').value)||100,mascot:$('#l-mascot').checked,mside:$('#l-mside').value,wpLeft:$('#wp-left').checked,wpRight:$('#wp-right').checked,wpSwap:$('#wp-swap').checked,g3:{size:clampN(Number($('#g3-size').value)||100,50,150),x:clampN(Number($('#g3-x').value)||0,-20,20),y:clampN(Number($('#g3-y').value)||0,-15,15),yaw:clampN(Number($('#g3-yaw').value)||0,-35,35),tilt:clampN(Number($('#g3-tilt').value)||0,-8,8)},wpSize:Number($('#wp-size').value)||100,wpTilt:Number($('#wp-tilt').value)||0,wpOff:{lx:clampN(Number($('#wp-lx').value)||0,-20,20),ly:clampN(Number($('#wp-ly').value)||0,-15,15),rx:clampN(Number($('#wp-rx').value)||0,-20,20),ry:clampN(Number($('#wp-ry').value)||0,-15,15)}}};
+    character:({wolf3d:'wolf3d',wolfphoto:'wolfphoto',none:'none',cartoon:'cartoon'})[$('#o-character').value]||'none',psound:SND.sel||'none',
+    lib:{best:$('#l-best').checked,fast:$('#l-fast').checked,excl:$('#l-excl').checked,lim:$('#l-lim').checked,arrow:$('#l-arrow').checked,curve:$('#l-curve').checked,curveFlip:$('#l-curve-flip').checked,ring:$('#l-ring').value,stars:$('#l-stars').checked,check:$('#l-check').checked,ul:$('#l-ul').checked,poseAuto:$('#l-poseauto').checked,mshape:$('#l-mshape').value,msize:Number($('#l-msize').value)||100,mascot:$('#l-mascot').checked,mside:$('#l-mside').value,wpLeft:$('#wp-left').checked,wpRight:$('#wp-right').checked,wpSwap:$('#wp-swap').checked,g3:{size:clampN(Number($('#g3-size').value)||100,50,150),x:clampN(Number($('#g3-x').value)||0,-20,20),y:clampN(Number($('#g3-y').value)||0,-15,15),yaw:clampN(Number($('#g3-yaw').value)||0,-35,35),tilt:clampN(Number($('#g3-tilt').value)||0,-8,8)},wpSize:Number($('#wp-size').value)||100,wpTilt:Number($('#wp-tilt').value)||0,wpOff:{lx:clampN(Number($('#wp-lx').value)||0,-20,20),ly:clampN(Number($('#wp-ly').value)||0,-15,15),rx:clampN(Number($('#wp-rx').value)||0,-20,20),ry:clampN(Number($('#wp-ry').value)||0,-15,15)}}};
 }
 function pickMime(){
   var c=['video/mp4;codecs=avc1,mp4a.40.2','video/mp4','video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'];
