@@ -1,10 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import * as C from '../src/wolf-compare-core.js';
 
 /* ---------- عد المواصفات ---------- */
 
-test('عد المواصفات: من القاموس بس، والمتكرر مرة واحدة، والقيمة المبهمة مش مواصفة', () => {
+test('عد المواصفات: القيمة المحددة بتتحسب، المتكرر مرة واحدة، والكلام المبهم مش مواصفة', () => {
   const rows = [
     { name: 'الوزن', value: '250 جرام' },
     { name: 'Weight', value: '250 g' },
@@ -17,11 +18,10 @@ test('عد المواصفات: من القاموس بس، والمتكرر مر�
     { name: 'اسم العلامة التجارية', value: 'شاومي' }
   ];
   const result = C.countSpecs(rows, 'affiliate');
-  assert.equal(result.count, 4);
-  assert.deepEqual(result.matched.map((x) => x.name), ['الوزن', 'المادة', 'اللون', 'سعة البطارية']);
+  assert.equal(result.count, 5);
+  assert.deepEqual(result.matched.map((x) => x.name), ['الوزن', 'المادة', 'اللون', 'سعة البطارية', 'اسم العلامة التجارية']);
   assert.ok(result.rejected.some((x) => x.why === 'duplicate'));
-  assert.ok(result.rejected.some((x) => x.why === 'not-specific'));
-  assert.ok(result.rejected.some((x) => x.why === 'not-in-dictionary'));
+  assert.ok(result.rejected.some((x) => x.why === 'vague'));
 });
 
 test('عد المواصفات: مفيش سقف — 12 مواصفة بتتعد 12', () => {
@@ -52,7 +52,7 @@ test('عد المواصفات: المفروشات ليها قاموس مختلف
   ];
   assert.equal(C.countSpecs(rows, 'furniture').count, 4);
   assert.equal(C.countSpecs([{ name: 'الكثافة', value: '120 جرام' }], 'furniture').count, 1);
-  assert.equal(C.countSpecs([{ name: 'الكثافة', value: '120 جرام' }], 'affiliate').count, 0);
+  assert.equal(C.countSpecs([{ name: 'الكثافة', value: '120 جرام' }], 'affiliate').count, 1);
 });
 
 /* ---------- الحسبة بالأرقام المطلوبة ---------- */
@@ -70,35 +70,54 @@ test('الحسبة: أمازون 214/3.2/895، جوميا 325/3.0/2، نون 324
   assert.equal(result.maxSpecs, 5);
 
   assert.ok(Math.abs(amazon.points.price - 20) < 1e-9, 'سعر أمازون 20');
-  assert.ok(Math.abs(amazon.points.rating - 13.75) < 1e-9, 'تقييم أمازون 13.75');
-  assert.ok(Math.abs(amazon.points.reviews - 29.5188) < 0.001, 'تقييمات أمازون 29.52');
+  assert.ok(Math.abs(amazon.points.rating - 16) < 1e-9, 'تقييم أمازون = 25 × 3.2 ÷ 5 = 16');
+  assert.ok(Math.abs(amazon.points.reviews - 30) < 0.001, 'تقييمات أمازون = 30 (أعلى عدد في المجموعة)');
   assert.ok(Math.abs(amazon.points.specs - 25) < 1e-9, 'مواصفات أمازون 25');
-  assert.ok(Math.abs(amazon.total - 88.2688) < 0.001, 'درجة أمازون 88.27');
+  assert.ok(Math.abs(amazon.total - 91) < 0.001, 'درجة أمازون 91.00');
 
   assert.ok(Math.abs(jumia.points.price - 13.1692) < 0.001);
-  assert.ok(Math.abs(jumia.points.rating - 12.5) < 1e-9);
-  assert.ok(Math.abs(jumia.points.reviews - 4.7705) < 0.001);
+  assert.ok(Math.abs(jumia.points.rating - 15) < 1e-9, 'تقييم جوميا = 25 × 3.0 ÷ 5 = 15');
+  assert.ok(Math.abs(jumia.points.reviews - 4.8483) < 0.001, 'تقييمات جوميا نسبة لأعلى عدد في المجموعة');
   assert.ok(Math.abs(jumia.points.specs - 15) < 1e-9);
-  assert.ok(Math.abs(jumia.total - 45.4398) < 0.001, 'درجة جوميا 45.44');
+  assert.ok(Math.abs(jumia.total - 48.0175) < 0.001, 'درجة جوميا 48.02');
 
   assert.ok(Math.abs(noon.points.price - 13.2099) < 0.001);
-  assert.ok(Math.abs(noon.points.rating - 16.875) < 1e-9);
-  assert.ok(Math.abs(noon.points.reviews - 20.4503) < 0.001);
+  assert.ok(Math.abs(noon.points.rating - 18.5) < 1e-9, 'تقييم نون = 25 × 3.7 ÷ 5 = 18.5');
+  assert.ok(Math.abs(noon.points.reviews - 20.7836) < 0.001);
   assert.ok(Math.abs(noon.points.specs - 20) < 1e-9);
-  assert.ok(Math.abs(noon.total - 70.5351) < 0.001, 'درجة نون 70.54');
+  assert.ok(Math.abs(noon.total - 72.4935) < 0.001, 'درجة نون 72.49');
 
   assert.equal(result.winnerIndex, 0);
   assert.equal(result.winner.store, 'amazon');
   assert.equal(result.rows.filter((r) => r.winner).length, 1);
 });
 
-test('الحسبة: عدد التقييمات سقفه 1000 تقييم', () => {
+test('الحسبة: عدد التقييمات بلا سقف — نسبة لأعلى عدد في المجموعة', () => {
   const capped = C.scoreOffers([
     { store: 'amazon', price: 100, rating: 5, reviews: 1000, specsCount: 1 },
     { store: 'noon', price: 100, rating: 5, reviews: 50000, specsCount: 1 }
   ]);
-  assert.ok(Math.abs(capped.rows[0].points.reviews - 30) < 1e-9);
+  assert.ok(Math.abs(capped.rows[0].points.reviews - 30 * Math.log(1001) / Math.log(50001)) < 1e-9);
   assert.ok(Math.abs(capped.rows[1].points.reviews - 30) < 1e-9);
+});
+
+test('الحسبة: مواصفات غير مقروءة بتتشال من المقام مش بتتحسب صفر', () => {
+  const result = C.scoreOffers([
+    { store: 'amazon', price: 214, rating: 3.2, reviews: 895, specsCount: 0, unread: { specs: true } },
+    { store: 'noon', price: 324, rating: 3.7, reviews: 110, specsCount: 4, unread: { specs: false } }
+  ]);
+  const amazon = result.rows[0];
+  assert.equal(amazon.points.specs, null);
+  assert.equal(amazon.weight, 75);
+  assert.ok(Math.abs(amazon.total - 88) < 1e-9, 'الدرجة على 75 وزن بس: 20+16+30 = 66 من 75 = 88');
+  assert.equal(result.rows[1].points.specs, 25);
+});
+
+test('قراءة عرض: مواصفات مقروءة وصفر مطابق مش «غير مقروء»', () => {
+  const html = '<html><head><script type="application/ld+json">{"@type":"Product","name":"x","offers":{"@type":"Offer","price":"100","priceCurrency":"EGP"}}</script></head><body><ul><li><span class="-b">SKU</span>: ABC</li></ul></body></html>';
+  const offer = C.readOffer(html, 'https://www.jumia.com.eg/ar/x.html');
+  assert.equal(offer.unread.specs, false, 'الجدول اتقرا فمش «غير مقروء»');
+  assert.equal(offer.specsCount, 0);
 });
 
 test('الحسبة: الحقل غير المقروء مش صفر — بيتشال من المقام', () => {
@@ -109,7 +128,7 @@ test('الحسبة: الحقل غير المقروء مش صفر — بيتشا�
   const amazon = result.rows[0];
   assert.equal(amazon.points.rating, null);
   assert.equal(amazon.weight, 75);
-  assert.ok(Math.abs(amazon.total - ((20 + 29.518808946561247 + 25) / 75) * 100) < 0.001);
+  assert.ok(Math.abs(amazon.total - ((20 + 30 + 25) / 75) * 100) < 0.001);
   assert.equal(amazon.available.rating, false);
 });
 
@@ -143,7 +162,7 @@ test('أمازون: السعر والتقييم والمواصفات من الص
   assert.equal(offer.rating, 3.2);
   assert.equal(offer.reviews, null);
   assert.equal(offer.unread.reviews, true);
-  assert.equal(offer.specsCount, 3);
+  assert.equal(offer.specsCount, 4);
   assert.equal(offer.shipping.state, 'unread');
   assert.deepEqual(C.warningLines(offer), ['الشحن: غير مقروء']);
 });
@@ -203,7 +222,7 @@ test('التحذيرات: بائع خارجي و«غير قابل للاسترج
     store: 'jumia', storeName: 'جوميا', shipping: { state: 'external' }, notReturnable: true,
     seller: { quality: 80, delivery: 90 }
   };
-  assert.deepEqual(C.warningLines(offer), ['الشحن: بائع خارجي', 'غير قابل للاسترجاع', 'جودة البائع 80% · سرعة التوصيل 90%']);
+  assert.deepEqual(C.warningLines(offer), ['الشحن: بائع خارجي — الإرجاع على البائع', 'غير قابل للاسترجاع', 'جودة البائع 80% · سرعة التوصيل 90%']);
   const noon = { store: 'noon', shipping: { state: 'store' }, notReturnable: false, seller: { positive: 95 } };
   assert.deepEqual(C.warningLines(noon), ['الشحن: متشحن من المتجر', 'تقييم البائع الإيجابي 95%']);
 });
@@ -254,4 +273,173 @@ test('الكابشن: كابشنين ورا بعض مش بنفس الجمل', ()
 
 test('الكابشن: ملف الصيغ الفاضي بيمنع الكابشن بدل ما يكتب تنبيه مخترع', () => {
   assert.throws(() => C.buildCaption({ offer: { title: 'x', price: 1, store: 'amazon' }, notices: { groups: {} } }), /صيغ التنبيه/);
+});
+
+test('عد المواصفات: أي صف قيمته محددة بيتحسب من غير شرط القاموس', () => {
+  const result = C.countSpecs([
+    { name: 'اسم غريب خالص', value: '220 V' },
+    { name: 'Capacity', value: '6.2 L' },
+    { name: 'Installation', value: 'Countertop' }
+  ], 'affiliate');
+  assert.equal(result.count, 3);
+});
+
+test('عد المواصفات: SKU والكود وN-A والجملة الطويلة بيترفضوا', () => {
+  const result = C.countSpecs([
+    { name: 'SKU', value: 'BR903EA33G7B3NAFAMZ' },
+    { name: 'اللون', value: 'N-A' },
+    { name: 'وصف', value: 'يتميز هذا المنتج بنسيج عالي الجودة يوفر تهوية ممتازة وشعور بالبرودة' },
+    { name: 'كود', value: 'ABC12345' },
+    { name: 'الموديل', value: 'Galaxy A18' }
+  ], 'affiliate');
+  assert.equal(result.count, 0);
+  const whys = result.rejected.map((r) => r.why).sort();
+  assert.deepEqual(whys, ['code', 'empty', 'not-a-spec', 'not-a-spec', 'too-long']);
+});
+
+test('عد المواصفات: المتكرر بيتحسب مرة واحدة', () => {
+  const result = C.countSpecs([
+    { name: 'السعة', value: '6.2 L' },
+    { name: 'السعة', value: '7 L' }
+  ], 'affiliate');
+  assert.equal(result.count, 1);
+  assert.equal(result.rejected[0].why, 'duplicate');
+});
+
+test('جوميا: البائع «جوميا» في كارت بيانات البائع = متجر رسمي حتى من غير صف نوع المتجر', () => {
+  const html = '<html><body><section class="card"><div><h2>بيانات البائع</h2></div>'
+    + '<p class="-m -pbm">جوميا</p></section>'
+    + '<ul><li><span class="-b">اللون</span>: Black</li></ul></body></html>';
+  const o = C.readOffer(html, 'https://www.jumia.com.eg/ar/x.html');
+  assert.equal(o.storeInfo.official, 'official');
+  assert.equal(o.storeInfo.officialBy, 'seller');
+  assert.equal(o.storeInfo.seller, 'جوميا');
+  assert.equal(o.storeInfo.storeType, null, 'الصف مش موجود، والحكم من البائع');
+});
+
+test('جوميا: بائع تالت هيدره لينك متجر = سوق مفتوح، و«Marketplace» جزء من الاسم', () => {
+  const html = '<html><body><section class="card"><a href="/ar/smart-power-s/"><h2>بيانات البائع</h2></a>'
+    + '<p class="-m -pbm">Smart-power Marketplace</p></section></body></html>';
+  const o = C.readOffer(html, 'https://www.jumia.com.eg/ar/x.html');
+  assert.equal(o.storeInfo.official, 'marketplace');
+  assert.equal(o.storeInfo.seller, 'Smart-power Marketplace');
+});
+
+test('جوميا: صف «نوع المتجر = Jumia Mall» دليل إضافي للرسمي، والغياب مش دليل على العكس', () => {
+  const withRow = '<html><body><ul><li><span class="-b">نوع المتجر</span>: Jumia Mall</li>'
+    + '<li><span class="-b">اللون</span>: Black</li></ul></body></html>';
+  const empty = '<html><body><ul><li><span class="-b">اللون</span>: Black</li></ul></body></html>';
+  const a = C.readOffer(withRow, 'https://www.jumia.com.eg/ar/x.html');
+  const b = C.readOffer(empty, 'https://www.jumia.com.eg/ar/x.html');
+  assert.equal(a.storeInfo.official, 'official');
+  assert.equal(a.storeInfo.officialBy, 'storeType');
+  assert.equal(b.storeInfo.official, 'unknown');
+  assert.equal(b.storeInfo.officialBy, null);
+  assert.ok(a.specsRejected.some((r) => r.name === 'نوع المتجر' && r.why === 'not-a-spec'));
+});
+
+test('نون: شارة الستور الرسمي = لينك /egypt-ar/<brand>-store/', () => {
+  const html = '<html><body><h1>Philips Airfryer</h1>'
+    + '<div class="_tagsWrapper_hvm43_1"><a class="_catalogTagLink_kr2l9_40" '
+    + 'href="/egypt-ar/philips-store/">الستور الرسمي</a></div>'
+    + '<div>Sold by <span class="_name_eih03_57">Favilla</span></div></body></html>';
+  const o = C.readOffer(html, 'https://www.noon.com/egypt-en/x/p/');
+  assert.equal(o.storeInfo.official, 'official');
+  assert.equal(o.storeInfo.officialBy, 'badge');
+  assert.equal(o.storeInfo.seller, 'Favilla');
+});
+
+test('نون: بائع تالت من غير شارة = سوق مفتوح، وبائع نون نفسها = رسمي، ومن غير بائع = غير معروف', () => {
+  const third = '<html><body><div>Sold by <span class="_name_eih03_57">Favilla</span></div></body></html>';
+  const noon = '<html><body><div>Sold by <span class="_name_eih03_57">نون</span></div></body></html>';
+  const none = '<html><body><h1>منتج</h1></body></html>';
+  const a = C.readOffer(third, 'https://www.noon.com/egypt-en/x/p/');
+  const b = C.readOffer(noon, 'https://www.noon.com/egypt-en/x/p/');
+  const c = C.readOffer(none, 'https://www.noon.com/egypt-en/x/p/');
+  assert.equal(a.storeInfo.official, 'marketplace');
+  assert.equal(a.storeInfo.seller, 'Favilla');
+  assert.equal(b.storeInfo.official, 'official');
+  assert.equal(b.storeInfo.officialBy, 'seller');
+  assert.equal(c.storeInfo.official, 'unknown');
+});
+
+test('أمازون: مفيش فحص، تفضل «غير معروف» ومفيش تخمين', () => {
+  const o = C.readOffer('<html><body><h1>منتج</h1><span id="productTitle">x</span></body></html>', 'https://www.amazon.eg/dp/B000');
+  assert.equal(o.storeInfo.official, 'unknown');
+});
+
+/* ---------- حالة الإرجاع: البادج بس هو اللي بيقول «غير قابل» ---------- */
+
+test('بادج «غير قابل للاسترجاع» موجود: التحذير يطلع وجملة المجموعة الخامسة تدخل الكابشن', () => {
+  const html = '<html><body><h1>منتج</h1><ul><li><span class="-b">اللون</span>: Black</li></ul>'
+    + '<p>غير قابل للاسترجاع</p><div>729 جنيه</div></body></html>';
+  const offer = C.readOffer(html, 'https://www.jumia.com.eg/ar/x.html');
+  assert.equal(offer.returnBadge, true);
+  assert.equal(offer.notReturnable, true);
+  assert.equal(offer.returnState, 'non-returnable');
+  assert.ok(C.warningLines(offer).includes('غير قابل للاسترجاع'));
+
+  const notices = JSON.parse(fs.readFileSync('assets/compare/notices.json', 'utf8'));
+  assert.ok(notices.groups.noreturn.lines.length > 0, 'بنك المجموعة الخامسة مش فاضي');
+  const cap = C.buildCaption({ offer: offer, notices: notices, previous: {}, link: 'https://example.com/p' });
+  assert.equal(cap.noticeLines.length, 5, 'خمس مجموعات = خمس سطور');
+  assert.ok(notices.groups.noreturn.lines.includes(cap.noticeLines[4]), 'السطر الخامس من بنك المجموعة الخامسة زي ما هو');
+});
+
+test('بادج غايب: المنتج مش متوسّم (مش «قابل للاسترجاع»)، مفيش تحذير ولا سطر زيادة', () => {
+  const html = '<html><body><h1>منتج</h1><ul><li><span class="-b">اللون</span>: White</li></ul><div>3714 جنيه</div></body></html>';
+  const offer = C.readOffer(html, 'https://www.jumia.com.eg/ar/y.html');
+  assert.equal(offer.returnBadge, false);
+  assert.equal(offer.notReturnable, false);
+  assert.equal(offer.returnState, 'untagged');
+  assert.ok(!C.warningLines(offer).includes('غير قابل للاسترجاع'));
+
+  const notices = JSON.parse(fs.readFileSync('assets/compare/notices.json', 'utf8'));
+  const cap = C.buildCaption({ offer: offer, notices: notices, previous: {}, link: 'https://example.com/p' });
+  assert.equal(cap.noticeLines.length, 4, 'المجموعة الخامسة مش بتدخل لما مفيش بادج');
+  assert.ok(!notices.groups.noreturn.lines.some(function (l) { return cap.text.includes(l); }));
+});
+
+test('نون: لينك -store/ في قايمة منتجات تانية مش شارة للمنتج ده', () => {
+  const html = '<html><body><h1>Storage box</h1><div>Sold by <span class="_name_eih03_57">Favilla</span></div>'
+    + '<section><a href="/egypt-en/eva-store/">الستور الرسمي</a></section></body></html>';
+  const o = C.readOffer(html, 'https://www.noon.com/egypt-en/x/p/');
+  assert.equal(o.storeInfo.official, 'marketplace');
+  assert.equal(o.storeInfo.seller, 'Favilla');
+});
+
+/* ---------- البادج على الماركب الحقيقي للموقعين ---------- */
+
+test('جوميا: بادج tag=NORET فوق عنوان المنتج = غير قابل للاسترجاع', () => {
+  const html = '<html><body><main class="-pvm"><div class="row"><section class="col12"><div class="row card">'
+    + '<div class="col10"><div class="-df -j-bet"><div class="-plm -prxxl"><h1>خلاط سيلفركريست</h1>'
+    + '<div class="-df -i-ctr -ptm"><a href="/ar/all-products/?tag=NORET" class="bdg _sm">غير قابل للاسترجاع</a></div>'
+    + '</div></div></div></div></section></div></main>'
+    + '<ul><li><span class="-b">اللون</span>: Black</li></ul></body></html>';
+  const o = C.readOffer(html, 'https://www.jumia.com.eg/ar/x.html');
+  assert.equal(o.returnBadge, true);
+  assert.equal(o.returnState, 'non-returnable');
+  assert.ok(C.warningLines(o).includes('غير قابل للاسترجاع'));
+});
+
+test('نون: data-qa=buying_info_returns + «لا يمكن استبدال أو إرجاع هذا المنتج» = غير قابل للاسترجاع', () => {
+  const html = '<html><body><h1>Philips Airfryer</h1>'
+    + '<section class="_card_lv36j_1 _caution_lv36j_232"><div class="_body_lv36j_54"><div class="_rowsGroup_lv36j_114">'
+    + '<div class="_rowsCard_lv36j_134"><button class="_row_lv36j_114 _tappable_lv36j_189" data-qa="buying_info_returns">'
+    + '<img src="https://f.nooncdn.com/mpcms/EN0001/assets/aftersales/pdp_v2/non_returnable_compact_f.png">'
+    + '<span class="_rowText_lv36j_166">لا يمكن استبدال أو إرجاع هذا المنتج</span></button></div></div></div></section>'
+    + '</body></html>';
+  const o = C.readOffer(html, 'https://www.noon.com/egypt-en/x/p/');
+  assert.equal(o.returnBadge, true);
+  assert.equal(o.returnState, 'non-returnable');
+  assert.ok(C.warningLines(o).includes('غير قابل للاسترجاع'));
+});
+
+test('مفيش أي سطر في الكابشن بيقول إن المنتج قابل للاسترجاع لما البادج غايب', () => {
+  const offer = C.readOffer('<html><body><h1>منتج</h1></body></html>', 'https://www.jumia.com.eg/ar/z.html');
+  const notices = JSON.parse(fs.readFileSync('assets/compare/notices.json', 'utf8'));
+  const cap = C.buildCaption({ offer: offer, notices: notices, previous: {}, link: 'https://example.com/p' });
+  assert.equal(offer.returnState, 'untagged');
+  assert.ok(!/قابل\s+للاسترجاع|قابل\s+للارجاع/.test(cap.text), 'مفيش جملة بتقول قابل للاسترجاع');
+  assert.ok(!cap.text.includes('غير قابل للاسترجاع'));
 });

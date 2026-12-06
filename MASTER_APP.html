@@ -1877,6 +1877,30 @@ function prefillStudio(r){
   $('#o-price').value=r.priceShort||'';
   vEst();
 }
+/* التنبيه في كل كابشنات التطبيق: نفس ملف الصيغ بتاع المقارنة ونفس قاعدة التنويع
+   (جملة من كل مجموعة، وتجنّب آخر الجمل المستخدمة). في المفروشات ممنوع أي سعر،
+   فأي جملة فيها رقم أو كلمة سعر بتتشال قبل ما تتضاف. */
+function appNoticeLines(noPrice){
+  return cmpLoadNotices().then(function(notices){
+    var prev=store.get('aff_compare_notice',{})||{};
+    var pick=window.WOLF_COMPARE.pickNotices(notices,prev);
+    store.set('aff_compare_notice',pick.state);
+    var lines=(pick.lines||[]).filter(function(line){
+      return !noPrice || !/[0-9٠-٩]|سعر|جنيه|بكام/.test(line);
+    });
+    return lines;
+  });
+}
+function addAppNotices(caps,noPrice){
+  return appNoticeLines(noPrice).then(function(lines){
+    if(!lines.length)return caps;
+    var suffix='\n\n'+lines.join('\n');
+    return caps.map(function(c){return String(c==null?'':c)+suffix});
+  }).catch(function(e){
+    logEvent('error',(e&&e.message)||e,'compare-notices');
+    return caps;
+  });
+}
 function analyze(){
   if(state.busy)return;
   var s=getS(),product=$('#in-product').value.trim(),offers=$('#in-offers').value.trim(),aff=$('#in-aff').value.trim(),mode=analysisMode;
@@ -1938,6 +1962,8 @@ function analyze(){
         fixCapLength(s,P(fillNo(r.ig_caption),5),offers,bl.notes,'كابشن إنستغرام'),
         fixCapLength(s,ytDesc,offers,bl.notes,'وصف يوتيوب')
       ]).then(function(caps){
+      return addAppNotices(caps,pcfg.noPrice);
+      }).then(function(caps){
       var rec={
         id:'c'+Date.now(),date:new Date().toISOString(),product:product,mode:mode,platform:plat,link:link,notes:bl.notes,
         reason:r.reason||'',price:r.price_summary||'',priceShort:String(r.price_short||'').trim(),buyer:buyer,
@@ -1989,7 +2015,8 @@ async function cmpRun(){
   try{
     for(var i=0;i<links.length;i++){
       cmpStatus('بقرا الصفحة '+(i+1)+' من '+links.length+'…');
-      var read=await window.WOLF_COMPARE.readUrl(links[i],{type:'affiliate'});
+      /* من غير نوع صريح: المحرك بيكتشف النوع من الصفحة (مفروشات/عام/خدمة) ويعدّ بالمواصفات الصح */
+      var read=await window.WOLF_COMPARE.readUrl(links[i],{});
       offers.push(read.ok&&read.offer?read.offer:cmpFailOffer(links[i],read.error));
     }
     CMP.offers=offers;
@@ -2005,6 +2032,39 @@ async function cmpRun(){
     CMP.busy=false;button.disabled=false;
   }
 }
+var CMP_TYPE_LABEL={affiliate:'عام',general:'عام',furniture:'مفروشات',service:'خدمة'};
+/* حالة المتجر: زيادة في العرض، بره الحسبة. الافتراضي «غير معروف» لما الصف مش موجود. */
+function cmpStoreRow(offer){
+  var info=offer&&offer.storeInfo;
+  if(!info)return '';
+  var label=info.official==='official'?('متجر رسمي'+(info.storeType?' ('+info.storeType+')':'')):(info.official==='marketplace'?('سوق مفتوح'+(info.storeType?' ('+info.storeType+')':'')):'غير معروف');
+  var seller=info.seller?(' · البائع: '+info.seller):'';
+  return '<div class="hint" style="margin:2px 0 0">المتجر: '+esc(label)+esc(seller)+'</div>';
+}
+function cmpTypeRow(index,offer){
+  var picked=offer.productType||'affiliate';
+  var detected=(offer.detectedType&&offer.detectedType.type)||picked;
+  var opts=['affiliate','furniture','service'].map(function(t){
+    return '<option value="'+t+'"'+(t===picked?' selected':'')+'>'+CMP_TYPE_LABEL[t]+'</option>';
+  }).join('');
+  return '<div class="hint" style="margin:2px 0 0;display:flex;gap:6px;align-items:center;flex-wrap:wrap">'+
+    '<span>نوع المنتج: <b>'+esc(CMP_TYPE_LABEL[picked]||picked)+'</b></span>'+
+    '<select class="sel" data-cmp-type="'+index+'" style="padding:2px 4px">'+opts+'</select>'+
+    '<span>'+(detected===picked?'(مكتشف من الصفحة)':'(غيّرته إنت)')+'</span>'+
+    '</div>';
+}
+function cmpSetType(index,type){
+  var row=CMP.last&&CMP.last.rows[index];
+  if(!row||!row.offer)return;
+  var offer=row.offer;
+  var counted=window.WOLF_COMPARE.countSpecs(offer.specRows||[],type);
+  offer.productType=type;
+  offer.specs=counted.matched;
+  offer.specsCount=counted.count;
+  offer.specsRejected=counted.rejected;
+  CMP.last=window.WOLF_COMPARE.scoreOffers(CMP.offers);
+  cmpRender(CMP.last);
+}
 function cmpRender(score){
   var out=$('#cmp-out');if(!out)return;
   var head='<tr><th style="text-align:right;padding:6px">العرض</th><th style="padding:6px">السعر</th><th style="padding:6px">التقييم</th><th style="padding:6px">عدد التقييمات</th><th style="padding:6px">المواصفات</th><th style="padding:6px">الدرجة</th></tr>';
@@ -2016,6 +2076,7 @@ function cmpRender(score){
     return '<tr'+winStyle+'>'+
       '<td style="padding:6px;text-align:right;vertical-align:top"><label class="check" style="margin:0"><input type="radio" name="cmp-pick" value="'+row.index+'"'+(row.winner?' checked':'')+'> <b>'+esc(o.storeName||'')+'</b></label>'+
       '<div class="hint" style="margin:2px 0 0">'+esc(o.title||o.url||'')+'</div>'+
+      cmpTypeRow(row.index,o)+cmpStoreRow(o)+
       (o.error?'<div class="hint" style="margin:2px 0 0;color:var(--danger)">'+esc(o.error)+'</div>':'')+warn+'</td>'+
       '<td style="padding:6px;text-align:center">'+esc(cmpUnread(o.price))+'</td>'+
       '<td style="padding:6px;text-align:center">'+esc(cmpUnread(o.rating))+'</td>'+
@@ -2027,12 +2088,16 @@ function cmpRender(score){
   var winnerText=score.winner?('الأعلى درجة: '+esc(score.winner.storeName||'')+' — '+score.rows[score.winnerIndex].total.toFixed(1)+' من 100'):'مفيش عرض مقروء';
   out.innerHTML='<div class="hint" style="margin:8px 0">'+winnerText+'</div>'+
     '<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:.9rem">'+head+body+'</table></div>'+
+    '<p class="hint" style="margin:8px 0">الأضمن تحط المواصفات كاملة مع الرابط — بعض المواقع بتطلب تسجيل دخول أو بترفض الفتح من برّه، فالرابط لوحده ممكن مايوصّلش.</p>'+
     '<div class="row" style="margin-top:10px"><button class="btn primary" id="cmp-cap" type="button"><span class="ico" data-i="copy"></span> كابشن للعرض المختار</button></div>'+
     '<p class="hint" id="cmp-cap-note"></p>'+
     '<textarea id="cmp-cap-text" class="input" rows="10" readonly placeholder="الكابشن هيظهر هنا بعد ما تختار العرض"></textarea>'+
     '<div class="row" style="margin-top:6px"><button class="btn" type="button" data-copy-for="cmp-cap-text"><span class="ico" data-i="copy"></span> نسخ الكابشن</button></div>';
   var capButton=$('#cmp-cap');
   if(capButton)capButton.addEventListener('click',cmpCaption);
+  Array.prototype.forEach.call(out.querySelectorAll('select[data-cmp-type]'),function(sel){
+    sel.addEventListener('change',function(){cmpSetType(Number(sel.getAttribute('data-cmp-type')),sel.value)});
+  });
 }
 async function cmpCaption(){
   if(!CMP.last){toast('اعمل المقارنة الأول','err');return}
@@ -2604,7 +2669,7 @@ function arabicWord(w){
     if(c==='ا'||c==='ٱ'){
       if(i===0){
         out.push({p:'Q'});
-        var v0=g.u?'u':g.i?'i':g.a?'a':null;
+        var v0=g.u?'':g.i?'i':g.a?'a':null;
         if(!v0)v0=(n>2&&gs[1]&&!hasV(gs[1])&&!gs[1].sk)?'a':'i';
         out.push({p:v0});
       }else{
@@ -2617,7 +2682,7 @@ function arabicWord(w){
     if(c==='ة'){if(!(l&&VOW[l.p]))out.push({p:'a'});i++;continue}
     if(c==='ى'){if(l&&l.p==='a')l.p='aa';else out.push({p:'aa'});i++;continue}
     if((c==='و'||c==='ي')&&!hasV(g)&&!g.sh&&l&&VOW[l.p]){
-      if(c==='و'&&l.p==='u'){l.p='uu';i++;continue}
+      if(c==='و'&&l.p===''){l.p='uu';i++;continue}
       if(c==='ي'&&l.p==='i'){l.p='ii';i++;continue}
       if(c==='و'&&l.p==='a'){l.p='oo';i++;continue}
       if(c==='ي'&&l.p==='a'){l.p='ee';i++;continue}
@@ -2627,12 +2692,12 @@ function arabicWord(w){
     var cs={p:ph};
     if(g.sh||forceGem){cs.g=1;forceGem=false}
     out.push(cs);
-    var v=g.a?'a':g.i?'i':g.u?'u':null;
-    if(g.tn){v=g.tn==='an'?'a':g.tn==='in'?'i':'u'}
+    var v=g.a?'a':g.i?'i':g.u?'':null;
+    if(g.tn){v=g.tn==='an'?'a':g.tn==='in'?'i':''}
     if(g.dag){v='aa'}
     if(!v&&!g.sk){
       if(nx&&nx.c==='ا'&&!hasV(nx)&&!nx.sh){v='aa';i++}
-      else if(nx&&nx.c==='و'&&!hasV(nx)&&!nx.sh&&!nx.sk)v='u';
+      else if(nx&&nx.c==='و'&&!hasV(nx)&&!nx.sh&&!nx.sk)v='';
       else if(nx&&nx.c==='ي'&&!hasV(nx)&&!nx.sh&&!nx.sk)v='i';
       else if(nx)v='a';
     }
@@ -2648,7 +2713,7 @@ function arabicWord(w){
 function latinWord(w){
   w=w.toLowerCase();var out=[],i=0;
   var di={sh:'S',ch:'S',th:'s',ph:'f',kh:'x',ck:'k',ee:'ii',oo:'uu',ea:'ii',ou:'uu',ai:'ee',ay:'ee',ey:'ee',ow:'oo',oa:'oo'};
-  var mp={a:'a',b:'b',c:'k',d:'d',e:'i',f:'f',g:'g',h:'h',i:'i',j:'g',k:'k',l:'l',m:'m',n:'n',o:'u',p:'b',q:'k',r:'r',s:'s',t:'t',u:'u',v:'v',w:'w',x:'ks',y:'j',z:'z'};
+  var mp={a:'a',b:'b',c:'k',d:'d',e:'i',f:'f',g:'g',h:'h',i:'i',j:'g',k:'k',l:'l',m:'m',n:'n',o:'',p:'b',q:'k',r:'r',s:'s',t:'t',u:'',v:'v',w:'w',x:'ks',y:'j',z:'z'};
   while(i<w.length){
     var two=w.substr(i,2);
     if(di[two]){out.push({p:di[two]});i+=2;continue}
@@ -3971,6 +4036,12 @@ function roundRectPath(g,x,y,w,h,r){
   g.beginPath();g.moveTo(x+r,y);g.arcTo(x+w,y,x+w,y+h,r);g.arcTo(x+w,y+h,x,y+h,r);g.arcTo(x,y+h,x,y,r);g.arcTo(x,y,x+w,y,r);g.closePath();
 }
 /* RESULT_IMG: top half problem with badge, bottom half solution with badge, product photo small centered */
+/* مسار مستدير لأي مستطيل */
+function roundRectPath(g,x,y,w,h,r){
+  r=Math.min(r,w/2,h/2);
+  g.beginPath();g.moveTo(x+r,y);g.arcTo(x+w,y,x+w,y+h,r);g.arcTo(x+w,y+h,x,y+h,r);g.arcTo(x,y+h,x,y,r);g.arcTo(x,y,x+w,y,r);g.closePath();
+}
+/* RESULT_IMG: top half problem with badge, bottom half solution with badge, product photo small centered */
 function composeResultImage(){
   var real=null,prob=null,sol=null,i,it;
   for(i=0;i<IMGS.length;i++){it=IMGS[i];if(!real&&!it.gen&&!it.compose&&!it.collage)real=it}
@@ -4019,7 +4090,7 @@ function genRoleImage(id){
     if(made.canvas){
       var giR=addCanvas(made.canvas,'result',IMGS.length);
       giR.gen=true;giR.stage=3;giR.role='result';giR.compose=true;giR.kw='';giR.line=null;renderImgs();
-      st.textContent='تمت إضافة صورة النتيجة (قبل/بعد + تفصيلة) في صورة واحدة';
+      st.textContent='تمت إضافة صورة النتيجة: المشكلة فوق بشارة «قبل»، والحل تحت بشارة «بعد»، والمنتج في النص';
       toast('صورة النتيجة اتركبت من صورتك الحقيقية','ok');bump('ai_images',1);
       IMG_BUSY[id]=false;if(btn)btn.disabled=false;return Promise.resolve(giR);
     }
