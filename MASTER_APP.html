@@ -390,6 +390,7 @@ details.card>summary::-webkit-details-marker{display:none}
             <p class="hint" id="in-aff-hint">خانة اختيارية في الوضعين. لن يُنشأ أي رابط تلقائي إذا تركتها فارغة؛ عند إدخال رابط أو كود يدوياً فقط سيُستخدم مع المحتوى.</p>
           </div>
           <button class="btn primary big" id="btn-analyze" type="button"><span class="ico" data-i="sparkles"></span><span id="btn-analyze-t">إنشاء المحتوى للعرض المختار</span></button>
+          <div class="row" style="margin-top:8px"><button class="btn" id="btn-reset" type="button"><span id="btn-reset-t">تصفير العملية الحالية</span></button></div>
           <p class="hint" id="ready-hint" style="margin:0"></p>
         </div>
       </div>
@@ -696,6 +697,10 @@ details.card>summary::-webkit-details-marker{display:none}
         <div class="row" style="margin-top:12px"><button class="btn primary big" id="v-make" type="button"><span class="ico" data-i="film"></span><span id="v-make-t">إنشاء الفيديو</span></button></div>
         <div class="bar" id="v-bar" hidden><i></i></div>
         <p class="hint" id="v-status"></p>
+        <div class="card" id="v-reset-prompt" hidden style="margin-top:10px">
+          <p class="hint" style="margin:0 0 8px">اتحفظ الفيديو. تصفير العملية الحالية دلوقتي؟</p>
+          <div class="row"><button class="btn primary" id="v-reset-now" type="button">تصفير دلوقتي</button><button class="btn" id="v-reset-later" type="button">فكرني بعدين</button></div>
+        </div>
         <div class="seg" id="v-cap-seg" role="group" aria-label="منصة الوصف المنسوخ" style="margin-top:8px">
           <button type="button" data-vcap="fb" aria-pressed="true">فيسبوك</button>
           <button type="button" data-vcap="tt" aria-pressed="false">تيك توك</button>
@@ -1910,6 +1915,78 @@ function appNoticeLines(noPrice){
     });
     return lines;
   });
+}
+/* ---------- تصفير العملية الحالية (قرار المستخدم ٧ ديسمبر ١:٣٩ ص) ----------
+   بيمسح كل حاجة تخص عملية المنتج: الكابشن والفيديو والصور والعدادات والخانات، ومكتبة صور
+   المنتج في IndexedDB. مش بيلمس إعدادات التطبيق ولا الأرشيف ولا المفتاح. */
+var RESET_PENDING_KEY='aff_pending_reset_at',RESET_SESSION_KEY='aff_session',RESET_DELAY_MS=5*60*1000;
+var resetArm=0,resetArmTimer=0,resetTimer=0,resetJustRan=false;
+function showResetPrompt(){var p=$('#v-reset-prompt');if(p)p.hidden=false}
+function hideResetPrompt(){var p=$('#v-reset-prompt');if(p)p.hidden=true}
+function armResetPromptLater(){
+  store.set(RESET_PENDING_KEY,Date.now()+RESET_DELAY_MS);
+  if(resetTimer){clearTimeout(resetTimer);resetTimer=0}
+  resetTimer=setTimeout(function(){resetTimer=0;showResetPrompt()},RESET_DELAY_MS);
+  toast('هفكرك بالتصفير بعد ٥ دقايق','ok');
+}
+function checkPendingReset(){
+  var at=Number(store.get(RESET_PENDING_KEY,0))||0;
+  if(!at)return;
+  var left=at-Date.now();
+  if(left<=0){showResetPrompt();return}
+  if(resetTimer)clearTimeout(resetTimer);
+  resetTimer=setTimeout(function(){resetTimer=0;showResetPrompt()},left);
+}
+function resetOperation(reason){
+  try{
+    state.last=null;state.busy=false;
+    try{localStorage.removeItem('aff_last')}catch(e){}
+    ['in-product','in-offers','in-aff','single-image-file','o-hook','o-price'].forEach(function(id){
+      var el=document.getElementById(id);if(el)el.value='';
+    });
+    for(var i=1;i<=5;i++){var ov=$('#o-ov'+i);if(ov)ov.value=''}
+    var res=$('#results');if(res){res.hidden=true;res.innerHTML=''}
+    var thumbs=$('#single-image-thumbs');if(thumbs)thumbs.innerHTML='';
+    imageGen++;clearTimeout(imagePersistTimer);
+    IMGS.length=0;try{renderImgs()}catch(e){}
+    try{clearStoredImages()}catch(e){}
+    if(window.CMP){window.CMP.last=null;window.CMP.offers=[]}
+    cmpPickIdx=null;
+    var out=$('#cmp-out');if(out)out.innerHTML='';
+    try{V.blob=null;V.url='';V.ext='webm'}catch(e){}
+    var vs=$('#v-status');if(vs)vs.textContent='';
+    var est=$('#v-est');if(est)est.textContent='أضف صوتاً وصوراً لتظهر المدة المتوقعة.';
+    store.set(STK,{});
+    store.set(RESET_PENDING_KEY,null);
+    if(resetTimer){clearTimeout(resetTimer);resetTimer=0}
+    hideResetPrompt();
+    resetJustRan=true;
+    if(reason!=='silent')toast('اتصفّرت العملية الحالية','ok');
+  }catch(e){logEvent('error',e.message||e,'reset');toast('تعذر التصفير بالكامل','err')}
+}
+function initReset(){
+  var b=$('#btn-reset');
+  if(b)b.addEventListener('click',function(){
+    if(!resetArm){
+      resetArm=1;$('#btn-reset-t').textContent='تأكيد التصفير؟';
+      if(resetArmTimer)clearTimeout(resetArmTimer);
+      resetArmTimer=setTimeout(function(){resetArm=0;$('#btn-reset-t').textContent='تصفير العملية الحالية'},4000);
+      return;
+    }
+    resetArm=0;$('#btn-reset-t').textContent='تصفير العملية الحالية';resetOperation();
+  });
+  var now=$('#v-reset-now');if(now)now.addEventListener('click',function(){resetOperation()});
+  var later=$('#v-reset-later');if(later)later.addEventListener('click',function(){hideResetPrompt();armResetPromptLater()});
+  checkPendingReset();
+}
+/* التطبيق اتقفل من الريكانتس: العملية بتموت والصفحة بتحمّل من جديد، فالعلامة دي بتتكشف
+   أول تحميل في عملية جديدة. الرجوع من الخلفية في نفس الجلسة مش بيمسح حاجة. */
+function isColdStart(){
+  try{
+    var had=localStorage.getItem(RESET_SESSION_KEY);
+    localStorage.setItem(RESET_SESSION_KEY,'1');
+    return had!==null;
+  }catch(e){return false}
 }
 /* سطور التنبيه بتتضاف بعد ضبط طول الكابشن: الكابشن يفضل كامل ٣٥٠–٤٠٠ كلمة،
    ولو المستخدم شال سطر تنبيه ميبقاش الكابشن ناقص. */
@@ -3508,7 +3585,7 @@ function onStudioShow(){
 }
 
 /* ---------- الصور: رفع غير محدود + ترتيب + تفريغ خلفية أوفلاين + صور مساعدة ---------- */
-var IMGS=[],MAXPX=1200;
+var IMGS=[],MAXPX=1200,imageGen=0;
 var IMAGE_DB_NAME='wolf_affiliate_media_v1',IMAGE_DB_STORE='product_images',imageDbPromise=null,imagePersistTimer=0,imagePersistChain=Promise.resolve();
 function openImageDB(){
   if(imageDbPromise)return imageDbPromise;
@@ -3527,7 +3604,7 @@ function persistImageSnapshot(snapshot){
   .then(async function(rows){var db=await openImageDB();return new Promise(function(resolve,reject){var tx=db.transaction(IMAGE_DB_STORE,'readwrite'),os=tx.objectStore(IMAGE_DB_STORE);os.clear();rows.forEach(function(row){os.put(row)});tx.oncomplete=function(){resolve()};tx.onerror=function(){reject(tx.error||new Error('فشل حفظ الصور'))};tx.onabort=function(){reject(tx.error||new Error('تم إلغاء حفظ الصور'))}})});
 }
 function scheduleImagePersistence(){
-  clearTimeout(imagePersistTimer);imagePersistTimer=setTimeout(function(){var snapshot=IMGS.slice();imagePersistChain=imagePersistChain.then(function(){return persistImageSnapshot(snapshot)}).catch(function(e){logEvent('error',(e&&e.message)||e,'image-indexeddb');toast('تعذر حفظ الصور محلياً. تحقق من مساحة التخزين.','err')})},450);
+  clearTimeout(imagePersistTimer);var gen=imageGen;imagePersistTimer=setTimeout(function(){var snapshot=IMGS.slice();imagePersistChain=imagePersistChain.then(function(){if(gen!==imageGen)return;return persistImageSnapshot(snapshot)}).catch(function(e){logEvent('error',(e&&e.message)||e,'image-indexeddb');toast('تعذر حفظ الصور محلياً. تحقق من مساحة التخزين.','err')})},450);
 }
 async function restoreImages(){
   var db=await openImageDB(),rows=await new Promise(function(resolve,reject){var tx=db.transaction(IMAGE_DB_STORE,'readonly'),req=tx.objectStore(IMAGE_DB_STORE).getAll();req.onsuccess=function(){resolve(req.result||[])};req.onerror=function(){reject(req.error||new Error('تعذر قراءة الصور المحفوظة'))}});
@@ -6238,6 +6315,7 @@ $('#v-save-gallery').addEventListener('click',function(){
     V.ext='mp4';$('#v-dl-t').textContent='تحميل الفيديو القياسي (MP4 · '+(Number(saved.bytesWritten)/1048576).toFixed(1)+' MB)';
     $('#v-status').textContent='تم حفظ فيديو MP4 القياسي لمدة '+(Number(saved.durationMs)/1000).toFixed(2)+' ثانية والتحقق منه في '+saved.relativePath;
     toast('تم حفظ الفيديو في المعرض بنجاح','ok');
+    showResetPrompt();
   }).catch(function(error){
     button.disabled=false;button.textContent='إعادة محاولة الحفظ في المعرض';
     $('#v-status').textContent='فشل حفظ الفيديو: '+(error&&error.message||'خطأ غير معروف');
@@ -6497,10 +6575,12 @@ function fontsReady(){
 window.fontsReady=fontsReady;
 async function bootApp(){
   try{await fontsReady()}catch(e){}
-  hydrate(document);await loadSettings();resInit();updateSearch();setupPWA();netChip();initDiag();
+  hydrate(document);
+  if(isColdStart())resetOperation('silent');
+  await loadSettings();resInit();initReset();updateSearch();setupPWA();netChip();initDiag();
 /* تجهيز شخصية Σ.W.C في الخلفية من أول فتح التطبيق بدل ما تتحمّل وقت المعاينة */
 setTimeout(function(){try{if(window.__sigWarm)window.__sigWarm()}catch(ignore){}},1200);
-  try{await restoreImages()}catch(e){logEvent('error',e.message||e,'image-db-open');toast('تعذر فتح مكتبة الصور المحفوظة','err')}
+  if(!resetJustRan){try{await restoreImages()}catch(e){logEvent('error',e.message||e,'image-db-open');toast('تعذر فتح مكتبة الصور المحفوظة','err')}}
   renderImgs();renderDict();
   if(state.last&&state.last.product){
     try{
