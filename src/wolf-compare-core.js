@@ -85,7 +85,12 @@ const UNITS = [
   'واط', 'كيلوواط', 'فولت', 'امبير', 'أمبير', 'ملليامبير', 'ملي امبير', 'ساعه', 'ساعات', 'دقيقه', 'دقايق',
   'يوم', 'ايام', 'شهر', 'شهور', 'سنه', 'سنين', 'بوصه', 'انش', 'جيجا', 'ميجا', 'تيرابايت', 'جيجابايت',
   'ميجابايت', 'ميجابكسل', 'هرتز', 'كيلوهرتز', 'جيجاهرتز', 'ديسيبل', 'لفه', 'قطعه', 'قطع', 'حزمه',
-  'درجه', 'نسبه', 'بالميه', '٪', '%', 'كيلوباسكال', 'بار', 'لتر/دقيقه', 'واط/ساعه', 'امبير/ساعه'
+  'درجه', 'نسبه', 'بالميه', '٪', '%', 'كيلوباسكال', 'بار', 'لتر/دقيقه', 'واط/ساعه', 'امبير/ساعه',
+  /* وحدات لاتينية: مواقع زي نون بتكتب المواصفة بالإنجليزي («6.2 L»، «1700 W»، «30.8 cm»).
+     حرف واحد (l، g، w، v) آمن لأن hasUnit بيطلب حدّ كلمة حوالين الوحدة.
+     'a' (أمبير) مقصود إنها مش موجودة: بتتلخبط مع «grade a» وأمثالها. */
+  'cm', 'mm', 'ml', 'l', 'kg', 'g', 'w', 'kw', 'v', 'ah', 'mah', 'wh', 'hz', 'khz', 'ghz',
+  'tb', 'gb', 'mb', 'mp', 'px', 'in', 'inch', 'ft', 'oz', 'lb', 'pcs', 'rpm', 'db', 'btu', 'psi'
 ].map(normalizeValue);
 
 const UNITLESS_SPECS = new Set([
@@ -95,12 +100,18 @@ const UNITLESS_SPECS = new Set([
 const MATERIAL_VALUES = [
   'قطن', 'ميكروفايبر', 'ميكروفايبر', 'بوليستر', 'ساتان', 'كتان', 'صوف', 'حرير', 'جلد', 'جلد طبيعي',
   'بلاستيك', 'معدن', 'ستانلس', 'ستانلس ستيل', 'الومنيوم', 'حديد', 'خشب', 'زجاج', 'سيليكون', 'مطاط',
-  'سيراميك', 'نايلون', 'اكريليك', 'بامبو', 'فوم', 'اسفنج'
+  'سيراميك', 'نايلون', 'اكريليك', 'بامبو', 'فوم', 'اسفنج',
+  'cotton', 'microfiber', 'polyester', 'satin', 'linen', 'wool', 'silk', 'leather', 'genuine leather',
+  'plastic', 'metal', 'stainless steel', 'stainless', 'aluminium', 'aluminum', 'iron', 'wood', 'glass',
+  'silicone', 'rubber', 'ceramic', 'nylon', 'acrylic', 'bamboo', 'foam', 'sponge'
 ].map(normalizeValue);
 
 const COLOR_VALUES = [
   'اسود', 'ابيض', 'رمادي', 'فضي', 'سيلفر', 'ذهبي', 'بني', 'بيج', 'احمر', 'ازرق', 'اخضر', 'اصفر',
-  'وردي', 'بنفسجي', 'برتقالي', 'تركواز', 'كحلي', 'موف', 'كريمي', 'متعدد', 'ملون', 'شفاف'
+  'وردي', 'بنفسجي', 'برتقالي', 'تركواز', 'كحلي', 'موف', 'كريمي', 'متعدد', 'ملون', 'شفاف',
+  'black', 'white', 'grey', 'gray', 'silver', 'gold', 'brown', 'beige', 'red', 'blue', 'green',
+  'yellow', 'pink', 'purple', 'orange', 'turquoise', 'navy', 'cream', 'multicolor', 'multicolour',
+  'transparent', 'clear'
 ].map(normalizeValue);
 
 const CONNECT_VALUES = [
@@ -128,16 +139,16 @@ function def(name, kind, list, aliases) {
 const BASE_SPECS = [
   def('الوزن', 'measure', null, ['weight', 'الوزن الصافي', 'وزن المنتج', 'item weight']),
   def('الأبعاد', 'measure', null, ['dimensions', 'ابعاد المنتج', 'product dimensions', 'المقاسات']),
-  def('الطول', 'measure', null, ['length', 'طول المنتج']),
-  def('العرض', 'measure', null, ['width', 'عرض المنتج']),
-  def('الارتفاع', 'measure', null, ['height', 'ارتفاع المنتج']),
+  def('الطول', 'measure', null, ['length', 'طول المنتج', 'product length', 'item length']),
+  def('العرض', 'measure', null, ['width', 'عرض المنتج', 'product width', 'item width']),
+  def('الارتفاع', 'measure', null, ['height', 'ارتفاع المنتج', 'product height', 'item height']),
   def('الحجم', 'measure', null, ['size', 'حجم المنتج']),
   def('السعة', 'measure', null, ['capacity', 'الحجم بالسعه', 'السعه اللتريه']),
   def('سعة البطارية', 'measure', null, ['battery capacity', 'البطاريه', 'battery']),
   def('القدرة', 'measure', null, ['power', 'القوه', 'wattage']),
   def('مدة التشغيل', 'measure', null, ['battery life', 'وقت التشغيل', 'مده البطاريه', 'runtime']),
   def('زمن الشحن', 'measure', null, ['charging time', 'وقت الشحن']),
-  def('المادة', 'enum', MATERIAL_VALUES, ['material', 'الخامه', 'خامه المنتج']),
+  def('المادة', 'enum', MATERIAL_VALUES, ['material', 'الخامه', 'خامه المنتج', 'الخامه الرئيسيه', 'main material', 'primary material']),
   def('اللون', 'enum', COLOR_VALUES, ['color', 'colour', 'لون المنتج']),
   def('الاتصال', 'enum', CONNECT_VALUES, ['connectivity', 'نوع الاتصال', 'wireless type']),
   def('المنفذ', 'enum', PORT_VALUES, ['port', 'ports', 'نوع المنفذ']),
@@ -146,18 +157,22 @@ const BASE_SPECS = [
   def('الدقة', 'enum', RESOLUTION_VALUES, ['resolution', 'دقه الشاشه']),
   def('الكاميرا', 'measure', null, ['camera', 'دقه الكاميرا']),
   def('التردد', 'measure', null, ['frequency', 'الترددات']),
-  def('الضمان', 'measure', null, ['warranty', 'مده الضمان', 'الضمان']),
+  def('الضمان', 'measure', null, ['warranty', 'مده الضمان', 'الضمان', 'warranty period']),
   def('عدد القطع', 'measure', null, ['عدد القطع', 'number of pieces', 'عدد العدد', 'عدد الوحدات']),
   def('عدد المنافذ', 'measure', null, ['number of ports', 'عدد المخارج']),
   def('عدد السرعات', 'measure', null, ['number of speeds', 'عدد درجات السرعه']),
-  def('التوافق', 'enum', null, ['compatibility', 'متوافق مع'])
+  def('التوافق', 'enum', null, ['compatibility', 'متوافق مع']),
+  def('التركيب', 'enum', INSTALL_VALUES, ['installation', 'installation type', 'mounting']),
+  def('الاستهلاك', 'enum', ['كهرباء', 'غاز', 'يدوي', 'electric', 'gas', 'manual'].map(normalizeValue), ['energy used', 'energy source', 'power source']),
+  def('آمن في غسالة الأطباق', 'enum', ['نعم', 'لا', 'yes', 'no'].map(normalizeValue), ['dishwasher safe']),
+  def('حرارة قابلة للتعديل', 'enum', ['نعم', 'لا', 'yes', 'no'].map(normalizeValue), ['adjustable temperature'])
 ];
 
 const FURNITURE_SPECS = [
   def('المقاس', 'measure', null, ['size', 'المقاسات', 'مقاس المنتج']),
-  def('العرض', 'measure', null, ['width', 'عرض المنتج']),
-  def('الطول', 'measure', null, ['length', 'طول المنتج']),
-  def('الارتفاع', 'measure', null, ['height', 'ارتفاع المنتج']),
+  def('العرض', 'measure', null, ['width', 'عرض المنتج', 'product width', 'item width']),
+  def('الطول', 'measure', null, ['length', 'طول المنتج', 'product length', 'item length']),
+  def('الارتفاع', 'measure', null, ['height', 'ارتفاع المنتج', 'product height', 'item height']),
   def('الوزن', 'measure', null, ['weight', 'وزن المنتج']),
   def('الجرام', 'measure', null, ['gram', 'الوزن بالجرام', 'جرام المتر']),
   def('الخامة', 'enum', MATERIAL_VALUES, ['material', 'الماده', 'نوع الخامه']),
@@ -226,6 +241,43 @@ export function isSpecificValue(specDef, value) {
 }
 
 /* عد المواصفات: من جدول المواصفات بس، والمتكرر بيتعد مرة واحدة، ومفيش سقف. */
+/* صفوف مش مواصفات أصلًا: معرّفات المنتج، ومحتويات العبوة، وبيانات المتجر.
+   دي بتترفض بالاسم قبل أي حساب. */
+const NOT_SPEC_NAMES = [
+  'sku', 'gtin', 'gtin barcode', 'barcode', 'ean', 'upc', 'mpn', 'part number', 'product code',
+  'الموديل', 'موديل المنتج', 'رقم الموديل', 'كود المنتج', 'رمز المنتج', 'الباركود',
+  "what's in the box", 'whats in the box', 'package contents', 'box contents', 'محتويات العبوه', 'محتويات العبوة',
+  'نوع المتجر', 'store type', 'seller type', 'نوع البائع'
+].map(normalizeName);
+
+const EMPTY_VALUES = new Set(['n a', 'na', 'n/a', '-', '--', '—', 'لا يوجد', 'غير محدد', 'غير متاح', 'none', 'null', 'nil', 'unknown', 'لا']);
+
+/* كلام مش مواصفة: كلمة تقييم عامة من غير رقم ولا وحدة */
+const VAGUE_VALUES = new Set([
+  'ممتاز', 'ممتازه', 'ممتازة', 'جيد', 'جيده', 'جيدة', 'جيد جدا', 'جيده جدا', 'عالي', 'عاليه', 'عالية',
+  'عالي الجوده', 'جوده عاليه', 'رائع', 'رائعه', 'مميز', 'مميزه', 'جميل', 'جميله', 'جميل جدا', 'حلو', 'احترافي',
+  'excellent', 'good', 'very good', 'high quality', 'premium', 'best', 'great', 'nice', 'perfect', 'standard', 'normal'
+]);
+
+function rejectReason(name, value) {
+  const n = normalizeName(name);
+  const v = normalizeValue(value);
+  if (!n || !v) return 'empty';
+  if (NOT_SPEC_NAMES.indexOf(n) >= 0) return 'not-a-spec';
+  const vk = v.replace(/[-_.]+/g, ' ').replace(/\s+/g, ' ').trim();
+  if (EMPTY_VALUES.has(v) || EMPTY_VALUES.has(vk)) return 'empty';
+  if (VAGUE_VALUES.has(v) || VAGUE_VALUES.has(vk)) return 'vague';
+  /* كود: حروف كابيتال وأرقام من غير مسافات، زي BR903EA33G7B3NAFAMZ. الفحص على القيمة الأصلية
+     لأن normalizeValue بتحوّل الحروف لصغيرة. */
+  const raw = String(value == null ? '' : value).trim();
+  if (raw.length >= 6 && !/\s/.test(raw) && /^[A-Za-z0-9._\/-]+$/.test(raw) && /[0-9]/.test(raw) && /[A-Za-z]/.test(raw) && raw === raw.toUpperCase()) return 'code';
+  /* الأبعاد: 10 × 5 × 3 سم — أرقام متسلسلة بعلامة ضرب، وده مواصفة مش جملة */
+  if (/^\s*\d+(?:[.,]\d+)?\s*(?:[x×*]\s*\d+(?:[.,]\d+)?\s*)+/.test(v)) return null;
+  const words = v.split(' ').filter(Boolean).length;
+  if (v.length > 30 || words > 5) return 'too-long';
+  return null;
+}
+
 export function countSpecs(rows, type) {
   const seen = new Set();
   const matched = [];
@@ -235,13 +287,15 @@ export function countSpecs(rows, type) {
     const name = cleanText(row.name);
     const value = cleanText(row.value);
     if (!name || !value) continue;
+    /* القاعدة: أي صف قيمته محددة بيتحسب، من غير شرط إن اسمه في القاموس.
+       القاموس بقى لتصنيف نوع المنتج بس. */
+    const why = rejectReason(name, value);
+    if (why) { rejected.push({ name: name, value: value, why: why }); continue; }
     const specDef = findSpecDef(name, type);
-    if (!specDef) { rejected.push({ name: name, value: value, why: 'not-in-dictionary' }); continue; }
-    if (!isSpecificValue(specDef, value)) { rejected.push({ name: name, value: value, why: 'not-specific' }); continue; }
-    const key = normalizeName(specDef.name);
+    const key = normalizeName(specDef ? specDef.name : name);
     if (seen.has(key)) { rejected.push({ name: name, value: value, why: 'duplicate' }); continue; }
     seen.add(key);
-    matched.push({ name: specDef.name, value: value });
+    matched.push({ name: specDef ? specDef.name : name, value: value });
   }
   return { count: matched.length, matched: matched, rejected: rejected };
 }
@@ -377,6 +431,9 @@ const AMAZON = {
     /* شارة الشحن على أمازون مش مؤكدة، فمفيش تخمين: غير مقروء */
     return { state: 'unread' };
   },
+  storeInfo: function () {
+    return { storeType: null, official: 'unknown', seller: null };
+  },
   notReturnable: /غير\s+قابل\s+للاسترجاع|not\s+returnable|non-?returnable/i,
   seller: null
 };
@@ -388,21 +445,62 @@ const JUMIA = {
   reviews: [/"reviewCount"\s*:\s*"?([0-9][0-9.,]*)"?/i, /"ratingCount"\s*:\s*"?([0-9][0-9.,]*)"?/i],
   specRows: function (source) {
     const rows = [];
-    const re = /<li[^>]*class="[^"]*-attr[^"]*"[^>]*>([\s\S]*?)<\/li>/gi;
+    /* الماركب الحقيقي في جوميا (اتأكدنا منه على صفحة منتج حقيقية):
+       <ul><li><span class="-b">الخامه الرئيسية</span>: Plastic</li></ul>
+       يعني الاسم في span والقيمة نص عادي بعد النقطتين، مش span تاني. */
+    const li = /<li[^>]*>\s*<span[^>]*class="[^"]*-b[^"]*"[^>]*>([\s\S]*?)<\/span>\s*:?\s*([\s\S]*?)<\/li>/gi;
     let m;
+    while ((m = li.exec(source))) {
+      const name = cleanText(m[1]);
+      const value = cleanText(m[2]);
+      if (name && value && !/[<>]/.test(value)) rows.push([name, value]);
+    }
+    const re = /<li[^>]*class="[^"]*-attr[^"]*"[^>]*>([\s\S]*?)<\/li>/gi;
     while ((m = re.exec(source))) {
       const cell = m[1];
       const kv = cell.match(/<span[^>]*>([\s\S]*?)<\/span>[\s\S]*?<span[^>]*>([\s\S]*?)<\/span>/i);
       if (kv) rows.push([kv[1], kv[2]]);
     }
     const table = rowsFromPairs(tableRows(source, '-markup', '-markup'));
-    return rows.concat(table);
+    /* الصفوف كانت بترجع أزواج [اسم، قيمة] مش كائنات {name, value}، فكانت بتتشال بصمت
+       قبل ما توصل للعدّ. rowsFromPairs بتحوّلها للشكل اللي العدّ بيقراه. */
+    return rowsFromPairs(rows.concat(table));
   },
   shipping: function (source) {
     /* isShopExpress جوه بيانات الصفحة، والغياب معناه «لأ» */
     const m = source.match(/"isShopExpress"\s*:\s*(true|false)/i);
     if (m) return { state: String(m[1]).toLowerCase() === 'true' ? 'store' : 'external' };
     return { state: 'external' };
+  },
+  /* حالة المتجر على جوميا: الحكم من بائع الصفحة نفسها، مش من اسم المنتج ولا من تخمين.
+     ١) بائع «جوميا» نفسه (كارت section.card اللي فيه h2 «بيانات البائع»، والاسم في p.-m.-pbm)
+        = متجر رسمي. الهيدر بتاع بائع تالت لينك /ar/<store-slug>/، والهيدر بتاع جوميا div.
+     ٢) صف «نوع المتجر = Jumia Mall» دليل إضافي للرسمي، وغيابه مش معناه إنه مش رسمي.
+     كلمة «Marketplace» بعد اسم المتجر جزء من الاسم، مش بادج. */
+  storeInfo: function (source, rows) {
+    const info = { storeType: null, official: 'unknown', seller: null, officialBy: null };
+    for (const row of (Array.isArray(rows) ? rows : [])) {
+      if (row && /نوع\s+المتجر|store\s*type/i.test(String(row.name || ''))) info.storeType = cleanText(row.value);
+    }
+    let cardName = null;
+    let cardHeaderIsStoreLink = false;
+    const at = source.search(/بيانات\s+البائع/);
+    if (at >= 0) {
+      const block = source.slice(at, at + 4000);
+      const nameM = block.match(/<p[^>]*class="[^"]*-pbm[^"]*"[^>]*>([\s\S]{2,120}?)<\/p>/i);
+      cardName = nameM ? cleanText(nameM[1].replace(/<[^>]*>/g, ' ')) : null;
+      const before = source.slice(Math.max(0, at - 400), at);
+      cardHeaderIsStoreLink = /<a[^>]+href="[^"]*\/ar\/[^"\/]+\/?"[^>]*>[\s\S]{0,200}$/i.test(before);
+    }
+    const named = source.match(/-store-\d+\/"[\s\S]{0,200}?<span[^>]*>([^<]{2,60})<\/span>/i);
+    info.seller = cardName || cleanText((named && named[1]) || '') || null;
+
+    const sellerIsStore = !!(info.seller && /^(جوميا|jumia)$/i.test(info.seller));
+    const mallRow = !!(info.storeType && /mall|مول/i.test(info.storeType));
+    if (sellerIsStore) { info.official = 'official'; info.officialBy = 'seller'; }
+    else if (mallRow) { info.official = 'official'; info.officialBy = 'storeType'; }
+    else if (info.seller || cardHeaderIsStoreLink) { info.official = 'marketplace'; info.officialBy = info.seller ? 'seller' : 'header-link'; }
+    return info;
   },
   notReturnable: /غير\s+قابل\s+للاسترجاع|غير\s+قابل\s+للارجاع|not\s+returnable/i,
   seller: function (source) {
@@ -431,12 +529,40 @@ const NOON = {
   shipping: function (source) {
     /* صورة alt = noon-express أو noon-marketplace، وتتقرا من بلوك «تفاصيل التوصيل» بس،
        لأن نفس الصورة بتظهر في الإعلانات والمنتجات المقترحة. */
-    const idx = source.search(/تفاصيل\s+التوصيل|delivery\s+details/i);
-    if (idx < 0) return { state: 'unread' };
-    const block = source.slice(idx, idx + 6000);
-    if (/alt="noon-express"/i.test(block)) return { state: 'store' };
-    if (/alt="noon-marketplace"/i.test(block)) return { state: 'external' };
+    /* العنوان على الصفحة الحقيقية إنجليزي: <h3>Delivery Information</h3>، وبعده صورة alt="noon-express".
+       الكلمة نفسها متكررة مئات المرات في سكربتات الصفحة، فالنافذة حوالين العنوان هي اللي بتحدد. */
+    const m = source.match(/Delivery\s+Information|تفاصيل\s+التوصيل|معلومات\s+التوصيل/i);
+    if (!m) return { state: 'unread' };
+    const idx = m.index;
+    const block = source.slice(idx, idx + 4000);
+    const ex = block.search(/alt="noon-express"/i);
+    const mk = block.search(/alt="noon-marketplace"/i);
+    if (ex >= 0 && (mk < 0 || ex < mk)) return { state: 'store' };
+    if (mk >= 0) return { state: 'external' };
     return { state: 'unread' };
+  },
+  /* حالة المتجر على نون: شارة «الستور الرسمي» = لينك /<market>/<brand>-store/،
+     والبائع من «يتم البيع عبر …» / Sold by. الشارة مش على كل منتج، والبائع التالت مفيهوش غير اسمه. */
+  storeInfo: function (source) {
+    const info = { storeType: null, official: 'unknown', seller: null, officialBy: null };
+    const sold = source.match(/Sold\s+by[\s\S]{0,200}?class="_name_[^"]*"[^>]*>([^<]{2,60})</i)
+      || source.match(/_soldBy_[^>]*>[\s\S]{0,200}?class="_name_[^"]*"[^>]*>([^<]{2,60})</i)
+      || source.match(/يتم\s+البيع\s+عبر\s*([^<]{2,40})</i);
+    info.seller = cleanText((sold && sold[1]) || '') || null;
+    /* الشارة بتخص المنتج نفسه: بتتقرا من هيدر المنتج بس (من h1 لحد بلوك البائع)،
+       لأن لينكات -store/ بتظهر في القوايم والاقتراحات لكل حاجة، والاعتماد عليها لوحدها
+       بيعتبر منتجات السوق المفتوح رسمية. */
+    const h1 = source.search(/<h1[^>]*>/i);
+    const soldAt = source.search(/Sold\s+by|يتم\s+البيع\s+عبر|_soldBy_/i);
+    let header = '';
+    if (h1 >= 0) header = source.slice(h1, soldAt > h1 ? soldAt : h1 + 6000);
+    const badge = header.match(/href="[^"]*-store\/?"[^>]*>[^<]{0,60}(?:الستور\s+الرسمي|official\s+store)/i)
+      || header.match(/(?:الستور\s+الرسمي|official\s+store)[\s\S]{0,200}?href="[^"]*-store\/?"/i)
+      || (header.match(/_catalogTagLink_[^"]*"[^>]*href="[^"]*-store\/?"/i) || null);
+    if (badge) { info.official = 'official'; info.officialBy = 'badge'; }
+    else if (info.seller && /^(نون|noon)$/i.test(info.seller)) { info.official = 'official'; info.officialBy = 'seller'; }
+    else if (info.seller) { info.official = 'marketplace'; info.officialBy = 'seller'; }
+    return info;
   },
   notReturnable: /غير\s+قابل\s+للاسترجاع|not\s+returnable/i,
   seller: function (source) {
@@ -447,6 +573,72 @@ const NOON = {
 };
 
 export const STORE_RULES = { amazon: AMAZON, jumia: JUMIA, noon: NOON };
+
+/* ---------- كشف نوع المنتج من الصفحة ---------- */
+
+/* إشارات النوع. المصدر: نص التصنيف في JSON-LD، والـbreadcrumb، واسم المنتج، وأسماء المواصفات.
+   لو الإشارات ضعيفة أو متضاربة بيرجع للنوع العام. مفيش تخمين. */
+const FURNITURE_SIGNALS = [
+  'مفروشات', 'اثاث', 'أثاث', 'مرتبه', 'مرتبة', 'سرير', 'سجاده', 'سجادة', 'كنبه', 'كنبة',
+  'دولاب', 'كرسي', 'وساده', 'وسادة', 'لحاف', 'بطانيه', 'بطانية', 'ملايه', 'ملاءة', 'ستاره', 'ستارة',
+  'مطبخ', 'طاوله', 'طاولة', 'furniture', 'mattress', 'sofa', 'bed', 'carpet', 'wardrobe', 'chair'
+].map(normalizeValue);
+const SERVICE_SIGNALS = [
+  'خدمه', 'خدمة', 'تركيب', 'صيانه', 'صيانة', 'تنظيف', 'نقل عفش', 'فك وتركيب', 'استشاره', 'استشارة',
+  'service', 'installation', 'maintenance', 'cleaning'
+].map(normalizeValue);
+
+function collectCategory(node, out, depth) {
+  if (!node || depth > 6) return;
+  if (Array.isArray(node)) { for (const item of node) collectCategory(item, out, depth + 1); return; }
+  if (typeof node !== 'object') return;
+  for (const key of Object.keys(node)) {
+    const value = node[key];
+    if (key === 'category' || key === '@type') {
+      if (typeof value === 'string') out.push(value);
+      else if (Array.isArray(value)) for (const item of value) if (typeof item === 'string') out.push(item);
+    } else if (value && typeof value === 'object') {
+      collectCategory(value, out, depth + 1);
+    }
+  }
+}
+
+function countSignals(hay, list) {
+  const hits = [];
+  for (const word of list) {
+    if (!word) continue;
+    if (new RegExp('(^|[^\\u0600-\\u06ffa-z])' + word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '($|[^\\u0600-\\u06ffa-z])').test(hay)) hits.push(word);
+  }
+  return hits;
+}
+
+export function detectType(html, url, rows) {
+  const source = String(html || '');
+  const cats = [];
+  for (const block of extractJsonLd(source)) collectCategory(block, cats, 0);
+  const breadcrumb = cleanText(((source.match(/<[^>]*breadcrumb[^>]*>([\s\S]{0,600}?)<\/[^>]+>/i) || [])[1] || '').replace(/<[^>]+>/g, ' '));
+  const titleTag = cleanText(((source.match(/<title[^>]*>([\s\S]*?)<\/title>/i) || [])[1] || ''));
+  const specNames = normalizeValue((Array.isArray(rows) ? rows : []).map(function (r) { return r && r.name; }).filter(Boolean).join(' '));
+  const hay = normalizeValue([cleanText(cats.join(' ')), breadcrumb, titleTag, specNames, String(url || '')].join(' '));
+
+  const furniture = countSignals(hay, FURNITURE_SIGNALS);
+  const service = countSignals(hay, SERVICE_SIGNALS);
+  /* المواصفات المميزة للمفروشات بتزوّد الثقة: الكثافة/الغسيل/البطانة/المقاس مش بتظهر في الإلكترونيات */
+  const furnitureSpecs = countSignals(specNames, ['الكثافه', 'الغسيل', 'البطانه', 'المقاس', 'التركيب'].map(normalizeValue));
+
+  let type = 'affiliate';
+  if (furnitureSpecs.length >= 2) type = 'furniture';
+  else if (furniture.length >= 2 && furniture.length > service.length) type = 'furniture';
+  else if (service.length >= 2 && service.length > furniture.length) type = 'service';
+
+  return {
+    type: type,
+    furnitureHits: furniture,
+    serviceHits: service,
+    furnitureSpecHits: furnitureSpecs,
+    reason: type === 'affiliate' ? 'إشارات ضعيفة أو متضاربة، فالنوع العام' : 'إشارات الصفحة'
+  };
+}
 
 export function storeOf(url) {
   const u = String(url || '').toLowerCase();
@@ -481,11 +673,17 @@ export function readOffer(html, url, options) {
   const title = ld.title || ruleTitle || null;
   const rawSpecs = (ld.specs && ld.specs.length) ? ld.specs.concat(ruleSpecs) : ruleSpecs;
 
+  const storeInfo = rules && typeof rules.storeInfo === 'function' ? rules.storeInfo(source, rawSpecs) : { storeType: null, official: 'unknown', seller: null };
   const shipping = rules && typeof rules.shipping === 'function' ? rules.shipping(source) : { state: 'unread' };
-  const notReturnable = !!(rules && rules.notReturnable && rules.notReturnable.test(source));
+  /* البادج هو المصدر الوحيد لحالة الإرجاع: ظهر «غير قابل للاسترجاع» يبقى غير قابل،
+     وغيابه معناه إن المنتج قابل للاسترجاع، مش «غير معروف» ولا تحذير. */
+  const returnBadge = !!(rules && rules.notReturnable && rules.notReturnable.test(source));
+  const notReturnable = returnBadge;
+  const returnState = notReturnable ? 'non-returnable' : 'returnable';
   const seller = rules && typeof rules.seller === 'function' ? rules.seller(source) : null;
 
-  const type = opts.type || 'affiliate';
+  const detected = detectType(source, url, rawSpecs);
+  const type = opts.type || detected.type;
   const specResult = countSpecs(rawSpecs, type);
 
   return {
@@ -503,15 +701,21 @@ export function readOffer(html, url, options) {
     specs: specResult.matched,
     specsCount: specResult.count,
     specsRejected: specResult.rejected,
+    specRows: rawSpecs,
+    productType: type,
+    detectedType: detected,
     shipping: shipping,
+    storeInfo: storeInfo,
     notReturnable: notReturnable,
+    returnBadge: returnBadge,
+    returnState: returnState,
     seller: seller,
     layers: { jsonld: ld.title != null || ld.price != null || ld.rating != null, rules: rulePrice != null || ruleRating != null || ruleSpecs.length > 0 },
     unread: {
       price: price == null,
       rating: rating == null,
       reviews: reviews == null,
-      specs: specResult.count === 0,
+      specs: rawSpecs.length === 0,
       shipping: shipping.state === 'unread'
     }
   };
@@ -520,7 +724,6 @@ export function readOffer(html, url, options) {
 /* ---------- الحسبة ---------- */
 
 export const WEIGHTS = { price: 20, rating: 25, reviews: 30, specs: 25 };
-export const REVIEWS_CAP = 1000;
 
 function clamp01(x) { return x < 0 ? 0 : (x > 1 ? 1 : x); }
 
@@ -532,20 +735,28 @@ export function scoreOffers(offers) {
     const c = Number(o.specsCount) || 0;
     return c > max ? c : max;
   }, 0);
+  /* عدد التقييمات: مفيش سقف. المقياس نسبة لأعلى عدد تقييمات في المجموعة، زي المواصفات بالظبط. */
+  const maxReviews = list.reduce(function (max, o) {
+    const n = Number(o.reviews);
+    return (isFinite(n) && n > max) ? n : max;
+  }, 0);
 
   const rows = list.map(function (o, index) {
     const points = {};
     const available = {};
     points.price = (minPrice != null && typeof o.price === 'number' && o.price > 0) ? WEIGHTS.price * (minPrice / o.price) : null;
     available.price = points.price != null;
-    points.rating = (typeof o.rating === 'number' && isFinite(o.rating)) ? WEIGHTS.rating * clamp01((o.rating - 1) / 4) : null;
+    points.rating = (typeof o.rating === 'number' && isFinite(o.rating)) ? WEIGHTS.rating * clamp01(o.rating / 5) : null;
     available.rating = points.rating != null;
-    points.reviews = (typeof o.reviews === 'number' && isFinite(o.reviews) && o.reviews >= 0)
-      ? WEIGHTS.reviews * clamp01(Math.log(1 + o.reviews) / Math.log(1 + REVIEWS_CAP))
+    points.reviews = (typeof o.reviews === 'number' && isFinite(o.reviews) && o.reviews >= 0 && maxReviews > 0)
+      ? WEIGHTS.reviews * clamp01(Math.log(1 + o.reviews) / Math.log(1 + maxReviews))
       : null;
     available.reviews = points.reviews != null;
+    const specsUnread = !!(o.unread && o.unread.specs);
     const count = Number(o.specsCount) || 0;
-    points.specs = maxSpecs > 0 ? WEIGHTS.specs * (count / maxSpecs) : null;
+    /* لو المواصفات غير مقروءة، البند بيتشال من المقام زي السعر والتقييم بالظبط.
+       قبل كده كان بيتحسب صفر من ٢٥، وده كان بيخصم من عرض لمجرد إن صفحته مقروءة أقل. */
+    points.specs = (!specsUnread && maxSpecs > 0) ? WEIGHTS.specs * (count / maxSpecs) : null;
     available.specs = points.specs != null;
 
     let earned = 0, weight = 0;
@@ -592,7 +803,8 @@ export function scoreOffers(offers) {
     winnerIndex: winnerIndex,
     winner: winnerIndex >= 0 ? rows[winnerIndex].offer : null,
     minPrice: minPrice,
-    maxSpecs: maxSpecs
+    maxSpecs: maxSpecs,
+    maxReviews: maxReviews
   };
 }
 
@@ -601,7 +813,7 @@ export function scoreOffers(offers) {
 export function shippingText(shipping) {
   const state = shipping && shipping.state;
   if (state === 'store') return 'الشحن: متشحن من المتجر';
-  if (state === 'external') return 'الشحن: بائع خارجي';
+  if (state === 'external') return 'الشحن: بائع خارجي — الإرجاع على البائع';
   return 'الشحن: ' + UNREAD;
 }
 
@@ -630,15 +842,21 @@ export function warningLines(offer) {
 
 export const NOTICE_GROUPS = ['unboxing', 'keepBox', 'defect', 'returns'];
 
+/* المجموعة الخامسة: جمل حالة «غير قابل للاسترجاع». الجمل بيكتبها المستخدم، والملف فاضي لحد ما تيجي. */
+export const NOTICE_GROUP_NORETURN = 'noreturn';
+
 export const NOTICE_RECENT = 10;
 
-export function pickNotices(notices, previous) {
+export function pickNotices(notices, previous, options) {
   const groups = (notices && notices.groups) || {};
   const prev = previous || {};
   const picked = {};
   const next = {};
   const lines = [];
-  for (const key of NOTICE_GROUPS) {
+  /* المجموعة الخامسة بتدخل الكابشن بس لما العرض «غير قابل للاسترجاع» */
+  const keys = NOTICE_GROUPS.slice();
+  if (options && options.notReturnable) keys.push(NOTICE_GROUP_NORETURN);
+  for (const key of keys) {
     const group = groups[key];
     const list = group && Array.isArray(group.lines) ? group.lines.filter(function (x) { return String(x || '').trim(); }) : [];
     if (!list.length) continue;
@@ -705,7 +923,7 @@ export function buildCaption(input) {
   const offer = input && input.offer;
   const notices = input && input.notices;
   if (!offer) throw new Error('مفيش عرض مختار');
-  const pick = pickNotices(notices, input.previous);
+  const pick = pickNotices(notices, input.previous, { notReturnable: !!(offer && offer.notReturnable) });
   if (!pick.lines.length) throw new Error('ملف صيغ التنبيه فاضي أو مش متقري');
   const name = cleanText(offer.title) || cleanText(input.productName) || 'المنتج';
   const price = (typeof offer.price === 'number' && offer.price > 0) ? offer.price + ' جنيه' : UNREAD;

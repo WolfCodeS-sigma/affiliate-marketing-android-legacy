@@ -67,6 +67,7 @@ for(const key of noticeGroups){
 await fs.mkdir(path.join(root,'www','assets','compare'),{recursive:true});
 await fs.writeFile(path.join(root,'www','assets','compare','notices.json'),noticesRaw,'utf8');
 console.log('notices: '+noticeGroups.map(k=>notices.groups[k].lines.length).join('/')+' lines in 4 groups');
+if (notices.groups.noreturn) console.log('notices noreturn (مجموعة المستخدم): '+(notices.groups.noreturn.lines||[]).length+' lines');
 
 /* Product sound library: CC0 files shipped inside the app (see assets/sfx/LICENSES.md). */
 await fs.mkdir(path.join(root,'www','assets','fonts'),{recursive:true});

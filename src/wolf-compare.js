@@ -49,9 +49,19 @@ async function fetchPage(url) {
   }
 }
 
+/* خطأ القراءة بيتسجل في سجل أخطاء التطبيق نفسه (logEvent في MASTER_APP.html)،
+   عشان المستخدم يشوف السبب في السجل بدل ما الصفحة تطلع «غير مقروء» من غير تفسير. */
+function logReadFailure(url, message, status) {
+  try {
+    if (typeof window === 'undefined' || typeof window.logEvent !== 'function') return;
+    window.logEvent('error', 'قراءة صفحة المنتج فشلت: ' + String(message || '').slice(0, 200), 'compare-read ' + (status || 0) + ' ' + String(url || '').slice(0, 160));
+  } catch (e) { /* السجل مش حرج */ }
+}
+
 async function readUrl(url, options) {
   const page = await fetchPage(url);
   if (!page.ok || !page.text) {
+    logReadFailure(url, page.error || ('HTTP ' + page.status), page.status);
     return { url: url, ok: false, error: page.error || ('HTTP ' + page.status), offer: null, page: page };
   }
   const offer = core.readOffer(page.text, url, options || {});
