@@ -99,7 +99,7 @@ public class WolfNativeTtsPlugin extends Plugin {
             String engineName = preferGoogle ? GOOGLE_TTS_PACKAGE
                     : (engine.getDefaultEngine() == null ? "Android TTS" : engine.getDefaultEngine());
             String voiceName = selected.getName();
-            synthesizeSceneAt(engine,call,scenes,new JSArray(),locale,voiceName,engineName,0);
+            synthesizeSceneAt(engine,call,scenes,new JSArray(),locale,voiceName,engineName,wantsFemale?"female":"male",0);
         };
 
         try {
@@ -240,14 +240,14 @@ public class WolfNativeTtsPlugin extends Plugin {
 
     private void synthesizeSceneAt(final TextToSpeech engine, final PluginCall call,
             final List<String> scenes, final JSArray clips, final Locale locale,
-            final String voiceName, final String engineName, final int index) {
+            final String voiceName, final String engineName, final String voiceGender, final int index) {
         if (index >= scenes.size()) {
             try {
                 JSObject result = new JSObject();
                 result.put("clips",clips);
                 result.put("localeUsed",locale.toLanguageTag());
                 result.put("voiceName",voiceName);
-                result.put("voiceGender","male");
+                result.put("voiceGender",voiceGender);
                 result.put("enginePackage",engineName);
                 engine.shutdown();
                 call.resolve(result);
@@ -264,7 +264,7 @@ public class WolfNativeTtsPlugin extends Plugin {
                 empty.put("base64","");
                 empty.put("scene",index);
                 clips.put(empty);
-                synthesizeSceneAt(engine,call,scenes,clips,locale,voiceName,engineName,index+1);
+                synthesizeSceneAt(engine,call,scenes,clips,locale,voiceName,engineName,voiceGender,index+1);
             } catch (Exception e) {
                 engine.shutdown();
                 call.reject("Could not append an empty TTS scene",e);
@@ -309,7 +309,7 @@ public class WolfNativeTtsPlugin extends Plugin {
                     clip.put("ranges",ranges);
                     clips.put(clip);
                     file.delete();
-                    synthesizeSceneAt(engine,call,scenes,clips,locale,voiceName,engineName,index+1);
+                    synthesizeSceneAt(engine,call,scenes,clips,locale,voiceName,engineName,voiceGender,index+1);
                 } catch (Exception e) {
                     file.delete();engine.shutdown();
                     call.reject("Could not read Android synthesized WAV scene",e);
