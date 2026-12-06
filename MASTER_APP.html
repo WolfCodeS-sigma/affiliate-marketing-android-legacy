@@ -389,7 +389,7 @@ details.card>summary::-webkit-details-marker{display:none}
             <textarea class="input" id="in-aff" rows="2" dir="ltr" style="text-align:left" placeholder="الصق رابط الأفلييت من لوحة التحكم، أو اكتب كود خصم نون"></textarea>
             <p class="hint" id="in-aff-hint">خانة اختيارية في الوضعين. لن يُنشأ أي رابط تلقائي إذا تركتها فارغة؛ عند إدخال رابط أو كود يدوياً فقط سيُستخدم مع المحتوى.</p>
           </div>
-          <button class="btn primary big" id="btn-analyze" type="button"><span class="ico" data-i="sparkles"></span><span id="btn-analyze-t">تحليل واختيار الصفقة الأفضل</span></button>
+          <button class="btn primary big" id="btn-analyze" type="button"><span class="ico" data-i="sparkles"></span><span id="btn-analyze-t">إنشاء المحتوى للعرض المختار</span></button>
           <p class="hint" id="ready-hint" style="margin:0"></p>
         </div>
       </div>
@@ -1265,9 +1265,24 @@ var BUYER_SCHEMA={
   },
   required:['main_trigger','trigger_reason','daily_problem','pain_without_solution','viral_visual_hook','visual_demo','audience_context','decision_moment','benefit_chain','objections','evidence_gaps','claim_guardrails']
 };
-function buyerPrompt(product,offers){
+/* العرض اللي المستخدم اختاره من جدول المقارنة: بياناته بتتغذى للبرومبت وللحملة صراحة،
+   عشان الموديل ما يكتبش سعر أو عنوان متجر تاني. */
+function pickedText(picked){
+  if(!picked)return '';
+  var o=picked.offer||picked;
+  if(!o||o.error)return '';
+  var price=(o.price!=null&&isFinite(Number(o.price)))?String(o.price)+' جنيه':'غير مقروء';
+  return 'العرض المختار من المستخدم (المحتوى كله بيتبني على العرض ده):\n'
+    +'- المتجر: '+String(o.storeName||PLAT[o.store]||o.store||'غير معروف')+'\n'
+    +'- العنوان: '+String(o.title||'غير مقروء')+'\n'
+    +'- السعر: '+price+'\n'
+    +'- اللينك: '+String(o.url||'مفيش لينك مقروء')+'\n'
+    +'العروض التانية بديلة للمقارنة بس. أي سعر أو عنوان أو لينك تكتبه لازم يكون من العرض المختار ده، وممنوع تكتب سعر متجر تاني.';
+}
+function buyerPrompt(product,offers,picked){
+  var pickedLine=pickedText(picked);
   return 'أنت باحث سلوك مستهلك وخبير Buyer Psychology في السوق المصري، ومهمتك تحليل هذا المنتج المحدد قبل كتابة أي إعلان. لا تكتب سكريبتاً أو كابشن الآن. حلّل دوافع الشراء الخاصة بالمنتج نفسه، وليس قالباً عاماً.\n\n'+
-  'المنتج: '+product+'\n\nالمواصفات والعروض والنصوص التي قدمها المستخدم:\n'+(offers||'(لم يقدم المستخدم وصفاً أو مواصفات إضافية)')+'\n\n'+
+  'المنتج: '+product+'\n\nالمواصفات والعروض والنصوص التي قدمها المستخدم:\n'+(offers||'(لم يقدم المستخدم وصفاً أو مواصفات إضافية)')+'\n\n'+(pickedLine?pickedLine+'\n\n':'')+
   'أجب بالعربية المصرية الواضحة داخل JSON فقط وفق الحقول المطلوبة. حدّد الدافع النفسي الأقوى من بين: الخوف من الخسارة أو الخطر (فقط عند وجود صلة حقيقية)، توفير الوقت والمجهود، الراحة والفخامة في البيت، التوفير المادي، سهولة التنظيم، الجمال أو المكانة أو الهدية؛ ويمكنك اختيار دافع مختلف إذا كان أدق. لا تفرض دافعاً لا يناسب المنتج.\n'+
   'حلّل: (1) الدافع الرئيسي وسبب تأثيره على العميل المصري تحديداً، (2) أكثر مشكلة يومية مزعجة يحلها المنتج وما الذي يظل متعباً أو مكلفاً من دونه، (3) لحظة اتخاذ القرار التي تدفع الشخص للشراء، (4) عامل إبهار بصري يمكن تصويره خلال أول ثانية ويوقف التمرير ويحفّز المشاركة، مع وصف لقطة عملية قابلة للتصوير، (5) سلسلة من 3 إلى 4 فوائد مرتبطة بحياة المستخدم، (6) اعتراضات العميل المتوقعة وكيف نجيب عنها بصدق.\n'+
   'مهم جداً: لا تخترع خامة أو مقاساً أو قدرة أو ضماناً أو سعراً أو خصماً أو نتيجة صحية أو مستوى أمان أو توافراً. إذا لم ترد معلومة في المدخلات أو لم تكن حقيقة عامة موثوقة، اذكرها ضمن evidence_gaps ولا تحولها إلى ادعاء. اجعل claim_guardrails قائمة بالعبارات التي يجب عدم قولها قبل التحقق. اجعل benefit_chain فوائد واقعية محددة وليست صفات دعائية عامة. اجعل viral_visual_hook مشهداً مرئياً مميزاً لهذا المنتج لا جملة تسويقية مستهلكة. لا تدّعِ أنك أجريت استطلاعاً ميدانياً أو بحثاً مباشراً في متاجر الإنترنت.';
@@ -1580,12 +1595,13 @@ function tplBlock(ptp,dp){
 }
 /* أرقام النطق والمدة في مكان واحد: متوسط سرعة الكلام بالكلمة/ثانية، وهامش التقريب على عدد الكلمات، ومدى سرعة الصوت اللي التطبيق بيقبله (نفس مدى السلايدر 0.1–2.0) */
 var WPS_SPEECH=3.1,DUR_TOL=.03,SPEED_MIN=.1,SPEED_MAX=2;
-function buildPrompt(product,offers,s,aff,buyer,mode,ptp,rate,targetSecs){
+function buildPrompt(product,offers,s,aff,buyer,mode,ptp,rate,targetSecs,picked){
   var noon=s.noon.split(/\n+/).map(function(x){return x.trim()}).filter(Boolean);
   var isUrl=/^https?:\/\//i.test(aff||''),isCode=!!aff&&!isUrl,isSingle=mode==='single';
   var noManualLink=!String(aff||'').trim();
+  var pickedLine=pickedText(picked),pickedUrl=(picked&&picked.offer&&picked.offer.url)?String(picked.offer.url):'';
   var modeGuidance=isSingle?'وضع العمل الحالي: منتج فردي مباشر. حلّل منتجاً واحداً فقط مما كتبه المستخدم. ممنوع مقارنة المتاجر أو الأسعار أو البدائل، وممنوع جداول المقارنة أو اختيار صفقة. اعتبر التفاصيل وصفاً ومميزات للمنتج، واكتب المحتوى مباشرة حوله.':'وضع العمل الحالي: مقارنة العروض. قارن البيانات التي قدمها المستخدم فقط ولا تخترع أسعاراً أو تفاصيل.';
-  var linkGuidance=noManualLink?'لم يُدخل المستخدم رابطاً أو كوداً في خانة رابط الشراء/الأفلييت. ممنوع اختراع أو إنشاء أي رابط بحث أو رابط متجر أو رابط خارجي، وممنوع كتابة {{LINK}} أو وضع عنوان موقع في الكابشنات أو التعليقات المثبتة أو الردود. اكتب التعليقات والردود بمحتواها الطبيعي المعتاد من دون رابط ومن دون استبدالها بعبارة CTA جديدة.':'استخدم فقط الرابط أو الكود الذي أدخله المستخدم في خانة الرابط. لا تنشئ أي روابط بديلة أو روابط بحث.';
+  var linkGuidance=noManualLink?(pickedUrl?'المستخدم مختارش رابط في خانة الشراء، والرابط الصح هو رابط العرض المختار المذكور فوق. استخدم {{LINK}} للينك ده بالظبط، وممنوع تخترع أي رابط تاني أو تكتب عنوان موقع في الكابشنات أو التعليقات المثبتة أو الردود.':'لم يُدخل المستخدم رابطاً أو كوداً في خانة رابط الشراء/الأفلييت. ممنوع اختراع أو إنشاء أي رابط بحث أو رابط متجر أو رابط خارجي، وممنوع كتابة {{LINK}} أو وضع عنوان موقع في الكابشنات أو التعليقات المثبتة أو الردود. اكتب التعليقات والردود بمحتواها الطبيعي المعتاد من دون رابط ومن دون استبدالها بعبارة CTA جديدة.'):'استخدم فقط الرابط أو الكود الذي أدخله المستخدم في خانة الرابط. لا تنشئ أي روابط بديلة أو روابط بحث.';
   var typeLine='نوع المنتج المختار من المستخدم: '+({general:'منتج مادي عام',affiliate:'منتج أفلييت من متجر إلكتروني',furniture:'مفروشات',service:'خدمة'}[ptp]||'منتج عام')+'.';
   var isFurn=ptp==='furniture';
   /* سرعة النطق اللي المستخدم مختارها في التطبيق: التطبيق بيشغّل الصوت بالسرعة دي، فعدد كلمات
@@ -1598,7 +1614,7 @@ function buildPrompt(product,offers,s,aff,buyer,mode,ptp,rate,targetSecs){
     rateLine='مدة الفيديو المستهدفة: '+Math.round(secT)+' ثانية على سرعة نطق '+rateN.toFixed(1)+'× (التطبيق بيشغّل الصوت بالسرعة دي بالظبط). المطلوب تعليق صوتي من '+wLo+' إلى '+wHi+' كلمة في الخمس مشاهد مع بعض (المدة × السرعة × '+WPS+' كلمة في الثانية)، وموزّعة على المشاهد بحسب مدتها. قواعد الـ350 إلى 400 كلمة بتاعة الكابشنات ما بتتغيرش لأنها نص مكتوب مش منطوق.';
   }
   var promptOut=modeGuidance+'\n'+linkGuidance+'\n'+typeLine+'\n'+rateLine+'\n\n'+insBlock(ptp)+tplBlock(ptp,effDplat(mode))+'\n\n'+HARD_RULES+'\n\n'+'أنت استراتيجي تسويق فيرال وخبير SEO وكاتب إعلانات باللهجة المصرية. هذه هي المرحلة الإبداعية الثانية، وقد انتهى تحليل Buyer Trigger الخاص بالمنتج. يجب أن تُبنى كل كلمة في الهوك والسكريبت والكابشن والشروح على هذا التحليل تحديداً، ولا تستخدم قوالب عامة أو تكراراً محفوظاً.\n\n'+
-  'المنتج: '+product+'\n\nتفاصيل المنتج والعروض التي أدخلها المستخدم:\n'+(offers||'(لا توجد تفاصيل إضافية؛ لا تخترع مواصفات أو أسعاراً)')+'\n\n'+
+  'المنتج: '+product+'\n\nتفاصيل المنتج والعروض التي أدخلها المستخدم:\n'+(offers||'(لا توجد تفاصيل إضافية؛ لا تخترع مواصفات أو أسعاراً)')+'\n\n'+(pickedLine?pickedLine+'\n\n':'')+
   'تحليل سيكولوجية الشراء السابق (مرجع إلزامي للمخرجات):\n'+JSON.stringify(buyer||{})+'\n\n'+
   'أكواد خصم نون المتاحة: '+(noon.length?noon.join(' ، '):'لا يوجد')+'\n'+
   (aff?('المستخدم لديه '+(isUrl?'رابط أفلييت جاهز':'كود خصم')+' للمنتج. لا تكتبه أنت ولا تغيّره أبداً، استخدم العلامة {{LINK}} فقط وسيُستبدل آلياً بالنص الأصلي حرفياً.\n'):'')+'\n'+
@@ -1660,6 +1676,7 @@ function polishText(t,o){
 /* كابشن فيسبوك لازم 350 إلى 400 كلمة: لو برّه المدى، محاولة واحدة لإعادة الصياغة بنفس الحقائق */
 function fixCapLength(s,text,offers,notes,label){
   label=label||'الكابشن';
+  /* الكابشن بيتظبط كامل على ٣٦٥–٣٨٥ كلمة، وسطور التنبيه بتتضاف بعده (قرار المستخدم ٧ ديسمبر ١٢:٤٨ ص) */
   var n=wordCount(text);
   if(n>=350&&n<=400)return Promise.resolve(text);
   var p='أعد صياغة '+label+' التالي ليصبح بين 365 و385 كلمة. احتفظ بنفس الهوك والمعنى وترتيب الأفكار، وبنفس الخاتمة «التفاصيل في التعليقات» ثم الـ5 هاشتاجات الثابتة في الآخر. ممنوع إضافة أي سعر أو مواصفة أو ضمان أو ادعاء جديد غير موجود في النص أو في معلومات المستخدم التالية، وممنوع الروابط، وحد أقصى 5 إيموجي. اللهجة مصرية دافئة. اخرج نص الكابشن فقط بدون أي شرح.\n\nمعلومات المستخدم:\n'+(offers||'(لا يوجد)')+'\n\nالكابشن الحالي ('+n+' كلمة):\n'+text;
@@ -1783,6 +1800,8 @@ function effDplat(mode){return mode==='single'?dplat:''}
 var ptype=PTYPES[store.get('aff_ptype','general')]?store.get('aff_ptype','general'):'general';
 /* the comparison tab is affiliate-only; the single-product tab uses the user's choice */
 function effPtype(mode){return mode==='single'?ptype:'affiliate'}
+/* نص الزر في الوضعين: بيوصف اللي بيحصل فعلاً، ومش بيتغيّر بعد التوليد */
+function analyzeBtnText(mode){return mode==='single'?'إنشاء محتوى المنتج الفردي':'إنشاء المحتوى للعرض المختار'}
 function setAnalysisMode(mode){
   analysisMode=mode==='single'?'single':'compare';
   store.set('aff_analysis_mode',analysisMode);
@@ -1799,7 +1818,7 @@ function setAnalysisMode(mode){
   var linkHint=$('#in-aff-hint');if(linkHint)linkHint.textContent='خانة اختيارية في الوضعين. لن يُنشأ أي رابط تلقائي إذا تركتها فارغة؛ عند إدخال رابط أو كود يدوياً فقط سيُستخدم مع المحتوى.';
   /* قرار المستخدم (٧ ديسمبر ١٢:٠٦ ص): التوليد الكامل شغال في الوضعين. اللي اتغير إن
      المستخدم هو اللي بيختار العرض من جدول المقارنة، مش الموديل. */
-  $('#btn-analyze-t').textContent=single?'إنشاء محتوى المنتج الفردي':'إنشاء المحتوى للعرض المختار';
+  $('#btn-analyze-t').textContent=analyzeBtnText(single?'single':'compare');
   $$('#analysis-mode button').forEach(function(button){button.setAttribute('aria-pressed',button.getAttribute('data-analysis-mode')===analysisMode?'true':'false')});
 }
 function setPtype(t){
@@ -1891,6 +1910,8 @@ function appNoticeLines(noPrice){
     return lines;
   });
 }
+/* سطور التنبيه بتتضاف بعد ضبط طول الكابشن: الكابشن يفضل كامل ٣٦٥–٣٨٥ كلمة،
+   ولو المستخدم شال سطر تنبيه ميبقاش الكابشن ناقص. */
 function addAppNotices(caps,noPrice){
   return appNoticeLines(noPrice).then(function(lines){
     if(!lines.length)return caps;
@@ -1912,26 +1933,35 @@ function cmpPickedRow(){
 function analyze(){
   if(state.busy)return;
   /* في وضع المقارنة المستخدم هو اللي بيختار العرض، والمحتوى كله بيتبني على اختياره. */
-  if(analysisMode!=='single'&&!cmpPickedRow()){toast('اعمل المقارنة واختار عرض مقروء من الجدول الأول','err');return}
-  var s=getS(),product=$('#in-product').value.trim(),offers=$('#in-offers').value.trim(),aff=$('#in-aff').value.trim(),mode=analysisMode;
+  var pickedOffer=analysisMode==='single'?null:cmpPickedRow();
+  if(analysisMode!=='single'&&!pickedOffer){toast('اعمل المقارنة واختار عرض مقروء من الجدول الأول','err');return}
+  var s=getS(),offers=$('#in-offers').value.trim(),aff=$('#in-aff').value.trim(),mode=analysisMode;
+  /* اسم المنتج من الخانة، ولو فاضية والعرض المختار متقرأ ناخده من عنوان العرض */
+  var product=$('#in-product').value.trim()||(pickedOffer?String((pickedOffer.offer||{}).title||'').trim():'');
   if(!s.key){toast('أضف مفتاح Gemini أولاً من الإعدادات','err');showTab('setup');return}
   if(!product){toast('اكتب اسم المنتج أو وصفه','err');$('#in-product').focus();return}
   state.busy=true;var b=$('#btn-analyze');b.disabled=true;b.querySelector('.ico').innerHTML='<span class="spin"></span>';
   $('#btn-analyze-t').textContent=mode==='single'?'جارٍ تحليل المنتج الفردي سيكولوجياً...':'جارٍ تحليل دوافع الشراء ومقارنة العروض...';
-  gem(s,buyerPrompt(product,offers),BUYER_SCHEMA).then(function(buyer){
+  gem(s,buyerPrompt(product,offers,pickedOffer),BUYER_SCHEMA).then(function(buyer){
     $('#btn-analyze-t').textContent='اكتمل تحليل دوافع الشراء؛ جارٍ إنشاء المحتوى...';
-    return callGemini(s,buildPrompt(product,offers,s,aff,buyer,mode,effPtype(mode),voiceSpeed(),videoTargetSecs())).then(function(r){
+    return callGemini(s,buildPrompt(product,offers,s,aff,buyer,mode,effPtype(mode),voiceSpeed(),videoTargetSecs(),pickedOffer)).then(function(r){
       var noon=s.noon.split(/\n+/).map(function(x){return x.trim()}).filter(Boolean),
-        plat=mode==='single'?'product':((cmpPickedRow()||{}).offer||{}).store||'amazon',
+        plat=mode==='single'?'product':(((pickedOffer||{}).offer||{}).store||'unknown'),
         bl={link:'',notes:[]},link='',isUrl=/^https?:\/\//i.test(aff),noManualLink=!aff;
       if(aff){
-        if(isUrl&&platOf(aff))plat=platOf(aff);
-        else if(!isUrl)plat='noon';
+        /* رابط أو كود لمتجر مختلف عن العرض المختار: منصة الحملة تفضل متجر العرض المختار
+           عشان السبب والمنصة ما يتناقضوش؛ والرابط نفسه بيفضل زي ما المستخدم كتبه. */
+        var affPlat=isUrl?platOf(aff):'noon';
+        if(affPlat&&mode!=='single'&&pickedOffer&&((pickedOffer.offer||{}).store||'')!==affPlat){
+          toast('رابط الشراء لمتجر مختلف عن العرض المختار؛ المنصة هتفضل '+String((pickedOffer.offer||{}).storeName||(pickedOffer.offer||{}).store||'')+' زي ما اخترت');
+        } else if(affPlat){plat=affPlat;}
         link=aff;bl={link:aff,notes:[]};
         /* بند 51: كود/قالب التتبع المحفوظ بيتطبق على روابط نفس المتجر بس، والخانة الفاضية بتسيب الرابط زي ما هو بالحرف */
         var hasTrack=isUrl&&((plat==='amazon'&&s.amz)||(plat==='jumia'&&s.jumia)||(plat==='noon'&&s.noonTpl));
         if(hasTrack){var built=buildLink(plat,aff,product,s);if(built&&built.link){link=built.link;bl=built}}
       }
+      /* مفيش رابط في خانة الشراء والعرض المختار له لينك: اللينك هو لينك العرض المختار */
+      if(!link&&pickedOffer&&/^https?:\/\//i.test(String((pickedOffer.offer||{}).url||'')))link=String(pickedOffer.offer.url);
       var linkIsUrl=/^https?:\/\//i.test(link);
       function stripExternalLinks(text){
         return String(text||'').replace(/\{\{LINK\}\}/g,'')
@@ -1972,11 +2002,11 @@ function analyze(){
         fixCapLength(s,P(fillNo(r.ig_caption),5),offers,bl.notes,'كابشن إنستغرام'),
         fixCapLength(s,ytDesc,offers,bl.notes,'وصف يوتيوب')
       ]).then(function(caps){
-      return addAppNotices(caps,pcfg.noPrice);
+        return addAppNotices(caps,pcfg.noPrice);
       }).then(function(caps){
       var rec={
         id:'c'+Date.now(),date:new Date().toISOString(),product:product,mode:mode,platform:plat,link:link,notes:bl.notes,
-        reason:mode==='single'?String(r.reason||'').trim():((function(){var pk=cmpPickedRow();return pk?window.WOLF_COMPARE.reasonLine(Object.assign({},CMP.last,{row:pk}),pk.offer.storeName):''})()),price:r.price_summary||'',priceShort:String(r.price_short||'').trim(),buyer:buyer,
+        reason:mode==='single'?String(r.reason||'').trim():((function(){var pk=cmpPickedRow();return pk?window.WOLF_COMPARE.reasonLine(Object.assign({},CMP.last,{row:pk}),pk.offer.storeName):''})()),price:(mode!=='single'&&pickedOffer&&(pickedOffer.offer||{}).price!=null?String(pickedOffer.offer.price)+' جنيه':(r.price_summary||'')),priceShort:String(r.price_short||'').trim(),buyer:buyer,
         keywords:arrN(r.keywords,5).filter(Boolean),hooks:arrN(r.hooks,3),hook:0,imgPrompts:arrN(r.image_prompts,3).filter(Boolean),shotWords:arrN(r.shot_words,5).map(function(x){return String(x==null?'':x).trim()}),imgLines:arrN(r.image_lines,3).map(function(x){var n=Number(String(x).replace(/[^0-9]/g,''));return (n>=0&&n<=4)?n:null}),
         fb:caps[0],tt:caps[1],ig:caps[2],ytTitle:String(r.yt_title||'').trim(),ytDesc:caps[3],keyword:String(r.ig_keyword||'الرابط').trim(),offers:offers,noPrice:!!pcfg.noPrice,ptp:effPtype(mode),dp:effDplat(mode),productName:String(r.product_name||'').trim(),productDesc:P(r.product_desc,0),angle:String(r.marketing_angle||'').trim(),postTime:String(r.post_time||'').trim(),
         pin:pin,scenes:scenes,tts:tts,ov:ovAll,script:scenes.join('\n'),
@@ -1990,10 +2020,10 @@ function analyze(){
     });
   }).catch(function(e){logEvent('error',(e&&e.message)||e,'gemini-buyer-or-content');toast(explain(e),'err')}).then(function(){
     state.busy=false;b.disabled=false;b.querySelector('.ico').innerHTML=icon('sparkles');
-    $('#btn-analyze-t').textContent=analysisMode==='single'?'إنشاء محتوى المنتج الفردي':'تحليل واختيار الصفقة الأفضل';
+    $('#btn-analyze-t').textContent=analyzeBtnText(analysisMode);
   });
 }
-$('#btn-analyze').addEventListener('click',analyze);$('#btn-analyze').addEventListener('click',analyze);
+$('#btn-analyze').addEventListener('click',analyze);
 
 /* ---------- مقارنة العروض بالأرقام (قراءة من جهاز المستخدم) ----------
    المحرك نفسه في src/wolf-compare-core.js، والقراءة من الشبكة في src/wolf-compare.js.
@@ -2042,7 +2072,7 @@ async function cmpRun(){
     CMP.busy=false;button.disabled=false;
   }
 }
-var CMP_TYPE_LABEL={affiliate:'عام',general:'عام',furniture:'مفروشات',service:'خدمة'};
+var CMP_TYPE_LABEL={affiliate:'عام',furniture:'مفروشات',service:'خدمة'};
 /* حالة المتجر: زيادة في العرض، بره الحسبة. الافتراضي «غير معروف» لما الصف مش موجود. */
 function cmpStoreRow(offer){
   var info=offer&&offer.storeInfo;
@@ -2075,8 +2105,13 @@ function cmpSetType(index,type){
   CMP.last=window.WOLF_COMPARE.scoreOffers(CMP.offers);
   cmpRender(CMP.last);
 }
+/* اختيار المستخدم بيتحفظ عشان ما يضيعش مع أي إعادة رسم (تغيير نوع منتج أو إعادة حساب) */
+var cmpPickIdx=null;
 function cmpRender(score){
   var out=$('#cmp-out');if(!out)return;
+  var keep=cmpPickIdx;
+  if(keep!=null&&(!score.rows[keep]||!score.rows[keep].offer||score.rows[keep].offer.error))keep=null;
+  cmpPickIdx=keep;
   var head='<tr><th style="text-align:right;padding:6px">العرض</th><th style="padding:6px">السعر</th><th style="padding:6px">التقييم</th><th style="padding:6px">عدد التقييمات</th><th style="padding:6px">المواصفات</th><th style="padding:6px">الدرجة</th></tr>';
   var body=score.rows.map(function(row){
     var o=row.offer;
@@ -2084,7 +2119,7 @@ function cmpRender(score){
     var specsCell=o.unread&&o.unread.specs?cmpUnread(null):cmpUnread(o.specsCount);
     var winStyle=row.winner?' style="background:rgba(255,215,0,.10)"':'';
     return '<tr'+winStyle+'>'+
-      '<td style="padding:6px;text-align:right;vertical-align:top"><label class="check" style="margin:0"><input type="radio" name="cmp-pick" value="'+row.index+'"'+(row.winner?' checked':'')+'> <b>'+esc(o.storeName||'')+'</b></label>'+
+      '<td style="padding:6px;text-align:right;vertical-align:top"><label class="check" style="margin:0"><input type="radio" name="cmp-pick" value="'+row.index+'"'+((keep!=null?Number(row.index)===keep:!!row.winner)?' checked':'')+'> <b>'+esc(o.storeName||'')+'</b></label>'+
       '<div class="hint" style="margin:2px 0 0">'+esc(o.title||o.url||'')+'</div>'+
       cmpTypeRow(row.index,o)+cmpStoreRow(o)+
       (o.error?'<div class="hint" style="margin:2px 0 0;color:var(--danger)">'+esc(o.error)+'</div>':'')+warn+'</td>'+
@@ -2105,6 +2140,9 @@ function cmpRender(score){
     '<div class="row" style="margin-top:6px"><button class="btn" type="button" data-copy-for="cmp-cap-text"><span class="ico" data-i="copy"></span> نسخ الكابشن</button></div>';
   var capButton=$('#cmp-cap');
   if(capButton)capButton.addEventListener('click',cmpCaption);
+  Array.prototype.forEach.call(out.querySelectorAll('input[name="cmp-pick"]'),function(radio){
+    radio.addEventListener('change',function(){if(radio.checked)cmpPickIdx=Number(radio.value)});
+  });
   Array.prototype.forEach.call(out.querySelectorAll('select[data-cmp-type]'),function(sel){
     sel.addEventListener('change',function(){cmpSetType(Number(sel.getAttribute('data-cmp-type')),sel.value)});
   });
@@ -2344,7 +2382,7 @@ function renderResult(r){
   }).join('');
   box.innerHTML=
   '<div class="step-h" style="margin-bottom:0"><span class="step-n">2</span><h2>النتيجة</h2></div>'+
-  '<section class="card winner"><div class="card-h"><h3>'+icon('check')+'<span>'+(r.mode==='single'?'المنتج المختار':'الصفقة الأفضل')+'</span></h3><span class="chip warm">'+esc(PLAT[r.platform])+'</span></div>'+
+  '<section class="card winner"><div class="card-h"><h3>'+icon('check')+'<span>'+(r.mode==='single'?'المنتج المختار':'الصفقة الأفضل')+'</span></h3><span class="chip warm">'+esc(PLAT[r.platform]||r.platform||'متجر تاني')+'</span></div>'+
   (r.price?'<p class="sub" style="margin:0">'+esc(r.price)+'</p>':'')+'<div class="reason">'+esc(r.reason)+'</div>'+
   '<label class="label" for="r-link">رابط الأفلييت / الكود</label><div class="link-box"><input class="input" id="r-link" readonly placeholder="لم يتم إدخال رابط يدوي" value="'+esc(r.link)+'">'+
   '<button class="btn sm primary" type="button" data-copy-for="r-link">'+icon('copy')+' نسخ</button>'+
@@ -2679,7 +2717,7 @@ function arabicWord(w){
     if(c==='ا'||c==='ٱ'){
       if(i===0){
         out.push({p:'Q'});
-        var v0=g.u?'':g.i?'i':g.a?'a':null;
+        var v0=g.u?'u':g.i?'i':g.a?'a':null;
         if(!v0)v0=(n>2&&gs[1]&&!hasV(gs[1])&&!gs[1].sk)?'a':'i';
         out.push({p:v0});
       }else{
@@ -2692,7 +2730,7 @@ function arabicWord(w){
     if(c==='ة'){if(!(l&&VOW[l.p]))out.push({p:'a'});i++;continue}
     if(c==='ى'){if(l&&l.p==='a')l.p='aa';else out.push({p:'aa'});i++;continue}
     if((c==='و'||c==='ي')&&!hasV(g)&&!g.sh&&l&&VOW[l.p]){
-      if(c==='و'&&l.p===''){l.p='uu';i++;continue}
+      if(c==='و'&&l.p==='u'){l.p='uu';i++;continue}
       if(c==='ي'&&l.p==='i'){l.p='ii';i++;continue}
       if(c==='و'&&l.p==='a'){l.p='oo';i++;continue}
       if(c==='ي'&&l.p==='a'){l.p='ee';i++;continue}
@@ -2702,12 +2740,12 @@ function arabicWord(w){
     var cs={p:ph};
     if(g.sh||forceGem){cs.g=1;forceGem=false}
     out.push(cs);
-    var v=g.a?'a':g.i?'i':g.u?'':null;
-    if(g.tn){v=g.tn==='an'?'a':g.tn==='in'?'i':''}
+    var v=g.a?'a':g.i?'i':g.u?'u':null;
+    if(g.tn){v=g.tn==='an'?'a':g.tn==='in'?'i':'u'}
     if(g.dag){v='aa'}
     if(!v&&!g.sk){
       if(nx&&nx.c==='ا'&&!hasV(nx)&&!nx.sh){v='aa';i++}
-      else if(nx&&nx.c==='و'&&!hasV(nx)&&!nx.sh&&!nx.sk)v='';
+      else if(nx&&nx.c==='و'&&!hasV(nx)&&!nx.sh&&!nx.sk)v='u';
       else if(nx&&nx.c==='ي'&&!hasV(nx)&&!nx.sh&&!nx.sk)v='i';
       else if(nx)v='a';
     }
@@ -2723,7 +2761,7 @@ function arabicWord(w){
 function latinWord(w){
   w=w.toLowerCase();var out=[],i=0;
   var di={sh:'S',ch:'S',th:'s',ph:'f',kh:'x',ck:'k',ee:'ii',oo:'uu',ea:'ii',ou:'uu',ai:'ee',ay:'ee',ey:'ee',ow:'oo',oa:'oo'};
-  var mp={a:'a',b:'b',c:'k',d:'d',e:'i',f:'f',g:'g',h:'h',i:'i',j:'g',k:'k',l:'l',m:'m',n:'n',o:'',p:'b',q:'k',r:'r',s:'s',t:'t',u:'',v:'v',w:'w',x:'ks',y:'j',z:'z'};
+  var mp={a:'a',b:'b',c:'k',d:'d',e:'i',f:'f',g:'g',h:'h',i:'i',j:'g',k:'k',l:'l',m:'m',n:'n',o:'u',p:'b',q:'k',r:'r',s:'s',t:'t',u:'u',v:'v',w:'w',x:'ks',y:'j',z:'z'};
   while(i<w.length){
     var two=w.substr(i,2);
     if(di[two]){out.push({p:di[two]});i+=2;continue}
@@ -4040,12 +4078,6 @@ function composeBadge(g,text,x,y,align){
   g.restore();
 }
 var W_LBL=44;
-/* مسار مستدير لأي مستطيل */
-function roundRectPath(g,x,y,w,h,r){
-  r=Math.min(r,w/2,h/2);
-  g.beginPath();g.moveTo(x+r,y);g.arcTo(x+w,y,x+w,y+h,r);g.arcTo(x+w,y+h,x,y+h,r);g.arcTo(x,y+h,x,y,r);g.arcTo(x,y,x+w,y,r);g.closePath();
-}
-/* RESULT_IMG: top half problem with badge, bottom half solution with badge, product photo small centered */
 /* مسار مستدير لأي مستطيل */
 function roundRectPath(g,x,y,w,h,r){
   r=Math.min(r,w/2,h/2);
@@ -6258,7 +6290,7 @@ $('#fl-com-c').addEventListener('click',function(){
 function fmtDate(d){try{return new Date(d).toLocaleString('ar-EG',{dateStyle:'medium',timeStyle:'short'})}catch(e){return d}}
 function renderHistory(){
   var h=store.get('aff_history',[]),q=$('#h-search').value.trim().toLowerCase();
-  var list=h.filter(function(r){return !q||[r.product,PLAT[r.platform],r.fb,r.ig,r.tt,r.ytTitle,r.ytDesc,r.script,(r.keywords||[]).join(' '),Object.values(pins(r)).join(' '),r.reason].join(' ').toLowerCase().indexOf(q)>=0});
+  var list=h.filter(function(r){return !q||[r.product,(PLAT[r.platform]||r.platform||''),r.fb,r.ig,r.tt,r.ytTitle,r.ytDesc,r.script,(r.keywords||[]).join(' '),Object.values(pins(r)).join(' '),r.reason].join(' ').toLowerCase().indexOf(q)>=0});
   $('#h-count').textContent=h.length+' حملة';
   $('#h-list').innerHTML=list.length?list.map(function(r){
     return '<details class="hist"><summary><strong style="font-family:var(--font-display)">'+esc(r.product)+'</strong><span class="chip warm">'+esc(PLAT[r.platform]||r.platform)+'</span><span class="hint" style="margin:0">'+esc(fmtDate(r.date))+'</span></summary><div class="body">'+

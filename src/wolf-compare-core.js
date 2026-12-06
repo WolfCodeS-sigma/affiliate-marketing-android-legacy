@@ -224,33 +224,16 @@ function hasUnit(value) {
   return /[0-9]\s*(?:×|x)\s*[0-9]/.test(v) && /(سم|مم|ملم|متر|بوصه|انش)/.test(v);
 }
 
-export function isSpecificValue(specDef, value) {
-  const v = normalizeValue(value);
-  if (!v || v.length > 60) return false;
-  if (specDef.kind === 'enum') {
-    if (!specDef.list) return false;
-    for (const allowed of specDef.list) {
-      if (!allowed) continue;
-      if (v === allowed || v.indexOf(allowed) === 0 || new RegExp('(^|[^\\u0600-\\u06ffa-z])' + allowed.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '($|[^\\u0600-\\u06ffa-z])').test(v)) return true;
-    }
-    return false;
-  }
-  if (!/[0-9]/.test(v)) return false;
-  if (UNITLESS_SPECS.has(specDef.name)) return true;
-  return hasUnit(v);
-}
 
 /* عد المواصفات: من جدول المواصفات بس، والمتكرر بيتعد مرة واحدة، ومفيش سقف. */
-/* صفوف مش مواصفات أصلًا: معرّفات المنتج، ومحتويات العبوة، وبيانات المتجر.
-   دي بتترفض بالاسم قبل أي حساب. */
-const NOT_SPEC_NAMES = [
-  'sku', 'gtin', 'gtin barcode', 'barcode', 'ean', 'upc', 'mpn', 'part number', 'product code',
-  'الموديل', 'موديل المنتج', 'رقم الموديل', 'كود المنتج', 'رمز المنتج', 'الباركود',
-  "what's in the box", 'whats in the box', 'package contents', 'box contents', 'محتويات العبوه', 'محتويات العبوة',
-  'نوع المتجر', 'store type', 'seller type', 'نوع البائع'
-].map(normalizeName);
+const EMPTY_VALUES = new Set(['n a', 'na', 'n/a', '-', '--', '—', 'لا يوجد', 'غير محدد', 'غير متاح', 'none', 'null', 'nil', 'unknown']);
 
-const EMPTY_VALUES = new Set(['n a', 'na', 'n/a', '-', '--', '—', 'لا يوجد', 'غير محدد', 'غير متاح', 'none', 'null', 'nil', 'unknown', 'لا']);
+/* الرفض بالأسماء للأكواد بس (قرار المستخدم ٧ ديسمبر ١٢:٤٨ ص): SKU، GTIN، EAN، UPC، الباركود،
+   كود المنتج، رقم الموديل/الموديل. أي اسم تاني بيتحسب مواصفة لو ليه قيمة. */
+const CODE_NAMES = [
+  'sku', 'gtin', 'gtin barcode', 'barcode', 'ean', 'upc', 'product code',
+  'الباركود', 'كود المنتج', 'رمز المنتج', 'الموديل', 'موديل المنتج', 'رقم الموديل'
+].map(normalizeName);
 
 /* كلام مش مواصفة: كلمة تقييم عامة من غير رقم ولا وحدة */
 const VAGUE_VALUES = new Set([
@@ -263,7 +246,7 @@ function rejectReason(name, value) {
   const n = normalizeName(name);
   const v = normalizeValue(value);
   if (!n || !v) return 'empty';
-  if (NOT_SPEC_NAMES.indexOf(n) >= 0) return 'not-a-spec';
+  if (CODE_NAMES.indexOf(n) >= 0) return 'not-a-spec';
   const vk = v.replace(/[-_.]+/g, ' ').replace(/\s+/g, ' ').trim();
   if (EMPTY_VALUES.has(v) || EMPTY_VALUES.has(vk)) return 'empty';
   if (VAGUE_VALUES.has(v) || VAGUE_VALUES.has(vk)) return 'vague';
@@ -271,10 +254,7 @@ function rejectReason(name, value) {
      لأن normalizeValue بتحوّل الحروف لصغيرة. */
   const raw = String(value == null ? '' : value).trim();
   if (raw.length >= 6 && !/\s/.test(raw) && /^[A-Za-z0-9._\/-]+$/.test(raw) && /[0-9]/.test(raw) && /[A-Za-z]/.test(raw) && raw === raw.toUpperCase()) return 'code';
-  /* الأبعاد: 10 × 5 × 3 سم — أرقام متسلسلة بعلامة ضرب، وده مواصفة مش جملة */
-  if (/^\s*\d+(?:[.,]\d+)?\s*(?:[x×*]\s*\d+(?:[.,]\d+)?\s*)+/.test(v)) return null;
-  const words = v.split(' ').filter(Boolean).length;
-  if (v.length > 30 || words > 5) return 'too-long';
+  /* قاعدة الطول اتشالت بقرار المستخدم ٧ ديسمبر ١٢:٤٨ ص: القيمة الطويلة بتتقبل كمواصفة عادية */
   return null;
 }
 
@@ -471,9 +451,9 @@ const JUMIA = {
       const kv = cell.match(/<span[^>]*>([\s\S]*?)<\/span>[\s\S]*?<span[^>]*>([\s\S]*?)<\/span>/i);
       if (kv) rows.push([kv[1], kv[2]]);
     }
-    const table = rowsFromPairs(tableRows(source, '-markup', '-markup'));
-    /* الصفوف كانت بترجع أزواج [اسم، قيمة] مش كائنات {name, value}، فكانت بتتشال بصمت
-       قبل ما توصل للعدّ. rowsFromPairs بتحوّلها للشكل اللي العدّ بيقراه. */
+    /* tableRows بترجع أزواج [اسم، قيمة] أصلاً، فrowsFromPairs تاني كانت بتلفّ الزوج جوه زوج
+       وترجع [] — يعني صفوف th/td.-markup كانت بتضيع بصمت. الزوجين بيتجمعوا وبعدين يتحوّلوا مرة واحدة. */
+    const table = tableRows(source, '-markup', '-markup');
     return rowsFromPairs(rows.concat(table));
   },
   shipping: function (source) {
@@ -893,7 +873,7 @@ export function warningLines(offer) {
 
 export const NOTICE_GROUPS = ['unboxing', 'keepBox', 'defect', 'returns'];
 
-/* المجموعة الخامسة: جمل حالة «غير قابل للاسترجاع». الجمل بيكتبها المستخدم، والملف فاضي لحد ما تيجي. */
+/* المجموعة الخامسة: ٢٥٦ جملة كتبها المستخدم لحالة «غير قابل للاسترجاع» في assets/compare/notices.json (نصه حرفي). */
 export const NOTICE_GROUP_NORETURN = 'noreturn';
 
 export const NOTICE_RECENT = 10;
