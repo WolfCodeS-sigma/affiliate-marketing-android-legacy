@@ -65,13 +65,19 @@ public class WolfNativeTtsPlugin extends Plugin {
                 }
                 return;
             }
-            Voice selected = chooseArabicVoice(engine, localeTag);
+            final String wantGender = call.getString("gender", "male");
+            final boolean wantsFemale = "female".equalsIgnoreCase(wantGender);
+            Voice selected = wantsFemale ? chooseFemaleArabicVoice(engine, localeTag) : chooseArabicVoice(engine, localeTag);
             if (selected == null) {
                 engine.shutdown();
                 if (preferGoogle) {
                     initializeEngine(call, scenes, localeTag, false);
                 } else {
-                    call.reject("NO_MALE_ARABIC_VOICE: لم يعثر Android على صوت عربي رجالي مثبت. يدعم التطبيق أصوات Google العربية ard وare؛ نزّل بيانات الصوت العربي ثم أعد المحاولة.");
+                    if (wantsFemale) {
+                    call.reject("NO_FEMALE_ARABIC_VOICE: لم يعثر جهازك على صوت عربي نسائي مثبت. المشكلة في الجهاز مش في التطبيق — ثبّت أصوات Google أو صوت عربي نسائي من إعدادات الصوت في الجهاز.");
+                    } else {
+                        call.reject("NO_MALE_ARABIC_VOICE: لم يعثر Android على صوت عربي رجالي مثبت. يدعم التطبيق أصوات Google العربية ard وare؛ نزّل بيانات الصوت العربي ثم أعد المحاولة.");
+                    }
                 }
                 return;
             }
@@ -166,6 +172,57 @@ public class WolfNativeTtsPlugin extends Plugin {
             return null;
         }
     }
+
+    private int femaleGenderPreference(Voice voice) {
+        if (voice == null) return 0;
+        String name = voice.getName() == null ? "" : voice.getName().toLowerCase(Locale.ROOT);
+        if (name.contains("ar-xa-x-arc-") || name.contains("ar-xa-x-arz-")) return 1000;
+        if (name.contains("ar-xa-x-ard-") || name.contains("ar-xa-x-are-")) return -1000;
+        StringBuilder metadata = new StringBuilder(name);
+        try {
+            Set<String> features = voice.getFeatures();
+            if (features != null) {
+                for (String feature : features) {
+                    if (feature != null) metadata.append(' ').append(feature.toLowerCase(Locale.ROOT));
+                }
+            }
+        } catch (Exception ignored) {}
+        String value = metadata.toString();
+        boolean female = hasGenderToken(value, "female");
+        boolean male = hasGenderToken(value, "male") || hasGenderToken(value, "masculine");
+        if (male && !female) return -1000;
+        return female ? 900 : 0;
+    }
+
+    private Voice chooseFemaleArabicVoice(TextToSpeech engine, String requestedTag) {
+        try {
+            Set<Voice> voices = engine.getVoices();
+            if (voices == null) return null;
+            Locale requested = Locale.forLanguageTag(requestedTag == null ? "ar-EG" : requestedTag);
+            Voice best = null;
+            int bestScore = Integer.MIN_VALUE;
+            for (Voice voice : voices) {
+                Locale voiceLocale = voice.getLocale();
+                if (voiceLocale == null || !"ar".equalsIgnoreCase(voiceLocale.getLanguage())) continue;
+                int gender = femaleGenderPreference(voice);
+                if (gender <= 0) continue;
+                int score = gender * 100;
+                if (voiceLocale.toLanguageTag().equalsIgnoreCase(requested.toLanguageTag())) score += 40;
+                if (!requested.getCountry().isEmpty()
+                        && requested.getCountry().equalsIgnoreCase(voiceLocale.getCountry())) score += 24;
+                if ("EG".equalsIgnoreCase(voiceLocale.getCountry())) score += 14;
+                if ("SA".equalsIgnoreCase(voiceLocale.getCountry())) score += 12;
+                if ("XA".equalsIgnoreCase(voiceLocale.getCountry())) score += 10;
+                if (!voice.isNetworkConnectionRequired()) score += 3;
+                score += Math.max(0, voice.getQuality());
+                if (score > bestScore) { best=voice;bestScore=score; }
+            }
+            return best;
+        } catch (Exception ignored) {
+            return null;
+        }
+    }
+
     private Locale resolveArabicLocale(TextToSpeech engine, String requestedTag) {
         Locale requested = Locale.forLanguageTag(requestedTag == null ? "ar-EG" : requestedTag);
         Locale[] candidates = new Locale[] {requested,new Locale("ar","EG"),new Locale("ar","SA"),Locale.forLanguageTag("ar-XA"),new Locale("ar")};
