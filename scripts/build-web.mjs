@@ -13,6 +13,7 @@ const required=[
   '<script src="./wolf-photo-character.js"></script>',
   '<script src="./runtime-enhancements.js"></script>',
   '<script src="./wolf-bidi.js"></script>',
+  '<script src="./wolf-compare.js"></script>',
   'function planShots(',
   'function renderFrame(',
   'function buildSoundtrack(',
@@ -53,6 +54,19 @@ for(const setName of ['wolf-photo','wolf-photo-right']){
   }
   console.log('photo character set '+setName+': '+files.length+' files, '+meta.bodies.length+' poses, '+meta.faces.length+' faces');
 }
+
+/* بنك صيغ سطر التحذير: ملف نصي منفصل عن الكود، استبداله بيغير الكابشن من غير أي تعديل كود. */
+const noticesPath=path.join(root,'assets','compare','notices.json');
+const noticesRaw=await fs.readFile(noticesPath,'utf8');
+const notices=JSON.parse(noticesRaw);
+const noticeGroups=['unboxing','keepBox','defect','returns'];
+for(const key of noticeGroups){
+  const group=notices.groups&&notices.groups[key];
+  if(!group||!Array.isArray(group.lines)||!group.lines.length)throw new Error('assets/compare/notices.json is missing group '+key);
+}
+await fs.mkdir(path.join(root,'www','assets','compare'),{recursive:true});
+await fs.writeFile(path.join(root,'www','assets','compare','notices.json'),noticesRaw,'utf8');
+console.log('notices: '+noticeGroups.map(k=>notices.groups[k].lines.length).join('/')+' lines in 4 groups');
 
 /* Product sound library: CC0 files shipped inside the app (see assets/sfx/LICENSES.md). */
 await fs.mkdir(path.join(root,'www','assets','fonts'),{recursive:true});

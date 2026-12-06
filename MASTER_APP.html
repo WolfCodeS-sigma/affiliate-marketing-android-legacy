@@ -394,6 +394,14 @@ details.card>summary::-webkit-details-marker{display:none}
         </div>
       </div>
 
+      <div class="card" id="c-compare" hidden>
+        <div class="step-h"><span class="step-n">&#8646;</span><h2>مقارنة العروض بالأرقام</h2></div>
+        <p class="sub">التطبيق بيقرا صفحات المنتجات اللي لزقتها من جهازك وقت الطلب، وبيطلّع السعر والتقييم وعدد التقييمات والمواصفات، وبيحسب درجة من 100. أي حاجة متتقريش بتتكتب «غير مقروء» ومبتتحسبش صفر ومبتتخمنش.</p>
+        <div class="row"><button class="btn primary" id="cmp-run" type="button"><span class="ico" data-i="chart"></span> اقرأ الصفحات وقارن</button></div>
+        <p class="hint" id="cmp-status"></p>
+        <div id="cmp-out"></div>
+      </div>
+
       <div id="results" class="stack" hidden></div>
     </section>
 
@@ -1788,6 +1796,7 @@ function setAnalysisMode(mode){
   $('#in-aff-label').textContent=single?'رابط الشراء أو الأفلييت للمنتج الفردي (اختياري)':'رابط الأفلييت الجاهز للمنتج (أو كود خصم نون)';
   $('#analysis-mode-hint').textContent=single?'منتج واحد فقط: اكتب الوصف والمميزات وارفع الصور. لا توجد مقارنة متاجر أو جداول؛ سيُبنى المحتوى مباشرة على المنتج.':'قارن عروض المنتج من المتاجر المختلفة قبل إنشاء المحتوى.';
   renderSingleImageStatus();
+  var cmpCard=$('#c-compare');if(cmpCard)cmpCard.hidden=single;
   $('#ptype').hidden=!single;$('#ptype-hint').hidden=!single;$('#dplat').hidden=!single;$('#dplat-hint').hidden=!single;setPtype(ptype);setDplat(dplat);
   var linkHint=$('#in-aff-hint');if(linkHint)linkHint.textContent='خانة اختيارية في الوضعين. لن يُنشأ أي رابط تلقائي إذا تركتها فارغة؛ عند إدخال رابط أو كود يدوياً فقط سيُستخدم مع المحتوى.';
   $('#btn-analyze-t').textContent=single?'إنشاء محتوى المنتج الفردي':'تحليل واختيار الصفقة الأفضل';
@@ -1949,6 +1958,105 @@ function analyze(){
   });
 }
 $('#btn-analyze').addEventListener('click',analyze);$('#btn-analyze').addEventListener('click',analyze);
+
+/* ---------- مقارنة العروض بالأرقام (قراءة من جهاز المستخدم) ----------
+   المحرك نفسه في src/wolf-compare-core.js، والقراءة من الشبكة في src/wolf-compare.js.
+   هنا الواجهة بس: تشغيل، جدول أرقام، اختيار عرض، وكابشن من ملف الصيغ المنفصل. */
+var CMP={last:null,notices:null,busy:false,offers:[]};
+function cmpEl(){return $('#cmp-status')}
+function cmpStatus(text){var el=cmpEl();if(el)el.textContent=text||''}
+function cmpUnread(v){return (v==null||v==='')?window.WOLF_COMPARE.UNREAD:String(v)}
+function cmpFailOffer(url,error){
+  var store=window.WOLF_COMPARE.storeOf(url);
+  return {url:url,store:store,storeName:window.WOLF_COMPARE.STORE_NAMES[store]||window.WOLF_COMPARE.STORE_NAMES.unknown,
+    title:null,price:null,rating:null,reviews:null,specs:[],specsCount:0,shipping:{state:'unread'},
+    notReturnable:false,seller:null,error:error||'الصفحة مش متاحة',
+    unread:{price:true,rating:true,reviews:true,specs:true,shipping:true}};
+}
+async function cmpLoadNotices(){
+  if(CMP.notices)return CMP.notices;
+  CMP.notices=await window.WOLF_COMPARE.loadNotices();
+  return CMP.notices;
+}
+async function cmpRun(){
+  if(CMP.busy)return;
+  if(!window.WOLF_COMPARE){toast('وحدة المقارنة مش محمّلة في النسخة دي','err');return}
+  var links=urlsIn($('#in-offers').value).filter(function(u,i,a){return a.indexOf(u)===i}).slice(0,6);
+  if(!links.length){toast('مفيش روابط في خانة التفاصيل. الزق لينكات المنتجات الأول','err');return}
+  CMP.busy=true;
+  var button=$('#cmp-run');button.disabled=true;
+  var offers=[];
+  try{
+    for(var i=0;i<links.length;i++){
+      cmpStatus('بقرا الصفحة '+(i+1)+' من '+links.length+'…');
+      var read=await window.WOLF_COMPARE.readUrl(links[i],{type:'affiliate'});
+      offers.push(read.ok&&read.offer?read.offer:cmpFailOffer(links[i],read.error));
+    }
+    CMP.offers=offers;
+    var score=window.WOLF_COMPARE.scoreOffers(offers);
+    CMP.last=score;
+    cmpRender(score);
+    var okCount=offers.filter(function(o){return !o.error}).length;
+    cmpStatus('تمت قراءة '+okCount+' من '+links.length+' صفحة. الدرجة محسوبة على البنود المقروءة بس.');
+  }catch(e){
+    cmpStatus('');
+    toast('تعذرت المقارنة: '+((e&&e.message)||e),'err');
+  }finally{
+    CMP.busy=false;button.disabled=false;
+  }
+}
+function cmpRender(score){
+  var out=$('#cmp-out');if(!out)return;
+  var head='<tr><th style="text-align:right;padding:6px">العرض</th><th style="padding:6px">السعر</th><th style="padding:6px">التقييم</th><th style="padding:6px">عدد التقييمات</th><th style="padding:6px">المواصفات</th><th style="padding:6px">الدرجة</th></tr>';
+  var body=score.rows.map(function(row){
+    var o=row.offer;
+    var warn=window.WOLF_COMPARE.warningLines(o).map(function(x){return '<div class="hint" style="margin:1px 0 0">'+esc(x)+'</div>'}).join('');
+    var specsCell=o.unread&&o.unread.specs?cmpUnread(null):cmpUnread(o.specsCount);
+    var winStyle=row.winner?' style="background:rgba(255,215,0,.10)"':'';
+    return '<tr'+winStyle+'>'+
+      '<td style="padding:6px;text-align:right;vertical-align:top"><label class="check" style="margin:0"><input type="radio" name="cmp-pick" value="'+row.index+'"'+(row.winner?' checked':'')+'> <b>'+esc(o.storeName||'')+'</b></label>'+
+      '<div class="hint" style="margin:2px 0 0">'+esc(o.title||o.url||'')+'</div>'+
+      (o.error?'<div class="hint" style="margin:2px 0 0;color:var(--danger)">'+esc(o.error)+'</div>':'')+warn+'</td>'+
+      '<td style="padding:6px;text-align:center">'+esc(cmpUnread(o.price))+'</td>'+
+      '<td style="padding:6px;text-align:center">'+esc(cmpUnread(o.rating))+'</td>'+
+      '<td style="padding:6px;text-align:center">'+esc(cmpUnread(o.reviews))+'</td>'+
+      '<td style="padding:6px;text-align:center">'+esc(specsCell)+'</td>'+
+      '<td style="padding:6px;text-align:center"><b>'+(row.total==null?esc(window.WOLF_COMPARE.UNREAD):row.total.toFixed(1))+'</b>'+(row.weight<100?'<div class="hint" style="margin:0">من '+row.weight+'</div>':'')+'</td>'+
+      '</tr>';
+  }).join('');
+  var winnerText=score.winner?('الأعلى درجة: '+esc(score.winner.storeName||'')+' — '+score.rows[score.winnerIndex].total.toFixed(1)+' من 100'):'مفيش عرض مقروء';
+  out.innerHTML='<div class="hint" style="margin:8px 0">'+winnerText+'</div>'+
+    '<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:.9rem">'+head+body+'</table></div>'+
+    '<div class="row" style="margin-top:10px"><button class="btn primary" id="cmp-cap" type="button"><span class="ico" data-i="copy"></span> كابشن للعرض المختار</button></div>'+
+    '<p class="hint" id="cmp-cap-note"></p>'+
+    '<textarea id="cmp-cap-text" class="input" rows="10" readonly placeholder="الكابشن هيظهر هنا بعد ما تختار العرض"></textarea>'+
+    '<div class="row" style="margin-top:6px"><button class="btn" type="button" data-copy-for="cmp-cap-text"><span class="ico" data-i="copy"></span> نسخ الكابشن</button></div>';
+  var capButton=$('#cmp-cap');
+  if(capButton)capButton.addEventListener('click',cmpCaption);
+}
+async function cmpCaption(){
+  if(!CMP.last){toast('اعمل المقارنة الأول','err');return}
+  var picked=document.querySelector('input[name="cmp-pick"]:checked');
+  if(!picked){toast('اختار عرض من الجدول الأول','err');return}
+  var row=CMP.last.rows[Number(picked.value)];
+  if(!row||!row.offer){toast('العرض المختار مش موجود','err');return}
+  try{
+    var notices=await cmpLoadNotices();
+    var prev=store.get('aff_compare_notice',{})||{};
+    var aff=$('#in-aff').value.trim();
+    var link=/^https?:\/\//i.test(aff)?aff:(row.offer.url||'');
+    var reason=window.WOLF_COMPARE.reasonLine(Object.assign({},CMP.last,{row:row}),row.offer.storeName);
+    var built=window.WOLF_COMPARE.buildCaption({offer:row.offer,notices:notices,reason:reason,link:link,previous:prev});
+    store.set('aff_compare_notice',built.noticeState);
+    $('#cmp-cap-text').value=built.text;
+    var note=$('#cmp-cap-note');
+    if(note)note.textContent='صيغ التنبيه المستخدمة: '+built.noticeLines.join(' · ');
+  }catch(e){
+    toast('تعذر تكوين الكابشن: '+((e&&e.message)||e),'err');
+  }
+}
+var cmpRunButton=$('#cmp-run');
+if(cmpRunButton)cmpRunButton.addEventListener('click',cmpRun);
 
 var PT=[['fb','فيسبوك ريلز'],['tt','تيك توك'],['ig','إنستغرام ريلز'],['yt','يوتيوب شورتس']];
 var SC=['المشهد 1 · الهوك الفيروسي (3–5 ثوانٍ)','المشهد 2 · تعميق المشكلة اليومية (4–7 ثوانٍ)','المشهد 3 · الحل الذكي وطريقة الاستخدام (5–7 ثوانٍ)','المشهد 4 · القيمة و3–4 فوائد (5–8 ثوانٍ)','المشهد 5 · الخاتمة وطلب الإجراء (3–5 ثوانٍ)'];
@@ -6295,5 +6403,6 @@ window.TTS=TTS;window.getDict=getDict;window.buildSoundtrack=buildSoundtrack;win
 </script>
 <script src="./wolf-photo-character.js"></script>
 <script src="./runtime-enhancements.js"></script>
+<script src="./wolf-compare.js"></script>
 </body>
 </html>
