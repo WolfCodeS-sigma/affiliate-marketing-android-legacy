@@ -1920,7 +1920,7 @@ function appNoticeLines(noPrice){
    بيمسح كل حاجة تخص عملية المنتج: الكابشن والفيديو والصور والعدادات والخانات، ومكتبة صور
    المنتج في IndexedDB. مش بيلمس إعدادات التطبيق ولا الأرشيف ولا المفتاح. */
 var RESET_PENDING_KEY='aff_pending_reset_at',RESET_SESSION_KEY='aff_session',RESET_DELAY_MS=5*60*1000;
-var resetArm=0,resetArmTimer=0,resetTimer=0,resetJustRan=false;
+var resetTimer=0,resetJustRan=false;
 function showResetPrompt(){var p=$('#v-reset-prompt');if(p)p.hidden=false}
 function hideResetPrompt(){var p=$('#v-reset-prompt');if(p)p.hidden=true}
 function armResetPromptLater(){
@@ -1966,15 +1966,7 @@ function resetOperation(reason){
 }
 function initReset(){
   var b=$('#btn-reset');
-  if(b)b.addEventListener('click',function(){
-    if(!resetArm){
-      resetArm=1;$('#btn-reset-t').textContent='تأكيد التصفير؟';
-      if(resetArmTimer)clearTimeout(resetArmTimer);
-      resetArmTimer=setTimeout(function(){resetArm=0;$('#btn-reset-t').textContent='تصفير العملية الحالية'},4000);
-      return;
-    }
-    resetArm=0;$('#btn-reset-t').textContent='تصفير العملية الحالية';resetOperation();
-  });
+  if(b)b.addEventListener('click',function(){resetOperation()});
   var now=$('#v-reset-now');if(now)now.addEventListener('click',function(){resetOperation()});
   var later=$('#v-reset-later');if(later)later.addEventListener('click',function(){hideResetPrompt();armResetPromptLater()});
   checkPendingReset();

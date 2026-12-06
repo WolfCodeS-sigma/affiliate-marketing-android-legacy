@@ -52,9 +52,12 @@ test('aff_last is never restored after a reset', () => {
   assert.match(resetBody, /localStorage\.removeItem\('aff_last'\)/);
 });
 
-test('reset button needs a confirmation tap', () => {
+test('the reset button resets on a single tap, with a confirming toast', () => {
   assert.match(html, /id="btn-reset"/);
-  assert.match(html, /تأكيد التصفير؟/);
+  assert.ok(!html.includes('تأكيد التصفير؟'), 'no double-tap confirmation');
+  const init = between('function initReset(){', 'function isColdStart(){');
+  assert.match(init, /b\.addEventListener\('click',function\(\)\{resetOperation\(\)\}\)/);
+  assert.match(resetBody, /if\(reason!=='silent'\)toast\('اتصفّرت العملية الحالية','ok'\)/);
 });
 
 test('saving the video offers the reset, and "remind me later" waits exactly five minutes', () => {
