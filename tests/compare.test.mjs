@@ -373,8 +373,11 @@ test('أمازون: مفيش فحص، تفضل «غير معروف» ومفيش 
 /* ---------- حالة الإرجاع: البادج بس هو اللي بيقول «غير قابل» ---------- */
 
 test('بادج «غير قابل للاسترجاع» موجود: التحذير يطلع وجملة المجموعة الخامسة تدخل الكابشن', () => {
-  const html = '<html><body><h1>منتج</h1><ul><li><span class="-b">اللون</span>: Black</li></ul>'
-    + '<div><a href="/ar/all-products/?tag=NORET" class="bdg _sm">غير قابل للاسترجاع</a></div><div>729 جنيه</div></body></html>';
+  /* ماركب جوميا الحقيقي: البادج جوه عمود معلومات المنتج وقبل h1، ومش جوه article.prd */
+  const html = '<html><body><main><section class="col12"><div class="col10"><div class="-df -j-bet">'
+    + '<div class="-plm -prxxl"><div class="-df -i-ctr -ptm"><a class="bdg _sm" href="/ar/all-products/?tag=NORET">غير قابل للاسترجاع</a></div>'
+    + '<h1>منتج</h1></div></div></div></section></main>'
+    + '<ul><li><span class="-b">اللون</span>: Black</li></ul><div>729 جنيه</div></body></html>';
   const offer = C.readOffer(html, 'https://www.jumia.com.eg/ar/x.html');
   assert.equal(offer.returnBadge, true);
   assert.equal(offer.notReturnable, true);
@@ -435,6 +438,45 @@ test('نون: data-qa=buying_info_returns + «لا يمكن استبدال أو 
   assert.equal(o.returnBadge, true);
   assert.equal(o.returnState, 'non-returnable');
   assert.ok(C.warningLines(o).includes('غير قابل للاسترجاع'));
+});
+
+test('نون: صفحة قابلة للإرجاع (data-qa موجود + «إرجاع سهل خلال 14 يومًا») = مش متوسّم', () => {
+  /* data-qa="buying_info_returns" موجود في الحالتين، فوجوده لوحده مش دليل — القرار من النص/الأيقونة جواه */
+  const html = '<html><body><h1>Philips Airfryer</h1>'
+    + '<section class="_card_lv36j_1"><div class="_rowsGroup_lv36j_114"><div class="_rowsCard_lv36j_134">'
+    + '<button class="_row_lv36j_114 _tappable_lv36j_189" data-qa="buying_info_returns">'
+    + '<img src="https://f.nooncdn.com/mpcms/EN0001/assets/aftersales/pdp_v2/always_returnable_compact_f.png">'
+    + '<span class="_rowText_lv36j_166">إرجاع سهل خلال 14 يومًا</span></button></div></div></div></section>'
+    + '<section><h3>سياسة الإرجاع</h3><p>لا يمكن استبدال أو إرجاع هذا المنتج بعد الاستلام في حالات معينة.</p></section>'
+    + '</body></html>';
+  const o = C.readOffer(html, 'https://www.noon.com/egypt-en/x/p/');
+  assert.equal(o.returnBadge, false, 'الوجود لوحده مش دليل، والنص جوه العنصر بيقول قابل للإرجاع');
+  assert.equal(o.returnState, 'untagged');
+  assert.ok(!C.warningLines(o).includes('غير قابل للاسترجاع'));
+
+  /* العنصر موجود من غير نص ولا أيقونة معروفة: مش متوسّم، مفيش تخمين */
+  const bare = '<html><body><h1>منتج</h1><button data-qa="buying_info_returns"><span>اعرف قبل ما تشتري</span></button></body></html>';
+  const b = C.readOffer(bare, 'https://www.noon.com/egypt-en/y/p/');
+  assert.equal(b.returnState, 'untagged');
+});
+
+test('جوميا: NORET في data-ga4-tags + بادج خصم + منتجات مشابهة = مش متوسّم', () => {
+  /* صفحة جوميا حقيقية: كلمة NORET موجودة في data-ga4-tags/data-gtm على كروت تانية (51 مرة)،
+     كروت «منتجات ذات صلة» جوه article.prd فيها span.bdg.camp._xxs بالنص ده، وبادج الخصم div.bdg._dsct،
+     وبوكس «سياسة الإرجاع» فيه نص عام عن ١٤ يوم. مفيش بادج في عمود معلومات المنتج ← مش متوسّم. */
+  const html = '<html><body><main><section class="col12"><div class="col10"><div class="-df -j-bet">'
+    + '<div class="-plm -prxxl"><h1>خلاط سيلفركريست ٤٠٠ وات</h1>'
+    + '<div class="-df -i-ctr -ptm"><div class="bdg _dsct _sm">-٢٥٪</div></div></div></div></div></section>'
+    + '<article class="prd _fb col c-prd" data-ga4-tags="{&quot;dimension90&quot;:&quot;tag=NORET&quot;}" data-gtm="tag=NORET">'
+    + '<a class="core" href="/ar/x.html"><div class="info"><h3 class="name">منتج تاني</h3>'
+    + '<div class="bdg _dsct">-١٠٪</div><span class="bdg camp _xxs">غير قابل للاسترجاع</span></div></a></article>'
+    + '<article class="prd"><a href="/ar/y.html" data-ga4-tags="tag=NORET"><span class="bdg camp _xxs">غير قابل للاسترجاع</span></a></article>'
+    + '</main><section><h2>سياسة الإرجاع</h2><p>يمكن إرجاع المنتج خلال 14 يومًا من الاستلام، والمنتجات غير القابلة للاسترجاع مستثناة.</p></section>'
+    + '</body></html>';
+  const o = C.readOffer(html, 'https://www.jumia.com.eg/ar/x.html');
+  assert.equal(o.returnBadge, false, 'مفيش بادج إرجاع في عمود معلومات المنتج');
+  assert.equal(o.returnState, 'untagged');
+  assert.ok(!C.warningLines(o).includes('غير قابل للاسترجاع'));
 });
 
 test('مفيش أي سطر في الكابشن بيقول إن المنتج قابل للاسترجاع لما البادج غايب', () => {

@@ -434,9 +434,19 @@ const AMAZON = {
   storeInfo: function () {
     return { storeType: null, official: 'unknown', seller: null };
   },
-  notReturnable: /غير\s+قابل\s+للاسترجاع|not\s+returnable|non-?returnable/i,
+  /* ماركب بادج الإرجاع على أمازون مش متحقق منه، ومفيش مطابقة نص في الصفحة كلها، فمفيش تخمين: مش متوسّم */
+  returnBadge: function () { return false; },
   seller: null
 };
+
+/* البادج لازم يكون بره article.prd: كروت «منتجات ذات صلة» و«مزيد من المنتجات من نفس البائع»
+   بتحت article.prd، وبادجاتها بادجات خصم مش بادجات إرجاع. */
+function insideArticle(source, pos) {
+  const open = source.lastIndexOf('<article', pos);
+  if (open < 0) return false;
+  const close = source.lastIndexOf('</article>', pos);
+  return open > close;
+}
 
 const JUMIA = {
   title: [/<h1[^>]*class="[^"]*-name[^"]*"[^>]*>([\s\S]*?)<\/h1>/i, /<h1[^>]*>([\s\S]*?)<\/h1>/i, /<title[^>]*>([\s\S]*?)<\/title>/i],
@@ -502,10 +512,35 @@ const JUMIA = {
     else if (info.seller || cardHeaderIsStoreLink) { info.official = 'marketplace'; info.officialBy = info.seller ? 'seller' : 'header-link'; }
     return info;
   },
-  /* البادج بيتقرا من عنصر البادج نفسه بس، مش من أي نص سياسة إرجاع في الصفحة:
-     <a class="bdg _sm" href="/ar/all-products/?tag=NORET">غير قابل للاسترجاع</a> فوق عنوان المنتج،
-     أو <span class="bdg camp _xxs">غير قابل للاسترجاع</span> في كروت الليستة. */
-  notReturnable: /<a[^>]*class="[^"]*\bbdg\b[^"]*"[^>]*href="[^"]*tag=NORET|<a[^>]*href="[^"]*tag=NORET[^"]*"[^>]*class="[^"]*\bbdg\b|<span[^>]*class="[^"]*\bbdg\b[^"]*"[^>]*>\s*غير\s+قابل\s+للاسترجاع\s*<\/span>/i,
+  /* البادج على جوميا: <a class="bdg _sm" href="/ar/all-products/?tag=NORET">غير قابل للاسترجاع</a>
+     جوه عمود معلومات المنتج (div.col10 ← div.-df.-j-bet ← div.-plm.-prxxl) وبعده h1 مباشرة.
+     ممنوع مطابقة NORET في الـHTML كله: الكلمة موجودة في data-ga4-tags وdata-gtm على كروت منتجات تانية،
+     وكروت «منتجات ذات صلة» فيها span.bdg.camp._xxs بالنص ده جوه article.prd، وبادج الخصم div.bdg._dsct.
+     وكمان بوكس «سياسة الإرجاع» فيه نص عام عن الإرجاع خلال 14 يوم — مش بادج. */
+  returnBadge: function (source) {
+    const h1 = source.search(/<h1[^>]*>/i);
+    if (h1 < 0) return false;
+    let start = Math.max(0, h1 - 3000);
+    const colRe = /<div[^>]*class="[^"]*\bcol10\b[^"]*"/gi;
+    let m, colStart = -1;
+    while ((m = colRe.exec(source)) && m.index < h1) {
+      if (m.index >= h1 - 6000) colStart = m.index;
+    }
+    if (colStart >= 0) start = colStart;
+    /* البادج في نفس عمود العنوان: قبل h1 أو بعده بشوية، وبحد أقصى ١٥٠٠ حرف بعده */
+    const zone = source.slice(start, Math.min(source.length, h1 + 1500));
+    const anchor = /<a\b[^>]*>/gi;
+    let a;
+    while ((a = anchor.exec(zone))) {
+      const tag = a[0];
+      if (!/\bbdg\b/i.test(tag)) continue;
+      if (/_dsct|camp/i.test(tag)) continue;
+      if (!/tag=NORET/i.test(tag)) continue;
+      if (insideArticle(source, start + a.index)) continue;
+      return true;
+    }
+    return false;
+  },
   seller: function (source) {
     const quality = parseNumber((source.match(/"sellerQuality"\s*:\s*"?([0-9]{1,3})/i) || [])[1]);
     const delivery = parseNumber((source.match(/"sellerDelivery"\s*:\s*"?([0-9]{1,3})/i) || [])[1]);
@@ -567,10 +602,19 @@ const NOON = {
     else if (info.seller) { info.official = 'marketplace'; info.officialBy = 'seller'; }
     return info;
   },
-  /* البادج على نون: <button data-qa="buying_info_returns"> جوه كارت «اعرف قبل ما تشتري»،
-     جواه «لا يمكن استبدال أو إرجاع هذا المنتج» وأيقونة non_returnable_compact_f.png.
-     الكلاسات فيها هاش بيتغير مع البيلد، فالثوابت: data-qa أو اسم الأيقونة (مش نص سياسة الإرجاع). */
-  notReturnable: /data-qa="buying_info_returns"|non_returnable_compact_f\.png/i,
+  /* البادج على نون: data-qa="buying_info_returns" موجود في كارت «اعرف قبل ما تشتري» في الحالتين،
+     فوجوده لوحده مش دليل. القرار من النص أو الأيقونة جوه العنصر ده بس:
+     غير قابل = «لا يمكن استبدال أو إرجاع هذا المنتج» أو non_returnable_compact_f.png
+     قابل = «إرجاع سهل خلال 14 يومًا» أو always_returnable_compact_f.png ← ده مش «غير قابل»، فالحالة «مش متوسّم».
+     وأي نص سياسة إرجاع بره العنصر ده مش بادج. */
+  returnBadge: function (source) {
+    const m = source.match(/<[a-z][^>]*data-qa="buying_info_returns"[^>]*>/i);
+    if (!m) return false;
+    const after = source.slice(m.index + m[0].length, m.index + m[0].length + 2000);
+    const end = after.search(/<\/button>/i);
+    const inner = end >= 0 ? after.slice(0, end) : after.slice(0, 800);
+    return /non_returnable_compact_f\.png|لا\s+يمكن\s+استبدال\s+أو\s+إرجاع/i.test(inner);
+  },
   seller: function (source) {
     const positive = parseNumber((source.match(/([0-9]{1,3})\s*%\s*(?:إيجابي|ايجابي|positive)/i) || [])[1]);
     if (positive == null) return null;
@@ -683,7 +727,7 @@ export function readOffer(html, url, options) {
   const shipping = rules && typeof rules.shipping === 'function' ? rules.shipping(source) : { state: 'unread' };
   /* البادج هو المصدر الوحيد لحالة الإرجاع: ظهر بادج «غير قابل للاسترجاع» يبقى غير قابل،
      وغيابه معناه إن المنتج «مش متوسّم» — مش «قابل للاسترجاع»، ومفيش تحذير ولا جملة بتقول إنه قابل للإرجاع. */
-  const returnBadge = !!(rules && rules.notReturnable && rules.notReturnable.test(source));
+  const returnBadge = !!(rules && typeof rules.returnBadge === 'function' && rules.returnBadge(source));
   const notReturnable = returnBadge;
   const returnState = notReturnable ? 'non-returnable' : 'untagged';
   const seller = rules && typeof rules.seller === 'function' ? rules.seller(source) : null;
