@@ -222,7 +222,9 @@ test('التحذيرات: بائع خارجي و«غير قابل للاسترج
     store: 'jumia', storeName: 'جوميا', shipping: { state: 'external' }, notReturnable: true,
     seller: { quality: 80, delivery: 90 }
   };
-  assert.deepEqual(C.warningLines(offer), ['الشحن: بائع خارجي — الإرجاع على البائع', 'غير قابل للاسترجاع', 'جودة البائع 80% · سرعة التوصيل 90%']);
+  assert.deepEqual(C.warningLines(offer), ['الشحن: بائع خارجي', 'غير قابل للاسترجاع', 'جودة البائع 80% · سرعة التوصيل 90%']);
+  /* ممنوع أي جملة بتنسب مسؤولية الإرجاع للبائع */
+  assert.ok(!/الإرجاع\s+على\s+البائع|مسؤولية\s+البائع/.test(C.warningLines(offer).join(' ')));
   const noon = { store: 'noon', shipping: { state: 'store' }, notReturnable: false, seller: { positive: 95 } };
   assert.deepEqual(C.warningLines(noon), ['الشحن: متشحن من المتجر', 'تقييم البائع الإيجابي 95%']);
 });
@@ -372,7 +374,7 @@ test('أمازون: مفيش فحص، تفضل «غير معروف» ومفيش 
 
 test('بادج «غير قابل للاسترجاع» موجود: التحذير يطلع وجملة المجموعة الخامسة تدخل الكابشن', () => {
   const html = '<html><body><h1>منتج</h1><ul><li><span class="-b">اللون</span>: Black</li></ul>'
-    + '<p>غير قابل للاسترجاع</p><div>729 جنيه</div></body></html>';
+    + '<div><a href="/ar/all-products/?tag=NORET" class="bdg _sm">غير قابل للاسترجاع</a></div><div>729 جنيه</div></body></html>';
   const offer = C.readOffer(html, 'https://www.jumia.com.eg/ar/x.html');
   assert.equal(offer.returnBadge, true);
   assert.equal(offer.notReturnable, true);
@@ -442,4 +444,29 @@ test('مفيش أي سطر في الكابشن بيقول إن المنتج قا
   assert.equal(offer.returnState, 'untagged');
   assert.ok(!/قابل\s+للاسترجاع|قابل\s+للارجاع/.test(cap.text), 'مفيش جملة بتقول قابل للاسترجاع');
   assert.ok(!cap.text.includes('غير قابل للاسترجاع'));
+});
+
+test('نص سياسة إرجاع عام من غير بادج = المنتج مش متوسّم (جوميا ونون)', () => {
+  const jumia = '<html><body><h1>منتج</h1><ul><li><span class="-b">اللون</span>: Black</li></ul>'
+    + '<section><h2>سياسة الإرجاع</h2><p>يمكن إرجاع المنتج خلال 14 يومًا من الاستلام، والمنتجات غير القابلة للاسترجاع مستثناة.</p>'
+    + '<p>غير قابل للاسترجاع بعد فتح العلبة في بعض الحالات.</p></section></body></html>';
+  const noon = '<html><body><h1>منتج</h1><div>Sold by <span class="_name_eih03_57">Favilla</span></div>'
+    + '<section><h3>سياسة الإرجاع</h3><p>لا يمكن استبدال أو إرجاع هذا المنتج بعد الاستلام في حالات معينة حسب النوع.</p></section></body></html>';
+  const a = C.readOffer(jumia, 'https://www.jumia.com.eg/ar/x.html');
+  const b = C.readOffer(noon, 'https://www.noon.com/egypt-en/x/p/');
+  assert.equal(a.returnBadge, false, 'جوميا: نص السياسة مش بادج');
+  assert.equal(a.returnState, 'untagged');
+  assert.equal(b.returnBadge, false, 'نون: نص السياسة مش بادج');
+  assert.equal(b.returnState, 'untagged');
+});
+
+test('بنك التنبيهات: مفيش جملة بتنسب المسؤولية للبائع في أي مجموعة', () => {
+  const notices = JSON.parse(fs.readFileSync('assets/compare/notices.json', 'utf8'));
+  const bad = [];
+  for (const key of Object.keys(notices.groups)) {
+    for (const line of notices.groups[key].lines || []) {
+      if (/البائع/.test(line)) bad.push(key + ': ' + line);
+    }
+  }
+  assert.deepEqual(bad, [], 'جمل بتنسب المسؤولية للبائع');
 });
