@@ -1604,7 +1604,7 @@ function buildPrompt(product,offers,s,aff,buyer,mode,ptp,rate,targetSecs){
   (aff?('المستخدم لديه '+(isUrl?'رابط أفلييت جاهز':'كود خصم')+' للمنتج. لا تكتبه أنت ولا تغيّره أبداً، استخدم العلامة {{LINK}} فقط وسيُستبدل آلياً بالنص الأصلي حرفياً.\n'):'')+'\n'+
   'المطلوب كـ JSON وبالعربية المصرية، عدا image_prompts بالإنجليزية:\n'+
   '- price_short: '+(isFurn?'جملة قصيرة جذابة تدعو للسؤال عن السعر وتفاصيل الجملة والقطاعي في الرسائل الخاصة، ولا تكتب أي رقم سعر.':'سعر مختصر من مدخلات المستخدم فقط، وإلا نص فارغ.')+'\n'+
-  '- reason: '+(isSingle?'وصف موجز لقيمة المنتج وسبب ملاءمته للمشكلة المحددة، دون أي مقارنة متاجر.':'سبب اختيار المنصة في 2 إلى 4 جمل، دون ادعاء مقارنة أسعار لم تُذكر.')+'\n'+
+  '- reason: وصف موجز لقيمة المنتج وسبب ملاءمته للمشكلة المحددة، دون أي مقارنة متاجر ودون اختيار منصة (المنصة اختارها المستخدم بنفسه).\n'+
   '- price_summary: '+(isFurn?'نص فارغ دائماً (لا أسعار للمفروشات).':'ملخص الأسعار المذكورة فقط.')+'\n'+
   '- keywords: 5 عبارات بحث مصرية دقيقة عن المنتج.\n'+
   '- hooks: ثلاثة هوكات مختلفة فعلاً، كل هوك سؤال فيروسي قوي يعرض المشكلة نفسها ويحرّك فضول المشاهد ليعرف الإجابة، مستخرج من main_trigger وviral_visual_hook، يُقال ويُكتب في أول ثانية، وكل واحد أقل من 10 كلمات.\n'+
@@ -1792,16 +1792,14 @@ function setAnalysisMode(mode){
   $('#in-offers-label').textContent=single?'وصف المنتج ومميزاته وطريقة استخدامه (اكتب كل ما تعرفه عنه)':'الصق هنا الأسعار والتفاصيل والروابط من المنصات الثلاث';
   $('#in-offers').placeholder=single?'مثال: طريقة الاستخدام، المشكلة التي يحلها، المميزات المؤكدة، الخامة أو المقاس إن كنت متأكداً، والسعر إن كان معروفاً.':'أمازون: 1,899 جنيه - توصيل غداً - https://www.amazon.eg/dp/...\nنون: 1,750 جنيه - توصيل بعد يومين - https://www.noon.com/egypt-ar/...\nجوميا: 1,820 جنيه - شحن مجاني - https://www.jumia.com.eg/...';
   $('#in-aff-label').textContent=single?'رابط الشراء أو الأفلييت للمنتج الفردي (اختياري)':'رابط الأفلييت الجاهز للمنتج (أو كود خصم نون)';
-  $('#analysis-mode-hint').textContent=single?'منتج واحد فقط: اكتب الوصف والمميزات وارفع الصور. لا توجد مقارنة متاجر أو جداول؛ سيُبنى المحتوى مباشرة على المنتج.':'قارن عروض المنتج من المتاجر المختلفة قبل إنشاء المحتوى.';
+  $('#analysis-mode-hint').textContent=single?'منتج واحد فقط: اكتب الوصف والمميزات وارفع الصور. لا توجد مقارنة متاجر أو جداول؛ سيُبنى المحتوى مباشرة على المنتج.':'اقرا الصفحات وقارن العروض، بعدها اختار العرض اللي هتنشر عليه من الجدول، واضغط «إنشاء المحتوى للعرض المختار» — الفيديو والسيناريو والصوت والتعليق المثبت بيتولّدوا على أساس العرض اللي اخترته.';
   renderSingleImageStatus();
   var cmpCard=$('#c-compare');if(cmpCard)cmpCard.hidden=single;
   $('#ptype').hidden=!single;$('#ptype-hint').hidden=!single;$('#dplat').hidden=!single;$('#dplat-hint').hidden=!single;setPtype(ptype);setDplat(dplat);
   var linkHint=$('#in-aff-hint');if(linkHint)linkHint.textContent='خانة اختيارية في الوضعين. لن يُنشأ أي رابط تلقائي إذا تركتها فارغة؛ عند إدخال رابط أو كود يدوياً فقط سيُستخدم مع المحتوى.';
-  /* قرار المستخدم (٦ ديسمبر ١٠:٢٨ م): مسار جيميني القديم متوقف. في وضع المقارنة مفيش زر تحليل،
-     وقرار المنصة بيجي من جدول المقارنة نفسه مش من الموديل. */
-  var analyzeBtn=$('#btn-analyze');if(analyzeBtn)analyzeBtn.hidden=!single;
-  var readyHint=$('#ready-hint');if(readyHint)readyHint.hidden=!single;
-  $('#btn-analyze-t').textContent=single?'إنشاء محتوى المنتج الفردي':'تحليل واختيار الصفقة الأفضل';
+  /* قرار المستخدم (٧ ديسمبر ١٢:٠٦ ص): التوليد الكامل شغال في الوضعين. اللي اتغير إن
+     المستخدم هو اللي بيختار العرض من جدول المقارنة، مش الموديل. */
+  $('#btn-analyze-t').textContent=single?'إنشاء محتوى المنتج الفردي':'إنشاء المحتوى للعرض المختار';
   $$('#analysis-mode button').forEach(function(button){button.setAttribute('aria-pressed',button.getAttribute('data-analysis-mode')===analysisMode?'true':'false')});
 }
 function setPtype(t){
@@ -1903,10 +1901,18 @@ function addAppNotices(caps,noPrice){
     return caps;
   });
 }
+/* العرض اللي المستخدم اختاره من جدول المقارنة (أو الفايز لو لسه مختارش) */
+function cmpPickedRow(){
+  if(!CMP.last||!CMP.last.rows||!CMP.last.rows.length)return null;
+  var sel=document.querySelector('#cmp-out input[name="cmp-pick"]:checked');
+  var idx=sel?Number(sel.value):CMP.last.winnerIndex;
+  var row=(idx>=0&&CMP.last.rows[idx])?CMP.last.rows[idx]:null;
+  return row&&row.offer&&!row.offer.error?row:null;
+}
 function analyze(){
   if(state.busy)return;
-  /* مسار جيميني القديم مقفول في وضع المقارنة: الكابشن بيطلع من جدول المقارنة. */
-  if(analysisMode!=='single'){toast('وضع المقارنة بيطلع الكابشن من جدول المقارنة. المحتوى الكامل في وضع المنتج الفردي','err');return}
+  /* في وضع المقارنة المستخدم هو اللي بيختار العرض، والمحتوى كله بيتبني على اختياره. */
+  if(analysisMode!=='single'&&!cmpPickedRow()){toast('اعمل المقارنة واختار عرض مقروء من الجدول الأول','err');return}
   var s=getS(),product=$('#in-product').value.trim(),offers=$('#in-offers').value.trim(),aff=$('#in-aff').value.trim(),mode=analysisMode;
   if(!s.key){toast('أضف مفتاح Gemini أولاً من الإعدادات','err');showTab('setup');return}
   if(!product){toast('اكتب اسم المنتج أو وصفه','err');$('#in-product').focus();return}
@@ -1916,7 +1922,7 @@ function analyze(){
     $('#btn-analyze-t').textContent='اكتمل تحليل دوافع الشراء؛ جارٍ إنشاء المحتوى...';
     return callGemini(s,buildPrompt(product,offers,s,aff,buyer,mode,effPtype(mode),voiceSpeed(),videoTargetSecs())).then(function(r){
       var noon=s.noon.split(/\n+/).map(function(x){return x.trim()}).filter(Boolean),
-        plat='product',
+        plat=mode==='single'?'product':((cmpPickedRow()||{}).offer||{}).store||'amazon',
         bl={link:'',notes:[]},link='',isUrl=/^https?:\/\//i.test(aff),noManualLink=!aff;
       if(aff){
         if(isUrl&&platOf(aff))plat=platOf(aff);
@@ -1970,7 +1976,7 @@ function analyze(){
       }).then(function(caps){
       var rec={
         id:'c'+Date.now(),date:new Date().toISOString(),product:product,mode:mode,platform:plat,link:link,notes:bl.notes,
-        reason:String(r.reason||'').replace(/\s*أفضل منصة[^.\n]*/g,'').trim(),price:r.price_summary||'',priceShort:String(r.price_short||'').trim(),buyer:buyer,
+        reason:mode==='single'?String(r.reason||'').trim():((function(){var pk=cmpPickedRow();return pk?window.WOLF_COMPARE.reasonLine(Object.assign({},CMP.last,{row:pk}),pk.offer.storeName):''})()),price:r.price_summary||'',priceShort:String(r.price_short||'').trim(),buyer:buyer,
         keywords:arrN(r.keywords,5).filter(Boolean),hooks:arrN(r.hooks,3),hook:0,imgPrompts:arrN(r.image_prompts,3).filter(Boolean),shotWords:arrN(r.shot_words,5).map(function(x){return String(x==null?'':x).trim()}),imgLines:arrN(r.image_lines,3).map(function(x){var n=Number(String(x).replace(/[^0-9]/g,''));return (n>=0&&n<=4)?n:null}),
         fb:caps[0],tt:caps[1],ig:caps[2],ytTitle:String(r.yt_title||'').trim(),ytDesc:caps[3],keyword:String(r.ig_keyword||'الرابط').trim(),offers:offers,noPrice:!!pcfg.noPrice,ptp:effPtype(mode),dp:effDplat(mode),productName:String(r.product_name||'').trim(),productDesc:P(r.product_desc,0),angle:String(r.marketing_angle||'').trim(),postTime:String(r.post_time||'').trim(),
         pin:pin,scenes:scenes,tts:tts,ov:ovAll,script:scenes.join('\n'),
