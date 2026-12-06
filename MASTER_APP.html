@@ -2006,7 +2006,7 @@ function analyze(){
       }).then(function(caps){
       var rec={
         id:'c'+Date.now(),date:new Date().toISOString(),product:product,mode:mode,platform:plat,link:link,notes:bl.notes,
-        reason:mode==='single'?String(r.reason||'').trim():((function(){var pk=cmpPickedRow();return pk?window.WOLF_COMPARE.reasonLine(Object.assign({},CMP.last,{row:pk}),pk.offer.storeName):''})()),price:(mode!=='single'&&pickedOffer&&(pickedOffer.offer||{}).price!=null?String(pickedOffer.offer.price)+' جنيه':(r.price_summary||'')),priceShort:String(r.price_short||'').trim(),buyer:buyer,
+        reason:mode==='single'?String(r.reason||'').trim():((function(){var pk=cmpPickedRow();return pk?window.WOLF_COMPARE.reasonLine(Object.assign({},CMP.last,{row:pk}),pk.offer.storeName):''})()),price:(mode!=='single'&&pickedOffer&&(pickedOffer.offer||{}).price!=null?String(pickedOffer.offer.price)+' جنيه':(r.price_summary||'')),priceShort:(mode!=='single'&&pickedOffer&&(pickedOffer.offer||{}).price!=null?String(pickedOffer.offer.price)+' جنيه':String(r.price_short||'').trim()),buyer:buyer,
         keywords:arrN(r.keywords,5).filter(Boolean),hooks:arrN(r.hooks,3),hook:0,imgPrompts:arrN(r.image_prompts,3).filter(Boolean),shotWords:arrN(r.shot_words,5).map(function(x){return String(x==null?'':x).trim()}),imgLines:arrN(r.image_lines,3).map(function(x){var n=Number(String(x).replace(/[^0-9]/g,''));return (n>=0&&n<=4)?n:null}),
         fb:caps[0],tt:caps[1],ig:caps[2],ytTitle:String(r.yt_title||'').trim(),ytDesc:caps[3],keyword:String(r.ig_keyword||'الرابط').trim(),offers:offers,noPrice:!!pcfg.noPrice,ptp:effPtype(mode),dp:effDplat(mode),productName:String(r.product_name||'').trim(),productDesc:P(r.product_desc,0),angle:String(r.marketing_angle||'').trim(),postTime:String(r.post_time||'').trim(),
         pin:pin,scenes:scenes,tts:tts,ov:ovAll,script:scenes.join('\n'),
@@ -2045,6 +2045,8 @@ async function cmpLoadNotices(){
   return CMP.notices;
 }
 async function cmpRun(){
+  /* كل مقارنة جديدة بتبدأ من غير اختيار قديم */
+  cmpPickIdx=null;
   if(CMP.busy)return;
   if(!window.WOLF_COMPARE){toast('وحدة المقارنة مش محمّلة في النسخة دي','err');return}
   var links=urlsIn($('#in-offers').value).filter(function(u,i,a){return a.indexOf(u)===i}).slice(0,6);

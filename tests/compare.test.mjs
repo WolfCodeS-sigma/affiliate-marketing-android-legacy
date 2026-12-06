@@ -298,9 +298,10 @@ test('عد المواصفات: الرفض بالاسم للأكواد بس — �
   ], 'affiliate');
   /* قرار المستخدم ٧ ديسمبر ١٢:٤٨ ص: الرفض بالاسم للأكواد بس، وقاعدة الطول اتشالت.
      What's In The Box ونوع المتجر والجملة الطويلة بقوا مواصفات. */
-  assert.equal(result.count, 3);
-  assert.deepEqual(result.rejected.map((r) => r.why), ['not-a-spec', 'empty', 'code', 'not-a-spec']);
-  assert.deepEqual(result.rejected.map((r) => r.name), ['SKU', 'اللون', 'كود', 'الموديل']);
+  /* قرار المستخدم ٧ ديسمبر ١:٠٥ ص: الرفض بالاسم للأكواد ونوع المتجر/البائع ومحتويات العبوة */
+  assert.equal(result.count, 1);
+  assert.deepEqual(result.rejected.map((r) => r.why), ['not-a-spec', 'empty', 'code', 'not-a-spec', 'not-a-spec', 'not-a-spec']);
+  assert.deepEqual(result.rejected.map((r) => r.name), ['SKU', 'اللون', 'كود', 'الموديل', "What's in the box", 'نوع المتجر']);
 });
 
 test('عد المواصفات: المتكرر بيتحسب مرة واحدة', () => {
@@ -341,8 +342,8 @@ test('جوميا: صف «نوع المتجر = Jumia Mall» دليل إضافي 
   assert.equal(a.storeInfo.officialBy, 'storeType');
   assert.equal(b.storeInfo.official, 'unknown');
   assert.equal(b.storeInfo.officialBy, null);
-  /* صف «نوع المتجر» بقى مواصفة عادية (قرار المستخدم: مفيش رفض بالاسم) وبيقرا منه storeType كمان */
-  assert.ok(a.specs.some((r) => r.name === 'نوع المتجر'));
+  /* صف «نوع المتجر» بيترفض كمواصفة (مش صفة منتج) وبيقرا منه storeType كمان */
+  assert.ok(a.specsRejected.some((r) => r.name === 'نوع المتجر' && r.why === 'not-a-spec'));
 });
 
 test('نون: شارة الستور الرسمي = لينك /egypt-ar/<brand>-store/', () => {
