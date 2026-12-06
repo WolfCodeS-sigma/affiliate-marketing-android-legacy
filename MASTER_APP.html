@@ -519,7 +519,9 @@ details.card>summary::-webkit-details-marker{display:none}
             <select class="input" id="o-ratio"><option value="9:16">طولي 9:16 (تيك توك وريلز وشورتس)</option><option value="1:1">مربع 1:1</option><option value="16:9">عرضي 16:9</option></select></div>
           <div class="field"><label class="label" for="o-perf">جودة الرندر</label>
             <select class="input" id="o-perf"><option value="quality" selected>جودة عالية (دقة كاملة)</option><option value="speed">أداء أعلى (دقة أقل)</option></select>
-            <p class="hint" style="margin:.3rem 0 0">«أداء أعلى» بيرندر بدقة أقل (70%) عشان الأجهزة الضعيفة ما تتقلش. عدد الفريمات ومدة الفيديو ما بيتغيروش. الافتراضي جودة عالية.</p></div>
+            <p class="hint" style="margin:.3rem 0 0">«أداء أعلى» بيرندر بدقة أقل (70%) عشان الأجهزة الضعيفة ما تتقلش. عدد الفريمات ومدة الفيديو ما بيتغيروش. الافتراضي جودة عالية.</p>
+          <div class="field"><label class="label" for="o-voice-gender">صوت التعليق</label>
+            <select class="input" id="o-voice-gender"><option value="male" selected>راجل</option><option value="female">ست</option></select></div></div>
           <div class="field"><label class="label" for="o-bg">خلفية الموشن جرافيك</label>
             <select class="input" id="o-bg"><option value="waves">موجات متدرجة</option><option value="bubbles">فقاعات عائمة</option><option value="rays">أشعة متوهجة</option><option value="grid">شبكة نيون</option></select></div>
           <div class="field"><label class="label" for="o-pal">لوحة الألوان</label>
@@ -3006,10 +3008,11 @@ function base64ToArrayBuffer(value){
   for(var i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);
   return bytes.buffer;
 }
+function voiceGenderSel(){var v=store.get('aff_voice_gender','male');return v==='female'?'female':'male'}
 function nativeTtsScenes(texts){
   if(!window.WolfNativeTts||typeof window.WolfNativeTts.synthesizeScenes!=='function')return Promise.reject(new Error('إضافة Android Text-to-Speech غير متاحة'));
   var locale=$('#v-native-locale').value||'ar-EG';
-  return window.WolfNativeTts.synthesizeScenes({texts:texts,locale:locale}).then(function(result){
+  return window.WolfNativeTts.synthesizeScenes({texts:texts,locale:locale,gender:voiceGenderSel()}).then(function(result){
     var clips=result&&result.clips;
     if(!Array.isArray(clips)||clips.length!==texts.length)throw new Error('محرك Android لم يُرجع المقاطع كاملة');
     return Promise.all(clips.map(function(clip){return clip&&clip.base64?decodeBuf(base64ToArrayBuffer(clip.base64)):Promise.resolve(null)})).then(function(buffers){
@@ -3047,7 +3050,7 @@ function genVoice(){
         });
       }).catch(function(nativeError){
         logEvent('error',(nativeError&&nativeError.message)||nativeError,'android-native-tts');
-        if(String(nativeError&&nativeError.message||'').indexOf('NO_MALE_ARABIC_VOICE:')===0)throw nativeError;
+        if(/^NO_(MALE|FEMALE)_ARABIC_VOICE:/.test(String(nativeError&&nativeError.message||'')))throw nativeError;
         toast('تعذر محرك Android الطبيعي؛ تم استخدام الصوت المحلي الاحتياطي. '+(nativeError.message||''),'');
         var local=TTS.synthScenes(texts,{dict:getDict()}),raw=floatToBuf(local.samples,local.sr);
         return fxVoice(raw,'market').then(function(fx){
@@ -5364,11 +5367,14 @@ var V={busy:false,blob:null,ext:'webm',url:'',cancel:false,wolfVideoRenderer:nul
 var LEAD=.35,TAIL=.3;
 /* جودة الرندر: «جودة عالية» = دقة كاملة، «أداء أعلى» = 70% من الدقة. الافتراضي جودة عالية، والاختيار بيتحفظ. */
 var PERF_SCALE={quality:1,speed:.7};
+function voiceGenderInit(){var el=document.getElementById('o-voice-gender');if(el)el.value=voiceGenderSel()}
+document.addEventListener('DOMContentLoaded',function(){try{voiceGenderInit()}catch(e){}});
 function perfMode(){var el=document.getElementById('o-perf');var v=el&&el.value?el.value:store.get('aff_perf','quality');return PERF_SCALE[v]?v:'quality'}
 function perfScale(){return PERF_SCALE[perfMode()]}
 function dims(r){var s=perfScale(),d=r==='1:1'?[720,720]:(r==='16:9'?[1280,720]:[720,1280]);return [Math.round(d[0]*s/2)*2,Math.round(d[1]*s/2)*2]}
 /* جودة الرندر: الاختيار بيتحفظ، والافتراضي جودة عالية. بيتقرأ بعد تعريف PERF_SCALE عشان ما يوقفش السكربت. */
 $('#o-perf').addEventListener('change',function(){store.set('aff_perf',this.value);bump('perf_'+this.value);if(typeof vEst==='function')vEst()});
+$('#o-voice-gender').addEventListener('change',function(){store.set('aff_voice_gender',this.value==='female'?'female':'male');toast('صوت التعليق: '+(this.value==='female'?'ست':'راجل'),'ok');if(typeof genVoice==='function')genVoice()});
 (function(){var m=store.get('aff_perf','quality');if($('#o-perf')&&PERF_SCALE[m])$('#o-perf').value=m})();
 /* المدة المستهدفة لتعليق صوتي: خانة «مدة الفيديو» لو مليانة، وإلا عدد الصور الخام × مدة الصورة، ومحدودة بـTOT_MIN وسقف الوضع.
    الكولاج بيغيّر شكل الإطار مش طول الفيديو، فالمدة بتتحسب على عدد الصور اللي المستخدم رفعها. */
