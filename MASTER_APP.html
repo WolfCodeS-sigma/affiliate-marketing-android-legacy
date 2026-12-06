@@ -3033,7 +3033,7 @@ function nativeTtsScenes(texts){
       });
       var words=texts.join(' ').split(/\s+/).filter(Boolean).length;
       return {raw:raw,scenes:marks,dur:raw.duration,wpm:Math.round(words/Math.max(.1,raw.duration)*60),
-        provider:(result.enginePackage||'Android TTS')+' · '+(result.localeUsed||locale)+(result.voiceName?' · '+result.voiceName:'')+(result.voiceGender==='male'?' · صوت رجالي':'')};
+        provider:(result.enginePackage||'Android TTS')+' · '+(result.localeUsed||locale)+(result.voiceName?' · '+result.voiceName:'')+(' · صوت '+((result.voiceGender||voiceGenderSel())==='female'?'نسائي':'رجالي'))};
     });
   });
 }
