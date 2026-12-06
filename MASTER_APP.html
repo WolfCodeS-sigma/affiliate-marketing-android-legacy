@@ -391,6 +391,13 @@ details.card>summary::-webkit-details-marker{display:none}
           </div>
           <button class="btn primary big" id="btn-analyze" type="button"><span class="ico" data-i="sparkles"></span><span id="btn-analyze-t">إنشاء المحتوى للعرض المختار</span></button>
           <div class="row" style="margin-top:8px"><button class="btn" id="btn-reset" type="button"><span id="btn-reset-t">تصفير العملية الحالية</span></button></div>
+          <div class="modal" id="reset-confirm" hidden role="dialog" aria-modal="true" aria-label="تصفير العملية الحالية">
+            <div class="modal-in">
+              <h2 style="margin:0">تصفير العملية الحالية؟</h2>
+              <p class="sub" style="margin:0">هيتشال الكابشن والفيديو والصور وكل خانات العملية والعدادات. إعدادات التطبيق والأرشيف مش هيتأثروا.</p>
+              <div class="row"><button class="btn primary" id="reset-confirm-yes" type="button">تصفير دلوقتي</button><button class="btn" id="reset-confirm-no" type="button">إلغاء</button></div>
+            </div>
+          </div>
           <p class="hint" id="ready-hint" style="margin:0"></p>
         </div>
       </div>
@@ -1923,6 +1930,8 @@ var RESET_PENDING_KEY='aff_pending_reset_at',RESET_SESSION_KEY='aff_session',RES
 var resetTimer=0,resetJustRan=false;
 function showResetPrompt(){var p=$('#v-reset-prompt');if(p)p.hidden=false}
 function hideResetPrompt(){var p=$('#v-reset-prompt');if(p)p.hidden=true}
+function openResetConfirm(){var m=$('#reset-confirm');if(m)m.hidden=false}
+function closeResetConfirm(){var m=$('#reset-confirm');if(m)m.hidden=true}
 function armResetPromptLater(){
   store.set(RESET_PENDING_KEY,Date.now()+RESET_DELAY_MS);
   if(resetTimer){clearTimeout(resetTimer);resetTimer=0}
@@ -1959,14 +1968,16 @@ function resetOperation(reason){
     store.set(STK,{});
     store.set(RESET_PENDING_KEY,null);
     if(resetTimer){clearTimeout(resetTimer);resetTimer=0}
-    hideResetPrompt();
+    hideResetPrompt();closeResetConfirm();
     resetJustRan=true;
     if(reason!=='silent')toast('اتصفّرت العملية الحالية','ok');
   }catch(e){logEvent('error',e.message||e,'reset');toast('تعذر التصفير بالكامل','err')}
 }
 function initReset(){
   var b=$('#btn-reset');
-  if(b)b.addEventListener('click',function(){resetOperation()});
+  if(b)b.addEventListener('click',function(){openResetConfirm()});
+  var yes=$('#reset-confirm-yes');if(yes)yes.addEventListener('click',function(){closeResetConfirm();resetOperation()});
+  var no=$('#reset-confirm-no');if(no)no.addEventListener('click',function(){closeResetConfirm()});
   var now=$('#v-reset-now');if(now)now.addEventListener('click',function(){resetOperation()});
   var later=$('#v-reset-later');if(later)later.addEventListener('click',function(){hideResetPrompt();armResetPromptLater()});
   checkPendingReset();

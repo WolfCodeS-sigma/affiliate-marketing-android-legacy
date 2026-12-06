@@ -52,11 +52,17 @@ test('aff_last is never restored after a reset', () => {
   assert.match(resetBody, /localStorage\.removeItem\('aff_last'\)/);
 });
 
-test('the reset button resets on a single tap, with a confirming toast', () => {
+test('the reset button opens a two-button confirmation message', () => {
   assert.match(html, /id="btn-reset"/);
-  assert.ok(!html.includes('تأكيد التصفير؟'), 'no double-tap confirmation');
+  assert.ok(!html.includes('تأكيد التصفير؟'), 'no double-tap confirmation on the same button');
   const init = between('function initReset(){', 'function isColdStart(){');
-  assert.match(init, /b\.addEventListener\('click',function\(\)\{resetOperation\(\)\}\)/);
+  assert.match(init, /b\.addEventListener\('click',function\(\)\{openResetConfirm\(\)\}\)/);
+  assert.match(init, /'#reset-confirm-yes'\);if\(yes\)yes\.addEventListener\('click',function\(\)\{closeResetConfirm\(\);resetOperation\(\)\}\)/);
+  assert.match(init, /'#reset-confirm-no'\);if\(no\)no\.addEventListener\('click',function\(\)\{closeResetConfirm\(\)\}\)/);
+  const box = between('<div class="modal" id="reset-confirm"', '</div>\n          </div>');
+  assert.match(box, /id="reset-confirm-yes"[^>]*>تصفير دلوقتي</);
+  assert.match(box, /id="reset-confirm-no"[^>]*>إلغاء</);
+  assert.match(resetBody, /closeResetConfirm\(\);/);
   assert.match(resetBody, /if\(reason!=='silent'\)toast\('اتصفّرت العملية الحالية','ok'\)/);
 });
 
