@@ -502,10 +502,10 @@ const JUMIA = {
     else if (info.seller || cardHeaderIsStoreLink) { info.official = 'marketplace'; info.officialBy = info.seller ? 'seller' : 'header-link'; }
     return info;
   },
-  /* البادج على جوميا: <a href="/ar/all-products/?tag=NORET" class="bdg _sm">غير قابل للاسترجاع</a>
-     فوق عنوان المنتج، وفي كروت الليستة <span class="bdg camp _xxs">غير قابل للاسترجاع</span>.
-     الثابت: tag=NORET أو النص. */
-  notReturnable: /tag=NORET|غير\s+قابل\s+للاسترجاع|غير\s+قابل\s+للارجاع|not\s+returnable/i,
+  /* البادج بيتقرا من عنصر البادج نفسه بس، مش من أي نص سياسة إرجاع في الصفحة:
+     <a class="bdg _sm" href="/ar/all-products/?tag=NORET">غير قابل للاسترجاع</a> فوق عنوان المنتج،
+     أو <span class="bdg camp _xxs">غير قابل للاسترجاع</span> في كروت الليستة. */
+  notReturnable: /<a[^>]*class="[^"]*\bbdg\b[^"]*"[^>]*href="[^"]*tag=NORET|<a[^>]*href="[^"]*tag=NORET[^"]*"[^>]*class="[^"]*\bbdg\b|<span[^>]*class="[^"]*\bbdg\b[^"]*"[^>]*>\s*غير\s+قابل\s+للاسترجاع\s*<\/span>/i,
   seller: function (source) {
     const quality = parseNumber((source.match(/"sellerQuality"\s*:\s*"?([0-9]{1,3})/i) || [])[1]);
     const delivery = parseNumber((source.match(/"sellerDelivery"\s*:\s*"?([0-9]{1,3})/i) || [])[1]);
@@ -567,10 +567,10 @@ const NOON = {
     else if (info.seller) { info.official = 'marketplace'; info.officialBy = 'seller'; }
     return info;
   },
-  /* البادج على نون: <button data-qa="buying_info_returns"> جواه
-     «لا يمكن استبدال أو إرجاع هذا المنتج» وأيقونة non_returnable_compact_f.png.
-     الكلاسات فيها هاش بيتغير مع البيلد، فالثوابت: data-qa + اسم الأيقونة + النص. */
-  notReturnable: /data-qa="buying_info_returns"|non_returnable_compact|لا\s+يمكن\s+استبدال\s+أو\s+إرجاع|غير\s+قابل\s+للاسترجاع|not\s+returnable/i,
+  /* البادج على نون: <button data-qa="buying_info_returns"> جوه كارت «اعرف قبل ما تشتري»،
+     جواه «لا يمكن استبدال أو إرجاع هذا المنتج» وأيقونة non_returnable_compact_f.png.
+     الكلاسات فيها هاش بيتغير مع البيلد، فالثوابت: data-qa أو اسم الأيقونة (مش نص سياسة الإرجاع). */
+  notReturnable: /data-qa="buying_info_returns"|non_returnable_compact_f\.png/i,
   seller: function (source) {
     const positive = parseNumber((source.match(/([0-9]{1,3})\s*%\s*(?:إيجابي|ايجابي|positive)/i) || [])[1]);
     if (positive == null) return null;
@@ -819,7 +819,8 @@ export function scoreOffers(offers) {
 export function shippingText(shipping) {
   const state = shipping && shipping.state;
   if (state === 'store') return 'الشحن: متشحن من المتجر';
-  if (state === 'external') return 'الشحن: بائع خارجي — الإرجاع على البائع';
+  /* وصف الشحن بس. ممنوع نسب مسؤولية الإرجاع للبائع (قرار المستخدم ٦ ديسمبر ١٠:٢٩ م). */
+  if (state === 'external') return 'الشحن: بائع خارجي';
   return 'الشحن: ' + UNREAD;
 }
 

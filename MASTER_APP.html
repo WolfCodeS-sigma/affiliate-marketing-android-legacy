@@ -1283,7 +1283,7 @@ var HARD_RULES=[
 ].join('\n');
 var STR_KEYS=['price_short','scene1','scene2','scene3','scene4','scene5','tts1','tts2','tts3','tts4','tts5','ov1','ov2','ov3','ov4','ov5','fb_caption','fb_pinned','tt_caption','tt_pinned','ig_caption','ig_keyword','ig_pinned','yt_title','yt_description','yt_pinned','product_name','product_desc','post_time','marketing_angle'];
 var SCHEMA=(function(){
-  var p={best_platform:{type:'STRING',enum:['amazon','noon','jumia']},best_url:str(),reason:str(),price_summary:str()};
+  var p={reason:str(),price_summary:str()};
   STR_KEYS.forEach(function(k){p[k]=str()});
   ['keywords','hooks','image_prompts'].forEach(function(k){p[k]={type:'ARRAY',items:str()}});
   /* image_lines: رقم السطر اللي كل صورة بتخدمه. الدور بيحدد المرحلة، والسطر بيحدد الكلام اللي الصورة بتشرحه. */
@@ -1601,10 +1601,8 @@ function buildPrompt(product,offers,s,aff,buyer,mode,ptp,rate,targetSecs){
   'المنتج: '+product+'\n\nتفاصيل المنتج والعروض التي أدخلها المستخدم:\n'+(offers||'(لا توجد تفاصيل إضافية؛ لا تخترع مواصفات أو أسعاراً)')+'\n\n'+
   'تحليل سيكولوجية الشراء السابق (مرجع إلزامي للمخرجات):\n'+JSON.stringify(buyer||{})+'\n\n'+
   'أكواد خصم نون المتاحة: '+(noon.length?noon.join(' ، '):'لا يوجد')+'\n'+
-  (aff?('المستخدم لديه '+(isUrl?'رابط أفلييت جاهز':'كود خصم')+' للمنتج. لا تكتبه أنت ولا تغيّره أبداً، استخدم العلامة {{LINK}} فقط وسيُستبدل آلياً بالنص الأصلي حرفياً. اختر best_platform بما يناسبه.\n'):'')+'\n'+
+  (aff?('المستخدم لديه '+(isUrl?'رابط أفلييت جاهز':'كود خصم')+' للمنتج. لا تكتبه أنت ولا تغيّره أبداً، استخدم العلامة {{LINK}} فقط وسيُستبدل آلياً بالنص الأصلي حرفياً.\n'):'')+'\n'+
   'المطلوب كـ JSON وبالعربية المصرية، عدا image_prompts بالإنجليزية:\n'+
-  '- best_platform: '+(isSingle?'إذا قدم المستخدم رابط متجر واحداً فحدّد منصته فقط. إذا لم يقدم رابطاً فاستعمل amazon كقيمة تقنية افتراضية فقط ولا تصفها بأنها الأفضل أو نتيجة مقارنة.':'amazon أو noon أو jumia، الأفضل للمستهلك المصري من حيث السعر مقابل القيمة وسرعة التوصيل اعتماداً فقط على المعلومات المتاحة.')+'\n'+
-  '- best_url: '+(isSingle?'أول رابط منتج أدخله المستخدم فقط إن وجد، وإلا نص فارغ. لا تستنتج رابطاً أو تقارن المتاجر.':'رابط المنتج الأفضل منسوخ حرفياً من النص إذا وجد؛ وإلا نص فارغ. لا تخترع روابط.')+'\n'+
   '- price_short: '+(isFurn?'جملة قصيرة جذابة تدعو للسؤال عن السعر وتفاصيل الجملة والقطاعي في الرسائل الخاصة، ولا تكتب أي رقم سعر.':'سعر مختصر من مدخلات المستخدم فقط، وإلا نص فارغ.')+'\n'+
   '- reason: '+(isSingle?'وصف موجز لقيمة المنتج وسبب ملاءمته للمشكلة المحددة، دون أي مقارنة متاجر.':'سبب اختيار المنصة في 2 إلى 4 جمل، دون ادعاء مقارنة أسعار لم تُذكر.')+'\n'+
   '- price_summary: '+(isFurn?'نص فارغ دائماً (لا أسعار للمفروشات).':'ملخص الأسعار المذكورة فقط.')+'\n'+
@@ -1799,6 +1797,10 @@ function setAnalysisMode(mode){
   var cmpCard=$('#c-compare');if(cmpCard)cmpCard.hidden=single;
   $('#ptype').hidden=!single;$('#ptype-hint').hidden=!single;$('#dplat').hidden=!single;$('#dplat-hint').hidden=!single;setPtype(ptype);setDplat(dplat);
   var linkHint=$('#in-aff-hint');if(linkHint)linkHint.textContent='خانة اختيارية في الوضعين. لن يُنشأ أي رابط تلقائي إذا تركتها فارغة؛ عند إدخال رابط أو كود يدوياً فقط سيُستخدم مع المحتوى.';
+  /* قرار المستخدم (٦ ديسمبر ١٠:٢٨ م): مسار جيميني القديم متوقف. في وضع المقارنة مفيش زر تحليل،
+     وقرار المنصة بيجي من جدول المقارنة نفسه مش من الموديل. */
+  var analyzeBtn=$('#btn-analyze');if(analyzeBtn)analyzeBtn.hidden=!single;
+  var readyHint=$('#ready-hint');if(readyHint)readyHint.hidden=!single;
   $('#btn-analyze-t').textContent=single?'إنشاء محتوى المنتج الفردي':'تحليل واختيار الصفقة الأفضل';
   $$('#analysis-mode button').forEach(function(button){button.setAttribute('aria-pressed',button.getAttribute('data-analysis-mode')===analysisMode?'true':'false')});
 }
@@ -1903,6 +1905,8 @@ function addAppNotices(caps,noPrice){
 }
 function analyze(){
   if(state.busy)return;
+  /* مسار جيميني القديم مقفول في وضع المقارنة: الكابشن بيطلع من جدول المقارنة. */
+  if(analysisMode!=='single'){toast('وضع المقارنة بيطلع الكابشن من جدول المقارنة. المحتوى الكامل في وضع المنتج الفردي','err');return}
   var s=getS(),product=$('#in-product').value.trim(),offers=$('#in-offers').value.trim(),aff=$('#in-aff').value.trim(),mode=analysisMode;
   if(!s.key){toast('أضف مفتاح Gemini أولاً من الإعدادات','err');showTab('setup');return}
   if(!product){toast('اكتب اسم المنتج أو وصفه','err');$('#in-product').focus();return}
@@ -1912,7 +1916,7 @@ function analyze(){
     $('#btn-analyze-t').textContent='اكتمل تحليل دوافع الشراء؛ جارٍ إنشاء المحتوى...';
     return callGemini(s,buildPrompt(product,offers,s,aff,buyer,mode,effPtype(mode),voiceSpeed(),videoTargetSecs())).then(function(r){
       var noon=s.noon.split(/\n+/).map(function(x){return x.trim()}).filter(Boolean),
-        plat=mode==='single'?'product':(PLAT[r.best_platform]?r.best_platform:'amazon'),
+        plat='product',
         bl={link:'',notes:[]},link='',isUrl=/^https?:\/\//i.test(aff),noManualLink=!aff;
       if(aff){
         if(isUrl&&platOf(aff))plat=platOf(aff);
@@ -1966,7 +1970,7 @@ function analyze(){
       }).then(function(caps){
       var rec={
         id:'c'+Date.now(),date:new Date().toISOString(),product:product,mode:mode,platform:plat,link:link,notes:bl.notes,
-        reason:r.reason||'',price:r.price_summary||'',priceShort:String(r.price_short||'').trim(),buyer:buyer,
+        reason:String(r.reason||'').replace(/\s*أفضل منصة[^.\n]*/g,'').trim(),price:r.price_summary||'',priceShort:String(r.price_short||'').trim(),buyer:buyer,
         keywords:arrN(r.keywords,5).filter(Boolean),hooks:arrN(r.hooks,3),hook:0,imgPrompts:arrN(r.image_prompts,3).filter(Boolean),shotWords:arrN(r.shot_words,5).map(function(x){return String(x==null?'':x).trim()}),imgLines:arrN(r.image_lines,3).map(function(x){var n=Number(String(x).replace(/[^0-9]/g,''));return (n>=0&&n<=4)?n:null}),
         fb:caps[0],tt:caps[1],ig:caps[2],ytTitle:String(r.yt_title||'').trim(),ytDesc:caps[3],keyword:String(r.ig_keyword||'الرابط').trim(),offers:offers,noPrice:!!pcfg.noPrice,ptp:effPtype(mode),dp:effDplat(mode),productName:String(r.product_name||'').trim(),productDesc:P(r.product_desc,0),angle:String(r.marketing_angle||'').trim(),postTime:String(r.post_time||'').trim(),
         pin:pin,scenes:scenes,tts:tts,ov:ovAll,script:scenes.join('\n'),
