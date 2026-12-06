@@ -502,7 +502,10 @@ const JUMIA = {
     else if (info.seller || cardHeaderIsStoreLink) { info.official = 'marketplace'; info.officialBy = info.seller ? 'seller' : 'header-link'; }
     return info;
   },
-  notReturnable: /غير\s+قابل\s+للاسترجاع|غير\s+قابل\s+للارجاع|not\s+returnable/i,
+  /* البادج على جوميا: <a href="/ar/all-products/?tag=NORET" class="bdg _sm">غير قابل للاسترجاع</a>
+     فوق عنوان المنتج، وفي كروت الليستة <span class="bdg camp _xxs">غير قابل للاسترجاع</span>.
+     الثابت: tag=NORET أو النص. */
+  notReturnable: /tag=NORET|غير\s+قابل\s+للاسترجاع|غير\s+قابل\s+للارجاع|not\s+returnable/i,
   seller: function (source) {
     const quality = parseNumber((source.match(/"sellerQuality"\s*:\s*"?([0-9]{1,3})/i) || [])[1]);
     const delivery = parseNumber((source.match(/"sellerDelivery"\s*:\s*"?([0-9]{1,3})/i) || [])[1]);
@@ -564,7 +567,10 @@ const NOON = {
     else if (info.seller) { info.official = 'marketplace'; info.officialBy = 'seller'; }
     return info;
   },
-  notReturnable: /غير\s+قابل\s+للاسترجاع|not\s+returnable/i,
+  /* البادج على نون: <button data-qa="buying_info_returns"> جواه
+     «لا يمكن استبدال أو إرجاع هذا المنتج» وأيقونة non_returnable_compact_f.png.
+     الكلاسات فيها هاش بيتغير مع البيلد، فالثوابت: data-qa + اسم الأيقونة + النص. */
+  notReturnable: /data-qa="buying_info_returns"|non_returnable_compact|لا\s+يمكن\s+استبدال\s+أو\s+إرجاع|غير\s+قابل\s+للاسترجاع|not\s+returnable/i,
   seller: function (source) {
     const positive = parseNumber((source.match(/([0-9]{1,3})\s*%\s*(?:إيجابي|ايجابي|positive)/i) || [])[1]);
     if (positive == null) return null;
@@ -675,11 +681,11 @@ export function readOffer(html, url, options) {
 
   const storeInfo = rules && typeof rules.storeInfo === 'function' ? rules.storeInfo(source, rawSpecs) : { storeType: null, official: 'unknown', seller: null };
   const shipping = rules && typeof rules.shipping === 'function' ? rules.shipping(source) : { state: 'unread' };
-  /* البادج هو المصدر الوحيد لحالة الإرجاع: ظهر «غير قابل للاسترجاع» يبقى غير قابل،
-     وغيابه معناه إن المنتج قابل للاسترجاع، مش «غير معروف» ولا تحذير. */
+  /* البادج هو المصدر الوحيد لحالة الإرجاع: ظهر بادج «غير قابل للاسترجاع» يبقى غير قابل،
+     وغيابه معناه إن المنتج «مش متوسّم» — مش «قابل للاسترجاع»، ومفيش تحذير ولا جملة بتقول إنه قابل للإرجاع. */
   const returnBadge = !!(rules && rules.notReturnable && rules.notReturnable.test(source));
   const notReturnable = returnBadge;
-  const returnState = notReturnable ? 'non-returnable' : 'returnable';
+  const returnState = notReturnable ? 'non-returnable' : 'untagged';
   const seller = rules && typeof rules.seller === 'function' ? rules.seller(source) : null;
 
   const detected = detectType(source, url, rawSpecs);

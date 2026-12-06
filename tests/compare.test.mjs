@@ -386,12 +386,12 @@ test('بادج «غير قابل للاسترجاع» موجود: التحذير
   assert.ok(notices.groups.noreturn.lines.includes(cap.noticeLines[4]), 'السطر الخامس من بنك المجموعة الخامسة زي ما هو');
 });
 
-test('بادج غايب: المنتج قابل للاسترجاع، مفيش تحذير ولا سطر زيادة', () => {
+test('بادج غايب: المنتج مش متوسّم (مش «قابل للاسترجاع»)، مفيش تحذير ولا سطر زيادة', () => {
   const html = '<html><body><h1>منتج</h1><ul><li><span class="-b">اللون</span>: White</li></ul><div>3714 جنيه</div></body></html>';
   const offer = C.readOffer(html, 'https://www.jumia.com.eg/ar/y.html');
   assert.equal(offer.returnBadge, false);
   assert.equal(offer.notReturnable, false);
-  assert.equal(offer.returnState, 'returnable');
+  assert.equal(offer.returnState, 'untagged');
   assert.ok(!C.warningLines(offer).includes('غير قابل للاسترجاع'));
 
   const notices = JSON.parse(fs.readFileSync('assets/compare/notices.json', 'utf8'));
@@ -406,4 +406,40 @@ test('نون: لينك -store/ في قايمة منتجات تانية مش شا
   const o = C.readOffer(html, 'https://www.noon.com/egypt-en/x/p/');
   assert.equal(o.storeInfo.official, 'marketplace');
   assert.equal(o.storeInfo.seller, 'Favilla');
+});
+
+/* ---------- البادج على الماركب الحقيقي للموقعين ---------- */
+
+test('جوميا: بادج tag=NORET فوق عنوان المنتج = غير قابل للاسترجاع', () => {
+  const html = '<html><body><main class="-pvm"><div class="row"><section class="col12"><div class="row card">'
+    + '<div class="col10"><div class="-df -j-bet"><div class="-plm -prxxl"><h1>خلاط سيلفركريست</h1>'
+    + '<div class="-df -i-ctr -ptm"><a href="/ar/all-products/?tag=NORET" class="bdg _sm">غير قابل للاسترجاع</a></div>'
+    + '</div></div></div></div></section></div></main>'
+    + '<ul><li><span class="-b">اللون</span>: Black</li></ul></body></html>';
+  const o = C.readOffer(html, 'https://www.jumia.com.eg/ar/x.html');
+  assert.equal(o.returnBadge, true);
+  assert.equal(o.returnState, 'non-returnable');
+  assert.ok(C.warningLines(o).includes('غير قابل للاسترجاع'));
+});
+
+test('نون: data-qa=buying_info_returns + «لا يمكن استبدال أو إرجاع هذا المنتج» = غير قابل للاسترجاع', () => {
+  const html = '<html><body><h1>Philips Airfryer</h1>'
+    + '<section class="_card_lv36j_1 _caution_lv36j_232"><div class="_body_lv36j_54"><div class="_rowsGroup_lv36j_114">'
+    + '<div class="_rowsCard_lv36j_134"><button class="_row_lv36j_114 _tappable_lv36j_189" data-qa="buying_info_returns">'
+    + '<img src="https://f.nooncdn.com/mpcms/EN0001/assets/aftersales/pdp_v2/non_returnable_compact_f.png">'
+    + '<span class="_rowText_lv36j_166">لا يمكن استبدال أو إرجاع هذا المنتج</span></button></div></div></div></section>'
+    + '</body></html>';
+  const o = C.readOffer(html, 'https://www.noon.com/egypt-en/x/p/');
+  assert.equal(o.returnBadge, true);
+  assert.equal(o.returnState, 'non-returnable');
+  assert.ok(C.warningLines(o).includes('غير قابل للاسترجاع'));
+});
+
+test('مفيش أي سطر في الكابشن بيقول إن المنتج قابل للاسترجاع لما البادج غايب', () => {
+  const offer = C.readOffer('<html><body><h1>منتج</h1></body></html>', 'https://www.jumia.com.eg/ar/z.html');
+  const notices = JSON.parse(fs.readFileSync('assets/compare/notices.json', 'utf8'));
+  const cap = C.buildCaption({ offer: offer, notices: notices, previous: {}, link: 'https://example.com/p' });
+  assert.equal(offer.returnState, 'untagged');
+  assert.ok(!/قابل\s+للاسترجاع|قابل\s+للارجاع/.test(cap.text), 'مفيش جملة بتقول قابل للاسترجاع');
+  assert.ok(!cap.text.includes('غير قابل للاسترجاع'));
 });
