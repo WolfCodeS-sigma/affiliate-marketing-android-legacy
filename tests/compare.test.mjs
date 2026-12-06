@@ -114,7 +114,7 @@ test('الحسبة: مواصفات غير مقروءة بتتشال من الم�
 });
 
 test('قراءة عرض: مواصفات مقروءة وصفر مطابق مش «غير مقروء»', () => {
-  const html = '<html><head><script type="application/ld+json">{"@type":"Product","name":"x","offers":{"@type":"Offer","price":"100","priceCurrency":"EGP"}}</script></head><body><ul><li><span class="-b">SKU</span>: ABC</li></ul></body></html>';
+  const html = '<html><head><script type="application/ld+json">{"@type":"Product","name":"x","offers":{"@type":"Offer","price":"100","priceCurrency":"EGP"}}</script></head><body><ul><li><span class="-b">اللون</span>: N/A</li></ul></body></html>';
   const offer = C.readOffer(html, 'https://www.jumia.com.eg/ar/x.html');
   assert.equal(offer.unread.specs, false, 'الجدول اتقرا فمش «غير مقروء»');
   assert.equal(offer.specsCount, 0);
@@ -286,17 +286,21 @@ test('عد المواصفات: أي صف قيمته محددة بيتحسب من
   assert.equal(result.count, 3);
 });
 
-test('عد المواصفات: SKU والكود وN-A والجملة الطويلة بيترفضوا', () => {
+test('عد المواصفات: الرفض بالاسم للأكواد بس — مفيش رفض بالطول ولا للأسماء التانية', () => {
   const result = C.countSpecs([
     { name: 'SKU', value: 'BR903EA33G7B3NAFAMZ' },
     { name: 'اللون', value: 'N-A' },
     { name: 'وصف', value: 'يتميز هذا المنتج بنسيج عالي الجودة يوفر تهوية ممتازة وشعور بالبرودة' },
     { name: 'كود', value: 'ABC12345' },
-    { name: 'الموديل', value: 'Galaxy A18' }
+    { name: 'الموديل', value: 'Galaxy A18' },
+    { name: "What's in the box", value: 'كابل شاحن' },
+    { name: 'نوع المتجر', value: 'Jumia Mall' }
   ], 'affiliate');
-  assert.equal(result.count, 0);
-  const whys = result.rejected.map((r) => r.why).sort();
-  assert.deepEqual(whys, ['code', 'empty', 'not-a-spec', 'not-a-spec', 'too-long']);
+  /* قرار المستخدم ٧ ديسمبر ١٢:٤٨ ص: الرفض بالاسم للأكواد بس، وقاعدة الطول اتشالت.
+     What's In The Box ونوع المتجر والجملة الطويلة بقوا مواصفات. */
+  assert.equal(result.count, 3);
+  assert.deepEqual(result.rejected.map((r) => r.why), ['not-a-spec', 'empty', 'code', 'not-a-spec']);
+  assert.deepEqual(result.rejected.map((r) => r.name), ['SKU', 'اللون', 'كود', 'الموديل']);
 });
 
 test('عد المواصفات: المتكرر بيتحسب مرة واحدة', () => {
@@ -337,7 +341,8 @@ test('جوميا: صف «نوع المتجر = Jumia Mall» دليل إضافي 
   assert.equal(a.storeInfo.officialBy, 'storeType');
   assert.equal(b.storeInfo.official, 'unknown');
   assert.equal(b.storeInfo.officialBy, null);
-  assert.ok(a.specsRejected.some((r) => r.name === 'نوع المتجر' && r.why === 'not-a-spec'));
+  /* صف «نوع المتجر» بقى مواصفة عادية (قرار المستخدم: مفيش رفض بالاسم) وبيقرا منه storeType كمان */
+  assert.ok(a.specs.some((r) => r.name === 'نوع المتجر'));
 });
 
 test('نون: شارة الستور الرسمي = لينك /egypt-ar/<brand>-store/', () => {

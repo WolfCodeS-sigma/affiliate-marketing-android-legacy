@@ -37,6 +37,9 @@ jobs:
       - name: Install project dependencies
         run: npm install --no-audit --no-fund
 
+      - name: Run tests
+        run: npm test
+
       - name: Generate web assets, Android platform and native resources
         run: npm run build:android
 
