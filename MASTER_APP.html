@@ -5870,9 +5870,17 @@ function makeFaceTrack(voice,mdl){
     }catch(err){env=null}
   }
   var exps=exprTimeline(mdl);
+  /* الفم بيتحرك من التعليق ومن الكابشن مع بعض، مش من الصوت لوحده (src/mouth-track.js).
+     صوت + كابشن: الأعلى بيفوز. كابشن لوحده: الفم بيمشي على إيقاع النص. مفيش الاتنين: مقفول. */
+  var MT=window.WolfMouthTrack||null,
+      mouthAt=MT?MT.combine(
+        env?MT.audioFromSamples(env.e,env.hop/((voice&&voice.buf&&voice.buf.sampleRate)||48000),env.lead):null,
+        MT.make(mdl)
+      ):null;
   return function(t){
     var mouth=0;
-    if(env){var idx=Math.round((t-env.lead)/env.hop);if(idx>=0&&idx<env.e.length){var raw=env.e[idx];mouth=Math.max(0,Math.min(1,(raw-.10)/.55))}}
+    if(mouthAt)mouth=mouthAt(t).mouth;
+    else if(env){var idx=Math.round((t-env.lead)/env.hop);if(idx>=0&&idx<env.e.length){var raw=env.e[idx];mouth=Math.max(0,Math.min(1,(raw-.10)/.55))}}
     return {mouth:mouth,blink:((t%3.7)>3.58)?1:0,expr:exprAt(exps,t)};
   };
 }
@@ -6729,6 +6737,7 @@ window.TTS=TTS;window.getDict=getDict;window.buildSoundtrack=buildSoundtrack;win
 })();
 </script>
 <script src="./wolf-photo-character.js"></script>
+<script src="./mouth-track.js"></script>
 <script src="./runtime-enhancements.js"></script>
 <script src="./wolf-compare.js"></script>
 </body>
