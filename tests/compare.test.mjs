@@ -113,11 +113,33 @@ test('الحسبة: مواصفات غير مقروءة بتتشال من الم�
   assert.equal(result.rows[1].points.specs, 25);
 });
 
-test('قراءة عرض: مواصفات مقروءة وصفر مطابق مش «غير مقروء»', () => {
+test('المواصفات المرفوضة تتشال من المقام: صفوف موجودة وكلها مرفوضة = غير مقروءة', () => {
   const html = '<html><head><script type="application/ld+json">{"@type":"Product","name":"x","offers":{"@type":"Offer","price":"100","priceCurrency":"EGP"}}</script></head><body><ul><li><span class="-b">اللون</span>: N/A</li></ul></body></html>';
   const offer = C.readOffer(html, 'https://www.jumia.com.eg/ar/x.html');
-  assert.equal(offer.unread.specs, false, 'الجدول اتقرا فمش «غير مقروء»');
   assert.equal(offer.specsCount, 0);
+  assert.equal(offer.specRows.length, 1, 'الصف اتقرا فعلًا');
+  assert.equal(offer.unread.specs, true, 'مفيش ولا صف مقبول، فالبند يتشال من المقام');
+  assert.equal(offer.specsRejected.length, 1, 'الرفض متسجل بسبب');
+});
+
+test('المواصفات المرفوضة تتشال من المقام: العرض المرفوض بياخد وزنه 75 مش 100', () => {
+  const html = '<html><head><script type="application/ld+json">{"@type":"Product","name":"x","offers":{"@type":"Offer","price":"214","priceCurrency":"EGP"}}</script></head><body><ul>'
+    + '<li><span class="-b">SKU</span>: SA024MP2JQBRDNAFAMZ</li>'
+    + '<li><span class="-b">نوع المتجر</span>: Jumia Mall</li>'
+    + '<li><span class="-b">الخامه الرئيسية</span>: N/A</li>'
+    + '</ul></body></html>';
+  const jumia = C.readOffer(html, 'https://www.jumia.com.eg/ar/x.html');
+  assert.equal(jumia.specRows.length, 3);
+  assert.equal(jumia.specsCount, 0);
+  assert.equal(jumia.unread.specs, true);
+  const result = C.scoreOffers([
+    Object.assign({}, jumia, { rating: 3.2, reviews: 895 }),
+    { store: 'noon', price: 214, rating: 3.2, reviews: 895, specsCount: 4, unread: { specs: false } }
+  ]);
+  const a = result.rows[0];
+  assert.equal(a.points.specs, null, 'البند اتشال');
+  assert.equal(a.weight, 75, 'الوزن بقى 75');
+  assert.equal(result.rows[1].weight, 100);
 });
 
 test('الحسبة: الحقل غير المقروء مش صفر — بيتشال من المقام', () => {

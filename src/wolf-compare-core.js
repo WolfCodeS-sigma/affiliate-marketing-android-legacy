@@ -747,7 +747,10 @@ export function readOffer(html, url, options) {
       price: price == null,
       rating: rating == null,
       reviews: reviews == null,
-      specs: rawSpecs.length === 0,
+      /* صفوف موجودة وكلها مرفوضة بالفلتر = زي ما الجدول مش مقروء: البند يتشال من المقام،
+         مش ياخد صفر. السبب إن الرفض معناه إن الصف مش مواصفة (كود/نوع متجر/قيمة فاضية)،
+         فمفيش دليل إن الصفحة مواصفاتها أقل من غيرها. */
+      specs: specResult.count === 0,
       shipping: shipping.state === 'unread'
     }
   };
