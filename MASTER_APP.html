@@ -3788,7 +3788,7 @@ var IMG_SERVICES=[
   {id:'horde',name:'AI Horde (مجاني بدون مفتاح)',gap:10000,perDay:0,kind:'horde',base:'https://stablehorde.net/api/v2'},
   /* FLUX و Z-Image على Hugging Face: مجانيين بدون مفتاح ولا حساب، والـCORS بيوافق على الأصل فبيشتغلوا من جوه التطبيق.
      اتجربوا فعلاً ورجّعوا صور حقيقية (1152×864)، بس الحصة المجانية المجهولة صغيرة جداً (تقريباً صورتين تلاتة وبعدها الخدمة بترفض
-     برسالة ZeroGPU quota exceeded)، فمكانهم آخر القائمة: احتياطي أخير مش أساسي. */
+     برسالة ZeroGPU quota exceeded)، فمكانهم قبل آخر القائمة: احتياطي متأخر مش أساسي — وPuter بعدهم، فهو آخر واحد في القائمة. */
   {id:'flux',name:'FLUX.1 schnell (Hugging Face مجاني بدون مفتاح)',gap:8000,perDay:0,kind:'hf',base:'https://black-forest-labs-flux-1-schnell.hf.space',api:'infer',timeoutMs:150000,
    hfData:function(p){return [p,Math.floor(Math.random()*1e6),false,1152,864,4]}},
   {id:'zimage',name:'Z-Image Turbo (Hugging Face مجاني بدون مفتاح)',gap:8000,perDay:0,kind:'hf',base:'https://tongyi-mai-z-image-turbo.hf.space',api:'generate',timeoutMs:180000,
