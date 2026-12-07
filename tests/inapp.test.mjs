@@ -44,3 +44,10 @@ test('the other outbound links are untouched', () => {
     }
   }
 });
+
+test('the dead embed/popup code is gone', () => {
+  assert.ok(!html.includes('data-embed'), 'data-embed handler must be gone');
+  assert.ok(!html.includes("closest('a.pop')"), 'a.pop handler must be gone');
+  assert.ok(!html.includes('.embed{') && !html.includes('.embed iframe'), '.embed CSS must be gone');
+  assert.ok(!html.includes('data-target'), 'data-target lookup must be gone');
+});
