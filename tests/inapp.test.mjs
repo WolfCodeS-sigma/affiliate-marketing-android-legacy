@@ -51,3 +51,8 @@ test('the dead embed/popup code is gone', () => {
   assert.ok(!html.includes('.embed{') && !html.includes('.embed iframe'), '.embed CSS must be gone');
   assert.ok(!html.includes('data-target'), 'data-target lookup must be gone');
 });
+
+test('سجل الأخطاء متاح لكود المقارنة على النافذة', () => {
+  assert.match(html, /window\.logEvent\s*=\s*logEvent/, 'من غير الربط ده خطأ القراءة بيضيع');
+  assert.match(html, /function logEvent\(type,msg,ctx\)/, 'الدالة نفسها موجودة');
+});
