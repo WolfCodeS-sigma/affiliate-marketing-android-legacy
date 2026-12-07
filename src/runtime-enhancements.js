@@ -5,7 +5,10 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 'use strict';
 /* الكليبات اللي في ملف الشخصية، بالترتيب المطلوب: الشد أولاً ثم النظرة حوالين.
    الاختيار بالاسم مش بالترتيب، عشان أي كليب يتضاف بعد كده ما يغيّرش اللي بيشتغل. */
-var CHARACTER_CLIP_ORDER = ['Shrugging', 'Looking Around'];
+var CHARACTER_CLIP_ORDER = ['Idle', 'Shrugging', 'Looking Around'];
+/* كليب الوجه (حركة الشفايف والتعبير) منفصل عن كليب الجسم، وبيتشغل دايمًا معاه،
+   عشان حركة الوجه ما تبقاش مرتبطة بأنهي حركة جسم شغالة. */
+var CHARACTER_FACE_CLIP = 'Face';
 function pickCharacterClip(animations) {
   if (!animations || !animations.length) return null;
   for (var i = 0; i < CHARACTER_CLIP_ORDER.length; i++) {
@@ -14,6 +17,11 @@ function pickCharacterClip(animations) {
     }
   }
   return animations[0];
+}
+function findClipByName(animations, name) {
+  if (!animations || !animations.length) return null;
+  for (var i = 0; i < animations.length; i++) if (animations[i] && animations[i].name === name) return animations[i];
+  return null;
 }
 /* الكليب بيتعرف على العظام بالاسم. لو ولا مسار اتربط، يبقى الكليب مش بتاع الهيكل ده:
    منشغّلوش، عشان الشخصية ما تتجمدش في وضع غلط من غير ما حد يعرف. */
@@ -852,6 +860,8 @@ function initWolfGlbCharacter(){
       if(picked&&characterClipBindings(picked,activeRoot)>0){
         mixer=new THREE.AnimationMixer(activeRoot);
         mixer.clipAction(picked).play();
+        var faceClip=findClipByName(gltf.animations,CHARACTER_FACE_CLIP);
+        if(faceClip&&characterClipBindings(faceClip,activeRoot)>0)mixer.clipAction(faceClip).play();
         say('الشخصية ثلاثية الأبعاد تعمل بحركة '+picked.name);
       }else if(type==='animated'&&gltf.animations&&gltf.animations.length){
         if(typeof window.logEvent==='function')window.logEvent('error','كليب حركة مش متوافق مع هيكل الشخصية: '+(picked&&picked.name),'character-clip');
@@ -1221,6 +1231,8 @@ window.WolfGlbVideoRenderer={
         if(pickedVideo&&characterClipBindings(pickedVideo,root)>0){
           mixer=new THREE.AnimationMixer(root);
           mixer.clipAction(pickedVideo).play();
+          var faceClipVideo=findClipByName(gltf.animations,CHARACTER_FACE_CLIP);
+          if(faceClipVideo&&characterClipBindings(faceClipVideo,root)>0)mixer.clipAction(faceClipVideo).play();
         }else if(gltf.animations&&gltf.animations.length&&typeof window.logEvent==='function'){
           window.logEvent('error','كليب حركة مش متوافق مع هيكل الشخصية: '+(pickedVideo&&pickedVideo.name),'character-video');
         }
