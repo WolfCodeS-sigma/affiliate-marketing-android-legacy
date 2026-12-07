@@ -584,10 +584,10 @@ details.card>summary::-webkit-details-marker{display:none}
           <summary class="label" style="cursor:pointer;color:var(--accent)">مكتبة التسويق (شارات وأسهم وشخصية كرتونية)</summary>
           <div class="lib" id="lib" style="margin-top:10px">
 <div class="lib-row lib-row5">
-            <div class="lib-item"><div class="lp" data-lp="best"></div><label><input type="checkbox" id="l-best" checked> الأكثر مبيعاً (م2)</label></div>
-            <div class="lib-item"><div class="lp" data-lp="fast"></div><label><input type="checkbox" id="l-fast" checked> توصيل سريع (م2)</label></div>
-            <div class="lib-item"><div class="lp" data-lp="excl"></div><label><input type="checkbox" id="l-excl" checked> خصم حصري (م3)</label></div>
-            <div class="lib-item"><div class="lp" data-lp="lim"></div><label><input type="checkbox" id="l-lim" checked> لفترة محدودة (م3)</label></div>
+            <div class="lib-item"><div class="lp" data-lp="best"></div><label><input type="checkbox" id="l-best"> الأكثر مبيعاً (م2)</label></div>
+            <div class="lib-item"><div class="lp" data-lp="fast"></div><label><input type="checkbox" id="l-fast"> توصيل سريع (م2)</label></div>
+            <div class="lib-item"><div class="lp" data-lp="excl"></div><label><input type="checkbox" id="l-excl"> خصم حصري (م3)</label></div>
+            <div class="lib-item"><div class="lp" data-lp="lim"></div><label><input type="checkbox" id="l-lim"> لفترة محدودة (م3)</label></div>
             <div class="lib-item"><div class="lp" data-lp="arrow"></div><label><input type="checkbox" id="l-arrow" checked> أسهم تشير للمنتج (م2)</label></div>
             <div class="lib-item"><div class="lp" id="lp-curve"></div><label><input type="checkbox" id="l-curve"> سهم منحني يترسم تدريجياً (م2)</label><label style="margin-inline-start:6px"><input type="checkbox" id="l-curve-flip"> معكوس</label></div>
             <div class="lib-item"><div class="lp" id="lp-ring"></div><label>تحديد حوالين السعر: <select id="l-ring" class="input" style="width:auto;display:inline-block;padding:4px 8px"><option value="none">مفيش</option><option value="circle">دايرة</option><option value="rect">مستطيل</option></select></label></div>
@@ -4915,11 +4915,11 @@ function buildMove(it,zr,v,kind,d){
   var r=moveRates(v),z=zr.zmin+v.z*(zr.zmax-zr.zmin),fx=v.px,fy=v.py,b;
   if(kind==='push')z=Math.min(z,zr.zmax-r.z*d);else if(kind==='pull')z=Math.max(z,zr.zmin+r.z*d);
   z=clampN(z,zr.zmin,zr.zmax);
-  var a={fx:fx,fy:fy,sc:z,dx:0,dy:0,mir:v.m};
-  if(kind==='push'||kind==='pull'){b={fx:fx,fy:fy,sc:clampN(z+(kind==='push'?1:-1)*r.z*d,zr.zmin,zr.zmax),dx:0,dy:0,mir:v.m}}
+  var a={fx:fx,fy:fy,sc:z,dx:0,dy:0,mir:0};
+  if(kind==='push'||kind==='pull'){b={fx:fx,fy:fy,sc:clampN(z+(kind==='push'?1:-1)*r.z*d,zr.zmin,zr.zmax),dx:0,dy:0,mir:0}}
   else{
     var w=winOf(it,z),horiz=(kind==='panL'||kind==='panR'),free=horiz?(it.c.width-w.vw):(it.c.height-w.vh),dl=clampN(r.p*d*(horiz?w.vw:w.vh)/Math.max(1,free),0,1);
-    b={fx:fx,fy:fy,sc:z,dx:0,dy:0,mir:v.m};
+    b={fx:fx,fy:fy,sc:z,dx:0,dy:0,mir:0};
     if(kind==='panL'){a.fx=clampN(v.px,dl,1);b.fx=a.fx-dl}
     else if(kind==='panR'){a.fx=clampN(v.px,0,1-dl);b.fx=a.fx+dl}
     else if(kind==='tiltU'){a.fy=clampN(v.py,dl,1);b.fy=a.fy-dl}
@@ -5122,7 +5122,7 @@ function planShots(o){
       });
       if(!pick){pick='push';warn.push('لقطة '+(out.length+1)+': لا توجد حركة ممكنة لهذه الصورة بدقتها؛ ظهرت بحركة بسيطة')}
       var mv=buildMove(it,zr,v,pick,d);
-      var sh={start:ed[k],end:ed[k+1],peak:null,img:img,stage:s,cycle:a+1,mir:!!v.m};
+      var sh={start:ed[k],end:ed[k+1],peak:null,img:img,stage:s,cycle:a+1,mir:false};/* مفيش قلب لأي صورة */
       sh.segs=[{s:sh.start,e:sh.end,kind:pick,rev:false,a:mv.a,b:mv.b,ez:0}];
       sh.crop={idx:a%D,round:a,key:img+':'+(a%D)};
       sh.appear=a;sh.move=pick;sh.lastKind=pick;lastKindOfImg[img]=pick;prevType=kindType(pick);
@@ -5387,6 +5387,8 @@ function renderFrame(ctx,W,H,t,M,characterRenderer){
       ctx.drawImage(characterRenderer.canvas,mx-characterWidth/2,H*(.455+g3.y/100)-characterHeight/2,characterWidth,characterHeight);
       ctx.restore();
     }else{
+      /* المجسم: لو مش محمّل، الرندر يقف برسالة واضحة بدل ما يرسم الاستيكر بداله */
+      if(M.character==='wolf3d')throw new Error('تعذر تحميل المجسم ثلاثي الأبعاد للشخصية، فالفيديو لم يبدأ.');
       var f=clampN((t-b1+.2)/.4,0,1)+clampN((t-b2+.2)/.4,0,1),ms=H*.30/260*(lb.msize||100)/100;
       /* وضع حسب دور المشهد لما الاختيار يتفعّل — بيستخدم نفس دالة sceneRoleOf بتاعة الإيموجي. */
       if(lb.poseAuto){var rr=sceneRoleOf(ov,sc,(M.ov||[]).length);f=ROLE_POSE[rr]!=null?ROLE_POSE[rr]:1}
@@ -6075,12 +6077,12 @@ function collageItems(items){
   var per=(n>=COLLAGE_MANY||smallN*2>=n)?4:2;
   if(per===4&&n<4)per=2;
   var groups=Math.floor(n/per);if(!groups)return items;
-  var out=[];
+  /* أول عرض لكل صورة يبقى الصورة كاملة لوحدها، والكولاج للتكرار بعد كده بس */
+  var out=items.slice();
   for(var g=0;g<groups;g++){
     var grp=items.slice(g*per,(g+1)*per);
     out.push({id:'collage-'+(g+1),c:collageCanvas(grp),cut:false,fit:(grp[0]&&grp[0].fit)||'product',zoom:1,role:(grp[0]&&grp[0].role)||'',th:(grp[0]&&grp[0].th)||'',collage:true,src:grp.map(function(x){return x&&x.id})});
   }
-  for(var r=groups*per;r<n;r++)out.push(items[r]);
   return out;
 }
 function getModel(voice,m,cfg){
