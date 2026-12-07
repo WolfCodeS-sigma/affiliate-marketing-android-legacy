@@ -129,8 +129,6 @@ textarea.input{resize:vertical;line-height:1.8}
 .vstage canvas,.vstage video{max-width:100%;max-height:70vh;border-radius:12px;background:#000;border:1px solid var(--line)}
 .bar{height:8px;background:var(--surface-2);border-radius:99px;overflow:hidden;margin-top:12px}
 .bar>i{display:block;height:100%;width:0;background:var(--accent);transition:width .2s}
-.embed{margin-top:12px}
-.embed iframe{width:100%;height:520px;border:1px solid var(--line);border-radius:12px;background:var(--surface-2)}
 
 .float{position:sticky;top:env(safe-area-inset-top,0px);z-index:40;background:var(--surface);border:1px solid var(--accent);border-radius:14px;padding:12px;margin-bottom:16px;
   box-shadow:0 6px 20px rgba(0,0,0,.12)}
@@ -6326,14 +6324,6 @@ $('#v-share').addEventListener('click',function(){
   (window.shareFile||shareFile)(f,'فيديو ترويجي').catch(function(e){logEvent('error',(e&&e.message)||e,'share');toast('تعذرت المشاركة، استخدم التحميل','err')});
 });
 
-/* ---------- القنوات المدمجة ---------- */
-document.addEventListener('click',function(e){
-  var b=e.target.closest?e.target.closest('[data-embed]'):null;if(!b)return;
-  var box=document.getElementById(b.getAttribute('data-target'));
-  if(box.firstChild){box.innerHTML='';box.hidden=true;return}
-  var f=document.createElement('iframe');f.src=b.getAttribute('data-embed');f.loading='lazy';f.referrerPolicy='no-referrer';f.title='نافذة مدمجة';
-  box.appendChild(f);box.hidden=false;
-});
 /* متصفح جوه التطبيق للمواقع اللي بترفض الإطار (ميتا بيزنس سوت وميني شات بس).
    لو التطبيق شغال في متصفح عادي مفيش بلجن، فاللينك بيفتح زي ما هو بـhref. */
 document.addEventListener('click',function(e){
@@ -6345,11 +6335,6 @@ document.addEventListener('click',function(e){
     var pr=B.open({url:a.getAttribute('href')});
     if(pr&&pr.catch)pr.catch(function(x){logEvent('error',(x&&x.message)||x,'inapp-open');try{window.open(a.getAttribute('href'),'_blank','noopener')}catch(y){}});
   }catch(x){logEvent('error',(x&&x.message)||x,'inapp-open');try{window.open(a.getAttribute('href'),'_blank','noopener')}catch(y){}}
-});
-document.addEventListener('click',function(e){
-  var a=e.target.closest?e.target.closest('a.pop'):null;if(!a)return;
-  var w=null;try{w=window.open(a.href,'pop','width=1100,height=800,noopener')}catch(x){}
-  if(w)e.preventDefault();
 });
 
 /* ---------- مركز النشر: الشريط العائم ---------- */
