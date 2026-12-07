@@ -101,19 +101,19 @@ test('الحسبة: عدد التقييمات بلا سقف — نسبة لأع�
   assert.ok(Math.abs(capped.rows[1].points.reviews - 30) < 1e-9);
 });
 
-test('الحسبة: مواصفات غير مقروءة بتتشال من المقام مش بتتحسب صفر', () => {
+test('الحسبة: مواصفات فاضية بتفضل في الحساب وتاخد أرضية ١٠ من ٢٥', () => {
   const result = C.scoreOffers([
     { store: 'amazon', price: 214, rating: 3.2, reviews: 895, specsCount: 0, unread: { specs: true } },
     { store: 'noon', price: 324, rating: 3.7, reviews: 110, specsCount: 4, unread: { specs: false } }
   ]);
   const amazon = result.rows[0];
-  assert.equal(amazon.points.specs, null);
-  assert.equal(amazon.weight, 75);
-  assert.ok(Math.abs(amazon.total - 88) < 1e-9, 'الدرجة على 75 وزن بس: 20+16+30 = 66 من 75 = 88');
+  assert.equal(amazon.points.specs, 10, 'أرضية ١٠ من ٢٥');
+  assert.equal(amazon.weight, 100, 'الوزن يفضل ١٠٠، مفيش شيل من المقام');
+  assert.ok(Math.abs(amazon.total - 76) < 1e-9, '20+16+30+10 = 76 من 100');
   assert.equal(result.rows[1].points.specs, 25);
 });
 
-test('المواصفات المرفوضة تتشال من المقام: صفوف موجودة وكلها مرفوضة = غير مقروءة', () => {
+test('المواصفات المرفوضة: صفوف موجودة وكلها مرفوضة بتتعلّم غير مقروءة وتاخد الأرضية', () => {
   const html = '<html><head><script type="application/ld+json">{"@type":"Product","name":"x","offers":{"@type":"Offer","price":"100","priceCurrency":"EGP"}}</script></head><body><ul><li><span class="-b">اللون</span>: N/A</li></ul></body></html>';
   const offer = C.readOffer(html, 'https://www.jumia.com.eg/ar/x.html');
   assert.equal(offer.specsCount, 0);
@@ -122,7 +122,7 @@ test('المواصفات المرفوضة تتشال من المقام: صفوف
   assert.equal(offer.specsRejected.length, 1, 'الرفض متسجل بسبب');
 });
 
-test('المواصفات المرفوضة تتشال من المقام: العرض المرفوض بياخد وزنه 75 مش 100', () => {
+test('المواصفات المرفوضة: العرض المرفوض بياخد ١٠ من ٢٥ والوزن ١٠٠', () => {
   const html = '<html><head><script type="application/ld+json">{"@type":"Product","name":"x","offers":{"@type":"Offer","price":"214","priceCurrency":"EGP"}}</script></head><body><ul>'
     + '<li><span class="-b">SKU</span>: SA024MP2JQBRDNAFAMZ</li>'
     + '<li><span class="-b">نوع المتجر</span>: Jumia Mall</li>'
@@ -137,9 +137,10 @@ test('المواصفات المرفوضة تتشال من المقام: العر
     { store: 'noon', price: 214, rating: 3.2, reviews: 895, specsCount: 4, unread: { specs: false } }
   ]);
   const a = result.rows[0];
-  assert.equal(a.points.specs, null, 'البند اتشال');
-  assert.equal(a.weight, 75, 'الوزن بقى 75');
+  assert.equal(a.points.specs, 10, 'أرضية ١٠ من ٢٥ بدل صفر');
+  assert.equal(a.weight, 100, 'الوزن يفضل ١٠٠');
   assert.equal(result.rows[1].weight, 100);
+  assert.equal(result.rows[1].points.specs, 25);
 });
 
 test('الحسبة: الحقل غير المقروء مش صفر — بيتشال من المقام', () => {

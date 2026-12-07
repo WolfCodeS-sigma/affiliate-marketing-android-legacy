@@ -747,9 +747,8 @@ export function readOffer(html, url, options) {
       price: price == null,
       rating: rating == null,
       reviews: reviews == null,
-      /* صفوف موجودة وكلها مرفوضة بالفلتر = زي ما الجدول مش مقروء: البند يتشال من المقام،
-         مش ياخد صفر. السبب إن الرفض معناه إن الصف مش مواصفة (كود/نوع متجر/قيمة فاضية)،
-         فمفيش دليل إن الصفحة مواصفاتها أقل من غيرها. */
+      /* الصفوف اللي اتقرت وكلها مرفوضة بتتعلّم «غير مقروءة» عشان الأرضية تتطبق عليها،
+         بس البند بيفضل في الحساب (قرار المستخدم ٧ ديسمبر: أرضية ١٠ من ٢٥ والوزن ١٠٠). */
       specs: specResult.count === 0,
       shipping: shipping.state === 'unread'
     }
@@ -759,6 +758,8 @@ export function readOffer(html, url, options) {
 /* ---------- الحسبة ---------- */
 
 export const WEIGHTS = { price: 20, rating: 25, reviews: 30, specs: 25 };
+/* أرضية بند المواصفات لما مفيش مواصفة مقروءة أو كل الصفوف مرفوضة (قرار المستخدم ٧ ديسمبر). */
+export const SPECS_FLOOR = 10;
 
 function clamp01(x) { return x < 0 ? 0 : (x > 1 ? 1 : x); }
 
@@ -787,12 +788,12 @@ export function scoreOffers(offers) {
       ? WEIGHTS.reviews * clamp01(Math.log(1 + o.reviews) / Math.log(1 + maxReviews))
       : null;
     available.reviews = points.reviews != null;
-    const specsUnread = !!(o.unread && o.unread.specs);
     const count = Number(o.specsCount) || 0;
-    /* لو المواصفات غير مقروءة، البند بيتشال من المقام زي السعر والتقييم بالظبط.
-       قبل كده كان بيتحسب صفر من ٢٥، وده كان بيخصم من عرض لمجرد إن صفحته مقروءة أقل. */
-    points.specs = (!specsUnread && maxSpecs > 0) ? WEIGHTS.specs * (count / maxSpecs) : null;
-    available.specs = points.specs != null;
+    /* قرار المستخدم ٧ ديسمبر (اختيار ب): المواصفات الفاضية أو اللي كل صفوفها مرفوضة
+       تفضل في الحساب وتاخد أرضية ١٠ من ٢٥، والوزن يفضل ١٠٠ — مفيش شيل من المقام.
+       الصفر كان بيخصم من عرض لمجرد إن صفحته مواصفاتها أكواد أو فاضية. */
+    points.specs = (count > 0 && maxSpecs > 0) ? WEIGHTS.specs * (count / maxSpecs) : SPECS_FLOOR;
+    available.specs = true;
 
     let earned = 0, weight = 0;
     for (const key of Object.keys(WEIGHTS)) {
