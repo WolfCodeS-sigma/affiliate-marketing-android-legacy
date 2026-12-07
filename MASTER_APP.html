@@ -3830,7 +3830,7 @@ function imgKeysOf(sv,s){return sv.keyed?keyList(s.imgKey):[]}
 function imgReady(sv,s){
   if(imgDown[sv.id])return false;
   if(imgCool[sv.id]&&imgCool[sv.id]>Date.now())return false;
-  if(sv.kind!=='url'&&sv.kind!=='post'&&sv.kind!=='horde'&&sv.kind!=='stock'&&sv.kind!=='hf')return false;
+  if(sv.kind!=='url'&&sv.kind!=='post'&&sv.kind!=='horde'&&sv.kind!=='stock'&&sv.kind!=='hf'&&sv.kind!=='puter')return false;
   if(sv.kind==='stock'&&!securePixabay)return false;
   if(sv.kind==='puter'&&!securePuter)return false;
   if(!imgBaseOf(sv,s))return false;
