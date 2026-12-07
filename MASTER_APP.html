@@ -763,19 +763,15 @@ details.card>summary::-webkit-details-marker{display:none}
           <div class="card-h"><h3><span class="ico" data-i="send"></span> Meta Business Suite</h3></div>
           <p class="sub">جدولة ونشر الفيديو على فيسبوك وإنستغرام من مكان واحد.</p>
           <div class="row">
-            <a class="btn primary pop" href="https://business.facebook.com/latest/home" target="_blank" rel="noopener"><span class="ico" data-i="ext"></span> فتح في نافذة منبثقة</a>
-            <button class="btn" data-embed="https://business.facebook.com/latest/home" data-target="emb-meta" type="button">عرض هنا</button>
+            <a class="btn primary inapp" data-inapp="meta" href="https://business.facebook.com/latest/home" target="_blank" rel="noopener"><span class="ico" data-i="ext"></span> فتح داخل التطبيق</a>
           </div>
-          <div class="embed" id="emb-meta" hidden></div>
         </div>
         <div class="card">
           <div class="card-h"><h3><span class="ico" data-i="send"></span> Manychat</h3></div>
           <p class="sub">اضبط رداً تلقائياً على كلمة مفتاحية في التعليقات وأرسل رابط الشراء في الرسائل الخاصة.</p>
           <div class="row">
-            <a class="btn primary pop" href="https://manychat.com/" target="_blank" rel="noopener"><span class="ico" data-i="ext"></span> فتح في نافذة منبثقة</a>
-            <button class="btn" data-embed="https://manychat.com/" data-target="emb-mc" type="button">عرض هنا</button>
+            <a class="btn primary inapp" data-inapp="manychat" href="https://manychat.com/" target="_blank" rel="noopener"><span class="ico" data-i="ext"></span> فتح داخل التطبيق</a>
           </div>
-          <div class="embed" id="emb-mc" hidden></div>
         </div>
       </div>
       <div class="card" style="margin-top:16px">
@@ -786,7 +782,7 @@ details.card>summary::-webkit-details-marker{display:none}
           <li>بعد النشر ثبّت أول تعليق بالزر الثاني.</li>
           <li>في Manychat اربط كلمة مثل "السعر" برسالة خاصة فيها رابط الشراء.</li>
         </ol>
-        <p class="hint">المواقع الخارجية تمنع غالباً العرض داخل إطار. زر الفتح المنبثق هو الطريقة الأضمن.</p>
+        <p class="hint">ميتا بيزنس سوت وميني شات بيفتحوا في متصفح جوه التطبيق (تاب كروم فوق التطبيق) لأنهم بيرفضوا العرض داخل إطار.</p>
       </div>
     </section>
 
@@ -6337,6 +6333,18 @@ document.addEventListener('click',function(e){
   if(box.firstChild){box.innerHTML='';box.hidden=true;return}
   var f=document.createElement('iframe');f.src=b.getAttribute('data-embed');f.loading='lazy';f.referrerPolicy='no-referrer';f.title='نافذة مدمجة';
   box.appendChild(f);box.hidden=false;
+});
+/* متصفح جوه التطبيق للمواقع اللي بترفض الإطار (ميتا بيزنس سوت وميني شات بس).
+   لو التطبيق شغال في متصفح عادي مفيش بلجن، فاللينك بيفتح زي ما هو بـhref. */
+document.addEventListener('click',function(e){
+  var a=e.target.closest?e.target.closest('a.inapp'):null;if(!a)return;
+  var B=window.Capacitor&&window.Capacitor.Plugins&&window.Capacitor.Plugins.Browser;
+  if(!B||typeof B.open!=='function')return;
+  e.preventDefault();
+  try{
+    var pr=B.open({url:a.getAttribute('href')});
+    if(pr&&pr.catch)pr.catch(function(x){logEvent('error',(x&&x.message)||x,'inapp-open');try{window.open(a.getAttribute('href'),'_blank','noopener')}catch(y){}});
+  }catch(x){logEvent('error',(x&&x.message)||x,'inapp-open');try{window.open(a.getAttribute('href'),'_blank','noopener')}catch(y){}}
 });
 document.addEventListener('click',function(e){
   var a=e.target.closest?e.target.closest('a.pop'):null;if(!a)return;
