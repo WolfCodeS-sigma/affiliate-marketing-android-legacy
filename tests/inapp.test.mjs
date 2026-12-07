@@ -89,3 +89,8 @@ test('شكل النغمة: أوسيلاتورين بفرق هرتزين + توا
   assert.match(html, /Math\.pow\(10,-20\/20\)/, 'المستوى -20dB تحت الكلام');
   assert.ok(!/Math\.pow\(10,-15\/20\)/.test(html), 'مفيش -15dB قديمة');
 });
+
+test('سجل الأخطاء متاح لكود المقارنة على النافذة', () => {
+  assert.match(html, /window\.logEvent\s*=\s*logEvent/, 'من غير الربط ده خطأ القراءة بيضيع');
+  assert.match(html, /function logEvent\(type,msg,ctx\)/, 'الدالة نفسها موجودة');
+});
