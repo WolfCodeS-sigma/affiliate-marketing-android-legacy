@@ -1247,6 +1247,9 @@ function logEvent(type,msg,ctx){
 /* كود المقارنة ملف تاني ومش شايف دوال التطبيق، فبيوصل للسجل من النافذة.
    من غير السطر ده كل خطأ قراءة في المقارنة كان بيضيع. */
 window.logEvent=logEvent;
+/* نفس الحكاية: enhancement بيعرض تنبيه «النموذج مشغول» من النافذة، وكان بيختفي بصمت
+   لأن toast معرّفة جوه الـIIFE ومش على النافذة. */
+window.toast=toast;
 window.addEventListener('error',function(e){
   var m=e.message||'';if(!m||/ResizeObserver|^Script error\.?$/i.test(m))return;
   logEvent('error',m+(e.filename?' @'+String(e.filename).split('/').pop()+':'+e.lineno:''),'runtime');
