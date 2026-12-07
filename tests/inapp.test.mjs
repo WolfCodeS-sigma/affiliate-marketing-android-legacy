@@ -94,3 +94,7 @@ test('سجل الأخطاء متاح لكود المقارنة على الناف
   assert.match(html, /window\.logEvent\s*=\s*logEvent/, 'من غير الربط ده خطأ القراءة بيضيع');
   assert.match(html, /function logEvent\(type,msg,ctx\)/, 'الدالة نفسها موجودة');
 });
+
+test('toast متاحة لكود enhancement على النافذة', () => {
+  assert.match(html, /window\.toast\s*=\s*toast/, 'من غير الربط ده تنبيه «النموذج مشغول» بيختفي');
+});
