@@ -3,6 +3,32 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 (function(){
 'use strict';
+/* الكليبات اللي في ملف الشخصية، بالترتيب المطلوب: الشد أولاً ثم النظرة حوالين.
+   الاختيار بالاسم مش بالترتيب، عشان أي كليب يتضاف بعد كده ما يغيّرش اللي بيشتغل. */
+var CHARACTER_CLIP_ORDER = ['Shrugging', 'Looking Around'];
+function pickCharacterClip(animations) {
+  if (!animations || !animations.length) return null;
+  for (var i = 0; i < CHARACTER_CLIP_ORDER.length; i++) {
+    for (var j = 0; j < animations.length; j++) {
+      if (animations[j] && animations[j].name === CHARACTER_CLIP_ORDER[i]) return animations[j];
+    }
+  }
+  return animations[0];
+}
+/* الكليب بيتعرف على العظام بالاسم. لو ولا مسار اتربط، يبقى الكليب مش بتاع الهيكل ده:
+   منشغّلوش، عشان الشخصية ما تتجمدش في وضع غلط من غير ما حد يعرف. */
+function characterClipBindings(clip, root) {
+  if (!clip || !clip.tracks || !root) return 0;
+  var bound = 0;
+  for (var i = 0; i < clip.tracks.length; i++) {
+    var name = String(clip.tracks[i].name || '');
+    var dot = name.lastIndexOf('.');
+    var nodeName = (dot > 0 ? name.slice(0, dot) : name).split(':').pop();
+    if (root.getObjectByName && root.getObjectByName(nodeName)) bound++;
+  }
+  return bound;
+}
+
 
 function delay(ms){return new Promise(function(resolve){setTimeout(resolve,ms)})}
 function isNativeAndroid(){
@@ -807,6 +833,7 @@ function initWolfGlbCharacter(){
     animatedButton.setAttribute('aria-pressed',type==='animated'?'true':'false');
     animatedButton.classList.toggle('primary',type==='animated');
     loading=true;say('جارٍ تحميل الشخصية المتحركة…');
+
     if(mixer){mixer.stopAllAction();mixer=null}
     releaseRoot(activeRoot);activeRoot=null;
     var file='Avatar_with_Animation.glb';
@@ -821,10 +848,14 @@ function initWolfGlbCharacter(){
       activeRoot.scale.setScalar(scale);
       activeRoot.position.set(-center.x*scale,-box.min.y*scale,-center.z*scale);
       scene.add(activeRoot);
-      if(type==='animated'&&gltf.animations&&gltf.animations.length){
+      var picked=type==='animated'?pickCharacterClip(gltf.animations):null;
+      if(picked&&characterClipBindings(picked,activeRoot)>0){
         mixer=new THREE.AnimationMixer(activeRoot);
-        mixer.clipAction(gltf.animations[0]).play();
-        say('الشخصية ثلاثية الأبعاد تعمل بالحركة المرفقة');
+        mixer.clipAction(picked).play();
+        say('الشخصية ثلاثية الأبعاد تعمل بحركة '+picked.name);
+      }else if(type==='animated'&&gltf.animations&&gltf.animations.length){
+        if(typeof window.logEvent==='function')window.logEvent('error','كليب حركة مش متوافق مع هيكل الشخصية: '+(picked&&picked.name),'character-clip');
+        say('تم تحميل النموذج؛ مفيش حركة متوافقة مع الهيكل');
       }else{
         say('تم تحميل النموذج؛ لا توجد حركة مرفقة');
       }
@@ -1186,9 +1217,12 @@ window.WolfGlbVideoRenderer={
           if(o.tilt!=null)tiltRad=Math.max(-12,Math.min(12,Number(o.tilt)||0))*Math.PI/180;
           applyTransform();
         }
-        if(gltf.animations&&gltf.animations.length){
+        var pickedVideo=pickCharacterClip(gltf.animations);
+        if(pickedVideo&&characterClipBindings(pickedVideo,root)>0){
           mixer=new THREE.AnimationMixer(root);
-          mixer.clipAction(gltf.animations[0]).play();
+          mixer.clipAction(pickedVideo).play();
+        }else if(gltf.animations&&gltf.animations.length&&typeof window.logEvent==='function'){
+          window.logEvent('error','كليب حركة مش متوافق مع هيكل الشخصية: '+(pickedVideo&&pickedVideo.name),'character-video');
         }
         function dispose(){
           if(disposed)return;disposed=true;

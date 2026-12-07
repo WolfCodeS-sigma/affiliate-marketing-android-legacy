@@ -98,3 +98,13 @@ test('سجل الأخطاء متاح لكود المقارنة على الناف
 test('toast متاحة لكود enhancement على النافذة', () => {
   assert.match(html, /window\.toast\s*=\s*toast/, 'من غير الربط ده تنبيه «النموذج مشغول» بيختفي');
 });
+
+test('اختيار كليب الشخصية بالاسم مع حماية من كليب مش متوافق', () => {
+  const src = fs.readFileSync(new URL('../src/runtime-enhancements.js', import.meta.url), 'utf8');
+  assert.match(src, /CHARACTER_CLIP_ORDER\s*=\s*\['Shrugging',\s*'Looking Around'\]/, 'ترتيب الكليبات المطلوب');
+  assert.match(src, /function pickCharacterClip\(/, 'اختيار بالاسم');
+  assert.match(src, /function characterClipBindings\(/, 'فحص الربط قبل التشغيل');
+  assert.ok(!/clipAction\(gltf\.animations\[0\]\)/.test(src), 'مفيش تشغيل بالترتيب بدل الاسم');
+  assert.match(src, /characterClipBindings\(picked,activeRoot\)>0/, 'فحص الربط في معاينة الاستوديو');
+  assert.match(src, /characterClipBindings\(pickedVideo,root\)>0/, 'فحص الربط في عارض الفيديو');
+});
