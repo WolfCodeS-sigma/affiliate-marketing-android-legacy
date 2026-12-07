@@ -54,3 +54,10 @@ test('both response shapes are read: data URI and hosted link', () => {
   assert.equal(blob.type, 'image/png');
   assert.equal(blob.size, 5);
 });
+
+test('imgReady lets the puter kind through (regression: it was missing from the allow-list)', () => {
+  const body = grab('imgReady');
+  const allow = body.split('\n').find(l => l.includes("sv.kind!=='url'"));
+  assert.ok(allow, 'allow-list line not found');
+  assert.match(allow, /sv\.kind!=='puter'/, 'puter must be in the allowed kinds: ' + allow);
+});
