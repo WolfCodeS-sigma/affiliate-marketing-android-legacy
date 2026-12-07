@@ -873,6 +873,14 @@ details.card>summary::-webkit-details-marker{display:none}
             <p class="hint">مش مطلوب للتشغيل: FLUX وZ-Image بيشتغلوا من غيره. التوكن المجاني من <a href="https://huggingface.co/settings/tokens" target="_blank" rel="noopener">huggingface.co/settings/tokens</a> بيرفع الحصة اليومية — من غير توكن الخدمة بترفض بعد كام صورة برسالة حصة.</p>
           </div>
           <div class="field">
+            <label class="label" for="s-puter">توكن Puter (اختياري — آخر احتياطي للصور)</label>
+            <div class="row" style="flex-wrap:nowrap">
+              <input class="input" id="s-puter" type="password" dir="ltr" style="text-align:left" placeholder="توكن Puter..." autocomplete="off">
+              <button class="btn" id="s-putereye" type="button" aria-label="إظهار أو إخفاء التوكن"><span class="ico" data-i="eye"></span></button>
+            </div>
+            <p class="hint">بيتجرّب آخر واحد في القائمة، بعد Pixabay وPollinations وكل البدائل. الحساب عليه 1000 كريدت شهرياً والصورة الواحدة بتاكل 108–149 كريدت، فلما الرصيد يخلص الخدمة بتتقفل لوحدها والطلب بيكمل على اللي قبلها.</p>
+          </div>
+          <div class="field">
             <label class="label" for="s-model">نموذج Gemini</label>
             <input class="input" id="s-model" list="models" dir="ltr" style="text-align:left" autocomplete="off">
             <datalist id="models"><option value="gemini-4-hydrogen"><option value="gemini-4-neon"><option value="gemini-4-carbon"><option value="gemini-3.8-flash"><option value="gemini-3.5-flash-lite"><option value="gemini-3.1-flash-lite"><option value="gemini-3.6-flash"><option value="gemini-4-hydrogen"></datalist>
@@ -1052,7 +1060,7 @@ function clampN(x,a,b){return x<a?a:(x>b?b:x)}
 function fmtSec(s){s=Math.max(0,Math.round(s));var m=Math.floor(s/60),r=s%60;return (m<10?'0':'')+m+':'+(r<10?'0':'')+r}
 
 var store={mem:{},get:function(k,d){try{var v=localStorage.getItem(k);if(v!==null)return JSON.parse(v)}catch(e){}return (k in this.mem)?this.mem[k]:d},set:function(k,v){this.mem[k]=v;try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}}};
-var secureApiKey='',secureTavily='',securePixabay='',secureHf='';
+var secureApiKey='',secureTavily='',securePixabay='',secureHf='',securePuter='';
 function isNativeAndroid(){var p=window.WolfNativePlatform;return !!(p&&p.isNative&&p.platform==='android')}
 
 
@@ -3784,8 +3792,15 @@ var IMG_SERVICES=[
   {id:'flux',name:'FLUX.1 schnell (Hugging Face مجاني بدون مفتاح)',gap:8000,perDay:0,kind:'hf',base:'https://black-forest-labs-flux-1-schnell.hf.space',api:'infer',timeoutMs:150000,
    hfData:function(p){return [p,Math.floor(Math.random()*1e6),false,1152,864,4]}},
   {id:'zimage',name:'Z-Image Turbo (Hugging Face مجاني بدون مفتاح)',gap:8000,perDay:0,kind:'hf',base:'https://tongyi-mai-z-image-turbo.hf.space',api:'generate',timeoutMs:180000,
-   hfData:function(p){return [p,'1152x864 ( 4:3 )',Math.floor(Math.random()*1e6),9,3,false,null]}}
+   hfData:function(p){return [p,'1152x864 ( 4:3 )',Math.floor(Math.random()*1e6),9,3,false,null]}},
+  /* Puter: قرار المستخدم (كان مؤجل، واتفتح لما بقى معاه توكن). مكانه آخر القائمة — آخر مصدر بعد Pixabay وPollinations
+     وكل البدائل. النداء مباشر على drivers/call، والرد ممكن يكون data URI (base64) أو لينك مستضاف صالح 24 ساعة.
+     الحساب عليه 1000 كريدت شهرياً والصورة الواحدة بتاكل 108–149، فبنقفل على أي خطأ رصيد (402 / insufficient_funds)
+     من غير إعادة محاولة والطلب يكمل على المصدر اللي قبله. الموديل الافتراضي من توثيق Puter الرسمي
+     (docs.puter.com/AI/txt2img): gpt-image-2.6-flare — والموديل بيتبعت صريح عشان مايتغيرش لو غيّروا الافتراضي. */
+  {id:'puter',name:'Puter (آخر احتياطي)',gap:2000,perDay:0,kind:'puter',base:'https://api.puter.com/drivers/call'}
 ];
+var PUTER_MODEL='gpt-image-2.6-flare';
 var IMG_USED_KEY='aff_img_used',imgQueue=[],imgBusy=false,imgLastAt={},imgFails={},imgDown={},imgCool={};
 /* تهدئة مؤقتة لما الخدمة ترجع 429/حد معدل أو 503: ماتتشالش من الاختيار، بس تستنى دقيقة قبل ما تتجرب تاني. */
 var IMG_COOL_MS=60000;
@@ -3817,6 +3832,7 @@ function imgReady(sv,s){
   if(imgCool[sv.id]&&imgCool[sv.id]>Date.now())return false;
   if(sv.kind!=='url'&&sv.kind!=='post'&&sv.kind!=='horde'&&sv.kind!=='stock'&&sv.kind!=='hf')return false;
   if(sv.kind==='stock'&&!securePixabay)return false;
+  if(sv.kind==='puter'&&!securePuter)return false;
   if(!imgBaseOf(sv,s))return false;
   if(sv.keyed&&!keyAny('img:'+sv.id,imgKeysOf(sv,s)))return false;
   if(sv.perDay>0&&(Number(imgUsed().counts[sv.id])||0)>=sv.perDay)return false;
@@ -3838,7 +3854,8 @@ function imgWhy(s){
   IMG_SERVICES.forEach(function(sv){
     if(imgDown[sv.id])out.push(sv.name+': اتشالت بعد فشل متكرر');
     else if(imgCool[sv.id]&&imgCool[sv.id]>Date.now())out.push(sv.name+': في تهدئة بعد حد المعدل'+(sv.keyed&&imgKeysOf(sv,s).length?' ('+keyWhy('img:'+sv.id,imgKeysOf(sv,s))+')':''));
-    else if(sv.kind!=='url'&&sv.kind!=='post'&&sv.kind!=='horde'&&sv.kind!=='stock'&&sv.kind!=='hf')out.push(sv.name+': محتاجة مفتاح أو نقطة نهاية');
+    else if(sv.kind!=='url'&&sv.kind!=='post'&&sv.kind!=='horde'&&sv.kind!=='stock'&&sv.kind!=='hf'&&sv.kind!=='puter')out.push(sv.name+': محتاجة مفتاح أو نقطة نهاية');
+    else if(sv.kind==='puter'&&!securePuter)out.push(sv.name+': محتاج توكن Puter');
     else if(!imgBaseOf(sv,s))out.push(sv.name+': مفيش رابط');
     else if(sv.keyed&&!imgKeysOf(sv,s).length)out.push(sv.name+': محتاج مفتاحك (اختياري)');
     else if(sv.keyed&&!keyAny('img:'+sv.id,imgKeysOf(sv,s)))out.push(sv.name+': كل المفاتيح وقفت ('+keyWhy('img:'+sv.id,imgKeysOf(sv,s))+')');
@@ -3884,6 +3901,32 @@ function hfFindUrl(txt){
     if(u)return u;
   }
   return '';
+}
+/* استخراج رابط الصورة من رد Puter: ممكن data URI أو لينك مستضاف، جوه result.src أو result مباشرة أو متداخل. */
+function puterFind(v){
+  if(!v)return '';
+  if(typeof v==='string'){
+    if(/^data:image\//i.test(v))return v;
+    if(/^https?:\/\/\S+$/i.test(v))return v;
+    return '';
+  }
+  if(Object.prototype.toString.call(v)==='[object Array]'){
+    for(var i=0;i<v.length;i++){var a=puterFind(v[i]);if(a)return a}
+    return '';
+  }
+  if(typeof v==='object'){
+    if(typeof v.src==='string'){var b=puterFind(v.src);if(b)return b}
+    for(var k in v){if(!Object.prototype.hasOwnProperty.call(v,k))continue;var c=puterFind(v[k]);if(c)return c}
+  }
+  return '';
+}
+/* data URI → Blob من غير ما نعدي على الشبكة. */
+function puterBlob(uri){
+  var t=String(uri),i=t.indexOf(','),head=i>0?t.slice(0,i):'',m=/^data:([^;,]+)/i.exec(head);
+  if(i<0||head.indexOf(';base64')<0)throw new Error('Puter: صيغة صورة غير معروفة');
+  var b64=t.slice(i+1),bin=atob(b64),n=bin.length,u=new Uint8Array(n);
+  for(var j=0;j<n;j++)u[j]=bin.charCodeAt(j);
+  return new Blob([u],{type:(m&&m[1])||'image/png'});
 }
 function imgUrl(sv,s,prompt,seed){
   return imgBaseOf(sv,s)+encodeURIComponent(prompt+IMG_STYLE)+'?width=768&height=768&nologo=true&seed='+(seed||Math.floor(Math.random()*99999));
@@ -4044,7 +4087,41 @@ function imgGen(prompt,opts){
           });
         });
       }
+      /* Puter: نداء مباشر على drivers/call بالتوكن. بنتعامل مع الشكلين (base64 أو لينك)، وبنقفل الخدمة فوراً
+         على أي خطأ رصيد بدل ما نضيّع محاولات على حساب محدود. */
+      function puterSend(){
+        if(!securePuter)throw new Error(sv.name+': محتاج توكن Puter');
+        if(opts.onStatus)try{opts.onStatus(sv.name+': بيولّد الصورة…')}catch(ig){}
+        var body={interface:'puter-image-generation',driver:'ai-image',method:'generate',
+          args:{prompt:prompt+IMG_STYLE,model:PUTER_MODEL},auth_token:securePuter};
+        return fetch(imgBaseOf(sv,s),{method:'POST',signal:ac.signal,
+          headers:{'Content-Type':'text/plain;actually=json'},body:JSON.stringify(body)})
+        .then(function(x){
+          return x.text().then(function(t){
+            var j=null;try{j=JSON.parse(t)}catch(e){}
+            var err=(j&&j.error)||null;
+            if(!x.ok||(j&&j.success===false)||err){
+              var code=String((j&&j.code)||(err&&(err.code||err.errorCode))||'');
+              var msg=String((j&&j.message)||(err&&(err.message||err.errorCode))||('HTTP '+x.status));
+              var er=new Error(sv.name+': '+msg.slice(0,140));
+              er.status=x.status;
+              if(x.status===402||/insufficient_funds|insufficient|balance|credit/i.test(code+' '+msg)){er.puterOut=true;imgDown[sv.id]=true}
+              if(/moderation_flagged/i.test(code+' '+msg))er.puterModerated=true;
+              throw er;
+            }
+            var src=puterFind(j);
+            if(!src)throw new Error(sv.name+': مفيش صورة في الرد');
+            if(src.indexOf('data:')===0)return puterBlob(src);
+            return fetch(src,{signal:ac.signal}).then(function(r){
+              clearTimeout(to);
+              if(!r.ok)throw new Error(sv.name+': تعذر تحميل الصورة ('+r.status+')');
+              return r.blob();
+            });
+          });
+        });
+      }
       function send(k){
+        if(sv.kind==='puter')return puterSend();
         if(sv.kind==='stock')return stockSend();
         if(sv.kind==='hf')return hfSend();
         if(sv.kind==='horde')return hordeSend();
@@ -6423,11 +6500,12 @@ async function loadSettings(){
       try{var tsec=await window.WolfSecureStore.get({key:'tavily_api_key'});secureTavily=(tsec&&tsec.value)||''}catch(e2){secureTavily=''}
       try{var psec=await window.WolfSecureStore.get({key:'pixabay_api_key'});securePixabay=(psec&&psec.value)||''}catch(e3){securePixabay=''}
       try{var hsec=await window.WolfSecureStore.get({key:'hf_token'});secureHf=(hsec&&hsec.value)||''}catch(e4){secureHf=''}
+      try{var pusec=await window.WolfSecureStore.get({key:'puter_token'});securePuter=(pusec&&pusec.value)||''}catch(e5){securePuter=''}
       if(!secureApiKey&&saved.key){await window.WolfSecureStore.set({key:'gemini_api_key',value:String(saved.key)});secureApiKey=String(saved.key)}
       if(Object.prototype.hasOwnProperty.call(saved,'key')){delete saved.key;store.set('aff_settings',saved)}
     }catch(e){secureApiKey='';logEvent('error',e.message||e,'secure-key-load');toast('تعذر فتح التخزين الآمن للمفتاح. لن يُحفظ المفتاح في التخزين العادي.','err')}
-  }else{secureApiKey=(saved&&saved.key)||'';secureTavily=(saved&&saved.tkey)||'';securePixabay=(saved&&saved.pkey)||'';secureHf=(saved&&saved.hftoken)||''}
-  $('#s-tkey').value=secureTavily;$('#s-pkey').value=securePixabay;$('#s-hf').value=secureHf;
+  }else{secureApiKey=(saved&&saved.key)||'';secureTavily=(saved&&saved.tkey)||'';securePixabay=(saved&&saved.pkey)||'';secureHf=(saved&&saved.hftoken)||'';securePuter=(saved&&saved.putertoken)||''}
+  $('#s-tkey').value=secureTavily;$('#s-pkey').value=securePixabay;$('#s-hf').value=secureHf;$('#s-puter').value=securePuter;
   var s=getS();$('#s-key').value=s.key;$('#s-model').value=s.model;$('#s-amz').value=s.amz;$('#s-jumia').value=s.jumia;$('#s-noon').value=s.noon;$('#s-noon-tpl').value=s.noonTpl||'';$('#s-img').value=s.imgBase===DEF.imgBase?'':s.imgBase;$('#s-imgkey').value=s.imgKey||'';$('#s-imgcrop').checked=s.imgCrop===true;readyHint();
 }
 function readyHint(){
@@ -6466,12 +6544,16 @@ async function saveSettingsCore(imgBase){
       var hf=$('#s-hf').value.trim();
       if(hf)await window.WolfSecureStore.set({key:'hf_token',value:hf});
       else await window.WolfSecureStore.remove({key:'hf_token'});
-      secureHf=hf;var ok=store.set('aff_settings',settings);readyHint();
+      secureHf=hf;
+      var pt=$('#s-puter').value.trim();
+      if(pt)await window.WolfSecureStore.set({key:'puter_token',value:pt});
+      else await window.WolfSecureStore.remove({key:'puter_token'});
+      securePuter=pt;var ok=store.set('aff_settings',settings);readyHint();
       toast(ok?'تم حفظ المفتاح مشفراً باستخدام Android Keystore':'تعذر حفظ بقية الإعدادات محلياً','ok');
     }catch(e){logEvent('error',e.message||e,'secure-key-save');toast('فشل حفظ المفتاح الآمن؛ لم يتم تخزينه كنص مكشوف. '+(e.message||''),'err')}
     return;
   }
-  settings.key=key;secureApiKey=key;settings.tkey=$('#s-tkey').value.trim();secureTavily=settings.tkey;settings.pkey=$('#s-pkey').value.trim();securePixabay=settings.pkey;settings.hftoken=$('#s-hf').value.trim();secureHf=settings.hftoken;
+  settings.key=key;secureApiKey=key;settings.tkey=$('#s-tkey').value.trim();secureTavily=settings.tkey;settings.pkey=$('#s-pkey').value.trim();securePixabay=settings.pkey;settings.hftoken=$('#s-hf').value.trim();secureHf=settings.hftoken;settings.putertoken=$('#s-puter').value.trim();securePuter=settings.putertoken;
   var ok=store.set('aff_settings',settings);readyHint();
   toast(ok?'تم حفظ الإعدادات محلياً في المتصفح (دون تشفير أصلي)':'تعذر حفظ الإعدادات في المتصفح',ok?'ok':'err');
 }
@@ -6490,6 +6572,7 @@ $('#s-eye').addEventListener('click',function(){var i=$('#s-key');i.type=i.type=
 $('#s-teye').addEventListener('click',function(){var i=$('#s-tkey');i.type=i.type==='password'?'text':'password'});
 $('#s-peye').addEventListener('click',function(){var i=$('#s-pkey');i.type=i.type==='password'?'text':'password'});
 $('#s-hfeye').addEventListener('click',function(){var i=$('#s-hf');i.type=i.type==='password'?'text':'password'});
+$('#s-putereye').addEventListener('click',function(){var i=$('#s-puter');i.type=i.type==='password'?'text':'password'});
 $('#s-ptest').addEventListener('click',function(){
   var st=$('#s-pstate'),k=$('#s-pkey').value.trim();
   st.hidden=false;st.textContent='جارٍ اختبار مفتاح Pixabay...';
