@@ -5831,7 +5831,7 @@ var ROLE_EXPR={hook:'curious',price:'thinking',cta:'excited',features:'confident
 var EXPR_HOLD_MIN=1.2;
 /* وضع جسم الـ3D من معنى الجملة، بنفس الأدوار اللي الماسكوت بيستخدمها في ROLE_POSE.
    نفس حدود مقاطع الجُمل بتاعة التعبير، فالوضعية والتعبير بيتغيروا مع بعض على بداية الجملة. */
-var GLB_ROLE_POSE={hook:'wave',price:'point',cta:'thumbs',features:'present',quality:'presentr',social:'present',shipping:'presentr',urgency:'pointin',benefit:'present',problem:'present'};
+var GLB_ROLE_POSE={hook:'wave',price:'pointl',cta:'thumbs',features:'present',quality:'presentr',social:'present',shipping:'presentr',urgency:'pointl',benefit:'present',problem:'present'};
 function glbPoseAt(mdl,t,sc){
   if(t<1.8)return 'wave';
   var ov=(mdl&&mdl.ov)||[],role=sceneRoleOf(ov[sc]==null?'':String(ov[sc]),sc,Math.max(1,ov.length));

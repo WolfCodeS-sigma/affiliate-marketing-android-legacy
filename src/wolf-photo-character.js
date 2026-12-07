@@ -46,8 +46,8 @@ function resolvePoses(meta,place){
     if(d==='N'||d===inward){active[k]=true;enabled.push(k)}else disabled.push(k);
   });
   function pick(list){for(var i=0;i<list.length;i++){if(active[list[i]])return list[i]}return null}
-  var present=pick(['present','presentr']),point=pick(['pointl','pointin']);
-  var cycle=['idle',present,point,'point','hip','thumbs','crossed','idle'].filter(function(k){return k&&active[k]});
+  var present=pick(['present','presentr']),point=pick(['pointl']);
+  var cycle=['idle',present,point,'hip','thumbs','crossed','idle'].filter(function(k){return k&&active[k]});
   if(!cycle.length)cycle=['idle'];
   return {active:active,enabled:enabled,disabled:disabled,cycle:cycle};
 }

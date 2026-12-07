@@ -1087,24 +1087,12 @@ window.WolfGlbVideoRenderer={
             aim('RightArm',[-.62,.78,.1]);aim('RightForeArm',[-.12,1,.22]);
             handShape('R',null,0);bend('RightHand',[0,0,1],-8);bend('Head',[0,0,1],-3);
           },
-          point:function(inward){
-            var s=inward>=0?1:-1,arm=s>0?'LeftArm':'RightArm',fore=s>0?'LeftForeArm':'RightForeArm',h=s>0?'L':'R';
-            armDown(s>0?'R':'L');
-            aim(arm,[s*.3,-.52,.8]);aim(fore,[s*.18,-.34,.92]);
-            handShape(h,'Index',66);
-          },
           pointl:function(){
             armDown('L');
             aim('RightArm',[-.8,-.42,.42]);aim('RightForeArm',[-.82,-.1,.56]);
             handShape('R','Index',66);
             /* السبابة بتتوجه بالـIK على امتداد الساعد بدل زاوية ثابتة */
             fingerIK('R','Index',fingerTarget('R','Index',[-.82,-.1,.56],.5),{curl:4});
-          },
-          pointin:function(inward){
-            var s=inward>=0?1:-1,arm=s>0?'LeftArm':'RightArm',fore=s>0?'LeftForeArm':'RightForeArm',h=s>0?'L':'R';
-            armDown(s>0?'R':'L');
-            aim(arm,[s*.78,-.12,.6]);aim(fore,[s*.6,-.06,.8]);
-            handShape(h,'Index',66);
           },
           hip:function(){
             armDown('L');
