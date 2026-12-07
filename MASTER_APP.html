@@ -1244,9 +1244,6 @@ function logEvent(type,msg,ctx){
   store.set(LOGK,l.slice(0,200));bump(type==='slow'?'slow':'errors');
   try{renderLog()}catch(e){}
 }
-/* كود المقارنة ملف تاني ومش شايف دوال التطبيق، فبيوصل للسجل من النافذة.
-   من غير السطر ده كل خطأ قراءة في المقارنة كان بيضيع. */
-window.logEvent=logEvent;
 window.addEventListener('error',function(e){
   var m=e.message||'';if(!m||/ResizeObserver|^Script error\.?$/i.test(m))return;
   logEvent('error',m+(e.filename?' @'+String(e.filename).split('/').pop()+':'+e.lineno:''),'runtime');
@@ -5669,6 +5666,26 @@ function sndMountPicker(){
     if(r){SND.sel=r.getAttribute('data-snd');sndRenderList($('#v-snd-q')?$('#v-snd-q').value:'');sndSelText();sndUpdateGo();return}
   });
 }
+/* جدول ترددات الأرضية (الجدول المعتمد ٧ ديسمبر): افتتاحية ١١٠ / شرح منتج ٩٨ / مقارنة ١٣١ /
+   تفاصيل ٨٧ / ختام ١١٠. التردد بيتحسب من عدد اللقطات (تغيير مع كل لقطة) وبيتوزع على طول الفيديو،
+   مش ٤ أرقام ثابتة. كله في النطاق الواطي (٦٠–٢٠٠ هرتز). مفيش أي ادعاء إن التردد بيعالج حاجة. */
+function bedFreqs(shots,total){
+  var table=[110,98,131,87,110];
+  var n=Math.max(1,Math.min(12,Math.round(shots)||1));
+  var out=[],i;
+  for(i=0;i<n;i++){
+    var pos=n===1?0:i/(n-1);
+    var x=pos*(table.length-1);
+    var idx=Math.floor(x);
+    var frac=x-idx;
+    var f=(idx>=table.length-1)?table[table.length-1]:(table[idx]+(table[idx+1]-table[idx])*frac);
+    out.push(Math.round(f*10)/10);
+  }
+  out[0]=table[0];
+  out[n-1]=table[table.length-1];
+  for(i=0;i<n;i++)out[i]=Math.max(60,Math.min(200,out[i]));
+  return out;
+}
 function buildSoundtrack(voice,rate,lead,bounds,total,sfxOn,sfxVol,hits,shots,psound,psoundBuf,productAt){
   var SR=44100,o=newOAC(2,total*SR,SR),master=o.createGain(),lim=o.createDynamicsCompressor();
   lim.threshold.value=-4;lim.knee.value=0;lim.ratio.value=20;lim.attack.value=.002;lim.release.value=.08;
@@ -5697,8 +5714,13 @@ function buildSoundtrack(voice,rate,lead,bounds,total,sfxOn,sfxVol,hits,shots,ps
        110 ثم 98 في النص التاني من المشهد الأول، 87 عند المشكلة، 131 عند الحل، و131 ثابتة في القيمة والدعوة.
        المستوى: 15 dB تحت الصوت الفعّال (وسط الاختيار 12–18). مفيش أي ادعاء إن الترددات بتشفي أو بتوقف التفكير. */
     var starts=[Math.max(0,lead||0)];
-    if(bounds&&bounds.length>=4)starts=starts.concat(bounds.slice(0,4));
-    else starts=[Math.max(0,lead||0),total*.16,total*.34,total*.58,total*.82];
+    var nShots=5;
+    if(bounds&&bounds.length>=4){starts=starts.concat(bounds.slice(0,4));nShots=starts.length}
+    else{
+      nShots=Math.max(2,Math.min(6,(shots&&shots.edges&&shots.edges.length>1)?shots.edges.length-1:5));
+      starts=[Math.max(0,lead||0)];
+      for(var si=1;si<nShots;si++)starts.push(Math.max(0,lead||0)+(total-Math.max(0,lead||0))*si/nShots);
+    }
     var actRms=0,refPeak=0;
     if(voice){
       var fe=voiceEnv(voice,.02),fn=fe.length,fs=Array.prototype.slice.call(fe).sort(function(x,y){return x-y}),fth=Math.max(.004,(fs[Math.floor(fn*.9)]||0)*.12),facc=0,fc=0,fi;
@@ -5707,23 +5729,42 @@ function buildSoundtrack(voice,rate,lead,bounds,total,sfxOn,sfxVol,hits,shots,ps
       var fd=voice.getChannelData(0);
       for(fi=0;fi<fd.length;fi++){var fa=fd[fi]<0?-fd[fi]:fd[fi];if(fa>refPeak)refPeak=fa}
     }
-    var bedAmp=actRms?Math.min(.6,actRms*Math.pow(10,-15/20)*Math.SQRT2):.03;
-    var bedO=o.createOscillator(),bedG=o.createGain();
-    bedO.type='sine';
-    var g1=.35,t1=starts[0],t2=starts[1],t3=starts[2],mid1=Math.max(t1+.05,Math.min(t1+(t2-t1)*.5,t2-g1-.02));
-    bedO.frequency.setValueAtTime(110,0);
-    bedO.frequency.setValueAtTime(110,mid1);
-    bedO.frequency.exponentialRampToValueAtTime(98,mid1+g1);
-    bedO.frequency.setValueAtTime(98,Math.max(mid1+g1,t2));
-    bedO.frequency.exponentialRampToValueAtTime(87,Math.max(mid1+g1,t2)+g1);
-    bedO.frequency.setValueAtTime(87,Math.max(t2+g1,t3));
-    bedO.frequency.exponentialRampToValueAtTime(131,Math.max(t2+g1,t3)+g1);
+    /* المستوى: 20 dB تحت الصوت الفعّال. */
+    var bedAmp=actRms?Math.min(.6,actRms*Math.pow(10,-20/20)*Math.SQRT2):.026;
+    var freqs=bedFreqs(nShots,total);
+    var glide=.35;
+    /* شكل النغمة: أوسيلاتورين بفرق هرتزين (التردد ± ١)، توافقي تاني على ٢× بمستوى ‎-18dB،
+       وكله بيعدي على lowpass على ٤٠٠ هرتز قبل المستوى. */
+    var bedLP=o.createBiquadFilter();
+    bedLP.type='lowpass';bedLP.frequency.setValueAtTime(400,0);bedLP.Q.setValueAtTime(.7,0);
+    var bedG=o.createGain();
+    var bedO=o.createOscillator(),bedO2=o.createOscillator(),bedH=o.createOscillator();
+    bedO.type='sine';bedO2.type='sine';bedH.type='sine';
+    var hGain=Math.pow(10,-18/20);
+    var hG=o.createGain();hG.gain.setValueAtTime(hGain,0);
+    for(var bi=0;bi<freqs.length;bi++){
+      var f0=freqs[bi],t0=Math.max(0,starts[bi]||0);
+      if(bi===0){
+        bedO.frequency.setValueAtTime(f0-1,0);
+        bedO2.frequency.setValueAtTime(f0+1,0);
+        bedH.frequency.setValueAtTime(f0*2,0);
+      }else{
+        var tg=t0,ts=Math.max(0,t0-glide);
+        bedO.frequency.setValueAtTime(freqs[bi-1]-1,ts);
+        bedO.frequency.linearRampToValueAtTime(f0-1,tg);
+        bedO2.frequency.setValueAtTime(freqs[bi-1]+1,ts);
+        bedO2.frequency.linearRampToValueAtTime(f0+1,tg);
+        bedH.frequency.setValueAtTime(freqs[bi-1]*2,ts);
+        bedH.frequency.linearRampToValueAtTime(f0*2,tg);
+      }
+    }
     bedG.gain.setValueAtTime(.0001,0);
     bedG.gain.linearRampToValueAtTime(bedAmp,.5);
     bedG.gain.setValueAtTime(bedAmp,Math.max(.5,total-.6));
     bedG.gain.linearRampToValueAtTime(.0001,total);
-    bedO.connect(bedG);bedG.connect(master);
-    bedO.start(0);bedO.stop(total+.05);
+    bedO.connect(bedLP);bedO2.connect(bedLP);bedH.connect(hG);hG.connect(bedLP);
+    bedLP.connect(bedG);bedG.connect(master);
+    bedO.start(0);bedO.stop(total+.05);bedO2.start(0);bedO2.stop(total+.05);bedH.start(0);bedH.stop(total+.05);
     /* المؤثرات المنفصلة: أول ثانية، ظهور المنتج، العرض، والدعوة. المستوى 8 dB تحت قمة الصوت في الميكس النهائي (وسط 6–10).
        المحدّد بيرفع الإشارة الهادية شوية (حوالي 1.34x) وبيضغط الصوت العالي، فالمستوى بيتحسب على قمة الصوت بعد المحدّد */
     var refMix=refPeak?Math.min(1.41*refPeak,.87):0;

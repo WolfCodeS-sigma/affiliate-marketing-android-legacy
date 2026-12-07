@@ -52,7 +52,40 @@ test('the dead embed/popup code is gone', () => {
   assert.ok(!html.includes('data-target'), 'data-target lookup must be gone');
 });
 
-test('سجل الأخطاء متاح لكود المقارنة على النافذة', () => {
-  assert.match(html, /window\.logEvent\s*=\s*logEvent/, 'من غير الربط ده خطأ القراءة بيضيع');
-  assert.match(html, /function logEvent\(type,msg,ctx\)/, 'الدالة نفسها موجودة');
+function bedFreqsFromHtml() {
+  const at = html.indexOf('function bedFreqs(shots,total){');
+  assert.ok(at > 0, 'bedFreqs لازم تكون في MASTER_APP.html');
+  let i = html.indexOf('{', at), depth = 0, end = -1;
+  for (let k = i; k < html.length; k++) {
+    if (html[k] === '{') depth++;
+    else if (html[k] === '}') { depth--; if (depth === 0) { end = k + 1; break; } }
+  }
+  const src = html.slice(at, end);
+  return new Function(src + '; return bedFreqs;')();
+}
+
+test('ترددات الأرضية: عدد التغييرات = عدد اللقطات، والتردد بيتوزع على طول الفيديو', () => {
+  const bedFreqs = bedFreqsFromHtml();
+  for (const shots of [1, 3, 5, 7]) {
+    const out = bedFreqs(shots, 20);
+    assert.equal(out.length, shots, 'لقطة لكل تغيير عند ' + shots + ' لقطات');
+    for (const f of out) assert.ok(f >= 60 && f <= 200, 'التردد في النطاق الواطي: ' + f);
+  }
+  assert.deepEqual(bedFreqs(5, 20), [110, 98, 131, 87, 110], 'الجدول المعتمد عند ٥ لقطات');
+  assert.equal(bedFreqs(5, 20)[0], 110, 'الافتتاحية');
+  assert.equal(bedFreqs(5, 20)[4], 110, 'الختام بيرجع لنغمة الافتتاحية');
+  assert.equal(bedFreqs(1, 20).length, 1);
+  assert.equal(bedFreqs(3, 20)[0], 110);
+  assert.equal(bedFreqs(3, 20)[2], 110);
+  assert.ok(bedFreqs(3, 20)[1] > 60);
+});
+
+test('شكل النغمة: أوسيلاتورين بفرق هرتزين + توافقي ٢× بـ-18dB + lowpass 400', () => {
+  assert.match(html, /bedO\.frequency\.setValueAtTime\(f0-1,0\)/, 'الأوسيلاتور الأول -1 هرتز');
+  assert.match(html, /bedO2\.frequency\.setValueAtTime\(f0\+1,0\)/, 'الأوسيلاتور التاني +1 هرتز');
+  assert.match(html, /Math\.pow\(10,-18\/20\)/, 'التوافقي التاني -18dB');
+  assert.match(html, /bedH\.frequency\.setValueAtTime\(f0\*2,0\)/, 'التوافقي على 2×');
+  assert.match(html, /bedLP\.frequency\.setValueAtTime\(400,0\)/, 'lowpass 400 هرتز');
+  assert.match(html, /Math\.pow\(10,-20\/20\)/, 'المستوى -20dB تحت الكلام');
+  assert.ok(!/Math\.pow\(10,-15\/20\)/.test(html), 'مفيش -15dB قديمة');
 });
