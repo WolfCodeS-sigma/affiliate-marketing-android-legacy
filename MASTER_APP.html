@@ -1253,6 +1253,7 @@ function friendly(m){
   if(/MediaRecorder|captureStream/i.test(m))return 'المتصفح لا يدعم تسجيل الفيديو. استخدم Chrome حديثاً.';
   if(/بطء في gemini/i.test(m))return 'خدمة Gemini اتأخرت في الرد (شبكة أو ضغط على الخدمة)، مش جهازك. جرّب تاني أو اختار نموذج أسرع من الإعدادات.';
   if(/بطء|slow/i.test(m))return 'الجهاز بطيء في هذه العملية. قلل عدد الصور أو اختر مقاساً أصغر.';
+if(/النموذج مش متاح:/.test(m))return 'اسم النموذج اللي في الإعدادات مش موجود عند Gemini، والتطبيق جرّب النموذج البديل لوحده. غيّر الاسم من الإعدادات.';
   if(/رد فارغ/i.test(m))return 'النموذج رجّع رد فاضي (غالباً التفكير استهلك سقف التوكنز). التطبيق بيجرّب نموذج تاني لوحده، ولو اتكرر غيّر النموذج من الإعدادات.';
   if(/تعذر قراءة الصورة|HEIC|HEIF/i.test(m))return 'الصورة مش مقروءة: الملف تالف أو صيغته غير مدعومة. صور HEIC من الآيفون لازم تتحول لـJPG قبل الرفع.';
   if(/text2wav|voice|AudioContext/i.test(m))return 'تعذّر توليد الصوت. تحقق من النص المُشكَّل أو جرّب تسجيل صوتك.';
@@ -1750,7 +1751,7 @@ function gemOnce(s,prompt,schema,model){
       if(br)throw new Error('تم حجب الطلب: '+br);
       var nCand=(d.candidates||[]).length,fr=(c&&c.finishReason)||'بدون';
       var er=new Error('رد فارغ من النموذج '+model+' (finishReason: '+fr+' · candidates: '+nCand+')');
-      er.emptyResponse=true;er.finishReason=fr;
+      er.emptyResponse=true;er.finishReason=fr;er.candCount=nCand;
       throw er;
     }
     if(!schema)return t;
@@ -1773,6 +1774,14 @@ function gemRetryable(e){
 /* The model name itself is wrong or retired: the same request on another model can still work. */
 function gemModelMissing(e){return Number(e&&e.status)===404}
 function gemWait(ms){return new Promise(function(r){setTimeout(r,ms)})}
+/* سطر في السجل قبل الانتقال للنموذج البديل: فشل النموذج الأول يفضل مسجّل حتى لو البديل نجح. */
+function gemFallbackLog(from,to,e){
+  if(!to)return;
+  var head=(e&&e.emptyResponse)
+    ?('رد فارغ من النموذج '+from+' (finishReason: '+(e.finishReason||'بدون')+' · candidates: '+(e.candCount==null?'غير معروف':e.candCount)+')')
+    :('النموذج مش متاح: '+from+' ('+((e&&e.status)||'بدون حالة')+')');
+  logEvent('error',head+' — بنجرّب النموذج البديل '+to,'gemini-fallback');
+}
 /* The model in settings first, then one other model. Each is tried twice before moving on,
    so a single 429 or a dropped connection does not lose the whole analysis. */
 function gem(s,prompt,schema){
@@ -1795,10 +1804,10 @@ function gem(s,prompt,schema){
       if(keys.length&&(kst===401||kst===403)){keyMark('gem',useKey,'dead');if(keyAny('gem',keys))return attempt(mi,ri)}
       if(keys.length&&kst===429){keyMark('gem',useKey,'cool');if(keyAny('gem',keys))return attempt(mi,ri)}
       if(keys.length&&!keyAny('gem',keys))throw allKeysError('Gemini','gem',keys);
-      if(gemModelMissing(e)){if(mi+1<chain.length)return attempt(mi+1,0);throw e}
+      if(gemModelMissing(e)){if(mi+1<chain.length){gemFallbackLog(chain[mi],chain[mi+1],e);return attempt(mi+1,0)}throw e}
       if(!gemRetryable(e))throw e;
       if(ri===0)return gemWait(1200).then(function(){return attempt(mi,1)});
-      if(mi+1<chain.length)return attempt(mi+1,0);
+      if(mi+1<chain.length){gemFallbackLog(chain[mi],chain[mi+1],e);return attempt(mi+1,0)}
       throw e;
     });
   }

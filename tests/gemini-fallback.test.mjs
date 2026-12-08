@@ -1,0 +1,92 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+
+const html = fs.readFileSync(new URL('../MASTER_APP.html', import.meta.url), 'utf8');
+
+function grab(name) {
+  const i = html.indexOf('function ' + name + '(');
+  assert.ok(i > -1, 'missing function ' + name);
+  let d = 0, j = html.indexOf('{', i);
+  for (let k = j; k < html.length; k++) {
+    if (html[k] === '{') d++;
+    else if (html[k] === '}') { d--; if (!d) return html.slice(i, k + 1); }
+  }
+  throw new Error('unbalanced ' + name);
+}
+
+const fallbacks = [...html.match(/var GEM_FALLBACK_MODELS=\[([^\]]*)\]/)[1].matchAll(/'([^']+)'/g)].map(m => m[1]);
+const defaultModel = html.match(/var DEF=\{key:'',model:'([^']+)'/)[1];
+
+function harness(fetchImpl) {
+  const src = [
+    'var KEY_ST={};',
+    grab('keySt'), grab('keyUsable'), grab('keyPick'), grab('keyMark'), grab('keyAny'), grab('keyList'),
+    grab('gemRetryable'), grab('gemModelMissing'), grab('gemFallbackLog'), grab('gemOnce'), grab('gem'),
+  ].join('\n');
+  const logs = [], toasts = [];
+  const factory = new Function('fetch', 'logEvent', 'toast', 'perf', 'store', 'bump', 'allKeysError', 'gemWait', 'DEF', 'GEM_FALLBACK_MODELS',
+    src + '\nreturn {gem:gem};');
+  const api = factory(fetchImpl, (type, msg, ctx) => logs.push({ type, msg, ctx }), m => toasts.push(m), () => {},
+    { get: (k, d) => d, set: () => true }, () => {}, () => { throw new Error('no key'); }, () => Promise.resolve(),
+    { model: defaultModel }, fallbacks);
+  return { gem: api.gem, logs, toasts };
+}
+
+const emptyBody = { candidates: [{ content: { parts: [] }, finishReason: 'MAX_TOKENS' }] };
+const goodBody = { candidates: [{ content: { parts: [{ text: 'answer' }] } }] };
+const modelOf = url => decodeURIComponent(url).match(/models\/([^:]+):/)[1];
+
+test('the chosen model is tried twice, then one fallback, and the failure is logged', async () => {
+  const calls = [];
+  const { gem, logs } = harness((url) => {
+    const m = modelOf(url);
+    calls.push(m);
+    const body = m === defaultModel ? emptyBody : goodBody;
+    return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(body) });
+  });
+  const out = await gem({ key: 'k', model: defaultModel }, 'hi', null);
+  assert.equal(out, 'answer');
+  assert.deepEqual(calls, [defaultModel, defaultModel, fallbacks[0]], 'two tries on the chosen model, then the fallback');
+  assert.equal(logs.length, 1, 'the first failure must leave exactly one log line');
+  const line = logs[0];
+  assert.equal(line.type, 'error');
+  assert.equal(line.ctx, 'gemini-fallback');
+  assert.match(line.msg, new RegExp('رد فارغ من النموذج ' + defaultModel));
+  assert.match(line.msg, /finishReason: MAX_TOKENS/);
+  assert.match(line.msg, /candidates: 1/);
+  assert.match(line.msg, new RegExp('بنجرّب النموذج البديل ' + fallbacks[0]));
+});
+
+test('four attempts at most when both models answer empty, and no third model', async () => {
+  const calls = [];
+  const { gem, logs } = harness((url) => {
+    calls.push(modelOf(url));
+    return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(emptyBody) });
+  });
+  await assert.rejects(gem({ key: 'k', model: defaultModel }, 'hi', null), /رد فارغ/);
+  assert.equal(calls.length, 4, 'two models x two attempts');
+  assert.deepEqual([...new Set(calls)], [defaultModel, fallbacks[0]], 'only one fallback model is ever used');
+  assert.equal(logs.length, 1);
+});
+
+test('a missing model name moves on at once and is logged too', async () => {
+  const calls = [];
+  const { gem, logs } = harness((url) => {
+    const m = modelOf(url);
+    calls.push(m);
+    if (m === defaultModel) return Promise.resolve({ ok: false, status: 404, json: () => Promise.resolve({ error: { message: 'not found' } }) });
+    return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(goodBody) });
+  });
+  const out = await gem({ key: 'k', model: defaultModel }, 'hi', null);
+  assert.equal(out, 'answer');
+  assert.deepEqual(calls, [defaultModel, fallbacks[0]], 'no retry on a missing model name');
+  assert.equal(logs.length, 1);
+  assert.match(logs[0].msg, /النموذج مش متاح: gemini-4-hydrogen/);
+  assert.match(logs[0].msg, new RegExp('بنجرّب النموذج البديل ' + fallbacks[0]));
+});
+
+test('the wait between the two tries on one model is 1.2 seconds', () => {
+  const body = grab('gem');
+  assert.match(body, /if\(ri===0\)return gemWait\(1200\)/);
+});
