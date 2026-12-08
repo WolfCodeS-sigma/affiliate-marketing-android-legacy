@@ -628,6 +628,15 @@ details.card>summary::-webkit-details-marker{display:none}
                 <label><input type="checkbox" id="wp-right" checked> شخصية Σ.W.C على اليمين</label>
                 <label><input type="checkbox" id="wp-swap"> تبديل مكان الشخصيتين</label>
                 <label><input type="checkbox" id="wp-full"> الشكل الكامل (شخصية واحدة في نص الإطار)</label>
+                <div class="wp-range"><label for="wp-motion">الحركة</label><select id="wp-motion" aria-label="حركة الشخصية">
+                  <option value="">تلقائي (زي الأول)</option>
+                  <option value="Idle">Idle — وقوف</option>
+                  <option value="Shrugging">Shrugging — شرج</option>
+                  <option value="Looking Around">Looking Around — لوك اروند</option>
+                  <option value="ShrugThenLook">ShrugThenLook — شرج + لوك في مقطع واحد</option>
+                  <option value="Walk">Walk — مشي</option>
+                  <option value="Run">Run — جري</option>
+                </select></div>
               </div>
             </div>
           </div>
@@ -5898,6 +5907,20 @@ function vEst(){
 ['o-per','o-ratio','o-bg','o-pal','o-sfx','o-hook','o-price','o-character','o-ov1','o-ov2','o-ov3','o-ov4','o-ov5','l-best','l-fast','l-excl','l-lim','l-arrow','l-curve','l-curve-flip','l-mascot','l-mside','wp-left','wp-right','wp-swap','wp-full','wp-size','wp-tilt'].forEach(function(id){
   var e=$('#'+id);if(e)e.addEventListener('input',vEst);
 });
+/* اختيار الحركة: بيتحفظ ويتقرأ في runtime-enhancements.js عن طريق window.WolfMotionChoice،
+   فالمعاينة والفيديو الاتنين بيستخدموا نفس الحركة. */
+(function(){
+  var sel=$('#wp-motion'); if(!sel)return;
+  try{ var saved=localStorage.getItem('aff_motion')||''; sel.value=saved; window.WolfMotionChoice=saved; }catch(e){}
+  sel.addEventListener('change',function(){
+    var v=sel.value||'';
+    try{ localStorage.setItem('aff_motion',v); }catch(e){}
+    window.WolfMotionChoice=v;
+    try{ if(window.WolfGlbCharacterViewer&&window.WolfGlbCharacterViewer.select)window.WolfGlbCharacterViewer.select('animated'); }catch(e){}
+    try{ if(typeof vEst==='function')vEst(); }catch(e){}
+    try{ if(typeof toast==='function')toast(v?('حركة الشخصية: '+v):'حركة الشخصية: تلقائي'); }catch(e){}
+  });
+})();
 function g3Sync(){
   var on=$('#o-character').value==='wolf3d',u={'g3-size':'%','g3-x':'%','g3-y':'%','g3-yaw':'°','g3-tilt':'°'};
   $('#g3-scene').hidden=!on;
