@@ -153,3 +153,127 @@ jobs:
           path: emulator-launch.png
           if-no-files-found: warn
           retention-days: 7
+
+  build-release-apk:
+    name: Capacitor 8 / Android Release APK (signed)
+    # نسخة الـRelease بتتبني على الدفع لـmain وعلى التشغيل اليدوي بس. الـPR بيفضل على مسار الـDebug
+    # لأنه مفيش أسرار في PR جاي من fork، والجوب مايفشلش من غير سبب.
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout isolated project
+        uses: actions/checkout@v6
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Install project dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Run tests
+        run: npm test
+
+      - name: Generate web assets, Android platform and native resources
+        run: npm run build:android
+
+      # بيقرا الأسرار في بيئة الخطوة وبس. اللي بيتطبع وجودها (yes/no) مش قيمتها.
+      # ولو أي واحد من الأربعة ناقص، الخطوة بتفشل — مفيش رجوع لتوقيع Debug.
+      - name: Prepare the release keystore
+        shell: bash
+        env:
+          KEYSTORE_BASE64_A: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD_A: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS_A: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD_A: ${{ secrets.KEY_PASSWORD }}
+          KEYSTORE_BASE64_B: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD_B: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS_B: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD_B: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          yesno() { if [ -n "${1:-}" ]; then printf 'yes'; else printf 'no'; fi; }
+          echo "secret presence (names only, no values):"
+          echo "  KEYSTORE_BASE64=$(yesno "${KEYSTORE_BASE64_A:-}") KEYSTORE_PASSWORD=$(yesno "${KEYSTORE_PASSWORD_A:-}") KEY_ALIAS=$(yesno "${KEY_ALIAS_A:-}") KEY_PASSWORD=$(yesno "${KEY_PASSWORD_A:-}")"
+          echo "  ANDROID_KEYSTORE_BASE64=$(yesno "${KEYSTORE_BASE64_B:-}") ANDROID_KEYSTORE_PASSWORD=$(yesno "${KEYSTORE_PASSWORD_B:-}") ANDROID_KEY_ALIAS=$(yesno "${KEY_ALIAS_B:-}") ANDROID_KEY_PASSWORD=$(yesno "${KEY_PASSWORD_B:-}")"
+
+          # الطقم بيتاخد كامل: مفتاح من طقم وكلمة سر من طقم تاني = فشل غامض بعد شوية.
+          if [ -n "${KEYSTORE_BASE64_A:-}" ] && [ -n "${KEYSTORE_PASSWORD_A:-}" ] && [ -n "${KEY_ALIAS_A:-}" ] && [ -n "${KEY_PASSWORD_A:-}" ]; then
+            STORE_B64="$KEYSTORE_BASE64_A"; STORE_PW="$KEYSTORE_PASSWORD_A"; ALIAS="$KEY_ALIAS_A"; KEY_PW="$KEY_PASSWORD_A"
+          elif [ -n "${KEYSTORE_BASE64_B:-}" ] && [ -n "${KEYSTORE_PASSWORD_B:-}" ] && [ -n "${KEY_ALIAS_B:-}" ] && [ -n "${KEY_PASSWORD_B:-}" ]; then
+            STORE_B64="$KEYSTORE_BASE64_B"; STORE_PW="$KEYSTORE_PASSWORD_B"; ALIAS="$KEY_ALIAS_B"; KEY_PW="$KEY_PASSWORD_B"
+          else
+            echo "::error::Release signing secrets are missing or incomplete. Add all four of KEYSTORE_BASE64, KEYSTORE_PASSWORD, KEY_ALIAS and KEY_PASSWORD (or the ANDROID_-prefixed names). Refusing to build an unsigned or debug-signed release APK."
+            exit 1
+          fi
+
+          umask 077
+          KEYSTORE_PATH="$RUNNER_TEMP/wolf-release.jks"
+          printf '%s' "$STORE_B64" | base64 --decode > "$KEYSTORE_PATH"
+          chmod 600 "$KEYSTORE_PATH"
+          keytool -list -keystore "$KEYSTORE_PATH" -storepass "$STORE_PW" -alias "$ALIAS" > /dev/null
+          {
+            printf 'WOLF_SIGNING_STORE_FILE=%s\n' "$KEYSTORE_PATH"
+            printf 'WOLF_SIGNING_STORE_PASSWORD=%s\n' "$STORE_PW"
+            printf 'WOLF_SIGNING_KEY_ALIAS=%s\n' "$ALIAS"
+            printf 'WOLF_SIGNING_KEY_PASSWORD=%s\n' "$KEY_PW"
+            printf 'WOLF_RELEASE_SIGNING_REQUIRED=true\n'
+          } >> "$GITHUB_ENV"
+          echo "Release keystore validated in RUNNER_TEMP, outside the checkout, and kept for this job only."
+
+      - name: Build Release APK
+        working-directory: android
+        run: ./gradlew --no-daemon --stacktrace assembleRelease
+
+      - name: Verify the release APK carries the release certificate
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="android/app/build/outputs/apk/release/app-release.apk"
+          METADATA="android/app/build/outputs/apk/release/output-metadata.json"
+          if [ ! -f "$APK" ]; then echo "::error::assembleRelease did not produce app-release.apk"; exit 1; fi
+          BUILD_TOOLS="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
+          "$BUILD_TOOLS/apksigner" verify --print-certs "$APK" | tee apksigner-certs.txt
+          CERT_SHA="$(keytool -list -v -keystore "$WOLF_SIGNING_STORE_FILE" -storepass "$WOLF_SIGNING_STORE_PASSWORD" -alias "$WOLF_SIGNING_KEY_ALIAS" | grep -m1 'SHA256:' | sed 's/.*SHA256: //' | tr -d '[:space:]:' | tr 'A-F' 'a-f')"
+          APK_SHA="$("$BUILD_TOOLS/apksigner" verify --print-certs "$APK" | grep -m1 'certificate SHA-256 digest:' | sed 's/.*digest: //' | tr -d '[:space:]')"
+          echo "keystore certificate SHA-256: $CERT_SHA"
+          echo "APK signer certificate SHA-256: $APK_SHA"
+          if [ -z "$APK_SHA" ] || [ "$APK_SHA" != "$CERT_SHA" ]; then
+            echo "::error::The release APK is not signed by the release keystore. Refusing to publish it."
+            exit 1
+          fi
+          EXPECTED_APP_ID="com.wolfcodes.fullstackmarketer"
+          ACTUAL_APP_ID="$(jq -r '.applicationId' "$METADATA")"
+          if [ "$ACTUAL_APP_ID" != "$EXPECTED_APP_ID" ]; then echo "::error::Expected applicationId $EXPECTED_APP_ID but found $ACTUAL_APP_ID"; exit 1; fi
+          BADGING="$("$BUILD_TOOLS/aapt" dump badging "$APK")"
+          if ! grep -F "application-label:'مسوّق شامل | Full-Stack Marketer'" <<< "$BADGING"; then echo "::error::The release APK launcher label does not match the approved app name"; exit 1; fi
+          echo "$BADGING" | grep -E "^package:|^sdkVersion:|^targetSdkVersion:" || true
+          VERSION_CODE="$(jq -r '.versionCode' "$METADATA")"
+          VERSION_NAME="$(jq -r '.versionName' "$METADATA")"
+          echo "release versionCode=$VERSION_CODE versionName=$VERSION_NAME (expected versionCode=$GITHUB_RUN_NUMBER)"
+          if [ "$VERSION_CODE" != "$GITHUB_RUN_NUMBER" ]; then echo "::error::versionCode $VERSION_CODE does not match the workflow run number $GITHUB_RUN_NUMBER"; exit 1; fi
+          echo "Release APK verified: release certificate, applicationId, launcher label and versionCode."
+
+      - name: Upload signed Release APK
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: affiliate-marketing-release-apk
+          path: android/app/build/outputs/apk/release/app-release.apk
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Delete the temporary keystore
+        if: always()
+        shell: bash
+        run: |
+          rm -f "$RUNNER_TEMP/wolf-release.jks"
+          if [ -e "$RUNNER_TEMP/wolf-release.jks" ]; then echo "::error::the temporary keystore is still on disk"; exit 1; fi
+          echo "temporary keystore removed"
