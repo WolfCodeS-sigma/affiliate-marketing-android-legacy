@@ -401,6 +401,32 @@ function bulletRows(source) {
   return rows;
 }
 
+/* أمازون: الصفحة المحظورة (كابتشا/تحقق) حالة مستقلة. علاماتها معروفة، ومفيش فيها أي علامة منتج.
+   الرد المحظور اللي اتقاس ٤٤١١ بايت ومفيهوش productTitle ولا bylineInfo. */
+function amazonPageBlocked(html) {
+  if (/validateCaptcha|Enter the characters you see|api-services-support@amazon|أدخل الأحرف التي تراها/i.test(html)) return true;
+  return !/id="productTitle"|id="bylineInfo"|id="acrCustomerReviewText"|id="dp"|class="a-offscreen"/i.test(html);
+}
+function amazonBylineText(html) {
+  const m = html.match(/id="bylineInfo"[^>]*>([\s\S]{0,400}?)<\/a>/i)
+    || html.match(/id="bylineInfo"[^>]*>([\s\S]{0,400}?)<\/(?:span|div|h1|p)>/i)
+    || html.match(/id="bylineInfo"[^>]*>([^<]{2,120})</i);
+  if (!m) return '';
+  return cleanText(String(m[1])).replace(/[\u200e\u200f\u061c]/g, '').trim();
+}
+function amazonSellerText(html) {
+  const zone = html.match(/id="merchant-info"[\s\S]{0,600}?<\/div>/i);
+  const scopes = zone ? [zone[0], html] : [html];
+  for (const scope of scopes) {
+    const m = scope.match(/(?:Sold by|يُباع بواسطة|يباع من|يُباع من)\s*(?:<[^>]*>\s*)*([^<>]{2,80})/i);
+    if (m) {
+      const value = cleanText(m[1]).replace(/[\u200e\u200f\u061c]/g, '').trim();
+      if (value) return value;
+    }
+  }
+  return null;
+}
+
 const AMAZON = {
   title: [/<span[^>]+id="title"[^>]*>([\s\S]*?)<\/span>/i, /<title[^>]*>([\s\S]*?)<\/title>/i],
   price: [/class="a-offscreen">\s*([^<]*?[0-9][^<]*?)</i],
@@ -413,8 +439,33 @@ const AMAZON = {
     /* شارة الشحن على أمازون مش مؤكدة، فمفيش تخمين: غير مقروء */
     return { state: 'unread' };
   },
-  storeInfo: function () {
-    return { storeType: null, official: 'unknown', seller: null };
+  /* حالة المتجر على أمازون: من #bylineInfo ومن البائع. الحدود دي مبنية على اختبار حقيقي على Amazon.eg (٨ ديسمبر):
+     - «Visit the <X> Store» = فيه متجر ماركة، واسمه X. «Brand: <X>» = مفيش متجر ماركة.
+     - البائع من «Sold by» أو «يُباع بواسطة» أو «يباع من»، وجوه merchant-info الأول.
+     - رسمي بس لو فيه متجر ماركة والبائع أمازون نفسه أو متجر الماركة. غير كده سوق مفتوح.
+     - الصفحة المحظورة (كابتشا/تحقق) ليها حالة مستقلة «blocked»، مش «غير معروف». */
+  storeInfo: function (source) {
+    const html = String(source || '');
+    if (amazonPageBlocked(html)) {
+      return { storeType: null, official: 'blocked', seller: null, officialBy: null, brandStore: null, brand: null };
+    }
+    const info = { storeType: null, official: 'unknown', seller: amazonSellerText(html), officialBy: null, brandStore: null, brand: null };
+    const by = amazonBylineText(html);
+    const visit = by.match(/^(?:visit the\s+(.+?)\s+store|قم بزيارة متجر\s+(.+))$/i);
+    const brand = by.match(/^(?:brand\s*:\s*(.+)|العلامة التجارية\s*:?\s*(.+))$/i);
+    if (visit) info.brandStore = cleanText(visit[1] || visit[2] || '') || null;
+    else if (brand) info.brand = cleanText(brand[1] || brand[2] || '') || null;
+    const sellerIsAmazon = !!info.seller && /amazon|أمازون/i.test(info.seller);
+    const flat = function (x) { return String(x || '').toLowerCase().replace(/\s+/g, ''); };
+    const sellerIsBrandStore = !!(info.brandStore && info.seller && flat(info.seller) === flat(info.brandStore));
+    if (info.brandStore && (sellerIsAmazon || sellerIsBrandStore)) {
+      info.official = 'official';
+      info.officialBy = sellerIsAmazon ? 'seller-amazon' : 'brand-store';
+    } else if (info.brandStore || info.brand || info.seller) {
+      info.official = 'marketplace';
+      info.officialBy = info.brandStore ? 'brand-store' : (info.brand ? 'brand-line' : 'seller');
+    }
+    return info;
   },
   /* ماركب بادج الإرجاع على أمازون مش متحقق منه، ومفيش مطابقة نص في الصفحة كلها، فمفيش تخمين: مش متوسّم */
   returnBadge: function () { return false; },
