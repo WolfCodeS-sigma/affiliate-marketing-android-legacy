@@ -531,6 +531,12 @@ details.card>summary::-webkit-details-marker{display:none}
         <div class="grid2">
           <div class="field"><label class="label" for="o-ratio">المقاس</label>
             <select class="input" id="o-ratio"><option value="9:16">طولي 9:16 (تيك توك وريلز وشورتس)</option><option value="1:1">مربع 1:1</option><option value="16:9">عرضي 16:9</option></select></div>
+          <div class="field"><label class="label" for="o-imgshape">شكل عرض الصور</label>
+            <select class="input" id="o-imgshape"><option value="card" selected>الكارت الحالي (افتراضي)</option><option value="center">في نص الإطار — عرض كامل وصورة كاملة</option><option value="top">أعلى الإطار — عرض كامل وصورة كاملة</option></select>
+            <p class="hint" style="margin:.3rem 0 0">الشكلين الجديدين بيعرضوا الصورة كاملة من غير قص، بحواف مدورة زي الكارت الحالي. الافتراضي هو الشكل القديم بالحرف.</p></div>
+          <div class="field"><label class="label" for="o-colors">أسماء الألوان — سطر لكل صورة (اختياري)</label>
+            <textarea class="input" id="o-colors" rows="2" placeholder="مثال: أزرق سماوي"></textarea>
+            <p class="hint" style="margin:.3rem 0 0">لو مليانة، بيتكتب اسم اللون في بِيل لوحده. فاضي = مفيش بِيل، والشكل ما بيتغيرش.</p></div>
           <div class="field"><label class="label" for="o-perf">جودة الرندر</label>
             <select class="input" id="o-perf"><option value="quality" selected>جودة عالية (دقة كاملة)</option><option value="speed">أداء أعلى (دقة أقل)</option></select>
             <p class="hint" style="margin:.3rem 0 0">«أداء أعلى» بيرندر بدقة أقل (70%) عشان الأجهزة الضعيفة ما تتقلش. عدد الفريمات ومدة الفيديو ما بيتغيروش. الافتراضي جودة عالية.</p>
@@ -5187,7 +5193,25 @@ function shotState(sh,t){
   return g[g.length-1].b;
 }
 /* Image size rule: the box is 88% wide x 80% high of the VIDEO frame, whatever the size of the source image. A photo always covers the whole box (a small photo is scaled up to it, never shown smaller, never stretched); a cut-out is scaled to touch the box on its limiting side. One image card. The frame is always the fixed box. The crop window has the same shape as the box and is stretched to fill it. */
-function drawCard(ctx,W,H,it,sh,t,xoff,alpha){
+/* شكلان جديدان لعرض الصورة (اختياريان، الافتراضي card ما اتغيرش خالص):
+   center = كارت بعرض الإطار في نص الإطار، top = نفس الكارت ملزوق فوق بهامش.
+   الصورة كاملة من غير أي قص (contain مش cover)، والحواف المدورة بنفس قيمة الكارت الحالي (W*.03). */
+function drawCardFull(ctx,W,H,it,sh,t,xoff,alpha,shape){
+  var c=it.c,iw=c.width,ih=c.height,mg=W*.03,bw=W-mg*2,bh=bw*ih/iw;
+  if(bh>H*.8){bh=H*.8;bw=bh*iw/ih}
+  var cy=(shape==='top')?(H*.025+bh/2):(H*.5),r=W*.03,st=shotState(sh,t),z=st.sc,uz=clampN(Number(it.zoom)||1,.8,1.6);
+  ctx.save();ctx.globalAlpha=alpha;
+  ctx.translate(W/2+xoff,cy);
+  ctx.shadowColor='rgba(0,0,0,.45)';ctx.shadowBlur=W*.04;ctx.shadowOffsetY=H*.012;
+  ctx.beginPath();ctx.moveTo(-bw/2+r,-bh/2);ctx.arcTo(bw/2,-bh/2,bw/2,bh/2,r);ctx.arcTo(bw/2,bh/2,-bw/2,bh/2,r);ctx.arcTo(-bw/2,bh/2,-bw/2,-bh/2,r);ctx.arcTo(-bw/2,-bh/2,bw/2,-bh/2,r);ctx.closePath();
+  ctx.fillStyle='#000';ctx.fill();ctx.shadowColor='transparent';ctx.clip();
+  var k=Math.min(bw/iw,bh/ih)*z*uz;
+  if(st.mir)ctx.scale(-1,1);
+  ctx.drawImage(c,-iw*k/2,-ih*k/2,iw*k,ih*k);
+  ctx.restore();
+}
+function drawCard(ctx,W,H,it,sh,t,xoff,alpha,shape){
+  if(shape==='center'||shape==='top')return drawCardFull(ctx,W,H,it,sh,t,xoff,alpha,shape);
   var bw=W*IMG_BOX_W,bh=H*IMG_BOX_H,st=shotState(sh,t),z=st.sc,c=it.c,iw=c.width,ih=c.height,uz=clampN(Number(it.zoom)||1,.8,1.6);
   ctx.save();ctx.globalAlpha=alpha;
   ctx.translate(W/2+xoff,H*IMG_BOX_CY);
@@ -5333,8 +5357,8 @@ function renderFrame(ctx,W,H,t,M,characterRenderer){
   drawBg(ctx,W,H,t,M.bg,pal);
   ctx.restore();
   var slide=si>0&&sh.cut==='slide'&&sloc<.18,e2=slide?easeOut(sloc/.18):1,dir=si%2?1:-1;
-  if(slide){drawCard(ctx,W,H,M.items[shots[si-1].img],shots[si-1],shots[si-1].end,-dir*W*.6*e2,1-e2*.6)}
-  drawCard(ctx,W,H,cur,sh,t,slide?dir*W*.6*(1-e2):0,clampN(sloc/.06,0,1));
+  if(slide){drawCard(ctx,W,H,M.items[shots[si-1].img],shots[si-1],shots[si-1].end,-dir*W*.6*e2,1-e2*.6,M.imgShape)}
+  drawCard(ctx,W,H,cur,sh,t,slide?dir*W*.6*(1-e2):0,clampN(sloc/.06,0,1),M.imgShape);
   if(si>0&&sh.cut==='flash'&&sloc<.1){ctx.fillStyle='rgba(255,255,255,'+(.5*(1-sloc/.1))+')';ctx.fillRect(0,0,W,H)}
   var stops=[0].concat(Array.isArray(M.bounds)?M.bounds:[]),sc=0;while(sc<stops.length-1&&t>=stops[sc+1])sc++;sc=Math.min(sc,Math.max(0,(M.ov||[]).length-1));var sT=stops[sc]||0,sl=t-sT;var b1=stops[1]||M.total*0.2,b2=stops[Math.min(3,stops.length-1)]||stops[stops.length-1]||M.total*0.68;
   /* شارات وأسهم */
@@ -5461,6 +5485,16 @@ function renderFrame(ctx,W,H,t,M,characterRenderer){
       bigDraw('#fff',0,0);
       ctx.restore();
     }
+  }
+  /* بِيل اسم اللون: عنصر مستقل تماماً عن الكلمة الكبيرة — مكانها وحجمها وتوقيتها وإعداداتها ما بيتلمسوش.
+     لو البِيل هيتقاطع مع الكلمة الكبيرة، البِيل بس هو اللي بيتزحزح (تحت منطقة الكلمة). فاضي = مفيش بِيل خالص. */
+  var colName=(M.colors&&M.colors[sh.img]!=null)?String(M.colors[sh.img]).trim():'';
+  if(colName){
+    var _c0=cur.c,_iw0=_c0.width,_ih0=_c0.height,_bw0=W-W*.03*2,_bh0=_bw0*_ih0/_iw0;
+    if(_bh0>H*.8){_bh0=H*.8}
+    var by0=(M.imgShape==='top')?(H*.025+_bh0+H*.07):((M.imgShape==='center')?(H*.5+_bh0/2+H*.07):H*.60);
+    by0=clampN(by0,H*.60,H*.78);
+    pill(ctx,W,H,colName,W*.78,by0,Math.round(W*34/720),'rgba(10,26,22,0.72)','#fff',clampN(sloc/.25,0,1));
   }
   /* شريط تقدم رفيع */
   ctx.fillStyle='rgba(255,255,255,.7)';ctx.fillRect(0,H-6*u,W*clampN(t/M.total,0,1),6*u);
@@ -6186,6 +6220,7 @@ function getModel(voice,m,cfg){
     words:(state.last&&Array.isArray(state.last.shotWords))?state.last.shotWords:[],
     ctaMode:state.last&&state.last.link?'link':'message',emoji:emoPicks,
     character:({wolf3d:'wolf3d',wolfphoto:'wolfphoto',none:'none',cartoon:'cartoon'})[$('#o-character').value]||'none',psound:SND.sel||'none',
+    imgShape:(($('#o-imgshape')||{}).value)||'card',colors:(($('#o-colors')||{}).value||'').split(/\r?\n/).map(function(x){return String(x).trim()}),
     lib:{best:$('#l-best').checked,fast:$('#l-fast').checked,excl:$('#l-excl').checked,lim:$('#l-lim').checked,arrow:$('#l-arrow').checked,curve:$('#l-curve').checked,curveFlip:$('#l-curve-flip').checked,ring:$('#l-ring').value,stars:$('#l-stars').checked,check:$('#l-check').checked,ul:$('#l-ul').checked,poseAuto:$('#l-poseauto').checked,mshape:$('#l-mshape').value,msize:Number($('#l-msize').value)||100,mascot:$('#l-mascot').checked,mside:$('#l-mside').value,wpLeft:$('#wp-left').checked,wpRight:$('#wp-right').checked,wpSwap:$('#wp-swap').checked,wpFull:$('#wp-full')?$('#wp-full').checked:false,g3:{size:clampN(Number($('#g3-size').value)||100,50,150),x:clampN(Number($('#g3-x').value)||0,-20,20),y:clampN(Number($('#g3-y').value)||0,-15,15),yaw:clampN(Number($('#g3-yaw').value)||0,-35,35),tilt:clampN(Number($('#g3-tilt').value)||0,-8,8)},wpSize:Number($('#wp-size').value)||100,wpTilt:Number($('#wp-tilt').value)||0,wpOff:{lx:clampN(Number($('#wp-lx').value)||0,-20,20),ly:clampN(Number($('#wp-ly').value)||0,-15,15),rx:clampN(Number($('#wp-rx').value)||0,-20,20),ry:clampN(Number($('#wp-ry').value)||0,-15,15)}}};
 }
 function pickMime(){
