@@ -442,6 +442,25 @@ test('أمازون B0CX95YDYS: صفحة كابتشا ٤٤١١ بايت = «block
   assert.equal(o.storeInfo.official, 'blocked');
 });
 
+test('أمازون: الصفحة المحظورة بتكمّل المقارنة بكل البيانات المقروءة، والتحذير في الجدول بس', () => {
+  const html = '<html><body><span id="title"><span id="productTitle">Xiaomi Redmi Note 13</span></span>'
+    + '<span class="a-offscreen">4,299.00 جنيه</span>'
+    + '<span id="acrCustomerReviewText">1,204 تقييم</span>'
+    + '<h4>Enter the characters you see below</h4>'
+    + '<form action="/errors/validateCaptcha"></form></body></html>';
+  const o = C.readOffer(html, 'https://www.amazon.eg/dp/B0CX95YDYS');
+  assert.equal(o.storeInfo.official, 'blocked', 'الصفحة محظورة');
+  assert.equal(o.title, 'Xiaomi Redmi Note 13', 'العنوان اتقرا رغم الحظر');
+  assert.equal(o.price, 4299, 'السعر اتقرا رغم الحظر');
+  assert.equal(o.reviews, 1204, 'عدد التقييمات اتقرا رغم الحظر');
+  const lines = C.warningLines(o);
+  assert.ok(lines.some((x) => /الصفحة محظورة/.test(x)), 'التحذير موجود في تحذيرات الجدول');
+  assert.ok(/اتأكد بنفسك من البائع والمتجر/.test(lines.join(' ')), 'التحذير بيطلب التأكد من البائع والمتجر');
+  /* ومفيش أي حاجة بتوقف المقارنة: العرض بيرجع عادي ومعاه بياناته */
+  assert.equal(o.store, 'amazon');
+  assert.ok(o.total == null || typeof o.total === 'number');
+});
+
 test('أمازون B0CX96X456 وB0BTJ9WHL9: صفحة صغيرة مفيهاش أي علامة منتج = «blocked»', () => {
   const tiny = '<html><body><h1>حدث خطأ</h1><p>حاول تاني بعد شوية.</p></body></html>';
   const a = C.readOffer(tiny, 'https://www.amazon.eg/dp/B0CX96X456');
