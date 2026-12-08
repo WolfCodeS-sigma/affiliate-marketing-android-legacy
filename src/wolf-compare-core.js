@@ -919,6 +919,11 @@ export function sellerText(store, seller) {
 
 export function warningLines(offer) {
   const lines = [];
+  /* الصفحة المحظورة (كابتشا/تحقق) مش سبب لوقف المقارنة: العرض بيكمل بكل اللي اتقرا،
+     والتحذير بيظهر في جدول المقارنة بس، عشان المستخدم يتأكد بنفسه من البائع والمتجر. */
+  if (offer && offer.storeInfo && offer.storeInfo.official === 'blocked') {
+    lines.push('الصفحة محظورة — المقارنة كمّلت بالبيانات المقروءة، بس اتأكد بنفسك من البائع والمتجر قبل الشراء');
+  }
   lines.push(shippingText(offer && offer.shipping));
   if (offer && offer.notReturnable) lines.push('غير قابل للاسترجاع');
   const seller = sellerText(offer && offer.store, offer && offer.seller);
