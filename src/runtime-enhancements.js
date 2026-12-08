@@ -6,11 +6,26 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 /* الكليبات اللي في ملف الشخصية، بالترتيب المطلوب: الشد أولاً ثم النظرة حوالين.
    الاختيار بالاسم مش بالترتيب، عشان أي كليب يتضاف بعد كده ما يغيّرش اللي بيشتغل. */
 var CHARACTER_CLIP_ORDER = ['Idle', 'Shrugging', 'Looking Around'];
+/* الحركات اللي المستخدم يقدر يختارها من الواجهة. الاختيار اسمه بيتحفظ في localStorage
+   وبيتقرأ هنا، فالمعاينة الحية والفيديو بيستخدموا نفس الحركة. */
+var CHARACTER_MOTIONS = ['Idle', 'Shrugging', 'Looking Around', 'ShrugThenLook', 'Walk', 'Run'];
+function chosenCharacterMotion() {
+  try {
+    var c = window.WolfMotionChoice || '';
+    return CHARACTER_MOTIONS.indexOf(c) >= 0 ? c : '';
+  } catch (e) { return ''; }
+}
 /* كليب الوجه (حركة الشفايف والتعبير) منفصل عن كليب الجسم، وبيتشغل دايمًا معاه،
    عشان حركة الوجه ما تبقاش مرتبطة بأنهي حركة جسم شغالة. */
 var CHARACTER_FACE_CLIP = 'Face';
 function pickCharacterClip(animations) {
   if (!animations || !animations.length) return null;
+  var chosen = chosenCharacterMotion();
+  if (chosen) {
+    for (var k = 0; k < animations.length; k++) {
+      if (animations[k] && animations[k].name === chosen) return animations[k];
+    }
+  }
   for (var i = 0; i < CHARACTER_CLIP_ORDER.length; i++) {
     for (var j = 0; j < animations.length; j++) {
       if (animations[j] && animations[j].name === CHARACTER_CLIP_ORDER[i]) return animations[j];
