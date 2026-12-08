@@ -255,5 +255,10 @@ function setProp(text,key,value){const re=new RegExp('^'+key+'=.*$','m');return 
 gp=setProp(gp,'org.gradle.jvmargs','-Xmx4096m -XX:MaxMetaspaceSize=1024m -Dfile.encoding=UTF-8');
 gp=setProp(gp,'android.useAndroidX','true');
 gp=setProp(gp,'org.gradle.caching','true');
+// Keep the release APK's resource entries at their real names. AGP runs aapt2 optimize
+// (OptimizeResourcesTask) on release builds only, which shortens resource paths and
+// collapses names, so the release APK would ship res/0K.xml instead of
+// res/anim/abc_fade_in.xml. Turning it off keeps release identical to debug.
+gp=setProp(gp,'android.enableResourceOptimizations','false');
 await fs.writeFile(gradleProps,gp);
 console.log('Android project ready: minSdk 24, compileSdk/targetSdk 36, Arabic app label, adaptive icons, Android Keystore storage.');
