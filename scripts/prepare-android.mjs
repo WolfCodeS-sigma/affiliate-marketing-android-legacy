@@ -169,31 +169,83 @@ if(!appGradle.includes('// WOLF_STABLE_DEBUG_SIGNING')){
   if(!appGradle.includes('android {'))throw new Error('Could not locate android block in app/build.gradle');
   appGradle=appGradle.replace('android {',stableSigningBlock+'\nandroid {');
 }
-if(!appGradle.includes('wolfStableDebug {')){
-  const signingConfigs=[
-    "    signingConfigs {",
-    "        if (wolfStableSigningReady) {",
-    "            wolfStableDebug {",
+/* Release signing uses the same keystore as the stable debug signing: one key, so a release APK
+   installs over the debug builds already on the phone. Gradle refuses to build a release when the
+   four values are missing and WOLF_RELEASE_SIGNING_REQUIRED=true — a silently debug-signed release
+   is the one outcome that must never happen. The debug path is unchanged: without the env values it
+   keeps building exactly as before. */
+const releaseSigningGuard=[
+  "def wolfReleaseSigningRequired = System.getenv('WOLF_RELEASE_SIGNING_REQUIRED') == 'true'",
+  "if (wolfReleaseSigningRequired && !wolfStableSigningReady) {",
+  "    throw new GradleException('Release signing was requested (WOLF_RELEASE_SIGNING_REQUIRED=true) but WOLF_SIGNING_STORE_FILE / WOLF_SIGNING_STORE_PASSWORD / WOLF_SIGNING_KEY_ALIAS / WOLF_SIGNING_KEY_PASSWORD are incomplete. Refusing to produce an unsigned or debug-signed release APK.')",
+  "}",
+  ""
+].join('\n');
+if(!appGradle.includes('wolfReleaseSigningRequired')){
+  if(!appGradle.includes('android {'))throw new Error('Could not locate android block for the release signing guard');
+  appGradle=appGradle.replace('android {',releaseSigningGuard+'\nandroid {');
+}
+if(!appGradle.includes('wolfStableRelease {')){
+  const releaseConfig=[
+    "            wolfStableRelease {",
     "                storeFile file(wolfStableStoreFile)",
     "                storePassword wolfStableStorePassword",
     "                keyAlias wolfStableKeyAlias",
     "                keyPassword wolfStableKeyPassword",
-    "            }",
-    "        }",
-    "    }",
-    ""
+    "            }"
   ].join('\n');
-  const buildTypesStart='    buildTypes {';
-  if(!appGradle.includes(buildTypesStart))throw new Error('Could not locate buildTypes in app/build.gradle');
-  const debugBlock=[
-    "    buildTypes {",
-    "        debug {",
-    "            if (wolfStableSigningReady) {",
-    "                signingConfig signingConfigs.wolfStableDebug",
-    "            }",
-    "        }"
-  ].join('\n');
-  appGradle=appGradle.replace(buildTypesStart,signingConfigs+debugBlock);
+  if(appGradle.includes('wolfStableDebug {')){
+    /* an android/ tree generated before release signing existed: add the release config beside the debug one */
+    const debugConfigEnd=[
+      "                keyPassword wolfStableKeyPassword",
+      "            }",
+      "        }",
+      "    }"
+    ].join('\n');
+    if(!appGradle.includes(debugConfigEnd))throw new Error('Could not locate the existing signingConfigs block in app/build.gradle');
+    appGradle=appGradle.replace(debugConfigEnd,[
+      "                keyPassword wolfStableKeyPassword",
+      "            }",
+      releaseConfig,
+      "        }",
+      "    }"
+    ].join('\n'));
+  }else{
+    const signingConfigs=[
+      "    signingConfigs {",
+      "        if (wolfStableSigningReady) {",
+      "            wolfStableDebug {",
+      "                storeFile file(wolfStableStoreFile)",
+      "                storePassword wolfStableStorePassword",
+      "                keyAlias wolfStableKeyAlias",
+      "                keyPassword wolfStableKeyPassword",
+      "            }",
+      releaseConfig,
+      "        }",
+      "    }",
+      ""
+    ].join('\n');
+    const buildTypesStart='    buildTypes {';
+    if(!appGradle.includes(buildTypesStart))throw new Error('Could not locate buildTypes in app/build.gradle');
+    const debugBlock=[
+      "    buildTypes {",
+      "        debug {",
+      "            if (wolfStableSigningReady) {",
+      "                signingConfig signingConfigs.wolfStableDebug",
+      "            }",
+      "        }"
+    ].join('\n');
+    appGradle=appGradle.replace(buildTypesStart,signingConfigs+debugBlock);
+  }
+}
+if(!appGradle.includes('signingConfig signingConfigs.wolfStableRelease')){
+  const releaseStart="        release {\n";
+  if(!appGradle.includes(releaseStart))throw new Error('Could not locate the release build type in app/build.gradle');
+  appGradle=appGradle.replace(releaseStart,
+    "        release {\n"+
+    "            if (wolfStableSigningReady) {\n"+
+    "                signingConfig signingConfigs.wolfStableRelease\n"+
+    "            }\n");
 }
 await fs.writeFile(appGradlePath,appGradle);
 
