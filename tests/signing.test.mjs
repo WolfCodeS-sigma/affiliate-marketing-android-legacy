@@ -33,6 +33,10 @@ test('the release APK must carry the release certificate, not the debug one', ()
   assert.match(wf, /Refusing to publish it/);
 });
 
+test('the release build keeps the real resource entry names, not aapt2-shortened ones', () => {
+  assert.match(prep, /android\.enableResourceOptimizations','false'/);
+});
+
 test('no secret value can reach the log', () => {
   assert.ok(!/set -x/.test(wf), 'the workflow must not enable xtrace');
   for (const line of wf.split('\n')) {
