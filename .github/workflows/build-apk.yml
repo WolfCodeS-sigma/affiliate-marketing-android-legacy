@@ -156,9 +156,10 @@ jobs:
 
   build-release-apk:
     name: Capacitor 8 / Android Release APK (signed)
-    # نسخة الـRelease بتتبني على الدفع لـmain وعلى التشغيل اليدوي بس. الـPR بيفضل على مسار الـDebug
-    # لأنه مفيش أسرار في PR جاي من fork، والجوب مايفشلش من غير سبب.
-    if: github.event_name != 'pull_request'
+    # نسخة الـRelease بتتبني على الدفع لـmain، وعلى التشغيل اليدوي، وعلى PR من نفس الريبو (الأسرار
+    # متاحة هناك، فالتوقيع بيتحقق قبل الدمج). PR جاي من fork بيتخطى: مفيش أسرار عنده والجوب
+    # مايفشلش من غير سبب.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
