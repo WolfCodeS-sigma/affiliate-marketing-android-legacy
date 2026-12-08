@@ -15,6 +15,25 @@ function chosenCharacterMotion() {
     return CHARACTER_MOTIONS.indexOf(c) >= 0 ? c : '';
   } catch (e) { return ''; }
 }
+/* بعض الكليبات بتحرّك جذر الشخصية، فبتخرج بره الكادر في المعاينة والفيديو.
+   بنطرح إزاحة الجذر كل فريم عشان الشخصية تفضل في نص الكادر. */
+function centreSetup(root) {
+  if (!root) return;
+  var bone = null;
+  root.traverse(function (n) { if (!bone && n.isBone && /^Hips$/i.test(n.name)) bone = n; });
+  if (!bone) { root.userData.__centre = null; return; }
+  var w = new THREE.Vector3(); bone.getWorldPosition(w);
+  root.userData.__centre = { bone: bone, rest: w.clone() };
+}
+function centreApply(root) {
+  if (!root || !root.userData || !root.userData.__centre) return;
+  var c = root.userData.__centre, w = new THREE.Vector3();
+  c.bone.getWorldPosition(w);
+  root.position.x -= (w.x - c.rest.x);
+  root.position.y -= (w.y - c.rest.y);
+  root.position.z -= (w.z - c.rest.z);
+}
+
 /* كليب الوجه (حركة الشفايف والتعبير) منفصل عن كليب الجسم، وبيتشغل دايمًا معاه،
    عشان حركة الوجه ما تبقاش مرتبطة بأنهي حركة جسم شغالة. */
 var CHARACTER_FACE_CLIP = 'Face';
@@ -870,6 +889,7 @@ function initWolfGlbCharacter(){
       var scale=2.65/maxDim;
       activeRoot.scale.setScalar(scale);
       activeRoot.position.set(-center.x*scale,-box.min.y*scale,-center.z*scale);
+      activeRoot.updateMatrixWorld(true);centreSetup(activeRoot);
       scene.add(activeRoot);
       var picked=type==='animated'?pickCharacterClip(gltf.animations):null;
       if(picked&&characterClipBindings(picked,activeRoot)>0){
@@ -903,7 +923,7 @@ function initWolfGlbCharacter(){
     var visible=!document.hidden&&studio&&!studio.hidden&&frame.getClientRects().length>0;
     if(visible){
       var delta=Math.min(clock.getDelta(),.05);
-      if(mixer)mixer.update(delta);
+      if(mixer){mixer.update(delta);centreApply(activeRoot);}
       controls.update();renderer.render(scene,camera);
     }else clock.getDelta();
   }
@@ -946,6 +966,7 @@ window.WolfGlbVideoRenderer={
         var maxDim=Math.max(size.x,size.y,size.z)||1,scale=2.5/maxDim;
         root.scale.setScalar(scale);
         root.position.set(-center.x*scale,-bounds.min.y*scale,-center.z*scale);
+        root.updateMatrixWorld(true);centreSetup(root);
         scene.add(root);
         /* الحجم والدوران والميل: الموديل بيتطبّع على 2.5 وحدة، والنسبة بتضرب في المقاس ده */
         var baseScale=scale,basePos=root.position.clone(),sizeFrac=1,yawRad=0,tiltRad=0;
@@ -1310,7 +1331,7 @@ window.WolfGlbVideoRenderer={
             }else if(mixer){
               var delta=currentTime-lastAnimationTime;
               if(delta<0){mixer.setTime(0);lastAnimationTime=0;delta=currentTime}
-              mixer.update(delta);lastAnimationTime=currentTime;
+              mixer.update(delta);lastAnimationTime=currentTime;centreApply(root);
             }
             applyFace(faceState);
             renderer.render(scene,camera);
