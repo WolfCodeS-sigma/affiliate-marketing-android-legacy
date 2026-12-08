@@ -257,8 +257,8 @@ jobs:
           BADGING="$("$BUILD_TOOLS/aapt" dump badging "$APK")"
           if ! grep -F "application-label:'مسوّق شامل | Full-Stack Marketer'" <<< "$BADGING"; then echo "::error::The release APK launcher label does not match the approved app name"; exit 1; fi
           echo "$BADGING" | grep -E "^package:|^sdkVersion:|^targetSdkVersion:" || true
-          VERSION_CODE="$(jq -r '.versionCode' "$METADATA")"
-          VERSION_NAME="$(jq -r '.versionName' "$METADATA")"
+          VERSION_CODE="$(sed -n "s/.*versionCode='\([0-9]*\)'.*/\1/p" <<< "$BADGING" | head -n 1)"
+          VERSION_NAME="$(sed -n "s/.*versionName='\([^']*\)'.*/\1/p" <<< "$BADGING" | head -n 1)"
           echo "release versionCode=$VERSION_CODE versionName=$VERSION_NAME (expected versionCode=$GITHUB_RUN_NUMBER)"
           if [ "$VERSION_CODE" != "$GITHUB_RUN_NUMBER" ]; then echo "::error::versionCode $VERSION_CODE does not match the workflow run number $GITHUB_RUN_NUMBER"; exit 1; fi
           echo "Release APK verified: release certificate, applicationId, launcher label and versionCode."
