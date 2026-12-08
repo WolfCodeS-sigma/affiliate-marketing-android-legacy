@@ -5199,13 +5199,15 @@ function shotState(sh,t){
 function drawCardFull(ctx,W,H,it,sh,t,xoff,alpha,shape){
   var c=it.c,iw=c.width,ih=c.height,mg=W*.03,bw=W-mg*2,bh=bw*ih/iw;
   if(bh>H*.8){bh=H*.8;bw=bh*iw/ih}
-  var cy=(shape==='top')?(H*.025+bh/2):(H*.5),r=W*.03;
+  var cy=(shape==='top')?(H*.025+bh/2):(H*.5),r=W*.03,st=shotState(sh,t),z=st.sc,uz=clampN(Number(it.zoom)||1,.8,1.6);
   ctx.save();ctx.globalAlpha=alpha;
   ctx.translate(W/2+xoff,cy);
   ctx.shadowColor='rgba(0,0,0,.45)';ctx.shadowBlur=W*.04;ctx.shadowOffsetY=H*.012;
   ctx.beginPath();ctx.moveTo(-bw/2+r,-bh/2);ctx.arcTo(bw/2,-bh/2,bw/2,bh/2,r);ctx.arcTo(bw/2,bh/2,-bw/2,bh/2,r);ctx.arcTo(-bw/2,bh/2,-bw/2,-bh/2,r);ctx.arcTo(-bw/2,-bh/2,bw/2,-bh/2,r);ctx.closePath();
   ctx.fillStyle='#000';ctx.fill();ctx.shadowColor='transparent';ctx.clip();
-  ctx.drawImage(c,0,0,iw,ih,-bw/2,-bh/2,bw,bh);
+  var k=Math.min(bw/iw,bh/ih)*z*uz;
+  if(st.mir)ctx.scale(-1,1);
+  ctx.drawImage(c,-iw*k/2,-ih*k/2,iw*k,ih*k);
   ctx.restore();
 }
 function drawCard(ctx,W,H,it,sh,t,xoff,alpha,shape){
