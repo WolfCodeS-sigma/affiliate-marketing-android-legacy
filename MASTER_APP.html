@@ -2184,7 +2184,7 @@ var CMP_TYPE_LABEL={affiliate:'عام',furniture:'مفروشات',service:'خد�
 function cmpStoreRow(offer){
   var info=offer&&offer.storeInfo;
   if(!info)return '';
-  var label=info.official==='official'?('متجر رسمي'+(info.storeType?' ('+info.storeType+')':'')):(info.official==='marketplace'?('سوق مفتوح'+(info.storeType?' ('+info.storeType+')':'')):'غير معروف');
+  var label=info.official==='official'?('متجر رسمي'+(info.storeType?' ('+info.storeType+')':'')):(info.official==='marketplace'?('سوق مفتوح'+(info.storeType?' ('+info.storeType+')':'')):(info.official==='blocked'?'الصفحة محظورة':'غير معروف'));
   var seller=info.seller?(' · البائع: '+info.seller):'';
   return '<div class="hint" style="margin:2px 0 0">المتجر: '+esc(label)+esc(seller)+'</div>';
 }

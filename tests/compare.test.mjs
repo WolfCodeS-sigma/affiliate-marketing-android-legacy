@@ -394,9 +394,60 @@ test('نون: بائع تالت من غير شارة = سوق مفتوح، وب�
   assert.equal(c.storeInfo.official, 'unknown');
 });
 
-test('أمازون: مفيش فحص، تفضل «غير معروف» ومفيش تخمين', () => {
+test('أمازون: صفحة مقروءة من غير bylineInfo ومن غير بائع = «غير معروف»، مفيش تخمين', () => {
   const o = C.readOffer('<html><body><h1>منتج</h1><span id="productTitle">x</span></body></html>', 'https://www.amazon.eg/dp/B000');
   assert.equal(o.storeInfo.official, 'unknown');
+});
+
+/* الحالات الخمسة دي مأخوذة من طلبات HTTP حقيقية على Amazon.eg بـUser-Agent متصفح (٨ ديسمبر):
+   B0DXV6JZ41 وB0DQVGJ7Z2 صفحات منتج كاملة، والتلاتة التانية ردّت بصفحة كابتشا ٤٤١١ بايت. */
+test('أمازون B0DXV6JZ41: «Visit the Xiaomi Store» + «Sold by Premium-eg» = سوق مفتوح', () => {
+  const html = '<html><body><span id="productTitle">Xiaomi Redmi Note</span>'
+    + '<a id="bylineInfo" class="a-link-normal" href="/stores/Xiaomi/page/1">Visit the Xiaomi Store</a>'
+    + '<div id="merchant-info">Sold by <a href="/gp/help/seller/at-a-glance.html?seller=Premium-eg">Premium-eg</a></div>'
+    + '</body></html>';
+  const o = C.readOffer(html, 'https://www.amazon.eg/dp/B0DXV6JZ41');
+  assert.equal(o.storeInfo.brandStore, 'Xiaomi', 'اسم متجر الماركة اتقرا من bylineInfo');
+  assert.equal(o.storeInfo.seller, 'Premium-eg', 'البائع اتقرا من Sold by');
+  assert.equal(o.storeInfo.official, 'marketplace', 'بائع طرف تالت مش متجر رسمي');
+});
+
+test('أمازون B0DQVGJ7Z2: «Brand: Muzz» من غير Sold by = سوق مفتوح وبائع null', () => {
+  const html = '<html><body><span id="productTitle">Muzz</span>'
+    + '<a id="bylineInfo" class="a-link-normal" href="/s?k=muzz">Brand: Muzz</a></body></html>';
+  const o = C.readOffer(html, 'https://www.amazon.eg/dp/B0DQVGJ7Z2');
+  assert.equal(o.storeInfo.brandStore, null, '«Brand:» معناها مفيش متجر ماركة');
+  assert.equal(o.storeInfo.brand, 'Muzz');
+  assert.equal(o.storeInfo.seller, null, 'مفيش Sold by في الصفحة');
+  assert.equal(o.storeInfo.official, 'marketplace');
+});
+
+test('أمازون: متجر ماركة والبائع أمازون نفسه = متجر رسمي', () => {
+  const html = '<html><body><span id="productTitle">Xiaomi Redmi</span>'
+    + '<a id="bylineInfo" href="/stores/Xiaomi/page/1">Visit the Xiaomi Store</a>'
+    + '<div id="merchant-info">Sold by <a href="/gp/seller">Amazon.eg</a></div></body></html>';
+  const o = C.readOffer(html, 'https://www.amazon.eg/dp/B0TEST0001');
+  assert.equal(o.storeInfo.official, 'official');
+  assert.equal(o.storeInfo.officialBy, 'seller-amazon');
+});
+
+test('أمازون B0CX95YDYS: صفحة كابتشا ٤٤١١ بايت = «blocked» مش «غير معروف»', () => {
+  const captcha = '<!DOCTYPE html><html><head><title>Amazon.eg</title></head><body>'
+    + '<div class="a-container"><h4>Enter the characters you see below</h4>'
+    + '<p>Sorry, we just need to make sure you\'re not a robot.</p>'
+    + '<form method="get" action="/errors/validateCaptcha"><img src="/captcha/abc.jpg" alt=""></form></div>'
+    + '<p>To discuss automated access to Amazon data please contact api-services-support@amazon.com</p>'
+    + '</body></html>';
+  const o = C.readOffer(captcha, 'https://www.amazon.eg/dp/B0CX95YDYS');
+  assert.equal(o.storeInfo.official, 'blocked');
+});
+
+test('أمازون B0CX96X456 وB0BTJ9WHL9: صفحة صغيرة مفيهاش أي علامة منتج = «blocked»', () => {
+  const tiny = '<html><body><h1>حدث خطأ</h1><p>حاول تاني بعد شوية.</p></body></html>';
+  const a = C.readOffer(tiny, 'https://www.amazon.eg/dp/B0CX96X456');
+  const b = C.readOffer('<html><body></body></html>', 'https://www.amazon.eg/dp/B0BTJ9WHL9');
+  assert.equal(a.storeInfo.official, 'blocked');
+  assert.equal(b.storeInfo.official, 'blocked');
 });
 
 /* ---------- حالة الإرجاع: البادج بس هو اللي بيقول «غير قابل» ---------- */
