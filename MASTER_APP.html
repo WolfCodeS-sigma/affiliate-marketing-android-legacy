@@ -899,8 +899,8 @@ details.card>summary::-webkit-details-marker{display:none}
           <div class="field">
             <label class="label" for="s-model">نموذج Gemini</label>
             <input class="input" id="s-model" list="models" dir="ltr" style="text-align:left" autocomplete="off">
-            <datalist id="models"><option value="gemini-4-hydrogen"><option value="gemini-4-neon"><option value="gemini-4-carbon"><option value="gemini-3.8-flash"><option value="gemini-3.5-flash-lite"><option value="gemini-3.1-flash-lite"><option value="gemini-3.6-flash"><option value="gemini-4-hydrogen"></datalist>
-            <p class="hint">إذا ظهر خطأ أن النموذج غير متاح، اكتب اسم نموذج أحدث من قائمة AI Studio.</p>
+            <datalist id="models"><option value="gemini-4-hydrogen"><option value="gemini-3.8-flash"><option value="gemini-3.6-flash"><option value="gemini-3.5-flash-lite"><option value="gemini-3.1-flash-lite"></datalist>
+            <p class="hint">القائمة دي كلها نماذج متاحة في الطبقة المجانية. لو ظهر خطأ أن النموذج غير متاح، اكتب اسم نموذج أحدث من قائمة AI Studio.</p>
           </div>
           <div class="grid2">
             <div class="field"><label class="label" for="s-amz">كود تتبع أمازون مصر (اختياري)</label><input class="input" id="s-amz" dir="ltr" style="text-align:left" placeholder="mystore-21" autocomplete="off"></div>
@@ -1109,6 +1109,10 @@ function shareFile(file,title){
 
 /* ---------- الإعدادات ---------- */
 var DEF={key:'',model:'gemini-4-hydrogen',amz:'',jumia:'',noon:'',noonTpl:'',imgBase:'https://image.pollinations.ai/prompt/',imgKey:'',imgCrop:false};
+/* نماذج القائمة: كلها متاحة في الطبقة المجانية وبتقبل generateContent (صفحتَي Models وPricing في AI Studio، 8 ديسمبر 2026).
+   الأحدث أولاً. اللي برّه القائمة: gemini-4-carbon وgemini-4-neon وgemini-4-argon مدفوعة بس،
+   وgemini-2.5-flash وgemini-2.5-pro وgemini-2.0-flash اتقفلوا. */
+var GEM_MODELS=['gemini-4-hydrogen','gemini-3.8-flash','gemini-3.6-flash','gemini-3.5-flash-lite','gemini-3.1-flash-lite'];
 /* ---------- مفاتيح متعددة لكل خدمة (قرار المستخدم 10:53 م، تنفيذ بأمر «نفذ» 10:58 م) ----------
    كل حقل مفتاح ممكن يحتوي على أكتر من مفتاح، مفصولين بفاصلة أو مسافة أو سطر جديد، من غير حد لعددهم.
    لكل مفتاح حالة مستقلة: آخر استخدام، عدّاد استخدام، تهدئة مؤقتة، أو مرفوض باقي الجلسة.
@@ -1247,7 +1251,10 @@ function friendly(m){
   if(/NotAllowed|Permission denied|NotFound|NotReadable/i.test(m))return 'لم تمنح إذن الميكروفون للتطبيق أو لا يوجد ميكروفون.';
   if(/memory|allocation|QuotaExceeded/i.test(m))return 'الذاكرة أو مساحة التخزين لا تكفي. قلل الصور أو صدّر الأرشيف ثم امسحه.';
   if(/MediaRecorder|captureStream/i.test(m))return 'المتصفح لا يدعم تسجيل الفيديو. استخدم Chrome حديثاً.';
+  if(/بطء في gemini/i.test(m))return 'خدمة Gemini اتأخرت في الرد (شبكة أو ضغط على الخدمة)، مش جهازك. جرّب تاني أو اختار نموذج أسرع من الإعدادات.';
   if(/بطء|slow/i.test(m))return 'الجهاز بطيء في هذه العملية. قلل عدد الصور أو اختر مقاساً أصغر.';
+  if(/رد فارغ/i.test(m))return 'النموذج رجّع رد فاضي (غالباً التفكير استهلك سقف التوكنز). التطبيق بيجرّب نموذج تاني لوحده، ولو اتكرر غيّر النموذج من الإعدادات.';
+  if(/تعذر قراءة الصورة|HEIC|HEIF/i.test(m))return 'الصورة مش مقروءة: الملف تالف أو صيغته غير مدعومة. صور HEIC من الآيفون لازم تتحول لـJPG قبل الرفع.';
   if(/text2wav|voice|AudioContext/i.test(m))return 'تعذّر توليد الصوت. تحقق من النص المُشكَّل أو جرّب تسجيل صوتك.';
   return 'خطأ غير متوقع. انسخ السجل وأرسله للمستشار الذكي.';
 }
@@ -1728,7 +1735,9 @@ function fixCapLength(s,text,offers,notes,label){
 function gemOnce(s,prompt,schema,model){
   var ctrl=new AbortController(),to=setTimeout(function(){ctrl.abort()},90000);
   var url='https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(model)+':generateContent';
-  var gc={temperature:schema?0.85:0.7,maxOutputTokens:schema?8192:4096};if(schema){gc.responseMimeType='application/json';gc.responseSchema=schema}
+  /* سقف maxOutputTokens بيشمل توكنز التفكير، ولما يخلص الرد بيرجع فاضي (وثائق Gemini).
+     فبنثبّت thinkingLevel=LOW ونوسّع السقف: 16384 لمخرجات JSON و8192 للنص العادي. */
+  var gc={temperature:schema?0.85:0.7,maxOutputTokens:schema?16384:8192,thinkingConfig:{thinkingLevel:'LOW'}};if(schema){gc.responseMimeType='application/json';gc.responseSchema=schema}
   return fetch(url,{method:'POST',signal:ctrl.signal,headers:{'Content-Type':'application/json','x-goog-api-key':s.key},
     body:JSON.stringify({contents:[{role:'user',parts:[{text:prompt}]}],generationConfig:gc})})
   .then(function(r){return r.json().catch(function(){return {}}).then(function(d){
@@ -1736,7 +1745,14 @@ function gemOnce(s,prompt,schema,model){
     return d})})
   .then(function(d){
     var c=d.candidates&&d.candidates[0];var t=c&&c.content&&c.content.parts?c.content.parts.map(function(p){return p.text||''}).join(''):'';
-    if(!t){var br=d.promptFeedback&&d.promptFeedback.blockReason;throw new Error(br?('تم حجب الطلب: '+br):'رد فارغ من النموذج')}
+    if(!t){
+      var br=d.promptFeedback&&d.promptFeedback.blockReason;
+      if(br)throw new Error('تم حجب الطلب: '+br);
+      var nCand=(d.candidates||[]).length,fr=(c&&c.finishReason)||'بدون';
+      var er=new Error('رد فارغ من النموذج '+model+' (finishReason: '+fr+' · candidates: '+nCand+')');
+      er.emptyResponse=true;er.finishReason=fr;
+      throw er;
+    }
     if(!schema)return t;
     t=t.replace(/^```(?:json)?\s*/i,'').replace(/```\s*$/,'').trim();
     return JSON.parse(t);
@@ -1749,6 +1765,8 @@ var GEM_FALLBACK_MODELS=['gemini-3.8-flash','gemini-3.5-flash-lite'];
 function gemRetryable(e){
   if(!e)return false;
   if(e.name==='AbortError')return true;
+  /* رد 2xx من غير نص: التفكير ممكن ياخد السقف كله، فمحاولة تانية أو نموذج تاني ممكن ينجح. */
+  if(e.emptyResponse)return true;
   var st=Number(e.status)||0;
   return st===429||st>=500||(e instanceof TypeError);
 }
@@ -1790,6 +1808,7 @@ function callGemini(s,prompt){return gem(s,prompt,SCHEMA)}
 
 function explain(e){
   if(e&&e.name==='AbortError')return 'انتهت المهلة، حاول مرة أخرى.';
+  if(e&&e.emptyResponse)return 'النموذج رجّع رد فاضي (finishReason: '+(e.finishReason||'بدون')+'). ده بيحصل لما التفكير ياخد سقف التوكنز كله. جرّب تاني، ولو اتكرر غيّر النموذج من الإعدادات.';
   var st=e&&e.status,m=e&&e.message||'';
   if(st===400&&/API key/i.test(m))return 'مفتاح Gemini غير صحيح، راجع الإعدادات.';
   if(st===400)return 'الطلب مرفوض: '+m;
@@ -3647,7 +3666,9 @@ function clearStoredImages(){
 }
 function mkCanvas(w,h){var c=document.createElement('canvas');c.width=w;c.height=h;return c}
 function thumbOf(c){var s=240/Math.max(c.width,c.height);if(s>1)s=1;var t=mkCanvas(Math.max(1,Math.round(c.width*s)),Math.max(1,Math.round(c.height*s)));t.getContext('2d').drawImage(c,0,0,t.width,t.height);return t.toDataURL('image/png')}
-function loadImgEl(src){return new Promise(function(res,rej){var i=new Image();i.onload=function(){res(i)};i.onerror=function(){rej(new Error('تعذر قراءة الصورة'))};i.src=src})}
+var HEIC_RE=/\.(heic|heif)$/i;
+function isHeicFile(f){return /image\/hei[cf]/i.test(String((f&&f.type)||''))||HEIC_RE.test(String((f&&f.name)||''))}
+function loadImgEl(src,label){return new Promise(function(res,rej){var i=new Image();i.onload=function(){res(i)};i.onerror=function(){rej(new Error('تعذر قراءة الصورة'+(label?(' — '+label):'')))};i.src=src})}
 function toCanvas(img){
   var w=img.naturalWidth||img.width,h=img.naturalHeight||img.height,s=Math.min(1,MAXPX/Math.max(w,h));
   var c=mkCanvas(Math.max(1,Math.round(w*s)),Math.max(1,Math.round(h*s)));c.getContext('2d').drawImage(img,0,0,c.width,c.height);return c;
@@ -3702,17 +3723,26 @@ function imageLine(it,i){
   return 'الصورة '+(i+1)+': '+sharpWord(it.sharp)+' (وضوح '+Math.round(it.sharp||0)+') · '+lightWord(it.bright)+' (إضاءة '+Math.round(it.bright||0)+' من 255) · العمق '+depthWhy(it);
 }
 function addFiles(files){
-  var list=Array.prototype.slice.call(files||[]).filter(function(f){return /^image\//.test(f.type)||/\.(jpe?g|png|webp|gif|bmp|avif)$/i.test(f.name)});
-  if(!list.length){toast('اختر ملفات صور','err');return}
+  var all=Array.prototype.slice.call(files||[]);
+  var heic=all.filter(isHeicFile);
+  var empty=all.filter(function(f){return !isHeicFile(f)&&!f.size});
+  var list=all.filter(function(f){return !isHeicFile(f)&&f.size>0&&(/^image\//.test(f.type)||/\.(jpe?g|png|webp|gif|bmp|avif)$/i.test(f.name))});
+  if(heic.length)toast(heic.length+' صورة بصيغة HEIC/HEIF مش مدعومة هنا. حوّلها لـJPG (آيفون: الإعدادات > الكاميرا > التنسيقات > الأكثر توافقاً) وارفعها تاني','err');
+  if(empty.length)toast(empty.length+' ملف فاضي (0 بايت) مش هيتقرأ','err');
+  if(!list.length){if(!heic.length&&!empty.length)toast('اختر ملفات صور','err');return}
   /* ترتيب بأرقام اسم الملف فقط (1،2،10 مش 1،10،2). لو مفيش أرقام في الأسماء يفضل ترتيب الرفع زي ما هو. */
   if(list.some(function(f){return /\d/.test(f.name||'')}))list.sort(function(a,b){return natKey(a.name).localeCompare(natKey(b.name))});
-  var t0=performance.now(),n=0,dupes=0,lowQ=0;
+  var t0=performance.now(),n=0,dupes=0,lowQ=0,bad=[];
   list.reduce(function(p,f){
     return p.then(function(){
       var u=URL.createObjectURL(f);
-      return loadImgEl(u).then(function(i){var cv=toCanvas(i),hh=imgHash(cv);var dup=IMGS.some(function(x){if(!x.hash)x.hash=imgHash(x.orig||x.c);return hamm(x.hash,hh)<=4});if(dup){dupes++;URL.revokeObjectURL(u);return}var ni=addCanvas(cv);ni.hash=hh;setQuality(ni,qualityOf(i));if(qualityWarn(ni))lowQ++;n++;URL.revokeObjectURL(u)}).catch(function(e){URL.revokeObjectURL(u);logEvent('error',(e&&e.message)||e,'image')});    }).then(nextFrame);
+      return loadImgEl(u,(f.name||'ملف')+': الملف تالف أو صيغته غير مدعومة').then(function(i){var cv=toCanvas(i),hh=imgHash(cv);var dup=IMGS.some(function(x){if(!x.hash)x.hash=imgHash(x.orig||x.c);return hamm(x.hash,hh)<=4});if(dup){dupes++;URL.revokeObjectURL(u);return}var ni=addCanvas(cv);ni.hash=hh;setQuality(ni,qualityOf(i));if(qualityWarn(ni))lowQ++;n++;URL.revokeObjectURL(u)}).catch(function(e){URL.revokeObjectURL(u);bad.push((f.name||'صورة')+' — '+((e&&e.message)||e));logEvent('error',((f.name?f.name+': ':'')+((e&&e.message)||e)),'image')});    }).then(nextFrame);
   },Promise.resolve()).then(function(){
-    perf('images',performance.now()-t0,8000);bump('images_added',n);renderImgs();if(n)toast('تمت إضافة '+n+' صورة'+(dupes?(' وتخطّيت '+dupes+' صورة شبيهة جداً بصورة موجودة'):'')+(lowQ?(' · تنبيه: '+lowQ+' صورة مش حادة أو إضاءتها غريبة، التفاصيل في الاستوديو وتقرير التوقيت'):''),'ok');else if(dupes)toast('تخطّيت '+dupes+' صورة شبيهة جداً بصور موجودة','');
+    perf('images',performance.now()-t0,8000);bump('images_added',n);renderImgs();
+    var badTxt=bad.length?('تعذر قراءة '+bad.length+' صورة: '+bad.slice(0,2).join(' · ')):'';
+    if(n)toast('تمت إضافة '+n+' صورة'+(dupes?(' وتخطّيت '+dupes+' صورة شبيهة جداً بصورة موجودة'):'')+(lowQ?(' · تنبيه: '+lowQ+' صورة مش حادة أو إضاءتها غريبة، التفاصيل في الاستوديو وتقرير التوقيت'):'')+(badTxt?(' · '+badTxt):''),'ok');
+    else if(dupes)toast('تخطّيت '+dupes+' صورة شبيهة جداً بصور موجودة','');
+    else if(badTxt)toast(badTxt,'err');
   });
 }
 var ROLES={problem:'المشكلة',use:'الاستخدام',result:'النتيجة',cta:'الدعوة'};
@@ -6612,8 +6642,10 @@ $('#h-clear').addEventListener('click',function(){
 /* ---------- الإعدادات ---------- */
 async function loadSettings(){
   var saved=store.get('aff_settings',{})||{};
-  var MODEL_OLD_DEFAULTS=['gemini-3.1-flash-lite','gemini-3.5-flash-lite','gemini-3.8-flash','gemini-2.5-flash'];
-  if(saved&&saved.modelDefaultMigrated!==DEF.model&&MODEL_OLD_DEFAULTS.indexOf(saved.model)>=0){saved.model=DEF.model;saved.modelDefaultMigrated=DEF.model;store.set('aff_settings',saved)}
+  /* الترحيل بيمسك القيمة الفاضية أو اسم مش في القائمة بس. النموذج اللي المستخدم اختاره وحفظه ما بيتغيّرش لوحده. */
+  var savedModel=String((saved&&saved.model)||'').trim();
+  var savedModelKnown=GEM_MODELS.indexOf(savedModel)>=0;
+  if(!savedModel||(!savedModelKnown&&saved.modelChoiceExplicit!==true)){saved.model=DEF.model;store.set('aff_settings',saved)}
   if(isNativeAndroid()){
     try{
       if(!window.WolfSecureStore)throw new Error('SecureStore native bridge is unavailable');
@@ -6689,6 +6721,14 @@ function saveSettings(){
     toast('رابط خدمة الصور لا يصلح: '+(e&&e.message||e)+'. أُبقي على الرابط السابق','err');
   });
 }
+/* قائمة النماذج في المتصفح بتتفلتر على قيمة الحقل، فحقل مليان بنموذج بيوري عنصر واحد بس.
+   عند التركيز بنفضّي القيمة (والقديمة بتظهر placeholder) فيبانوا كلهم، وبنرجّعها لو ما اختارش حاجة. */
+(function(){
+  var mi=$('#s-model');if(!mi)return;
+  mi.addEventListener('focus',function(){if(mi.dataset.editing)return;mi.dataset.editing='1';mi.dataset.prev=mi.value;mi.placeholder=mi.value;mi.value=''});
+  mi.addEventListener('blur',function(){mi.dataset.editing='';if(!mi.value.trim()&&mi.dataset.prev!=null)mi.value=mi.dataset.prev;mi.placeholder=''});
+  mi.addEventListener('change',function(){if(mi.value.trim())mi.dataset.prev=mi.value});
+})();
 $('#s-save').addEventListener('click',saveSettings);$('#s-save2').addEventListener('click',saveSettings);
 $('#s-eye').addEventListener('click',function(){var i=$('#s-key');i.type=i.type==='password'?'text':'password'});
 $('#s-teye').addEventListener('click',function(){var i=$('#s-tkey');i.type=i.type==='password'?'text':'password'});
