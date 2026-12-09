@@ -360,6 +360,42 @@ window.saveVideoToPhone=async function(blob,expectedDurationMs){
   finally{if(window.V&&window.V.savePromise===operation)window.V.savePromise=null}
 };
 
+/* Save a small document Blob (CSV, JSON, WAV) through the same native plugin, in
+   chunks, into the shared Downloads folder. The browser build keeps using the
+   anchor download, so this returns null when we are not inside the Android app. */
+window.saveFileToPhone=async function(blob,fileName){
+  if(!isNativeAndroid())return null;
+  if(!(blob instanceof Blob)||!blob.size)throw new Error('الملف فارغ أو غير صالح');
+  if(!window.WolfMediaSaver)throw new Error('إضافة MediaStore الأصلية غير متاحة داخل Android');
+  var mime=String(blob.type||'').split(';')[0].trim()||'application/octet-stream';
+  var name=String(fileName||'document.txt');
+  var begun=await window.WolfMediaSaver.beginDocument({fileName:name,mimeType:mime});
+  if(!begun||!begun.sessionId)throw new Error('Android لم ينشئ جلسة حفظ صالحة');
+  var session=begun.sessionId;
+  try{
+    var chunkSize=96*1024,writtenTotal=0;
+    for(var offset=0;offset<blob.size;offset+=chunkSize){
+      var bytes=new Uint8Array(await blob.slice(offset,Math.min(blob.size,offset+chunkSize)).arrayBuffer());
+      var binary='';
+      for(var i=0;i<bytes.length;i++)binary+=String.fromCharCode(bytes[i]);
+      var result=await window.WolfMediaSaver.appendDocumentChunk({sessionId:session,base64:btoa(binary)});
+      var written=Number(result&&result.bytesWritten)||0;
+      if(written!==bytes.length)throw new Error('لم تُكتب كتلة الملف كاملة في التنزيلات');
+      writtenTotal+=written;
+    }
+    if(writtenTotal!==blob.size)throw new Error('حجم الملف المكتوب لا يطابق حجم الملف الأصلي');
+    var saved=await window.WolfMediaSaver.finishDocument({sessionId:session});
+    session=null;
+    if(!saved||!saved.uri)throw new Error('Android لم يؤكد حفظ الملف');
+    if(Number(saved.publishedSize)!==blob.size)throw new Error('حجم الملف المنشور لا يطابق البيانات المكتوبة');
+    return saved;
+  }catch(error){
+    if(session){try{await window.WolfMediaSaver.abortDocument({sessionId:session})}catch(ignore){}}
+    if(typeof window.logEvent==='function')window.logEvent('error',error&&error.message||error,'document-save');
+    throw error;
+  }
+};
+
 var originalCanShareFile=window.canShareFile;
 if(typeof originalCanShareFile==='function'){
   window.canShareFile=function(file){
