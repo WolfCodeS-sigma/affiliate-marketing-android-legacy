@@ -4242,9 +4242,11 @@ function imgGen(prompt,opts){
       }
       /* كلمات البحث: بناخد أول ٦ كلمات من الوصف من غير ستايل الصورة، لأن بيكسا باي بتبحث بكلمات مش ببرومبت كامل. */
       function stockQuery(){
+        var prod=String((opts&&opts.product)||'').replace(/^product:\s*/i,'').replace(/[.,;:!?\n()]+/g,' ').replace(/\s+/g,' ').trim();
+        if(!prod)throw new Error('بحث صور المخزون محتاج اسم المنتج — مفيش استعلام عام');
         var t=String(prompt||'').replace(IMG_STYLE,'').replace(/[.,;:!?\n]+/g,' ').trim();
-        var w=t.split(/\s+/).filter(function(x){return x.length>1}).slice(0,6);
-        return w.join(' ')||'product';
+        var w=t.split(/\s+/).filter(function(x){return x.length>1}).slice(0,4);
+        return (prod+' '+w.join(' ')).replace(/\s+/g,' ').trim();
       }
       /* بند 103: فلترة الوسوم — بنختار من نتايج بيكسا باي النتيجة اللي وسومها بتطابق كلمات البحث، ومن غير تكرار لصورة اتاخدت قبل كده في نفس الجلسة. */
       var PIX_USED={};
@@ -4256,7 +4258,9 @@ function imgGen(prompt,opts){
           if(h.id&&PIX_USED[h.id])continue;
           tags=normAr(h.tags||'');
           sc=0;
-          for(q=0;q<words.length;q++)if(tags.indexOf(words[q])>=0)sc+=2;
+          var hit=false;
+          for(q=0;q<words.length;q++)if(tags.indexOf(words[q])>=0){sc+=2;hit=true}
+          if(!hit)continue;/* وسوم مش مطابقة لكلمات البحث = الصورة مش بتتاخد */
           area=(Math.min(h.width||0,1200)*Math.min(h.height||0,2133))/(1200*2133);
           sc+=area;
           if(sc>bestScore){bestScore=sc;best=h}
@@ -4268,7 +4272,7 @@ function imgGen(prompt,opts){
         return pixabaySearch(securePixabay,stockQuery(),{perPage:20,orientation:'vertical'}).then(function(list){
           if(!list.length)throw new Error('Pixabay: مفيش نتايج للكلمات: '+stockQuery());
           var pick=stockPick(list,stockQuery());
-          if(!pick)throw new Error('Pixabay: كل النتايج اتاخدت قبل كده للكلمات: '+stockQuery());
+          if(!pick)throw new Error('Pixabay: مفيش صورة وسومها مطابقة للكلمات (أو كل النتايج اتاخدت): '+stockQuery());
           if(opts.onStatus)try{opts.onStatus('Pixabay: صورة مخزون ('+pick.tags+')')}catch(ig){}
           return fetch(pick.url,{signal:ac.signal}).then(function(r){
             clearTimeout(to);
@@ -4499,6 +4503,14 @@ function imgLineOf(r,role){
   return (ln>=0&&ln<=4)?ln:null;
 }
 function imgHasProblem(){return (IMGS||[]).some(function(it){return Number(it.stage)===0})}
+/* الاسم والنوع اللي لازم يدخلوا في كل برومبت صورة وفي كل بحث صور — من التحليل مش من نص السطر لوحده. */
+function imageProductBrief(r){
+  var name=String((r&&(r.product_name||r.product))||'').trim();
+  if(!name)return '';
+  var kind=String((typeof ptype==='string'?ptype:'')||'').trim();
+  if(!/^[a-z][a-z _-]*$/i.test(kind))kind='';
+  return 'product: '+name+(kind?' ('+kind+')':'');
+}
 function genRoleImage(id){
   var role=imgRole(id);
   if(!role)return Promise.resolve(null);
@@ -4525,16 +4537,23 @@ function genRoleImage(id){
   return prompts.then(function(ps){
     var pr=String((ps[role.idx]||ps[0]||''))+role.extra;
     if(!String(pr).trim())throw new Error('مفيش وصف صورة للسطر ده');
+    /* المنتج نفسه لازم يبقى في الوصف: من غيره الموديل بيرسم مشهد عام (عيلة في عربية بدل بطاطين). */
+    var brief=imageProductBrief(r);
+    if(!brief)throw new Error('اسم المنتج مش معروف — التحليل لازم يطلع اسم المنتج قبل توليد صور الفيديو');
+    pr=pr+', '+brief+', the product itself must be clearly visible and in focus';
     var ln=imgLineOf(r,role),kw=(ln!=null)?(lineKeyword(scriptLines()[ln]||'')||((r.keywords&&r.keywords[ln])?String(r.keywords[ln]).trim():'')):'';
     var where=ln!=null?(' (السطر '+(ln+1)+(kw?': '+kw:'')+')'):'';
     var attempt=function(left){
       st.textContent='جارٍ توليد صورة '+role.label+where+' ...'+(left?'':' (إعادة المحاولة)');
-      return imgGen(pr,{onWait:function(sv,ms){st.textContent='صورة '+role.label+' في الطابور على '+sv.name+' بعد '+Math.ceil(ms/1000)+' ثانية'},onStatus:function(msg){st.textContent='صورة '+role.label+': '+msg}}).then(function(blob){
-        var u=URL.createObjectURL(blob);
-        return loadImgEl(u).then(function(im){
-          var c=toCanvas(im);URL.revokeObjectURL(u);
+      return imgGen(pr,{product:brief,onWait:function(sv,ms){st.textContent='صورة '+role.label+' في الطابور على '+sv.name+' بعد '+Math.ceil(ms/1000)+' ثانية'},onStatus:function(msg){st.textContent='صورة '+role.label+': '+msg}}).then(function(blob){
+        return decodeImageToCanvas(blob,role.label).then(function(dec){
+          var c=dec.canvas;
+          /* صورة مطابقة لصورة موجودة في القائمة مش بتتحط: إعادة محاولة مرة، وبعدها إعلان فشل. */
+          var hh=imgHash(c),dup=IMGS.some(function(x){if(!x.hash)x.hash=imgHash(x.orig||x.c);return hamm(x.hash,hh)<=4});
+          if(dup)throw new Error('الصورة اللي رجعت مكررة لصورة موجودة في القائمة — إعادة محاولة');
           var pos=role.pos==='first'?0:(role.pos==='use'?Math.min(1,IMGS.length):IMGS.length);
           var gi=addCanvas(c,role.id==='problem2'?'problem':role.id,pos);
+          gi.hash=hh;
           gi.gen=true;gi.stage=role.stage;gi.role=role.id==='problem2'?'problem':role.id;gi.line=ln;gi.kw=kw;renderImgs();
           st.textContent='تمت إضافة صورة '+role.label+where;
           toast('تمت إضافة صورة '+role.label,'ok');bump('ai_images',1);
@@ -5287,19 +5306,20 @@ function stageEdgesOf(total,bounds){
 }
 function imgName(items,i){var it=items[i]||{};return 'الصورة '+(i+1)+(it.role?(' ('+(ROLES[it.role]||it.role)+')'):'')}
 function planShots(o){
-  var total=o.total,items=o.items,seed=o.seed||0,log=[],warn=[],exhaust=[],k;
+  var total=o.total,items=o.items,seed=o.seed||0,log=[],warn=[],exhaust=[],missing=[],k;
   items.forEach(function(it,i){log.push(imageLine(it,i))});
   var se=stageEdgesOf(total,o.bounds),natural=se[0];
   if(se[0]>PRODUCT_BY){log.push('المنتج ظهر عند '+PRODUCT_BY.toFixed(1)+' ث بدل '+se[0].toFixed(1)+' ث (القاعدة: المنتج يظهر عند 5 ثوانٍ بالكتير)');se[0]=PRODUCT_BY}
   var edges=[0].concat(se).concat([total]);
   var stages=assignStages(items,o.opener,log,o.lines);
   var filled=stages.map(function(l){return l.length>0});
+  /* مفيش استعارة بين المراحل: المرحلة اللي بلا صورة بتتعلّم كفاشلة بدل ما تاخد صورة مرحلة تانية.
+     الاستعارة كانت بتخلي نفس الصورة تظهر في سطرين بلافتين مختلفين (المشكلة والنتيجة). */
   stages.forEach(function(l,s){
     if(l.length)return;
-    var src=null,j;
-    for(j=s-1;j>=0&&!src;j--)if(filled[j])src=stages[j];
-    for(j=s+1;j<5&&!src;j++)if(filled[j])src=stages[j];
-    if(src&&src.length){l.push(src[src.length-1]);warn.push('مرحلة '+STAGES[s]+' بلا صورة؛ استُخدمت '+imgName(items,src[src.length-1])+' بدل ما تتوقف');log.push('مرحلة '+STAGES[s]+' بلا صورة: تكرار '+imgName(items,src[src.length-1]))}
+    missing.push(s);
+    warn.push('مرحلة '+STAGES[s]+' بلا صورة خاصة بيها — مش هنستخدم صورة مرحلة تانية. ولّد صورة للمرحلة دي قبل الرندر');
+    log.push('مرحلة '+STAGES[s]+' بلا صورة: اتعلّمت كفاشلة');
   });
   /* الوقت بيتوزّع قبل التقسيم: كل مرحلة تاخد حدها الأدنى لكل صورها، والزيادة تتنقل من المراحل اللي عندها سعة */
   var fit=fitStageFloors(edges,stages,total);
@@ -5367,7 +5387,7 @@ function planShots(o){
   else if(total>totMax())warn.push('طول الفيديو '+total.toFixed(1)+' ث أطول من سقف وضع «'+({quality:'جودة عالية',speed:'أداء أعلى'}[perfMode()])+'» ('+Math.round(totMax()/60)+' دقيقة)، والتطبيق مش هيرندر أطول من كده');
   else if(total>SOFT_T)warn.push('فيديو طويل ('+Math.round(total)+' ث): الرندر بيحصل بالوقت الحقيقي فالمتصفح هيفضل شغال حوالي '+(total/60).toFixed(1)+' دقيقة، والميكس الصوتي لوحده بياخد حوالي '+Math.round(total*.353)+' ميجا من الذاكرة، والجهاز هيسخن');
   log.push('الطول '+total.toFixed(1)+' ث من الصوت · '+out.length+' لقطة · كل لقطة بين 1.0 و1.8 ث (وسقف 2.5)');
-  out.log=log;out.warn=warn;out.exhaust=exhaust;out.stageTable=tbl;out.edges=edges;
+  out.log=log;out.warn=warn;out.exhaust=exhaust;out.missingStages=missing;out.stageTable=tbl;out.edges=edges;
   return out;
 }
 /* The only render stop: an image has used every distinct view it has. Everything else is a warning. */
