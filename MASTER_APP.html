@@ -6419,7 +6419,7 @@ var EXPR_HOLD_MIN=1.2;
    فايدة ShrugThenLook، جودة Idle، سعر Looking Around، دعوة ShrugThenLook.
    التلاتة اللي المستخدم ماذكرهاش في القايمة: اجتماعي Looking Around، شحن Idle، إلحاح Shrugging،
    وأي دور مش معروف بيرجع Idle. */
-var ROLE_MOTION={hook:'Idle',problem:'Shrugging',features:'Looking Around',benefit:'ShrugThenLook',quality:'Idle',price:'Looking Around',cta:'ShrugThenLook',social:'Looking Around',shipping:'Idle',urgency:'Shrugging'};
+var ROLE_MOTION={hook:'Walk',problem:'Shrugging',features:'Looking Around',benefit:'ShrugThenLook',quality:'Idle',price:'Run',cta:'ShrugThenLook',social:'Looking Around',shipping:'Idle',urgency:'Shrugging'};
 function glbMotionAt(mdl,t,sc){
   var ov=(mdl&&mdl.ov)||[],role=sceneRoleOf(ov[sc]==null?'':String(ov[sc]),sc,Math.max(1,ov.length));
   return ROLE_MOTION[role]||'Idle';

@@ -154,7 +154,7 @@ const PAGE_SCRIPT = `(async function(){
     var g1=grab(t,want,FACE);
     t+=.4;
     var gg=grab(t,want,FACE);
-    out.scenes.push({role:role,want:want,active:r.motionName?r.motionName():'',diff:prev?diff(prev.data,gg.data):diff(g1.data,gg.data),png:gg.png});
+    out.scenes.push({role:role,want:want,active:r.motionName?r.motionName():'',diff:prev?diff(prev.data,gg.data):diff(g1.data,gg.data),self:diff(g1.data,gg.data),png:gg.png});
     prev=gg;
   }
   r.dispose();
@@ -195,9 +195,9 @@ let scenesBad = 0;
 for (const sc of data.scenes || []) {
   const file = path.join(outDir, `scene-${sc.role}.png`);
   fs.writeFileSync(file, Buffer.from(String(sc.png).split(',')[1], 'base64'));
-  const ok = sc.active === sc.want && sc.diff >= MIN_DIFF;
+  const ok = sc.active === sc.want && sc.diff >= MIN_DIFF && sc.self >= MIN_DIFF;
   if (!ok) scenesBad++;
-  sceneRows.push({ الدور: sc.role, المطلوب: sc.want, الحالية: sc.active, 'بكسل مختلف عن المشهد اللي قبله': sc.diff, الحكم: ok ? 'تمام' : 'فشل' });
+  sceneRows.push({ الدور: sc.role, المطلوب: sc.want, الحالية: sc.active, 'بكسل مختلف عن المشهد اللي قبله': sc.diff, 'بكسل مختلف جوّه نفس المشهد (الحركة بتتحرك)': sc.self, الحكم: ok ? 'تمام' : 'فشل' });
 }
 if (sceneRows.length) { console.table(sceneRows); if (scenesBad) bad++; }
 else { console.error('مفيش مشاهد اتجربت'); bad++; }
