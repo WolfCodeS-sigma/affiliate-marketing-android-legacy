@@ -129,6 +129,13 @@ const PAGE_SCRIPT = `(async function(){
   var m1=grab(t,'Idle',{mouth:.02,blink:0,expr:'neutral'});
   var m2=grab(t,'Idle',{mouth:.9,blink:0,expr:'neutral'});
   out.mouth={diff:diff(m1.data,m2.data),png:m2.png};
+  /* الفم وسط تبديل الحركة: نفس الحركة ونفس اللحظة، فم مقفول وفم مفتوح — لازم يختلفوا */
+  r.setMotion('Shrugging');
+  for(var q2=0;q2<3;q2++){t+=.35;grab(t,'Shrugging',FACE)}
+  t+=.4;
+  var d1=grab(t,'Shrugging',{mouth:.05,blink:0,expr:'neutral'});
+  var d2=grab(t,'Shrugging',{mouth:.95,blink:0,expr:'neutral'});
+  out.mouthSwitch={diff:diff(d1.data,d2.data),active:r.motionName?r.motionName():'',png:d2.png};
   /* المشاهد: خريطة الدور → الحركة من البناء المنشور نفسه، والرندر من نفس مسار الفيديو،
      والفريمات لازم تختلف من مشهد لمشهد. */
   var html=await (await fetch('/index.html')).text();
@@ -179,6 +186,10 @@ for (const m of data.motions) {
 fs.writeFileSync(path.join(outDir, 'mouth.png'), Buffer.from(String(data.mouth.png).split(',')[1], 'base64'));
 const mouthOk = data.mouth.diff >= MIN_DIFF;
 if (!mouthOk) bad++;
+const mouthSwitchOk = data.mouthSwitch && data.mouthSwitch.diff >= MIN_DIFF && data.mouthSwitch.active === 'Shrugging';
+if (data.mouthSwitch) fs.writeFileSync(path.join(outDir, 'mouth-during-motion.png'), Buffer.from(String(data.mouthSwitch.png).split(',')[1], 'base64'));
+if (!mouthSwitchOk) bad++;
+console.log(`الفم وسط حركة شغالة (Shrugging): ${data.mouthSwitch ? data.mouthSwitch.diff : 0} بكسل مختلف (${mouthSwitchOk ? 'شغال' : 'مش شغال'}) — mouth-during-motion.png`);
 const sceneRows = [];
 let scenesBad = 0;
 for (const sc of data.scenes || []) {

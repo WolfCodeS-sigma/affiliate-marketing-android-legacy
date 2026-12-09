@@ -1440,6 +1440,8 @@ window.WolfGlbVideoRenderer={
               if(delta<0){resetMixerClock();delta=currentTime}
               mixer.update(delta);lastAnimationTime=currentTime;centreApply(root);
             }
+            /* حركة الفم/الوجه بتتطبق بعد الميكسر في كل فريم، فمفيش حاجة (لا تبديل حركة ولا كليب
+               وجه) تقدر توقفها: الفم بيفضل شغال مع الصوت أو الكابشن طول الفيديو. */
             applyFace(faceState);
             renderer.render(scene,camera);
             return blit();
