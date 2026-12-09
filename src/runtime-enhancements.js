@@ -34,6 +34,9 @@ function centreApply(root) {
   root.position.z -= (w.z - c.rest.z);
 }
 
+/* مدة الانتقال بين كليبين جسم: نفس مدة انتقال الوضع القديم (BLEND=.7)،
+   عشان الإحساس بالحركة ما يتغيّرش لما الجسم بقى بيتحرك بالكليبات. */
+var MOTION_FADE = .7;
 /* كليب الوجه (حركة الشفايف والتعبير) منفصل عن كليب الجسم، وبيتشغل دايمًا معاه،
    عشان حركة الوجه ما تبقاش مرتبطة بأنهي حركة جسم شغالة. */
 var CHARACTER_FACE_CLIP = 'Face';
@@ -983,6 +986,21 @@ function initWolfGlbCharacter(){
     releaseRoot(activeRoot);controls.dispose();renderer.dispose();
   }};
 }
+/* مسار واحد للشخصية الـ3D في الفيديو والمعاينة: الاتنين بيرندروا من هنا، فاللي بيتقاس
+   في الاختبار هو اللي بيشتغل في التصدير بالظبط. الترتيب: وش ← حركة ← نظر ← ميرور ← تحويل ← رندر. */
+window.WolfGlbStage={
+  frame:function(renderer,o){
+    o=o||{};
+    if(!renderer||typeof renderer.renderAt!=='function')throw new Error('عارض الشخصية ثلاثية الأبعاد غير جاهز');
+    if(renderer.setFace)renderer.setFace(o.face||null);
+    if(o.motion&&renderer.setMotion)renderer.setMotion(o.motion);
+    if(renderer.setGaze)renderer.setGaze(Number(o.gazeX)||0,Number(o.gazeY)||0);
+    if(renderer.setMirror)renderer.setMirror(!!o.mirror);
+    if(o.transform&&renderer.setTransform)renderer.setTransform(o.transform);
+    return renderer.renderAt(Number(o.t)||0);
+  }
+};
+
 /* Offscreen GLB renderer used by the actual exported-video frame pipeline. */
 window.WolfGlbVideoRenderer={
   create:function(options){
@@ -991,6 +1009,8 @@ window.WolfGlbVideoRenderer={
     var height=Math.max(384,Math.min(1024,Number(options.height)||768));
     return new Promise(function(resolve,reject){
       var renderer,scene,camera,root,mixer=null,disposed=false,lastAnimationTime=0;
+      /* الحركة الحالية: أكشن واحد للجسم (بيتبدّل بانتقال ناعم) وأكشن منفصل للوجه بيفضل شغال. */
+      var bodyAction=null,faceAction=null,bodyName='',actionCache={};
       try{
         renderer=new THREE.WebGLRenderer({
           alpha:true,antialias:false,preserveDrawingBuffer:true,
@@ -1316,11 +1336,26 @@ window.WolfGlbVideoRenderer={
         var pickedVideo=pickCharacterClip(gltf.animations);
         if(pickedVideo&&characterClipBindings(pickedVideo,root)>0){
           mixer=new THREE.AnimationMixer(root);
-          mixer.clipAction(pickedVideo).play();
+          bodyAction=mixer.clipAction(pickedVideo);bodyAction.play();
+          bodyName=pickedVideo.name;actionCache[bodyName]=bodyAction;
           var faceClipVideo=findClipByName(gltf.animations,CHARACTER_FACE_CLIP);
-          if(faceClipVideo&&characterClipBindings(faceClipVideo,root)>0)mixer.clipAction(faceClipVideo).play();
+          if(faceClipVideo&&characterClipBindings(faceClipVideo,root)>0){faceAction=mixer.clipAction(faceClipVideo);faceAction.play()}
         }else if(gltf.animations&&gltf.animations.length&&typeof window.logEvent==='function'){
           window.logEvent('error','كليب حركة مش متوافق مع هيكل الشخصية: '+(pickedVideo&&pickedVideo.name),'character-video');
+        }
+        /* إعادة ضبط ساعة الميكسر مع تثبيت الحركة الحالية على وزن كامل */
+        function resetMixerClock(){
+          if(!mixer)return;
+          mixer.setTime(0);lastAnimationTime=0;
+          var k,a;
+          for(k in actionCache){
+            a=actionCache[k];
+            if(!a)continue;
+            a.stopFading();
+            if(a===bodyAction){a.enabled=true;a.setEffectiveWeight(1);if(!a.isRunning())a.play()}
+            else{a.setEffectiveWeight(0);a.stop()}
+          }
+          if(faceAction){faceAction.stopFading();faceAction.enabled=true;faceAction.setEffectiveWeight(1);if(!faceAction.isRunning())faceAction.play()}
         }
         function dispose(){
           if(disposed)return;disposed=true;
@@ -1357,6 +1392,28 @@ window.WolfGlbVideoRenderer={
             }
             return true;
           },
+          /* حركة الجسم من كليب الـGLB. بترجع false لو الكليب مش موجود أو مش متوافق مع الهيكل،
+             فالحركة الحالية تفضل شغالة بدل ما الشخصية تتجمد. الوجه (Face) ما بيتلمسش خالص. */
+          setMotion:function(name){
+            if(!mixer||!name)return false;
+            var clip=findClipByName(gltf.animations,name);
+            if(!clip||characterClipBindings(clip,root)<=0)return false;
+            if(name===bodyName&&bodyAction)return true;
+            var next=actionCache[name]||(actionCache[name]=mixer.clipAction(clip));
+            next.reset();next.setEffectiveTimeScale(1);next.setEffectiveWeight(1);next.play();
+            if(bodyAction&&bodyAction!==next)bodyAction.crossFadeTo(next,MOTION_FADE,false);
+            bodyAction=next;bodyName=name;
+            /* لو وضع كود قديم كان شغال، بيتقفل: العظام بقت من الكليب */
+            poseMode=false;blendFrom=null;
+            /* حركة الفم/الوجه مستقلة: لو أي حاجة وقفتها بترجع تشتغل مع تبديل الحركة */
+            if(faceAction&&!faceAction.isRunning())faceAction.play();
+            return true;
+          },
+          motionName:function(){return bodyName||''},
+          /* الرجوع بالزمن لورا (المعاينة الحية بتلف من الأول كل دورة) بيعيد ضبط ساعة الميكسر،
+             وده بيلغي جدول الـcrossfade الجاري. هنا بنقفل الانتقال فوراً على الحركة المطلوبة،
+             فالمعاينة ما تفضلش واقفة على الحركة القديمة لحد ما الساعة توصل تاني لنفس اللحظة. */
+          resetMixerClock:resetMixerClock,
           setGaze:function(x,y){gazeX=Math.max(-1,Math.min(1,Number(x)||0));gazeY=Math.max(-1,Math.min(1,Number(y)||0))},
           /* للتحقق بالصور فقط: تقريب الكاميرا على نقطة معينة */
           setCameraView:function(o){
@@ -1380,7 +1437,7 @@ window.WolfGlbVideoRenderer={
               applyPoseFrame(currentTime);
             }else if(mixer){
               var delta=currentTime-lastAnimationTime;
-              if(delta<0){mixer.setTime(0);lastAnimationTime=0;delta=currentTime}
+              if(delta<0){resetMixerClock();delta=currentTime}
               mixer.update(delta);lastAnimationTime=currentTime;centreApply(root);
             }
             applyFace(faceState);
