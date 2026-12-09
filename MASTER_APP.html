@@ -1313,11 +1313,39 @@ function logReport(){
   var l=store.get(LOGK,[]);
   return l.map(function(x){return '['+new Date(x.t).toLocaleString('en-GB')+'] '+x.type+(x.ctx?'/'+x.ctx:'')+(x.n>1?' x'+x.n:'')+': '+x.msg+'\n  => '+x.tip}).join('\n')||'السجل فارغ';
 }
+/* قياس فقط: marks/measures بتسجّل أطول مدة لكل عملية. مفيش أي تأثير على الرسم أو التوقيت:
+   الأسماء بتتمسح بعد كل قياس، فالجدول الزمني مش بيتضخم، والرقم بيتحفظ في DIAG_MAX للسجل. */
+var DIAG_MAX={};
+function diagStart(name){
+  try{if(!(window.performance&&performance.mark))return 0;performance.mark('wcs-'+name+'-s');return performance.now()}catch(ignoreDiag){return 0}
+}
+function diagEnd(name,t0){
+  if(!t0)return;
+  try{
+    var ms=performance.now()-t0;
+    if(!(DIAG_MAX[name]>=ms))DIAG_MAX[name]=ms;
+    if(performance.measure){
+      performance.measure('wcs-'+name,'wcs-'+name+'-s');
+      performance.clearMarks('wcs-'+name+'-s');performance.clearMeasures('wcs-'+name);
+    }
+  }catch(ignoreDiag){}
+}
+function diagTop(){var best='',ms=0;for(var k in DIAG_MAX){if(DIAG_MAX[k]>ms){ms=DIAG_MAX[k];best=k}}return best?{name:best,ms:ms}:null}
+/* نفس renderFrame بالحرف، بغلاف بيقيس المدة بس. */
+function renderFrameTimed(ctx,W,H,t,M,characterRenderer){
+  var d0=diagStart('renderFrame');
+  try{return renderFrame(ctx,W,H,t,M,characterRenderer)}finally{diagEnd('renderFrame',d0)}
+}
 function initDiag(){
   try{
     if(window.PerformanceObserver&&PerformanceObserver.supportedEntryTypes&&PerformanceObserver.supportedEntryTypes.indexOf('longtask')>=0){
       new PerformanceObserver(function(list){
-        list.getEntries().forEach(function(en){if(en.duration>700&&!document.hidden&&!diagBusy)logEvent('slow','مهمة طويلة '+Math.round(en.duration)+'ms','ui')});
+        list.getEntries().forEach(function(en){
+          if(!(en.duration>700)||document.hidden||diagBusy)return;
+          var top=diagTop();
+          logEvent('slow','مهمة طويلة '+Math.round(en.duration)+'ms'+(top?(' · أطول عملية مقاسة: '+top.name+' '+Math.round(top.ms)+'ms'):' · مفيش عملية مقاسة مطابقة'),'ui');
+          DIAG_MAX={};
+        });
       }).observe({entryTypes:['longtask']});
     }
   }catch(e){}
@@ -3922,6 +3950,7 @@ function imageLine(it,i){
   return 'الصورة '+(i+1)+': '+sharpWord(it.sharp)+' (وضوح '+Math.round(it.sharp||0)+') · '+lightWord(it.bright)+' (إضاءة '+Math.round(it.bright||0)+' من 255) · العمق '+depthWhy(it);
 }
 function addFiles(files){
+  var _d0=diagStart('addFiles');
   var all=Array.prototype.slice.call(files||[]);
   var heic=all.filter(isHeicFile);
   var empty=all.filter(function(f){return !isHeicFile(f)&&!f.size});
@@ -3942,6 +3971,7 @@ function addFiles(files){
     else if(dupes)toast('تخطّيت '+dupes+' صورة شبيهة جداً بصور موجودة','');
     else if(badTxt)toast(badTxt,'err');
   });
+  diagEnd('addFiles',_d0);
 }
 var ROLES={problem:'المشكلة',use:'الاستخدام',result:'النتيجة',cta:'الدعوة'};
 function boxAR(){var d=dims(($("#o-ratio")&&$("#o-ratio").value)||"9:16"),bw=typeof IMG_BOX_W==="number"?IMG_BOX_W:.88,bh=typeof IMG_BOX_H==="number"?IMG_BOX_H:.80;return (d[0]*bw)/(d[1]*bh)}
@@ -5331,6 +5361,7 @@ function stageEdgesOf(total,bounds){
 }
 function imgName(items,i){var it=items[i]||{};return 'الصورة '+(i+1)+(it.role?(' ('+(ROLES[it.role]||it.role)+')'):'')}
 function planShots(o){
+  var _d0=diagStart('planShots');
   var total=o.total,items=o.items,seed=o.seed||0,log=[],warn=[],exhaust=[],missing=[],k;
   items.forEach(function(it,i){log.push(imageLine(it,i))});
   var se=stageEdgesOf(total,o.bounds),natural=se[0];
@@ -5413,6 +5444,7 @@ function planShots(o){
   else if(total>SOFT_T)warn.push('فيديو طويل ('+Math.round(total)+' ث): الرندر بيحصل بالوقت الحقيقي فالمتصفح هيفضل شغال حوالي '+(total/60).toFixed(1)+' دقيقة، والميكس الصوتي لوحده بياخد حوالي '+Math.round(total*.353)+' ميجا من الذاكرة، والجهاز هيسخن');
   log.push('الطول '+total.toFixed(1)+' ث من الصوت · '+out.length+' لقطة · كل لقطة بين 1.0 و1.8 ث (وسقف 2.5)');
   out.log=log;out.warn=warn;out.exhaust=exhaust;out.missingStages=missing;out.stageTable=tbl;out.edges=edges;
+  diagEnd('planShots',_d0);
   return out;
 }
 /* The only render stop: an image has used every distinct view it has. Everything else is a warning. */
@@ -6584,7 +6616,7 @@ function makeVideo(cfg){
       (function loop(){
         if(V.cancel){try{srcNode.stop()}catch(e){}try{rec.stop()}catch(e){}return}
         var now=performance.now(),n=Math.max(fn,Math.round((now-start)/frameMs)),t=n/FPS;
-        try{renderFrame(ctx,W,H,Math.min(t,total),mdl,V.wolfVideoRenderer);if(typeof paced!=='undefined'&&paced)vtrack.requestFrame()}catch(e){rej(e);try{rec.stop()}catch(x){}return}
+        try{renderFrameTimed(ctx,W,H,Math.min(t,total),mdl,V.wolfVideoRenderer);if(typeof paced!=='undefined'&&paced)vtrack.requestFrame()}catch(e){rej(e);try{rec.stop()}catch(x){}return}
         frames++;fn=n+1;
         if(frames%6===0)vProg(Math.min(1,t/total),'جارٍ التسجيل '+fmtSec(t)+' / '+fmtSec(total)+' · أبقِ التبويب ظاهراً');
         if(t>=total){setTimeout(function(){try{rec.stop()}catch(e){}},200);return}
