@@ -79,6 +79,22 @@ test('the log tips name the real cause', () => {
   assert.match(friendly('رد فارغ من النموذج gemini-4-hydrogen (finishReason: MAX_TOKENS · candidates: 1)'), /سقف التوكنز/);
   assert.match(friendly('تعذر قراءة الصورة — IMG_0001.jpg: الملف تالف أو صيغته غير مدعومة'), /HEIC/);
   assert.match(friendly('شيء غريب تماماً'), /خطأ غير متوقع/);
+  /* a 503 must never be explained as a wrong model name: that was the wrong tip in the 9 December log */
+  const busy = friendly('خدمة Gemini مشغولة (رد 503 من جوجل): gemini-4-hydrogen — بنجرّب النموذج البديل gemini-3.5-flash-lite');
+  assert.match(busy, /503/);
+  assert.doesNotMatch(busy, /غيّر الاسم/);
+  assert.match(friendly('This model is currently experiencing high demand. Spikes in demand are usually temporary.'), /503/);
+  const missing = friendly('النموذج مش موجود عند Gemini: gemini-9 (404) — بنجرّب النموذج البديل gemini-3.5-flash-lite');
+  assert.match(missing, /غيّر الاسم/);
+  assert.doesNotMatch(friendly('النموذج مش متاح: x (503)'), /غيّر الاسم/);
+});
+
+test('a 503 toast names the service and keeps the model name out of it', () => {
+  const explain = new Function('skipStep', 'return ' + grab('explain'))(() => {});
+  const busy = explain(Object.assign(new Error('This model is currently experiencing high demand.'), { status: 503 }));
+  assert.match(busy, /503/);
+  assert.doesNotMatch(busy, /غيّر اسم النموذج/);
+  assert.match(explain(Object.assign(new Error('not found'), { status: 404 })), /غيّر اسم النموذج/);
 });
 
 test('HEIC is rejected up front and a failed read names the file', () => {

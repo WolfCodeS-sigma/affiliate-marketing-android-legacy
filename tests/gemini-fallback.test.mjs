@@ -85,7 +85,7 @@ test('a missing model name moves on at once and is logged too', async () => {
   assert.equal(out, 'answer');
   assert.deepEqual(calls, [defaultModel, fallbacks[0]], 'no retry on a missing model name');
   assert.equal(logs.length, 1);
-  assert.match(logs[0].msg, new RegExp('النموذج مش متاح: ' + defaultModel));
+  assert.match(logs[0].msg, new RegExp('النموذج مش موجود عند Gemini: ' + defaultModel + ' \\(404\\)'));
   assert.match(logs[0].msg, new RegExp('بنجرّب النموذج البديل ' + fallbacks[0]));
 });
 
