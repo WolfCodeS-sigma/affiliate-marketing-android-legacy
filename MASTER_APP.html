@@ -1154,10 +1154,14 @@ function saveVideoFallback(){
 }
 
 /* ---------- الإعدادات ---------- */
-var DEF={key:'',model:'gemini-4-hydrogen',amz:'',jumia:'',noon:'',noonTpl:'',imgBase:'https://image.pollinations.ai/prompt/',imgKey:'',imgCrop:false};
-/* نماذج القائمة: كلها متاحة في الطبقة المجانية وبتقبل generateContent (صفحتَي Models وPricing في AI Studio، 8 ديسمبر 2026).
+var DEF={key:'',model:'gemini-3.1-flash-lite',amz:'',jumia:'',noon:'',noonTpl:'',imgBase:'https://image.pollinations.ai/prompt/',imgKey:'',imgCrop:false};
+/* نماذج القائمة: كلها متاحة في الطبقة المجانية وبتقبل generateContent (صفحة كل موديل في AI Studio، 9 ديسمبر 2026).
    الأحدث أولاً. اللي برّه القائمة: gemini-4-carbon وgemini-4-neon وgemini-4-argon مدفوعة بس،
-   وgemini-2.5-flash وgemini-2.5-pro وgemini-2.0-flash اتقفلوا. */
+   وgemini-2.5-flash وgemini-2.5-pro وgemini-2.0-flash اتقفلوا.
+   الافتراضي بقى gemini-3.1-flash-lite (9 ديسمبر 2026): موديل خفيف متفصّل للمهام المتكررة السريعة،
+   تفكيره الافتراضي minimal فبيرد في ثواني، وسقف مخرجاته 65,536 توكن. اللوج بتاع 15:36-15:42 ورّى
+   إن 4-hydrogen (تفكيره الافتراضي high) هو اللي وقع في مهلة 90 ثانية مرتين، وإن 503 ضرب كل الموديلات
+   في نفس الدقايق (ضغط على خدمة جوجل نفسها مش اختيار موديل). */
 var GEM_MODELS=['gemini-4-hydrogen','gemini-3.8-flash','gemini-3.6-flash','gemini-3.5-flash-lite','gemini-3.1-flash-lite'];
 /* ---------- مفاتيح متعددة لكل خدمة (قرار المستخدم 10:53 م، تنفيذ بأمر «نفذ» 10:58 م) ----------
    كل حقل مفتاح ممكن يحتوي على أكتر من مفتاح، مفصولين بفاصلة أو مسافة أو سطر جديد، من غير حد لعددهم.
@@ -1811,10 +1815,15 @@ function gemOnce(s,prompt,schema,model,budget){
   var ctrl=new AbortController(),to=abortAfter(ctrl,GEM_REQUEST_TIMEOUT_MS,'Gemini');
   var url='https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(model)+':generateContent';
   /* سقف maxOutputTokens بيشمل توكنز التفكير، ولما يخلص الرد بيرجع فاضي أو مقطوع (وثائق Gemini).
-     فبنثبّت thinkingLevel=LOW ونوسّع السقف: 16384 لمخرجات JSON و8192 للنص العادي،
-     وبيتضاعف مرة واحدة لو الرد رجع فاضي بسبب MAX_TOKENS. */
-  var cap=Number(budget)>0?Number(budget):(schema?16384:8192);
-  var gc={temperature:schema?0.85:0.7,maxOutputTokens:cap,thinkingConfig:{thinkingLevel:'LOW'}};if(schema){gc.responseMimeType='application/json';gc.responseSchema=schema}
+     موديلات flash-lite تفكيرها الافتراضي minimal (جدول Thinking levels في وثائق Gemini)، فمش بنبعتلها
+     thinkingConfig خالص وبنسيب السقف زي النسخة اللي كانت شغالة: 8192 لمخرجات JSON و4096 للنص.
+     باقي الموديلات افتراضيها medium أو high، فبنثبّت thinkingLevel=LOW ونوسّع السقف لـ16384/8192.
+     والسقف بيتضاعف مرة واحدة لو الرد رجع فاضي بسبب MAX_TOKENS. */
+  var lite=/flash-lite$/.test(String(model||''));
+  var cap=Number(budget)>0?Number(budget):(lite?(schema?8192:4096):(schema?16384:8192));
+  var gc={temperature:schema?0.85:0.7,maxOutputTokens:cap};
+  if(!lite)gc.thinkingConfig={thinkingLevel:'LOW'};
+  if(schema){gc.responseMimeType='application/json';gc.responseSchema=schema}
   return fetch(url,{method:'POST',signal:ctrl.signal,headers:{'Content-Type':'application/json','x-goog-api-key':s.key},
     body:JSON.stringify({contents:[{role:'user',parts:[{text:prompt}]}],generationConfig:gc})})
   .then(function(r){return r.json().catch(function(){return {}}).then(function(d){
@@ -1857,8 +1866,12 @@ function gemOnce(s,prompt,schema,model,budget){
     return JSON.parse(t);
   }).then(function(v){clearTimeout(to);return v},function(e){clearTimeout(to);throw e});
 }
-/* A model to try when the one in settings cannot answer. Kept out of the user's field so his choice stays his. */
-var GEM_FALLBACK_MODELS=['gemini-3.8-flash','gemini-3.5-flash-lite'];
+/* A model to try when the one in settings cannot answer. Kept out of the user's field so his choice stays his.
+   The lite model comes first: it answers fastest, and the log of 9 December shows 503s hitting every model
+   at the same minute, so the cheap fast one is the best first stop. */
+var GEM_FALLBACK_MODELS=['gemini-3.5-flash-lite','gemini-3.8-flash'];
+/* الافتراضي القديم قبل 9 ديسمبر 2026: بيترحّل مرة واحدة للي ما اختاروش بنفسهم. */
+var GEM_OLD_DEFAULT_MODEL='gemini-4-hydrogen';
 /* Worth another try: rate limit, server trouble, dropped connection, timeout, or a model name the API does not know.
    A rejected key or a malformed request is not retried: the same request would fail again. */
 function gemRetryable(e){
@@ -7144,6 +7157,8 @@ async function loadSettings(){
   var savedModel=String((saved&&saved.model)||'').trim();
   var savedModelKnown=GEM_MODELS.indexOf(savedModel)>=0;
   if(!savedModel||(!savedModelKnown&&saved.modelChoiceExplicit!==true)){saved.model=DEF.model;store.set('aff_settings',saved)}
+  /* اللي لسه على الافتراضي القديم وما اختاروش بنفسه بينتقل للافتراضي الجديد مرة واحدة. الاختيار الصريح ما بيتلمسش. */
+  else if(savedModel===GEM_OLD_DEFAULT_MODEL&&saved.modelChoiceExplicit!==true){saved.model=DEF.model;store.set('aff_settings',saved)}
   if(isNativeAndroid()){
     try{
       if(!window.WolfSecureStore)throw new Error('SecureStore native bridge is unavailable');
