@@ -34,8 +34,8 @@ function centreApply(root) {
   root.position.z -= (w.z - c.rest.z);
 }
 
-/* مدة الانتقال بين كليبين جسم: نفس مدة انتقال الوضع القديم (BLEND=.7)،
-   عشان الإحساس بالحركة ما يتغيّرش لما الجسم بقى بيتحرك بالكليبات. */
+/* مدة الانتقال بين كليبين جسم: نفس المدة اللي كانت مستخدمة قبل كده في انتقالات الوضع،
+   عشان الإحساس بالحركة ما يتغيّرش. */
 var MOTION_FADE = .7;
 /* كليب الوجه (حركة الشفايف والتعبير) منفصل عن كليب الجسم، وبيتشغل دايمًا معاه،
    عشان حركة الوجه ما تبقاش مرتبطة بأنهي حركة جسم شغالة. */
@@ -1092,157 +1092,9 @@ window.WolfGlbVideoRenderer={
         }
         var faceState=null;
         /* ===== المرحلة الكاملة: 30 تعبير وش، 10 أوضاع جسم، النظر، الاتجاه والميرور، كلها على هذا الملف نفسه ===== */
-        var bones={},restQ={},boneNames=[];
-        root.traverse(function(n){if(n.isBone){bones[n.name]=n;restQ[n.name]=n.quaternion.clone();boneNames.push(n.name)}});
-        var rootQ=new THREE.Quaternion();
-        function dirQuat(dir,roll){
-          var y=new THREE.Vector3(dir[0],dir[1],dir[2]).normalize(),ref=new THREE.Vector3(0,0,1);
-          if(Math.abs(y.dot(ref))>.95)ref.set(0,1,0);
-          var x=new THREE.Vector3().crossVectors(ref,y).normalize(),z=new THREE.Vector3().crossVectors(x,y).normalize();
-          var q=new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x,y,z));
-          if(roll)q.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),roll*Math.PI/180));
-          return q;
-        }
-        /* العظمة اتجاهها Y على طولها، فتوجيهها في فراغ الشخصية هو اللي بيحرك الطرف */
-        function aim(name,dir,roll){
-          var b=bones[name];if(!b||!b.parent)return;
-          root.getWorldQuaternion(rootQ);
-          var target=rootQ.clone().multiply(dirQuat(dir,roll));
-          var pq=new THREE.Quaternion();b.parent.getWorldQuaternion(pq);
-          b.quaternion.copy(pq.invert().multiply(target));
-        }
-        function bend(name,axis,deg){
-          var b=bones[name];if(!b)return;
-          b.quaternion.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(axis[0],axis[1],axis[2]).normalize(),deg*Math.PI/180));
-        }
-        function fingerCurl(side,which,deg){
-          var base=(side==='L'?'LeftHand':'RightHand')+which;
-          bend(base+'1',[1,0,0],deg);bend(base+'2',[1,0,0],deg*.85);bend(base+'3',[1,0,0],deg*.7);
-        }
-        /* keep = الإصبع اللي يفضل مفرود، والباقي بيتقفل */
-        function handShape(side,keep,curl){
-          curl=curl==null?62:curl;
-          ['Index','Middle','Ring','Pinky'].forEach(function(f){fingerCurl(side,f,f===keep?0:curl)});
-          fingerCurl(side,'Thumb',keep==='Thumb'?0:(keep?34:18));
-          var pre=side==='L'?'LeftHand':'RightHand';
-          if(keep==='Thumb')bend(pre+'Thumb1',[0,0,1],side==='L'?-20:20);
-          if(keep==='Index')bend(pre+'Index1',[0,0,1],side==='L'?5:-5);
-        }
-        function relaxHand(side,amt){handShape(side,null,amt==null?24:amt)}
-        /* ===== IK للإبهام والصباع (بند 93، تنفيذ بأمر «نفذ») =====
-           السلسلة تلات عظمات ومحور كل عظمة Y على طولها. بدل زوايا ثابتة، بنوجّه السلسلة كلها
-           ناحية هدف في فراغ الشخصية بحل تكراري (CCD): كل عظمة بتلف عشان طرفها يبص على الهدف،
-           من الآخر للبداية، مرتين. النتيجة إن الصباع بيفضل مفرود وبيمشي مع اليد مهما لفّت. */
-        var _ikV=new THREE.Vector3(),_ikQ=new THREE.Quaternion(),_ikP=new THREE.Quaternion();
-        function rootSpacePoint(b){
-          var v=new THREE.Vector3();b.getWorldPosition(v);
-          var inv=new THREE.Matrix4().copy(root.matrixWorld).invert();
-          return v.applyMatrix4(inv);
-        }
-        /* مفتاح تشغيل: window.WOLF_FINGER_IK=false بيرجّع الزوايا الثابتة القديمة (للمقارنة بالصور) */
-        function fingerIK(side,which,targetRoot,opt){
-          if(typeof window!=='undefined'&&window.WOLF_FINGER_IK===false)return false;
-          opt=opt||{};
-          var pre=(side==='L'?'LeftHand':'RightHand')+which,chain=[],i,k,b;
-          for(i=1;i<=3;i++){b=bones[pre+i];if(!b)return false;chain.push(b)}
-          if(!targetRoot)return false;
-          root.updateWorldMatrix(true,true);
-          var tgt=targetRoot.clone().applyMatrix4(root.matrixWorld);
-          var passes=opt.passes||2;
-          for(k=0;k<passes;k++){
-            for(i=chain.length-1;i>=0;i--){
-              b=chain[i];
-              var bp=new THREE.Vector3();b.getWorldPosition(bp);
-              var toT=tgt.clone().sub(bp);
-              if(toT.lengthSq()<1e-9)continue;
-              var wq=new THREE.Quaternion();b.getWorldQuaternion(wq);
-              var cur=new THREE.Vector3(0,1,0).applyQuaternion(wq);
-              var want=toT.normalize();
-              var delta=new THREE.Quaternion().setFromUnitVectors(cur,want);
-              var pq=new THREE.Quaternion();b.parent.getWorldQuaternion(pq);
-              b.quaternion.copy(pq.invert().multiply(delta.multiply(wq)));
-              b.updateWorldMatrix(true,false);
-            }
-          }
-          /* انحناء بسيط عشان الصباع مايبقاش عصاية مستقيمة بشكل صناعي */
-          var c=Number(opt.curl)||0;
-          if(c){bend(pre+'1',[1,0,0],c*.5);bend(pre+'2',[1,0,0],c*.8);bend(pre+'3',[1,0,0],c)}
-          return true;
-        }
-        /* هدف = نقطة انطلاق الصباع + اتجاه في فراغ الشخصية × مسافة */
-        function fingerTarget(side,which,dir,dist){
-          var b=bones[(side==='L'?'LeftHand':'RightHand')+which+'1'];
-          if(!b||!b.parent)return null;
-          root.updateWorldMatrix(true,true);
-          var p=rootSpacePoint(b);
-          var d=new THREE.Vector3(dir[0],dir[1],dir[2]);
-          if(d.lengthSq()<1e-9)return null;
-          return p.add(d.normalize().multiplyScalar(dist||.45));
-        }
-        function armDown(side){
-          var s=side==='L'?1:-1;
-          aim(side==='L'?'LeftArm':'RightArm',[s*.17,-1,.02]);
-          aim(side==='L'?'LeftForeArm':'RightForeArm',[s*.12,-1,.1]);
-          relaxHand(side);
-        }
-        /* وضعيات Σ.W.C العشرة. inward = ناحية المنتج: +1 لو المنتج على يمين الشاشة (ناحية +X)، -1 لو على شمالها */
-        var POSES={
-          idle:function(){armDown('L');armDown('R')},
-          wave:function(){
-            armDown('L');
-            aim('RightArm',[-.62,.78,.1]);aim('RightForeArm',[-.12,1,.22]);
-            handShape('R',null,0);bend('RightHand',[0,0,1],-8);bend('Head',[0,0,1],-3);
-          },
-          point:function(inward){
-            var s=inward>=0?1:-1,arm=s>0?'LeftArm':'RightArm',fore=s>0?'LeftForeArm':'RightForeArm',h=s>0?'L':'R';
-            armDown(s>0?'R':'L');
-            aim(arm,[s*.3,-.52,.8]);aim(fore,[s*.18,-.34,.92]);
-            handShape(h,'Index',66);
-          },
-          pointl:function(){
-            armDown('L');
-            aim('RightArm',[-.8,-.42,.42]);aim('RightForeArm',[-.82,-.1,.56]);
-            handShape('R','Index',66);
-            /* السبابة بتتوجه بالـIK على امتداد الساعد بدل زاوية ثابتة */
-            fingerIK('R','Index',fingerTarget('R','Index',[-.82,-.1,.56],.5),{curl:4});
-          },
-          pointin:function(inward){
-            var s=inward>=0?1:-1,arm=s>0?'LeftArm':'RightArm',fore=s>0?'LeftForeArm':'RightForeArm',h=s>0?'L':'R';
-            armDown(s>0?'R':'L');
-            aim(arm,[s*.78,-.12,.6]);aim(fore,[s*.6,-.06,.8]);
-            handShape(h,'Index',66);
-          },
-          hip:function(){
-            armDown('L');
-            aim('RightArm',[-.55,-.82,-.05]);aim('RightForeArm',[.5,-.72,-.1]);
-            handShape('R',null,55);
-          },
-          crossed:function(){
-            aim('LeftArm',[.22,-.94,.28]);aim('RightArm',[-.22,-.94,.28]);
-            aim('LeftForeArm',[-.95,.2,.5]);aim('RightForeArm',[.95,.36,.6]);
-            bend('LeftHand',[0,0,1],40);bend('RightHand',[0,0,1],-40);
-            relaxHand('L',30);relaxHand('R',30);
-          },
-          present:function(){
-            aim('LeftArm',[.76,-.62,.3]);aim('RightArm',[-.76,-.62,.3]);
-            aim('LeftForeArm',[.58,-.44,.68]);aim('RightForeArm',[-.58,-.44,.68]);
-            handShape('L',null,10);handShape('R',null,10);
-            bend('LeftHand',[0,0,1],12);bend('RightHand',[0,0,1],-12);
-          },
-          presentr:function(){
-            armDown('L');
-            aim('RightArm',[-.8,-.56,.32]);aim('RightForeArm',[-.54,-.4,.74]);
-            handShape('R',null,10);bend('RightHand',[0,0,1],-12);
-          },
-          thumbs:function(){
-            armDown('L');
-            aim('RightArm',[-.3,-.55,.78]);aim('RightForeArm',[-.02,.62,.8]);bend('RightHand',[0,1,0],-95);
-            handShape('R','Thumb',85);
-            /* الإبهام بيتوجه بالـIK لفوق بدل الزوايا الثابتة */
-            fingerIK('R','Thumb',fingerTarget('R','Thumb',[0,1,.12],.32),{curl:0});
-          }
-        };
-        var POSE_NAMES=Object.keys(POSES);
+        /* خريطة العظام بالاسم: مستخدمة في boneWorld للقياس والاختبار */
+        var bones={};
+        root.traverse(function(n){if(n.isBone)bones[n.name]=n});
         /* 30 تعبير وش بنفس أسماء Σ.W.C، كلها من قنوات ARKit الموجودة في الملف */
         var EXPR={
           neutral:{},
@@ -1281,37 +1133,7 @@ window.WolfGlbVideoRenderer={
           thinking:{eyeSquint:.4,mouthPress:.35,browDownLeft:.5,mouthShrugUpper:.4}
         };
         var EXPR_NAMES=Object.keys(EXPR);
-        /* ميل الراس [ميل جانبي، رفع/خفض] بالدرجات: بيوضّح التعبيرات الخفيفة على مقاس الفيديو */
-        var HEAD_BY_EXPR={confident:[0,-7],proud:[0,-9],smug:[11,-4],bored:[-10,6],suspicious:[-9,5],think:[12,-3],thinking:[12,-3],confused:[10,-2],curious:[-13,-3]};
-        var poseMode=false,poseName='idle',poseInward=1,blendFrom=null,blendStart=null,BLEND=.7;
         var mirrorOn=false,flipCv=null,flipCtx=null,gazeX=0,gazeY=0;
-        function poseTargets(){
-          var i;for(i=0;i<boneNames.length;i++)bones[boneNames[i]].quaternion.copy(restQ[boneNames[i]]);
-          (POSES[poseName]||POSES.idle)(poseInward);
-          var out={};for(i=0;i<boneNames.length;i++)out[boneNames[i]]=bones[boneNames[i]].quaternion.clone();
-          return out;
-        }
-        function applyPoseFrame(t){
-          var i,target=poseTargets();
-          if(blendFrom&&blendStart!=null){
-            /* انتقال أنعم: 0.7 ث بدل 0.4، ومنحنى smootherstep اللي سرعته بتوصل صفر عند الطرفين */
-            var a=Math.max(0,Math.min(1,(t-blendStart)/BLEND));a=a*a*a*(a*(a*6-15)+10);
-            for(i=0;i<boneNames.length;i++){var k=boneNames[i];bones[k].quaternion.copy(blendFrom[k]||target[k]).slerp(target[k],a)}
-            if(a>=1)blendFrom=null;
-          }else{
-            for(i=0;i<boneNames.length;i++)bones[boneNames[i]].quaternion.copy(target[boneNames[i]]);
-          }
-          bend('Spine1',[1,0,0],Math.sin(t*1.5)*1.1);
-          bend('Spine2',[1,0,0],Math.sin(t*1.5+.6)*.7);
-          bend('Neck',[1,0,0],-Math.sin(t*1.5+.6)*.6);
-          bend('Head',[1,0,0],-gazeY*9);
-          bend('Head',[0,1,0],-gazeX*11);
-          var ht=HEAD_BY_EXPR[(faceState&&faceState.expr)||'neutral'];
-          if(ht){bend('Head',[0,0,1],ht[0]);bend('Head',[1,0,0],ht[1]);bend('Neck',[0,0,1],ht[0]*.4)}
-          /* تنفس خفيف على الكتفين بنفس طور العمود الفقري: الدراع مايفضلش متجمد بعد ما الوضع يثبت */
-          var armSway=Math.sin(t*1.5)*1.6;
-          bend('LeftArm',[1,0,0],armSway);bend('RightArm',[1,0,0],armSway);
-        }
         function blit(){
           if(!mirrorOn)return renderer.domElement;
           if(!flipCv){flipCv=document.createElement('canvas');flipCv.width=width;flipCv.height=height;flipCtx=flipCv.getContext('2d')}
@@ -1375,23 +1197,7 @@ window.WolfGlbVideoRenderer={
         var api={
           setFace:function(face){faceState=face||null;applyFace(faceState)},
           faceChannels:Object.keys(faceIndex),
-          poseNames:POSE_NAMES,
           expressionNames:EXPR_NAMES,
-          /* وضع الجسم: بيتوقف عن اللوب الأصلي ويشتغل على العظام، مع انتقال ناعم 0.4 ث */
-          setPose:function(name,inward){
-            if(!POSES[name])return false;
-            var wantIn=(inward===1||inward===-1)?inward:poseInward;
-            poseMode=true;
-            if(mixer)mixer.stopAllAction();
-            /* الانتقال بيبدأ بس لما الوضع يتغير، مش مع كل فريم */
-            if(name!==poseName||wantIn!==poseInward){
-              var from={},i;
-              for(i=0;i<boneNames.length;i++)from[boneNames[i]]=bones[boneNames[i]].quaternion.clone();
-              poseName=name;poseInward=wantIn;
-              blendFrom=from;blendStart=null;
-            }
-            return true;
-          },
           /* حركة الجسم من كليب الـGLB. بترجع false لو الكليب مش موجود أو مش متوافق مع الهيكل،
              فالحركة الحالية تفضل شغالة بدل ما الشخصية تتجمد. الوجه (Face) ما بيتلمسش خالص. */
           setMotion:function(name){
@@ -1403,8 +1209,6 @@ window.WolfGlbVideoRenderer={
             next.reset();next.setEffectiveTimeScale(1);next.setEffectiveWeight(1);next.play();
             if(bodyAction&&bodyAction!==next)bodyAction.crossFadeTo(next,MOTION_FADE,false);
             bodyAction=next;bodyName=name;
-            /* لو وضع كود قديم كان شغال، بيتقفل: العظام بقت من الكليب */
-            poseMode=false;blendFrom=null;
             /* حركة الفم/الوجه مستقلة: لو أي حاجة وقفتها بترجع تشتغل مع تبديل الحركة */
             if(faceAction&&!faceAction.isRunning())faceAction.play();
             return true;
@@ -1432,10 +1236,7 @@ window.WolfGlbVideoRenderer={
           renderAt:function(seconds){
             if(disposed)throw new Error('تم إغلاق عارض الشخصية');
             var currentTime=Math.max(0,Number(seconds)||0);
-            if(poseMode){
-              if(blendStart==null)blendStart=currentTime;
-              applyPoseFrame(currentTime);
-            }else if(mixer){
+            if(mixer){
               var delta=currentTime-lastAnimationTime;
               if(delta<0){resetMixerClock();delta=currentTime}
               mixer.update(delta);lastAnimationTime=currentTime;centreApply(root);

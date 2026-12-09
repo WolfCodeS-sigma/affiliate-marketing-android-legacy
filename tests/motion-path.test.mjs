@@ -43,7 +43,6 @@ test('switching the body clip never stops the mixer and never touches the face a
   assert.ok(!/stopAllAction/.test(setMotion), 'setMotion stops every action, which kills the mouth motion');
   assert.match(setMotion, /crossFadeTo\(next,MOTION_FADE,false\)/, 'the body clip is not crossfaded');
   assert.match(setMotion, /if\(faceAction&&!faceAction\.isRunning\(\)\)faceAction\.play\(\)/, 'setMotion does not keep the face clip running');
-  assert.match(setMotion, /poseMode=false/, 'setMotion leaves the old pose mode on, so the mixer would never update');
   assert.match(runtime, /var MOTION_FADE = \.7;/, 'the crossfade duration changed without being reported');
 });
 
