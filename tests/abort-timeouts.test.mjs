@@ -45,11 +45,12 @@ test('a Gemini timeout becomes a named error, not a bare AbortError', () => {
   assert.match(fn, /انتهت مهلة طلب Gemini/);
 });
 
-test('a timeout or a cancel is never retried', () => {
+test('a timeout, a cancel or a spent budget is never retried on the same model', () => {
   const retryable = new Function('return ' + grab('gemRetryable'))();
   assert.equal(retryable({ code: 'gem-timeout', name: 'AbortError' }), false);
   assert.equal(retryable({ code: 'gem-cancelled', name: 'AbortError' }), false);
   assert.equal(retryable({ code: 'gem-budget', name: 'TimeoutError' }), false);
+  assert.equal(retryable({ code: 'gem-op-budget', name: 'TimeoutError' }), false);
   assert.equal(retryable({ name: 'AbortError' }), true, 'a plain abort with no code keeps the old behaviour');
   assert.equal(retryable({ status: 429 }), true);
 });
@@ -57,12 +58,27 @@ test('a timeout or a cancel is never retried', () => {
 test('a whole call has a budget, and it is above one request timeout', () => {
   const req = num('GEM_REQUEST_TIMEOUT_MS');
   const budget = num('GEM_CALL_BUDGET_MS');
-  assert.equal(req, 90000);
-  assert.equal(budget, 110000);
+  assert.equal(req, 60000, 'one hung request may not cost a minute and a half');
+  assert.equal(budget, 75000);
   assert.ok(budget > req, 'the call budget must allow one full request');
   assert.ok(budget < 120000, 'the budget must keep the queue slot under two minutes');
+  assert.ok(num('GEM_OP_BUDGET_MS') <= 180000, 'one user operation must not run for minutes');
   const gem = grab('gem');
   assert.match(gem, /performance\.now\(\)-t0>GEM_CALL_BUDGET_MS/);
   assert.match(gem, /be\.code='gem-budget'/);
   assert.ok(!/Date\.now\(\)-t0/.test(gem), 'the elapsed time must be measured on the same clock as t0');
+});
+
+test('a 503 goes to the other model instead of a second try on the same one', () => {
+  const gem = grab('gem');
+  assert.match(gem, /if\(kst>=500\)\{/);
+  assert.match(gem, /if\(e&&e\.code==='gem-timeout'\)\{/);
+});
+
+test('the analyze operation owns one deadline for every call inside it', () => {
+  assert.match(html, /state\.busy=true;GEM_OP\.deadline=performance\.now\(\)\+GEM_OP_BUDGET_MS/);
+  assert.match(html, /GEM_OP\.deadline=0;/, 'the deadline is cleared when the operation ends');
+  const gem = grab('gem');
+  assert.match(gem, /var dl=opts\.deadline\|\|GEM_OP\.deadline;/);
+  assert.match(gem, /oe\.code='gem-op-budget'/);
 });
