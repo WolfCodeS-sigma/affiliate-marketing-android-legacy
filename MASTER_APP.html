@@ -2716,6 +2716,26 @@ function planSend(dayIdx){
   showTab('home');
   toast('المنتج «'+name+'» اتحط في خانة التحليل على وضع «منتج فردي». التحليل مش بيبدأ لوحده — اضغط «إنشاء المحتوى» لما تكون جاهز.','ok',6500);
 }
+/* حذف يوم واحد من الخطة: بيشيل اليوم من aff_plan بس، وباقي التطبيق مابيقراش المفتاح ده أصلاً. */
+var planDelArm=0,planDelTimer=0,planDelDayNo='';
+function planDelDay(day,btn){
+  var p=planGet();if(!p){toast('مفيش خطة محفوظة','err');return}
+  var t=(btn&&btn.querySelector)?btn.querySelector('.pl-del-t'):null;
+  if(!planDelArm||planDelDayNo!==String(day)){
+    planDelArm=1;planDelDayNo=String(day);
+    if(t)t.textContent='تأكيد الحذف؟';
+    clearTimeout(planDelTimer);
+    planDelTimer=setTimeout(function(){planDelArm=0;if(t)t.textContent='حذف اليوم'},3500);
+    return;
+  }
+  clearTimeout(planDelTimer);planDelArm=0;planDelDayNo='';
+  var left=p.daysArr.filter(function(d){return Number(d.day)!==Number(day)});
+  if(!left.length){store.set('aff_plan',null);renderPlan();toast('اتحذف آخر يوم في الخطة، والخطة اتمسحت','ok');return}
+  p.daysArr=left;
+  store.set('aff_plan',p);
+  renderPlan();
+  toast('اتحذف اليوم من الخطة','ok');
+}
 /* مسح خطة الأسبوع: مفتاح واحد (aff_plan) ومحدش بيقراه غير renderPlan، فمسحه مش بيأثر على أي وظيفة تانية. */
 var planClearArm=0,planClearTimer=0;
 function planClear(){
@@ -2750,7 +2770,7 @@ function renderPlan(){
       return '<div class="reply" style="align-items:flex-start"><div style="min-width:0"><div class="q">'+(it.kind==='reel'?'ريل':'منشور')+' · '+esc(it.time||'—')+'</div><div class="a"><b>'+esc(it.product_type||'—')+'</b> · زاوية: '+esc(it.angle||'—')+'<br>'+esc(it.idea||'—')+'</div></div></div>';
     }).join('')||'<p class="hint">لا يوجد محتوى مخصص لهذا اليوم.</p>';
     return '<section class="card"><div class="card-h"><h3>'+icon('chart')+'<span>'+esc(planDayLabel(d.day,p.start))+'</span></h3><span class="chip">'+d.items.length+' عنصر</span></div><div class="stack" style="gap:8px">'+its+'</div>'+
-      '<div class="row" style="margin-top:8px"><button class="btn sm" type="button" data-plan-send="'+d.day+'">'+icon('sparkles')+' ابعث منتج اليوم للتحليل</button></div></section>';
+      '<div class="row" style="margin-top:8px;gap:8px"><button class="btn sm" type="button" data-plan-send="'+d.day+'">'+icon('sparkles')+' ابعث منتج اليوم للتحليل</button><button class="btn sm danger" type="button" data-plan-del="'+d.day+'"><span class="pl-del-t">حذف اليوم</span></button></div></section>';
   }).join('');
   box.hidden=false;
   box.innerHTML='<div class="step-h" style="margin-bottom:0"><span class="step-n">2</span><h2>الخطة</h2></div>'+
@@ -2769,7 +2789,7 @@ document.addEventListener('click',function(e){
   if(pb){planPtp=pb.getAttribute('data-pltype');planMarkSeg();bump('plan_type_'+planPtp)}
 });
 var planOutEl=$('#plan-out');
-if(planOutEl)planOutEl.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('[data-plan-send]');if(b)planSend(b.getAttribute('data-plan-send'))});
+if(planOutEl)planOutEl.addEventListener('click',function(e){if(!e.target.closest)return;var b=e.target.closest('[data-plan-send]');if(b){planSend(b.getAttribute('data-plan-send'));return}var d=e.target.closest('[data-plan-del]');if(d)planDelDay(d.getAttribute('data-plan-del'),d)});
 function postSection(r){
   return '<div class="step-h" style="margin-bottom:0"><span class="step-n">★</span><h2>منشور فيسبوك (Post) لنفس المنتج</h2></div>'+
   '<div class="stack"><button class="btn primary" id="post-gen" type="button">'+icon('sparkles')+' <span id="post-gen-t">'+(r.post?'إعادة إنشاء المنشور':'إنشاء منشور فيسبوك (Post)')+'</span></button>'+postCards(r)+'</div>';
