@@ -1104,7 +1104,33 @@ function saveBlob(name,blob){
 }
 function canShareFile(file){try{return !!(navigator.canShare&&navigator.share&&navigator.canShare({files:[file]}))}catch(e){return false}}
 function shareFile(file,title){
-  return navigator.share({files:[file],title:title||''}).catch(function(e){if(e&&e.name==='AbortError')return;throw e});
+  /* WebView على أندرويد مفيهوش navigator.share خالص، والنداء المباشر بيرمي TypeError متزامن
+     بيطلع من معالج الضغط كخطأ غير ملتقط (السجل: MASTER_APP.html:1107). فالتحقق الأول، والنداء جوه try. */
+  if(typeof navigator.share!=='function'){
+    var e1=new Error('المشاركة مش متاحة هنا (navigator.share غير موجود)');e1.code='share-unsupported';return Promise.reject(e1);
+  }
+  try{
+    if(typeof navigator.canShare==='function'&&!navigator.canShare({files:[file]})){
+      var e2=new Error('النظام مش بيقبل مشاركة الملف ده');e2.code='share-rejected';return Promise.reject(e2);
+    }
+  }catch(ignoreCan){}
+  try{
+    return Promise.resolve(navigator.share({files:[file],title:title||''})).catch(function(e){
+      if(e&&e.name==='AbortError')return;
+      throw e;
+    });
+  }catch(e3){
+    var e4=new Error((e3&&e3.message)||'المشاركة فشلت');e4.code='share-failed';return Promise.reject(e4);
+  }
+}
+/* مشاركة النظام مش متاحة: بنروح لمسار الحفظ الموجود بدل ما نرمي خطأ في وش المستخدم. */
+function saveVideoFallback(){
+  try{
+    var gallery=$('#v-save-gallery');
+    if(gallery&&!gallery.hidden&&typeof window.saveVideoToPhone==='function'&&V.blob){gallery.click();return true}
+    if(V.blob){saveBlob('promo.'+V.ext,V.blob);return true}
+  }catch(ignoreFallback){}
+  return false;
 }
 
 /* ---------- الإعدادات ---------- */
@@ -6558,8 +6584,20 @@ $('#v-save-gallery').addEventListener('click',function(){
   });
 });
 $('#v-share').addEventListener('click',function(){
-  if(!V.blob)return;var f=new File([V.blob],'promo.'+V.ext,{type:V.blob.type});
-  (window.shareFile||shareFile)(f,'فيديو ترويجي').catch(function(e){logEvent('error',(e&&e.message)||e,'share');toast('تعذرت المشاركة، استخدم التحميل','err')});
+  /* أي خطأ متزامن جوه المعالج بيتحوّل لرسالة، ومش بيطلع كخطأ غير ملتقط في السجل. */
+  try{
+    if(!V.blob)return;
+    var f=new File([V.blob],'promo.'+V.ext,{type:V.blob.type});
+    Promise.resolve().then(function(){return (window.shareFile||shareFile)(f,'فيديو ترويجي')}).catch(function(e){
+      logEvent('error',(e&&e.message)||e,'share');
+      var saved=saveVideoFallback();
+      toast(saved?'مشاركة النظام مش متاحة هنا، فحفظنا الفيديو بدل المشاركة':'تعذرت المشاركة، استخدم التحميل',saved?'ok':'err');
+    });
+  }catch(e){
+    logEvent('error',(e&&e.message)||e,'share');
+    var ok=saveVideoFallback();
+    toast(ok?'مشاركة النظام مش متاحة هنا، فحفظنا الفيديو بدل المشاركة':'تعذرت المشاركة، استخدم التحميل',ok?'ok':'err');
+  }
 });
 
 /* متصفح جوه التطبيق للمواقع اللي بترفض الإطار (ميتا بيزنس سوت وميني شات بس).
