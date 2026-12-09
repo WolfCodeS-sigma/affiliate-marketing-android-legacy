@@ -1294,6 +1294,7 @@ var LOGK='aff_log',STK='aff_stats',PFK='aff_perf_log';/* aff_perf محجوز ل�
 function friendly(m){
   m=String(m||'');
   if(/Failed to fetch|NetworkError|Load failed|network|ERR_/i.test(m))return 'مشكلة اتصال. هذه الميزة تحتاج إنترنت (Gemini أو توليد الصور). باقي الأدوات تعمل أوفلاين.';
+  if(/503|UNAVAILABLE|overloaded|high demand/i.test(m))return 'خدمة Gemini نفسها ردت 503 (ضغط على سيرفرات جوجل)، مش مفتاحك ولا اسم النموذج ولا الحد المجاني. استنى دقيقة وجرّب تاني.';
   if(/429|quota|RESOURCE_EXHAUSTED/i.test(m))return 'تجاوزت الحد المجاني لـ Gemini، انتظر قليلاً ثم أعد المحاولة.';
   if(/API key|401|403|PERMISSION/i.test(m))return 'مفتاح Gemini غير صحيح أو غير مفعّل. راجع الإعدادات.';
   if(/decode|EncodingError|Unable to decode/i.test(m))return 'ملف الصوت غير مدعوم. جرّب MP3 أو WAV.';
@@ -1303,7 +1304,8 @@ function friendly(m){
   if(/MediaRecorder|captureStream/i.test(m))return 'المتصفح لا يدعم تسجيل الفيديو. استخدم Chrome حديثاً.';
   if(/بطء في gemini/i.test(m))return 'خدمة Gemini اتأخرت في الرد (شبكة أو ضغط على الخدمة)، مش جهازك. جرّب تاني أو اختار نموذج أسرع من الإعدادات.';
   if(/بطء|slow/i.test(m))return 'الجهاز بطيء في هذه العملية. قلل عدد الصور أو اختر مقاساً أصغر.';
-if(/النموذج مش متاح:/.test(m))return 'اسم النموذج اللي في الإعدادات مش موجود عند Gemini، والتطبيق جرّب النموذج البديل لوحده. غيّر الاسم من الإعدادات.';
+  if(/النموذج مش موجود عند Gemini/.test(m))return 'اسم النموذج اللي في الإعدادات مش موجود عند Gemini، والتطبيق جرّب النموذج البديل لوحده. غيّر الاسم من الإعدادات.';
+  if(/خدمة Gemini مشغولة|النموذج مشغول/.test(m))return 'خدمة Gemini نفسها ردت 503 (ضغط على سيرفرات جوجل)، وده مش مفتاحك ولا الحد المجاني ولا اسم النموذج. التطبيق جرّب النموذج البديل كمان، فاستنى دقيقة وجرّب تاني.';
   if(/رد فارغ/i.test(m))return 'النموذج رجّع رد فاضي (غالباً التفكير استهلك سقف التوكنز). التطبيق بيجرّب نموذج تاني لوحده، ولو اتكرر غيّر النموذج من الإعدادات.';
   if(/تعذر قراءة الصورة|HEIC|HEIF/i.test(m))return 'الصورة مش مقروءة: الملف تالف أو صيغته غير مدعومة. صور HEIC من الآيفون لازم تتحول لـJPG قبل الرفع.';
   if(/text2wav|voice|AudioContext/i.test(m))return 'تعذّر توليد الصوت. تحقق من النص المُشكَّل أو جرّب تسجيل صوتك.';
@@ -1890,9 +1892,19 @@ function gemWait(ms){return new Promise(function(r){setTimeout(r,ms)})}
 /* سطر في السجل قبل الانتقال للنموذج البديل: فشل النموذج الأول يفضل مسجّل حتى لو البديل نجح. */
 function gemFallbackLog(from,to,e){
   if(!to)return;
-  var head=(e&&e.emptyResponse)
-    ?('رد فارغ من النموذج '+from+' (finishReason: '+(e.finishReason||'بدون')+' · candidates: '+(e.candCount==null?'غير معروف':e.candCount)+')')
-    :('النموذج مش متاح: '+from+' ('+((e&&e.status)||'بدون حالة')+')');
+  var head;
+  if(e&&e.emptyResponse){
+    head='رد فارغ من النموذج '+from+' (finishReason: '+(e.finishReason||'بدون')+' · candidates: '+(e.candCount==null?'غير معروف':e.candCount)+')';
+  }else{
+    /* كل سبب ليه جملته: 503 ضغط على خدمة جوجل، و404 بس هو اللي معناه إن الاسم مش موجود. */
+    var st=Number(e&&e.status)||0;
+    if(st===404)head='النموذج مش موجود عند Gemini: '+from+' (404)';
+    else if(st===429)head='النموذج مشغول بالحد المجاني: '+from+' (429)';
+    else if(st>=500)head='خدمة Gemini مشغولة (رد '+st+' من جوجل): '+from;
+    else if(e&&e.code==='gem-timeout')head='النموذج ماردش في المهلة: '+from;
+    else if(st)head='النموذج فشل: '+from+' ('+st+')';
+    else head='النموذج فشل: '+from+' ('+((e&&e.message)||'بدون سبب')+')';
+  }
   logEvent('error',head+' — بنجرّب النموذج البديل '+to,'gemini-fallback');
 }
 /* ---------- طابور Gemini: طلب واحد في المرة، بفاصل أدنى، وتهدئة على مستوى الخدمة ----------
@@ -2013,7 +2025,8 @@ function explain(e){
   if(st===401||st===403)return 'المفتاح غير مصرح له. تأكد من تفعيله في AI Studio.';
   if(st===404)return 'النموذج غير متاح. غيّر اسم النموذج في الإعدادات.';
   if(st===429)return 'تجاوزت الحد المجاني للطلبات، انتظر دقيقة وحاول مرة أخرى.';
-  if(st>=500)return 'خدمة Gemini مشغولة حالياً، حاول بعد قليل.';
+  /* 503 من الخدمة نفسها: مش عيب في الاسم ولا في المفتاح، وتبديل النموذج من الإعدادات مش هيحلها. */
+  if(st>=500)return 'خدمة Gemini نفسها مشغولة دلوقتي (رد '+st+' من جوجل): ضغط على السيرفرات، مش مفتاحك ولا اسم النموذج ولا الحد المجاني. التطبيق جرّب النماذج البديلة وبرضه رجعت 503. استنى دقيقة وجرّب تاني.';
   if(e instanceof TypeError){skipStep('تحليل Gemini');return 'تعذر الاتصال بـ Gemini. تحقق من الإنترنت. إذا كنت داخل نافذة معاينة، قد تمنع المعاينة الاتصالات الخارجية، وسيعمل بعد رفعه على GitHub Pages.'}
   if(e instanceof SyntaxError)return 'رد النموذج غير مفهوم، أعد المحاولة.';
   return m||'حدث خطأ غير متوقع';
