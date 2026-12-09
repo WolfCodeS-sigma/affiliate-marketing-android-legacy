@@ -271,6 +271,8 @@ textarea.input{resize:vertical;line-height:1.8}
 .small-note{font-size:.8rem;color:var(--muted)}
 details.card>summary{cursor:pointer;font-family:var(--font-display);font-weight:700;list-style:none;display:flex;gap:8px;align-items:center}
 details.card>summary::-webkit-details-marker{display:none}
+#v-report>summary::after{content:'';flex:0 0 auto;width:8px;height:8px;margin-inline-start:auto;border-right:2px solid var(--accent);border-bottom:2px solid var(--accent);transform:rotate(45deg);transition:transform .18s ease}
+#v-report[open]>summary::after{transform:rotate(-135deg)}
 .pulse-dot{width:10px;height:10px;border-radius:50%;background:var(--warm);display:inline-block;animation:pd 1.2s ease-in-out infinite}
 @keyframes pd{50%{transform:scale(1.5);opacity:.5}}
 @media (prefers-reduced-motion:reduce){.pulse-dot{animation:none}}
@@ -731,7 +733,7 @@ details.card>summary::-webkit-details-marker{display:none}
         <div class="row" style="margin-top:8px"><button class="btn" id="v-copy-desc" type="button"><span class="ico" data-i="copy"></span> <span id="v-copy-desc-t">نسخ الوصف</span></button></div>
         <div class="card" id="v-openings" hidden style="margin-top:12px"></div>
         <div class="vstage" id="v-stage" hidden></div>
-        <div class="card" id="v-report" hidden style="margin-top:12px"><h3 style="margin:0 0 8px">تقرير التوقيت</h3><div id="v-report-body" style="overflow-x:auto"></div><div class="row" style="margin-top:8px"><button class="btn" id="v-report-dl" type="button"><span class="ico" data-i="download"></span> تحميل التقرير (CSV)</button></div></div>
+        <details class="card" id="v-report" hidden style="margin-top:12px"><summary>تقرير التوقيت</summary><div id="v-report-body" style="overflow-x:auto"></div><div class="row" style="margin-top:8px"><button class="btn" id="v-report-dl" type="button"><span class="ico" data-i="download"></span> تحميل التقرير (CSV)</button></div></details>
         <div class="row" id="v-actions" style="margin-top:12px" hidden>
           <button class="btn warm" id="v-dl" type="button"><span class="ico" data-i="download"></span> <span id="v-dl-t">تحميل الفيديو</span></button>
           <button class="btn primary" id="v-save-gallery" type="button" hidden><span class="ico" data-i="download"></span> حفظ في المعرض</button>
@@ -6308,7 +6310,8 @@ function showTimingReports(reports){
   V.reports=reports;
   var box=$('#v-report');if(!box)return;
   $('#v-report-body').innerHTML=reports.map(timingReportHtml).join('');
-  box.hidden=false;
+  /* التقرير يفضل مقفول بعد كل تصدير حتى لو المستخدم كان فاتحه قبل كده */
+  box.open=false;box.hidden=false;
 }
 $('#v-report-dl').addEventListener('click',function(){
   if(!V.reports||!V.reports.length){toast('لا يوجد تقرير','err');return}
