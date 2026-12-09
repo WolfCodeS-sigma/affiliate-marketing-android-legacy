@@ -20,9 +20,11 @@ const api = new Function(grab('wordCount') + '\n' + grab('capWcText') + '\n' + g
 
 function words(n) { return Array.from({ length: n }, (_, i) => 'كلمة' + i).join(' '); }
 
-test('مركز النشر فيه عدّاد كلمات', () => {
-  assert.match(html, /<p class="small-note" id="fl-wc"/);
-  assert.match(html, /var flw=\$\('#fl-wc'\);if\(flw\)flw\.textContent=capWcLine\(r,capKey\)/);
+test('مركز النشر فيه عدّاد كلمات جوه كارت الكابشن', () => {
+  assert.match(html, /<span id="fl-wc"><\/span>/);
+  const rf = grab('renderFloat');
+  assert.match(rf, /fl-wc/);
+  assert.match(rf, /capWcLine\(r,capKey\)/);
 });
 
 test('العدّاد بيعرض نفس نص عدّاد التحليل', () => {
