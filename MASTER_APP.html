@@ -4298,9 +4298,11 @@ var IMG_SERVICES=[
   {id:'puter',name:'Puter (احتياطي بالكريدت)',gap:2000,perDay:0,kind:'puter',base:'https://api.puter.com/drivers/call'},
   /* Pixabay آخر مصدر (قرار المستخدم ٩ ديسمبر): صور مخزون حقيقية، ترخيص تجاري بدون ذكر مصدر، ومفتاحها في الإعدادات.
      مكانها هنا لأنها مش صورة للمنتج نفسه — آخر احتياطي لما كل المولّدات تفشل. */
-  {id:'pixabay',name:'Pixabay (آخر احتياطي، صور مخزون)',gap:1200,perDay:0,kind:'stock',base:'https://pixabay.com/api/'},
-  /* Veida: صف محجوز لسه مش موصّل (نوعه 'api' ومفيش نقطة نهاية). مكانه في آخر القائمة لحد ما يتحدد مساره. */
-  {id:'veida',name:'Veida',gap:15000,perDay:7,kind:'api',base:''}
+  {id:'pixabay',name:'Pixabay (آخر احتياطي، صور مخزون)',gap:1200,perDay:0,kind:'stock',base:'https://pixabay.com/api/'}
+  /* Veida اتشال بقرار المستخدم ٩ ديسمبر ٢٠٢٦: الخدمة نفسها بترد على HTTP بدون مفتاح (اتقاس)،
+     بس ردودها مفيهاش أي هيدر Access-Control-Allow-Origin — لا على preflight الـPOST ولا على GET،
+     فمستحيل تتندى من WebView التطبيق. ومسار الحساب عندهم مفتاح API مش تسجيل دخول.
+     لو اتضاف مسار HTTP أصلي (native) يوم من الأيام، الصف يرجع بسطر واحد. */
 ];
 var PUTER_MODEL='gpt-image-2.6-flare';
 var IMG_USED_KEY='aff_img_used',imgQueue=[],imgBusy=false,imgLastAt={},imgFails={},imgDown={},imgCool={};

@@ -16,18 +16,26 @@ test('ترتيب مصادر الصور بقرار المستخدم ٩ ديسمب
     'horde',
     'puter',
     'pixabay',
-    'veida',
   ], 'الترتيب الفعلي: ' + ids.join(' → '));
 });
 
-test('Pixabay آخر مصدر حقيقي في القائمة', () => {
-  const real = ids.filter(id => id !== 'veida');
-  assert.equal(real[real.length - 1], 'pixabay');
+test('Pixabay آخر مصدر في القائمة', () => {
+  assert.equal(ids[ids.length - 1], 'pixabay');
 });
 
-test('صف Stable Diffusion الميت اتشال', () => {
+test('صفوف ميتة اتشالت: Stable Diffusion وVeida', () => {
   assert.ok(!ids.includes('sd'), 'sd still present');
+  assert.ok(!ids.includes('veida'), 'veida still present');
   assert.ok(!/id:'sd'/.test(html), "id:'sd' still in the file");
+  assert.ok(!/id:'veida'/.test(html), "id:'veida' still in the file");
+});
+
+test('كل صف نوعه مسموح في imgReady — مفيش صف مش هيتنفّذ أبدًا', () => {
+  const allowed = [...html.match(/if\(sv\.kind!=='url'([^\n]*)\)return false;/)[1].matchAll(/sv\.kind!=='([a-z]+)'/g)].map(m => m[1]);
+  allowed.unshift('url');
+  assert.deepEqual(allowed.sort(), ['hf', 'horde', 'post', 'puter', 'stock', 'url']);
+  const kinds = [...list.matchAll(/kind:'([a-z]+)'/g)].map(m => m[1]);
+  for (const k of kinds) assert.ok(allowed.includes(k), 'نوع مش مسموح: ' + k);
 });
 
 test('Pollinations بمفتاحه أول واحد، والمجانية بعده', () => {
@@ -43,13 +51,11 @@ test('مفيش تغيير في الفواصل ولا الحدود اليومية
   assert.match(row('horde'), /gap:10000,perDay:0,kind:'horde'/);
   assert.match(row('puter'), /gap:2000,perDay:0,kind:'puter'/);
   assert.match(row('pixabay'), /gap:1200,perDay:0,kind:'stock'/);
-  assert.match(row('veida'), /gap:15000,perDay:7,kind:'api',base:''/);
   assert.match(list, /timeoutMs:150000/);
   assert.match(list, /timeoutMs:180000/);
 });
 
 test('البرومبت وستايل الصور ما اتغيروش', () => {
-  assert.match(html, /var IMG_STYLE='[^']*';/);
   const style = html.match(/var IMG_STYLE='([^']*)';/)[1];
   assert.match(style, /vertical product photo style/);
 });
