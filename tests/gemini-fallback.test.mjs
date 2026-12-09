@@ -29,11 +29,11 @@ function harness(fetchImpl) {
   ].join('\n');
   const logs = [], toasts = [];
   const factory = new Function('fetch', 'logEvent', 'toast', 'perf', 'store', 'bump', 'allKeysError', 'gemWait', 'DEF', 'GEM_FALLBACK_MODELS',
-    src + '\nreturn {gem:gem};');
+    src + '\nreturn {gem:gem,GEM_OP:GEM_OP};');
   const api = factory(fetchImpl, (type, msg, ctx) => logs.push({ type, msg, ctx }), m => toasts.push(m), () => {},
     { get: (k, d) => d, set: () => true }, () => {}, () => { throw new Error('no key'); }, () => Promise.resolve(),
     { model: defaultModel }, fallbacks);
-  return { gem: api.gem, logs, toasts };
+  return { gem: api.gem, logs, toasts, GEM_OP: api.GEM_OP };
 }
 
 const emptyBody = { candidates: [{ content: { parts: [] }, finishReason: 'MAX_TOKENS' }] };
@@ -93,4 +93,39 @@ test('a failed attempt waits with exponential backoff, not a flat 1.2 seconds', 
   const body = grab('gem');
   assert.match(body, /gemBackoffWait\(backoffs\+\+,e\)/);
   assert.doesNotMatch(body, /gemWait\(1200\)/);
+});
+
+test('a 503 moves straight to the other model, one try each', async () => {
+  const calls = [];
+  const { gem, logs } = harness((url) => {
+    calls.push(modelOf(url));
+    return Promise.resolve({ ok: false, status: 503, json: () => Promise.resolve({ error: { message: 'This model is currently experiencing high demand.' } }) });
+  });
+  await assert.rejects(gem({ key: 'k', model: defaultModel }, 'hi', null), /high demand/);
+  assert.deepEqual(calls, [defaultModel, fallbacks[0]], 'one try per model on a capacity error');
+  assert.equal(logs.length, 1);
+  assert.match(logs[0].msg, /خدمة Gemini مشغولة/);
+});
+
+test('a timeout on one model still gets the other model one try', async () => {
+  const calls = [];
+  const { gem } = harness((url) => {
+    const m = modelOf(url);
+    calls.push(m);
+    if (m === defaultModel) return Promise.reject(Object.assign(new Error('انتهت المهلة'), { code: 'gem-timeout', name: 'AbortError' }));
+    return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(goodBody) });
+  });
+  assert.equal(await gem({ key: 'k', model: defaultModel }, 'hi', null), 'answer');
+  assert.deepEqual(calls, [defaultModel, fallbacks[0]]);
+});
+
+test('the operation deadline stops the call before it reaches the network', async () => {
+  const calls = [];
+  const api = harness((url) => {
+    calls.push(modelOf(url));
+    return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(goodBody) });
+  });
+  api.GEM_OP.deadline = 1;
+  await assert.rejects(api.gem({ key: 'k', model: defaultModel }, 'hi', null), (e) => e.code === 'gem-op-budget');
+  assert.equal(calls.length, 0, 'no request may start after the operation deadline');
 });

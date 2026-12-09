@@ -1879,7 +1879,7 @@ var GEM_OLD_DEFAULT_MODEL='gemini-4-hydrogen';
 function gemRetryable(e){
   if(!e)return false;
   /* مهلة أو إلغاء مش إعادة: الطلب اللي خلص وقته مش هينجح في محاولة تانية بنفس المهلة. */
-  if(e.code==='gem-timeout'||e.code==='gem-cancelled')return false;
+  if(e.code==='gem-timeout'||e.code==='gem-cancelled'||e.code==='gem-op-budget')return false;
   if(e.name==='AbortError')return true;
   /* رد 2xx من غير نص: التفكير ممكن ياخد السقف كله، فمحاولة تانية أو نموذج تاني ممكن ينجح. */
   if(e.emptyResponse)return true;
@@ -1916,8 +1916,8 @@ var GEM_BACKOFF_BASE_MS=1000;   /* 1s ثم 2s ثم 4s ثم 8s */
 var GEM_BACKOFF_MAX_MS=8000;
 var GEM_JITTER_MS=250;          /* jitter عشوائي إضافي أقل من ربع ثانية */
 var GEM_ATTEMPTS_PER_MODEL=2;   /* المحاولة الأولى + إعادة واحدة على نفس النموذج */
-var GEM_REQUEST_TIMEOUT_MS=90000;  /* سقف الطلب الواحد: الخدمة بترد في ثواني، و90 ث كفاية لرد طويل */
-var GEM_CALL_BUDGET_MS=110000;      /* سقف المكالمة كلها (طابور + طلب + إعادة): الطلب الواحد 90 ث فمفيش داعي نستنى أكتر */
+var GEM_REQUEST_TIMEOUT_MS=60000;  /* سقف الطلب الواحد: موديلات flash-lite بترد في ثواني، و90 ث كانت بتخلي الطلب المعلّق ياخد دقيقة ونص (لوج 9 ديسمبر: 94/95/102 ث) */
+var GEM_CALL_BUDGET_MS=75000;      /* سقف المكالمة كلها (طابور + طلب + إعادة): طلب كامل 60 ث + فرصة للنموذج البديل، ومش أكتر */
 /* كل إلغاء بياخد سبب مسمّى: من غيره Chrome بيرمي «signal is aborted without reason» والسجل بيبقى أعمى. */
 function abortAfter(ctrl,ms,label){
   return setTimeout(function(){
@@ -1928,6 +1928,9 @@ function abortAfter(ctrl,ms,label){
   },ms);
 }
 var GEM_Q={tail:Promise.resolve(),lastAt:0,coolUntil:0,pending:0};
+/* سقف للعملية كلها (تحليل + محتوى + إصلاح الكابشنات): بيتحدد في أول العملية وبيغطي كل نداءات Gemini اللي جواها. */
+var GEM_OP={deadline:0};
+var GEM_OP_BUDGET_MS=150000;
 function gemAbortError(){var e=new Error('تم إلغاء الطلب');e.name='AbortError';e.code='gem-cancelled';return e}
 function gemBackoffMs(attempt,retryAfterSec){
   var ra=Number(retryAfterSec);
@@ -1979,6 +1982,12 @@ function gem(s,prompt,schema,opts){
   var keys=keyList(s.key);
   function attempt(mi,ri,budget){
     if(mi>=chain.length)return Promise.reject(lastError);
+    /* سقف العملية: من غيره عملية واحدة قدرت تمشي ست دقايق (لوج 9 ديسمبر) لأن كل نداء ليه سقفه لوحده. */
+    var dl=opts.deadline||GEM_OP.deadline;
+    if(dl&&performance.now()>dl){
+      var oe=new Error('العملية كلها عدّت '+(GEM_OP_BUDGET_MS/1000)+' ثانية من غير نتيجة، فوق سقف العملية الواحدة');
+      oe.code='gem-op-budget';oe.name='TimeoutError';oe.status=0;throw oe;
+    }
     /* سقف للمكالمة كلها: من غيره الطابور بيقعد محجوز ورا طلب واحد أكتر من دقيقتين (السجل شاف 128 ث). */
     if(performance.now()-t0>GEM_CALL_BUDGET_MS){
       var be=new Error('المكالمة عدّت '+Math.round((performance.now()-t0)/1000)+' ثانية من غير رد نهائي، فوق سقف '+(GEM_CALL_BUDGET_MS/1000)+' ثانية');
@@ -2000,6 +2009,17 @@ function gem(s,prompt,schema,opts){
       if(keys.length&&(kst===401||kst===403)){keyMark('gem',useKey,'dead');if(keyAny('gem',keys))return attempt(mi,ri)}
       if(kst===400)throw e;
       if(gemModelMissing(e)){if(mi+1<chain.length){gemFallbackLog(chain[mi],chain[mi+1],e);return attempt(mi+1,0)}throw e}
+      /* 503/5xx: الخدمة نفسها مشغولة (نفس السبب في تلات موديلات في اللوج)، فمحاولة تانية على نفس الموديل
+         بتضيّع وقت من غير فايدة: بنروح للنموذج البديل على طول، ولو هو كمان 5xx بنقف ونقول الحقيقة. */
+      if(kst>=500){
+        if(mi+1<chain.length){gemFallbackLog(chain[mi],chain[mi+1],e);return gemBackoffWait(backoffs++,e).then(function(){return attempt(mi+1,0)})}
+        throw e;
+      }
+      /* مهلة على موديل: مش دليل إن الموديل التاني هيعلّق، فبياخد فرصة واحدة بس (وسقف المكالمة بيحكم). */
+      if(e&&e.code==='gem-timeout'){
+        if(mi+1<chain.length){gemFallbackLog(chain[mi],chain[mi+1],e);return attempt(mi+1,0)}
+        throw e;
+      }
       /* رد فاضي بسبب MAX_TOKENS: إعادة واحدة بسقف توكنز أكبر قبل أي إعادة تانية. */
       if(e&&e.emptyResponse&&String(e.finishReason||'')==='MAX_TOKENS'&&!budget&&ri+1<GEM_ATTEMPTS_PER_MODEL){
         var bigger=Number(e.maxOutputTokens||0)*2;
@@ -2014,7 +2034,7 @@ function gem(s,prompt,schema,opts){
   }
   return gemQueue(function(){return attempt(0,0)},opts).then(function(v){perf('gemini',performance.now()-t0,30000);return v},function(e){perf('gemini',performance.now()-t0,30000);throw e});
 }
-function callGemini(s,prompt){return gem(s,prompt,SCHEMA)}
+function callGemini(s,prompt,opts){return gem(s,prompt,SCHEMA,opts)}
 
 function explain(e){
   if(e&&e.name==='AbortError')return 'انتهت المهلة، حاول مرة أخرى.';
@@ -2275,7 +2295,7 @@ function analyze(){
   var product=$('#in-product').value.trim()||(pickedOffer?String((pickedOffer.offer||{}).title||'').trim():'');
   if(!s.key){toast('أضف مفتاح Gemini أولاً من الإعدادات','err');showTab('setup');return}
   if(!product){toast('اكتب اسم المنتج أو وصفه','err');$('#in-product').focus();return}
-  state.busy=true;var b=$('#btn-analyze');b.disabled=true;b.querySelector('.ico').innerHTML='<span class="spin"></span>';
+  state.busy=true;GEM_OP.deadline=performance.now()+GEM_OP_BUDGET_MS;var b=$('#btn-analyze');b.disabled=true;b.querySelector('.ico').innerHTML='<span class="spin"></span>';
   $('#btn-analyze-t').textContent=mode==='single'?'جارٍ تحليل المنتج الفردي سيكولوجياً...':'جارٍ تحليل دوافع الشراء ومقارنة العروض...';
   gem(s,buyerPrompt(product,offers,pickedOffer),BUYER_SCHEMA).then(function(buyer){
     $('#btn-analyze-t').textContent='اكتمل تحليل دوافع الشراء؛ جارٍ إنشاء المحتوى...';
@@ -2354,6 +2374,7 @@ function analyze(){
       });
     });
   }).catch(function(e){logEvent('error',(e&&e.message)||e,'gemini-buyer-or-content');toast(explain(e),'err')}).then(function(){
+    GEM_OP.deadline=0;
     state.busy=false;b.disabled=false;b.querySelector('.ico').innerHTML=icon('sparkles');
     $('#btn-analyze-t').textContent=analyzeBtnText(analysisMode);
   });
