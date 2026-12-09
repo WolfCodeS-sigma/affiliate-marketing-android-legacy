@@ -2695,6 +2695,26 @@ function planText(p){
   }).join('\n');
   return head+body;
 }
+/* منتج اليوم في الخطة: أول خانة ليها اسم منتج. الخطة مصدر مستقل تماماً عن التحليل. */
+function planDayProduct(p,dayIdx){
+  if(!p||!p.daysArr)return '';
+  var day=p.daysArr.filter(function(d){return Number(d.day)===Number(dayIdx)})[0];
+  if(!day||!day.items)return '';
+  for(var i=0;i<day.items.length;i++){var n=String(day.items[i].product_type||'').trim();if(n)return n}
+  return '';
+}
+/* زر اليوم بينقل منتج اليوم لخانة التحليل بس. مفيش تحليل بيبدأ لوحده: المستخدم هو اللي بيدوس «إنشاء المحتوى». */
+function planSend(dayIdx){
+  var p=planGet();if(!p){toast('مفيش خطة محفوظة','err');return}
+  var name=planDayProduct(p,dayIdx);
+  if(!name){toast('اليوم ده مالوش منتج مكتوب في الخطة','err');return}
+  var el=$('#in-product');if(el)el.value=name;
+  updateSearch();
+  /* منتج الخطة اسم نوع ومفيش معاه عروض مقارنة، فالوضع بيتحول لمنتج فردي عشان التحليل يبقى ممكن. */
+  setAnalysisMode('single');
+  showTab('home');
+  toast('المنتج «'+name+'» اتحط في خانة التحليل على وضع «منتج فردي». التحليل مش بيبدأ لوحده — اضغط «إنشاء المحتوى» لما تكون جاهز.','ok',6500);
+}
 function renderPlan(){
   var box=document.getElementById('plan-out');if(!box)return;
   var p=planGet();
@@ -2711,7 +2731,8 @@ function renderPlan(){
     var its=d.items.map(function(it){
       return '<div class="reply" style="align-items:flex-start"><div style="min-width:0"><div class="q">'+(it.kind==='reel'?'ريل':'منشور')+' · '+esc(it.time||'—')+'</div><div class="a"><b>'+esc(it.product_type||'—')+'</b> · زاوية: '+esc(it.angle||'—')+'<br>'+esc(it.idea||'—')+'</div></div></div>';
     }).join('')||'<p class="hint">لا يوجد محتوى مخصص لهذا اليوم.</p>';
-    return '<section class="card"><div class="card-h"><h3>'+icon('chart')+'<span>'+esc(planDayLabel(d.day,p.start))+'</span></h3><span class="chip">'+d.items.length+' عنصر</span></div><div class="stack" style="gap:8px">'+its+'</div></section>';
+    return '<section class="card"><div class="card-h"><h3>'+icon('chart')+'<span>'+esc(planDayLabel(d.day,p.start))+'</span></h3><span class="chip">'+d.items.length+' عنصر</span></div><div class="stack" style="gap:8px">'+its+'</div>'+
+      '<div class="row" style="margin-top:8px"><button class="btn sm" type="button" data-plan-send="'+d.day+'">'+icon('sparkles')+' ابعث منتج اليوم للتحليل</button></div></section>';
   }).join('');
   box.hidden=false;
   box.innerHTML='<div class="step-h" style="margin-bottom:0"><span class="step-n">2</span><h2>الخطة</h2></div>'+
@@ -2729,6 +2750,8 @@ document.addEventListener('click',function(e){
   var pb=e.target.closest('[data-pltype]');
   if(pb){planPtp=pb.getAttribute('data-pltype');planMarkSeg();bump('plan_type_'+planPtp)}
 });
+var planOutEl=$('#plan-out');
+if(planOutEl)planOutEl.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('[data-plan-send]');if(b)planSend(b.getAttribute('data-plan-send'))});
 function postSection(r){
   return '<div class="step-h" style="margin-bottom:0"><span class="step-n">★</span><h2>منشور فيسبوك (Post) لنفس المنتج</h2></div>'+
   '<div class="stack"><button class="btn primary" id="post-gen" type="button">'+icon('sparkles')+' <span id="post-gen-t">'+(r.post?'إعادة إنشاء المنشور':'إنشاء منشور فيسبوك (Post)')+'</span></button>'+postCards(r)+'</div>';
