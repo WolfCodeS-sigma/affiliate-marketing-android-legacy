@@ -405,7 +405,7 @@ details.card>summary::-webkit-details-marker{display:none}
       <div class="card" id="c-compare" hidden>
         <div class="step-h"><span class="step-n">&#8646;</span><h2>مقارنة العروض بالأرقام</h2></div>
         <p class="sub">التطبيق بيقرا صفحات المنتجات اللي لزقتها من جهازك وقت الطلب، وبيطلّع السعر والتقييم وعدد التقييمات والمواصفات، وبيحسب درجة من 100. أي حاجة متتقريش بتتكتب «غير مقروء» ومبتتحسبش صفر ومبتتخمنش.</p>
-        <div class="row"><button class="btn primary" id="cmp-run" type="button"><span class="ico" data-i="chart"></span> اقرأ الصفحات وقارن</button></div>
+        <div class="row"><button class="btn primary" id="cmp-run" type="button"><span class="ico" data-i="chart"></span> اقرأ الصفحات وقارن</button><button class="btn" id="cmp-reset" type="button"><span id="cmp-reset-t">تصفير العملية الحالية</span></button></div>
         <p class="hint" id="cmp-status"></p>
         <div id="cmp-out"></div>
       </div>
@@ -2252,6 +2252,9 @@ function resetOperation(reason){
 function initReset(){
   var b=$('#btn-reset');
   if(b)b.addEventListener('click',function(){openResetConfirm()});
+  /* نفس الزرار موجود في صفحة المقارنة كمان (طلب المستخدم ٩ ديسمبر) */
+  var cb=$('#cmp-reset');
+  if(cb)cb.addEventListener('click',function(){openResetConfirm()});
   var yes=$('#reset-confirm-yes');if(yes)yes.addEventListener('click',function(){closeResetConfirm();resetOperation()});
   var no=$('#reset-confirm-no');if(no)no.addEventListener('click',function(){closeResetConfirm()});
   var now=$('#v-reset-now');if(now)now.addEventListener('click',function(){resetOperation()});
