@@ -2234,13 +2234,22 @@ function resetOperation(reason){
     var thumbs=$('#single-image-thumbs');if(thumbs)thumbs.innerHTML='';
     imageGen++;clearTimeout(imagePersistTimer);
     IMGS.length=0;try{renderImgs()}catch(e){}
-    try{clearStoredImages()}catch(e){}
-    if(window.CMP){window.CMP.last=null;window.CMP.offers=[]}
+    /* مسح الصور من التخزين بعد أي حفظ كان شغال: لو الحفظ بدأ قبل التصفير كان بيرجّع الصور
+       تاني بعد المسح، فكانت الصور ترجع في أول تحميل بعد التصفير. */
+    imagePersistChain=imagePersistChain.then(function(){return clearStoredImages()}).catch(function(e){logEvent('error',(e&&e.message)||e,'reset-images')});
+    /* حالة المقارنة نفسها (CMP مش على window، فالحماية القديمة ماكانتش بتنفّذ) */
+    try{CMP.last=null;CMP.offers=[];CMP.src='';CMP.busy=false}catch(e){}
     cmpPickIdx=null;
     var out=$('#cmp-out');if(out)out.innerHTML='';
+    var cst=$('#cmp-status');if(cst)cst.textContent='';
+    /* صوت العملية: مش إعداد، ده صوت المنتج اللي بيتعمل عليه الفيديو */
+    try{VOICE.engine=null;VOICE.mic=null;VOICE.external=null;VOICE.src='engine'}catch(e){}
     try{V.blob=null;V.url='';V.ext='webm'}catch(e){}
+    var vst=$('#v-stage');if(vst){vst.hidden=true;vst.innerHTML=''}
+    var vact=$('#v-actions');if(vact)vact.hidden=true;
     var vs=$('#v-status');if(vs)vs.textContent='';
     var est=$('#v-est');if(est)est.textContent='أضف صوتاً وصوراً لتظهر المدة المتوقعة.';
+    try{updateVoiceUI()}catch(e){}
     store.set(STK,{});
     store.set(RESET_PENDING_KEY,null);
     if(resetTimer){clearTimeout(resetTimer);resetTimer=0}
