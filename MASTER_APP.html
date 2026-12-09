@@ -759,20 +759,14 @@ details.card>summary::-webkit-details-marker{display:none}
     <!-- النشر -->
     <section id="tab-publish" role="tabpanel" hidden>
       <div class="float" id="float-bar">
-        <div class="row" style="justify-content:space-between;margin-bottom:8px">
-          <strong style="font-family:var(--font-display)">آخر محتوى جاهز</strong>
-          <div class="seg" role="group" aria-label="اختيار المنصة">
-            <button type="button" data-cap="fb" aria-pressed="true">فيسبوك</button>
-            <button type="button" data-cap="tt" aria-pressed="false">تيك توك</button>
-            <button type="button" data-cap="ig" aria-pressed="false">إنستغرام</button>
-            <button type="button" data-cap="yt" aria-pressed="false">يوتيوب</button>
-          </div>
+        <div class="step-h" style="margin-bottom:10px"><span class="step-n">5</span><h2>النشر حسب المنصة</h2></div>
+        <div class="seg" role="group" aria-label="اختيار المنصة" style="margin-bottom:12px">
+          <button type="button" data-cap="fb" aria-pressed="true">فيسبوك ريل</button>
+          <button type="button" data-cap="tt" aria-pressed="false">تيك توك</button>
+          <button type="button" data-cap="ig" aria-pressed="false">إنستغرام ريل</button>
+          <button type="button" data-cap="yt" aria-pressed="false">يوتيوب شورتس</button>
         </div>
-        <div class="float-grid">
-          <div class="float-item"><span class="txt" id="fl-cap">لا يوجد كابشن بعد</span><button class="btn sm primary" id="fl-cap-c" type="button"><span class="ico" data-i="copy"></span> <span id="fl-cap-c-t">نسخ الكابشن</span></button></div>
-          <div class="float-item"><span class="txt" id="fl-com">لا يوجد تعليق بعد</span><button class="btn sm warm" id="fl-com-c" type="button"><span class="ico" data-i="pin"></span> نسخ أول تعليق للتثبيت الفوري</button></div>
-        </div>
-        <p class="small-note" id="fl-wc" style="margin:6px 0 0"></p>
+        <div id="fl-cards" class="stack"></div>
         <p class="remind"><strong>تذكير:</strong> فور نشر الفيديو الصق أول تعليق وثبّته قبل أي شيء آخر، فهو ما يحوّل المشاهدة إلى بيع.</p>
       </div>
       <div class="grid2">
@@ -2915,15 +2909,15 @@ document.addEventListener('click',function(e){
   var pb=e.target.closest('[data-ptab]');
   if(pb){state.ptab=pb.getAttribute('data-ptab');bump('ptab_'+state.ptab);renderPlat();return}
   var kb=e.target.closest('[data-kw]');if(kb){copyText(kb.getAttribute('data-kw'),'تم نسخ الكلمة');return}
-  var t=e.target.closest('[data-copy-for],[data-copy-text],#to-studio,#copy-replies,#copy-script,#kw-all,#rv-play,#rv-stop');if(!t)return;
-  if(t.hasAttribute('data-copy-for')){var el=document.getElementById(t.getAttribute('data-copy-for'));if(t.hasAttribute('data-pinned'))bump('pin_copy');copyText(el&&('value' in el?el.value:el.textContent))}
+  var t=e.target.closest('[data-copy-for],[data-copy-text],#to-studio,#copy-replies,#fl-reps-copy,#copy-script,#kw-all,#rv-play,#rv-stop');if(!t)return;
+  if(t.hasAttribute('data-copy-for')){var el=document.getElementById(t.getAttribute('data-copy-for'));var pinned=t.hasAttribute('data-pinned');if(pinned)bump('pin_copy');copyText(el&&('value' in el?el.value:el.textContent),pinned?'تم نسخ أول تعليق. الصقه وثبّته الآن فور نشر الفيديو':undefined)}
   else if(t.hasAttribute('data-copy-text')){var r=document.getElementById('rp'+t.getAttribute('data-copy-text'));copyText(r&&r.textContent)}
   else if(t.id==='to-studio'){showTab('studio')}
   else if(t.id==='copy-script'&&state.last){copyText(state.last.scenes.join('\n'),'تم نسخ السكريبت')}
   else if(t.id==='kw-all'&&state.last){copyText((state.last.keywords||[]).join('\n'),'تم نسخ الكلمات')}
   else if(t.id==='rv-play'){playVoice()}
   else if(t.id==='rv-stop'){stopPlay()}
-  else if(t.id==='copy-replies'&&state.last){copyText(state.last.replies.map(function(x){return x.question+'\n'+x.reply}).join('\n\n'),'تم نسخ كل الردود')}
+  else if((t.id==='copy-replies'||t.id==='fl-reps-copy')&&state.last){copyText((state.last.replies||[]).map(function(x){return x.question+'\n'+x.reply}).join('\n\n'),'تم نسخ كل الردود')}
 });
 document.addEventListener('change',function(e){
   var t=e.target;if(!t||t.name!=='hk'||!state.last)return;
@@ -7265,28 +7259,62 @@ document.addEventListener('click',function(e){
 /* ---------- مركز النشر: الشريط العائم ---------- */
 var capKey='fb';
 function capOf(r,k){return !r?'':(k==='yt'?(r.ytTitle||''):(r[k]||''))}
+var CAP_LABELS={fb:'كابشن فيسبوك ريلز (تفاعلي)',tt:'كابشن تيك توك',ig:'كابشن إنستغرام ريلز',yt:'وصف يوتيوب شورتس'};
+var PIN_HINTS={
+  fb:'رابط الأفلييت المباشر يعمل في تعليقات فيسبوك. الصق التعليق وثبّته فور النشر.',
+  tt:'الروابط لا تعمل في تعليقات تيك توك. ضع رابطك في البايو (Link in Bio) أو انسخ كود الخصم مباشرة.',
+  ig:'اضبط في Manychat الكلمة المفتاحية وابعت الرابط في الرسائل الخاصة، ثم ثبّت هذا التعليق.',
+  yt:'وجّه المشاهد للرابط في وصف الفيديو، وثبّت التعليق بعد النشر.'
+};
+/* ردود مركز النشر: نفس الردود اللي التحليل بينتجها (r.replies) — مفيش مولّد جديد.
+   لو الحملة القديمة محفوظة من غير ردود، بنقولها بصراحة بدل ما نألف ردود. */
+function floatReplies(r){
+  var reps=((r&&r.replies)||[]).filter(function(x){return x&&String(x.reply||'').trim()});
+  var body=reps.length?reps.map(function(x,i){
+    return '<div class="reply"><div style="min-width:0"><div class="q">'+esc(x.question||'')+'</div><div class="a" id="fl-rp'+i+'">'+esc(x.reply||'')+'</div></div>'+
+      '<button class="btn sm" type="button" data-copy-for="fl-rp'+i+'">'+icon('copy')+' نسخ</button></div>';
+  }).join(''):'<p class="hint">الحملة دي محفوظة من غير ردود. أعد التحليل عشان تتولّد الردود.</p>';
+  return '<section class="card"><div class="card-h"><h3>'+icon('msg')+'<span>ردود تلقائية مقترحة</span></h3>'+
+    (reps.length?'<button class="btn sm" type="button" id="fl-reps-copy">'+icon('copy')+' نسخ الكل</button>':'')+
+    '</div><div class="stack">'+body+'</div></section>';
+}
+/* كروت مركز النشر: نفس ستايل كارتات صفحة التحليل (card/pinCard) عشان الشكل يبقى واحد،
+   والخانة قابلة للتعديل ومربوطة بنفس حقل الحملة (data-f)، فاللي بيتنسخ هو اللي المستخدم عدّله. */
+function floatCards(r,k){
+  if(!r)return '<p class="hint">لسه مفيش محتوى جاهز. حلّل منتجاً من تبويب التحليل الأول.</p>';
+  var p=pins(r),out='';
+  if(k==='yt'){
+    out+=card('fl-cap-t','عنوان الشورتس (SEO)','msg',r.ytTitle||'','','ytTitle');
+    out+=card('fl-cap','وصف يوتيوب شورتس','msg',r.ytDesc||'','<span id="fl-wc"></span>','ytDesc');
+  }else{
+    out+=card('fl-cap',CAP_LABELS[k],'msg',r[k]||'','<span id="fl-wc"></span>',k);
+  }
+  out+=pinCard('fl-pin',p[k]||'','pin.'+k,PIN_HINTS[k]||'');
+  out+=floatReplies(r);
+  return out;
+}
 function renderFloat(){
-  var r=state.last;
-  $('#fl-cap').textContent=capOf(r,capKey)||'لا يوجد كابشن بعد';
-  var flw=$('#fl-wc');if(flw)flw.textContent=capWcLine(r,capKey);
-  $('#fl-com').textContent=(r&&pins(r)[capKey])||'لا يوجد تعليق بعد';
-  $('#fl-cap-c-t').textContent=capKey==='yt'?'نسخ العنوان والوصف':'نسخ الكابشن';
+  var r=state.last,host=$('#fl-cards');
+  if(host){
+    /* إعادة البناء بس لما الحملة أو المنصة تتغير: إعادة البناء مع كل حرف بتكسر المؤشر والكتابة */
+    var sig=(r?r.id:'-')+'|'+capKey;
+    if(host.getAttribute('data-sig')!==sig){
+      host.innerHTML=floatCards(r,capKey);
+      host.setAttribute('data-sig',sig);
+    }
+    var wc=$('#fl-wc');if(wc)wc.textContent=capWcLine(r,capKey);
+  }
   $$('#v-cap-seg button').forEach(function(b){b.setAttribute('aria-pressed',b.getAttribute('data-vcap')===capKey?'true':'false')});
   var vc=$('#v-copy-desc-t');if(vc)vc.textContent='نسخ الوصف ('+({fb:'فيسبوك',tt:'تيك توك',ig:'إنستغرام',yt:'يوتيوب'}[capKey]||'')+')';
   $$('#float-bar .seg button').forEach(function(b){b.setAttribute('aria-pressed',b.getAttribute('data-cap')===capKey?'true':'false')});
 }
 $$('#v-cap-seg button').forEach(function(b){b.addEventListener('click',function(){capKey=b.getAttribute('data-vcap');renderFloat()})});
 $$('#float-bar .seg button').forEach(function(b){b.addEventListener('click',function(){capKey=b.getAttribute('data-cap');renderFloat()})});
-$('#fl-cap-c').addEventListener('click',function(){
-  var r=state.last;if(!r)return copyText('');
-  copyText(capKey==='yt'?[r.ytTitle,r.ytDesc].filter(Boolean).join('\n\n'):r[capKey],capKey==='yt'?'تم نسخ العنوان والوصف':'تم نسخ الكابشن');
-});
+/* أزرار «نسخ سريع» و«نسخ أول تعليق» بقت جوه الكروت نفسها بـdata-copy-for،
+   فمفيش أزرار منفصلة في شريط النشر نحتاج نربطها هنا. */
 $('#v-copy-desc').addEventListener('click',function(){
   var r=state.last;if(!r)return copyText('');
   copyText(capKey==='yt'?[r.ytTitle,r.ytDesc].filter(Boolean).join('\n\n'):r[capKey],'تم نسخ الوصف');
-});
-$('#fl-com-c').addEventListener('click',function(){
-  var r=state.last;bump('pin_copy');copyText(r&&pins(r)[capKey],'تم نسخ أول تعليق. الصقه وثبّته الآن فور نشر الفيديو');
 });
 
 /* ---------- الأرشيف ---------- */
