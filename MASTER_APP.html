@@ -821,6 +821,7 @@ details.card>summary::-webkit-details-marker{display:none}
         </div>
         <div class="field" style="margin-top:10px"><label class="label" for="pl-products">قائمة المنتجات (اختياري · منتج في كل سطر)</label><textarea class="input" id="pl-products" rows="4" placeholder="مثال:&#10;مكتبة تلفزيون خشب&#10;مرتبة سرير قماش"></textarea></div>
         <button class="btn primary big" id="plan-gen" type="button" style="margin-top:12px"><span class="ico" data-i="sparkles"></span><span id="plan-gen-t">إنشاء خطة الأسبوع</span></button>
+        <button class="btn danger" id="plan-clear" type="button" style="margin-top:8px"><span class="ico" data-i="trash"></span><span id="plan-clear-t">مسح الخطة</span></button>
         <p class="hint" id="plan-hint">المواعيد المقترحة تقديرية وليست مبنية على بيانات.</p>
       </div>
       <div id="plan-out" class="stack" hidden></div>
@@ -2715,6 +2716,23 @@ function planSend(dayIdx){
   showTab('home');
   toast('المنتج «'+name+'» اتحط في خانة التحليل على وضع «منتج فردي». التحليل مش بيبدأ لوحده — اضغط «إنشاء المحتوى» لما تكون جاهز.','ok',6500);
 }
+/* مسح خطة الأسبوع: مفتاح واحد (aff_plan) ومحدش بيقراه غير renderPlan، فمسحه مش بيأثر على أي وظيفة تانية. */
+var planClearArm=0,planClearTimer=0;
+function planClear(){
+  var t=document.getElementById('plan-clear-t');
+  if(!planClearArm){
+    planClearArm=1;if(t)t.textContent='تأكيد مسح الخطة؟';
+    clearTimeout(planClearTimer);
+    planClearTimer=setTimeout(function(){planClearArm=0;if(t)t.textContent='مسح الخطة'},3500);
+    return;
+  }
+  clearTimeout(planClearTimer);planClearArm=0;if(t)t.textContent='مسح الخطة';
+  store.set('aff_plan',null);
+  renderPlan();
+  toast('اتمسحت خطة الأسبوع','ok');
+}
+var planClearBtn=document.getElementById('plan-clear');
+if(planClearBtn)planClearBtn.addEventListener('click',planClear);
 function renderPlan(){
   var box=document.getElementById('plan-out');if(!box)return;
   var p=planGet();
