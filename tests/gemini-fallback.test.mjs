@@ -19,10 +19,13 @@ const fallbacks = [...html.match(/var GEM_FALLBACK_MODELS=\[([^\]]*)\]/)[1].matc
 const defaultModel = html.match(/var DEF=\{key:'',model:'([^']+)'/)[1];
 
 function harness(fetchImpl) {
+  const constants = [...html.matchAll(/var GEM_[A-Z_]+=[^;]+;/g)].map(m => m[0]).join('\n');
   const src = [
     'var KEY_ST={};',
+    constants,
     grab('keySt'), grab('keyUsable'), grab('keyPick'), grab('keyMark'), grab('keyAny'), grab('keyList'),
-    grab('gemRetryable'), grab('gemModelMissing'), grab('gemFallbackLog'), grab('gemOnce'), grab('gem'),
+    grab('gemRetryable'), grab('gemModelMissing'), grab('gemFallbackLog'), grab('gemOnce'),
+    grab('gemAbortError'), grab('gemBackoffMs'), grab('gemQueue'), grab('gemBackoffWait'), grab('gem'),
   ].join('\n');
   const logs = [], toasts = [];
   const factory = new Function('fetch', 'logEvent', 'toast', 'perf', 'store', 'bump', 'allKeysError', 'gemWait', 'DEF', 'GEM_FALLBACK_MODELS',
@@ -86,7 +89,8 @@ test('a missing model name moves on at once and is logged too', async () => {
   assert.match(logs[0].msg, new RegExp('بنجرّب النموذج البديل ' + fallbacks[0]));
 });
 
-test('the wait between the two tries on one model is 1.2 seconds', () => {
+test('a failed attempt waits with exponential backoff, not a flat 1.2 seconds', () => {
   const body = grab('gem');
-  assert.match(body, /if\(ri===0\)return gemWait\(1200\)/);
+  assert.match(body, /gemBackoffWait\(backoffs\+\+,e\)/);
+  assert.doesNotMatch(body, /gemWait\(1200\)/);
 });
