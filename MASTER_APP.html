@@ -3756,7 +3756,7 @@ function openImageDB(){
   return imageDbPromise;
 }
 function canvasToImageBlob(canvas){return new Promise(function(resolve,reject){canvas.toBlob(function(blob){if(blob)resolve(blob);else reject(new Error('تعذر ضغط الصورة للتخزين'))},'image/webp',0.86)})}
-function blobToCanvas(blob){return new Promise(function(resolve,reject){var u=URL.createObjectURL(blob);loadImgEl(u).then(function(im){var c=toCanvas(im);URL.revokeObjectURL(u);resolve(c)},function(e){URL.revokeObjectURL(u);reject(e)})})}
+function blobToCanvas(blob){return decodeImageToCanvas(blob).then(function(r){return r.canvas})}
 function persistImageSnapshot(snapshot){
   return Promise.all(snapshot.map(async function(it,index){return {id:it.id||('img-'+index),position:index,role:it.role||'',stage:(it.stage==null?'':it.stage),kw:(it.kw||''),line:(it.line==null?null:Number(it.line)),gen:!!it.gen,enh:!!it.enh,sharp:(it.sharp==null?null:it.sharp),bright:(it.bright==null?null:it.bright),w0:it.w0||0,h0:it.h0||0,fit:it.fit||'product',zoom:(it.zoom||1),cut:!!it.cut,blob:await canvasToImageBlob(it.c),originalBlob:it.orig?await canvasToImageBlob(it.orig):null}}))
   .then(async function(rows){var db=await openImageDB();return new Promise(function(resolve,reject){var tx=db.transaction(IMAGE_DB_STORE,'readwrite'),os=tx.objectStore(IMAGE_DB_STORE);os.clear();rows.forEach(function(row){os.put(row)});tx.oncomplete=function(){resolve()};tx.onerror=function(){reject(tx.error||new Error('فشل حفظ الصور'))};tx.onabort=function(){reject(tx.error||new Error('تم إلغاء حفظ الصور'))}})});
@@ -3781,6 +3781,68 @@ function thumbOf(c){var s=240/Math.max(c.width,c.height);if(s>1)s=1;var t=mkCanv
 var HEIC_RE=/\.(heic|heif)$/i;
 function isHeicFile(f){return /image\/hei[cf]/i.test(String((f&&f.type)||''))||HEIC_RE.test(String((f&&f.name)||''))}
 function loadImgEl(src,label){return new Promise(function(res,rej){var i=new Image();i.onload=function(){res(i)};i.onerror=function(){rej(new Error('تعذر قراءة الصورة'+(label?(' — '+label):'')))};i.src=src})}
+/* أبعاد الصورة من الهيدر بس، من غير فك ترميز: JPEG وPNG وWebP وGIF. بترجّع {w,h} أو null لو مش معروف. */
+function imageDimsFromHeader(b){
+  try{
+    if(!b||b.length<24)return null;
+    if(b[0]===0x89&&b[1]===0x50&&b[2]===0x4e&&b[3]===0x47){
+      var pw=((b[16]<<24)|(b[17]<<16)|(b[18]<<8)|b[19])>>>0,ph=((b[20]<<24)|(b[21]<<16)|(b[22]<<8)|b[23])>>>0;
+      return (pw&&ph)?{w:pw,h:ph}:null;
+    }
+    if(b[0]===0x47&&b[1]===0x49&&b[2]===0x46)return {w:b[6]|(b[7]<<8),h:b[8]|(b[9]<<8)};
+    if(b[0]===0x52&&b[1]===0x49&&b[2]===0x46&&b[3]===0x46&&b[8]===0x57&&b[9]===0x45&&b[10]===0x42&&b[11]===0x50){
+      var four=String.fromCharCode(b[12],b[13],b[14],b[15]);
+      if(four==='VP8X')return {w:1+(b[24]|(b[25]<<8)|(b[26]<<16)),h:1+(b[27]|(b[28]<<8)|(b[29]<<16))};
+      if(four==='VP8L'){var lbits=(b[21]|(b[22]<<8)|(b[23]<<16)|(b[24]<<24))>>>0;return {w:1+(lbits&0x3fff),h:1+((lbits>>14)&0x3fff)}}
+      if(four==='VP8 ')return {w:(b[26]|(b[27]<<8))&0x3fff,h:(b[28]|(b[29]<<8))&0x3fff};
+      return null;
+    }
+    if(b[0]===0xff&&b[1]===0xd8){
+      var i=2;
+      while(i+9<b.length){
+        if(b[i]!==0xff){i++;continue}
+        var mk=b[i+1];
+        if(mk===0xd8||mk===0x01||(mk>=0xd0&&mk<=0xd7)){i+=2;continue}
+        var len=(b[i+2]<<8)|b[i+3];
+        if(mk>=0xc0&&mk<=0xcf&&mk!==0xc4&&mk!==0xc8&&mk!==0xcc)return {w:(b[i+7]<<8)|b[i+8],h:(b[i+5]<<8)|b[i+6]};
+        if(len<2)return null;
+        i+=2+len;
+      }
+    }
+  }catch(ignoreDims){}
+  return null;
+}
+/* فك ترميز الصورة للكانفس: createImageBitmap بيفك بره الخيط الرئيسي وبيصغّر في نفس الخطوة
+   (resizeWidth/resizeHeight)، فالصورة الكبيرة مش بتتفك بحجمها الكامل ومش بتعمل مهمة طويلة.
+   الأبعاد بتتقرأ من الهيدر الأول عشان التصغير يحصل في نفس الفك. لو مش متاح أو رفض، بنرجع لمسار <img> القديم. */
+function decodeImageToCanvas(blob,label){
+  function viaImg(){
+    return new Promise(function(res,rej){
+      var u=URL.createObjectURL(blob);
+      loadImgEl(u,label).then(function(im){
+        var srcW=im.naturalWidth||im.width,srcH=im.naturalHeight||im.height,c=toCanvas(im);
+        URL.revokeObjectURL(u);
+        res({canvas:c,srcW:srcW,srcH:srcH,via:'img'});
+      },function(e){URL.revokeObjectURL(u);rej(e)});
+    });
+  }
+  if(typeof createImageBitmap!=='function')return viaImg();
+  return blob.arrayBuffer().then(function(buf){
+    var dims=imageDimsFromHeader(new Uint8Array(buf)),opts={},scaled=false;
+    if(dims&&Math.max(dims.w,dims.h)>MAXPX){
+      var sc=MAXPX/Math.max(dims.w,dims.h);
+      opts={resizeWidth:Math.max(1,Math.round(dims.w*sc)),resizeHeight:Math.max(1,Math.round(dims.h*sc)),resizeQuality:'high'};
+      scaled=true;
+    }
+    return createImageBitmap(blob,opts).then(function(bmp){
+      try{
+        var c=mkCanvas(Math.max(1,bmp.width),Math.max(1,bmp.height));
+        c.getContext('2d').drawImage(bmp,0,0);
+        return {canvas:c,srcW:(dims&&dims.w)||bmp.width,srcH:(dims&&dims.h)||bmp.height,via:scaled?'bitmap-scaled':'bitmap'};
+      }finally{if(bmp.close)bmp.close()}
+    }).catch(function(){return viaImg()});
+  },function(){return viaImg()});
+}
 function toCanvas(img){
   var w=img.naturalWidth||img.width,h=img.naturalHeight||img.height,s=Math.min(1,MAXPX/Math.max(w,h));
   var c=mkCanvas(Math.max(1,Math.round(w*s)),Math.max(1,Math.round(h*s)));c.getContext('2d').drawImage(img,0,0,c.width,c.height);return c;
@@ -3847,8 +3909,7 @@ function addFiles(files){
   var t0=performance.now(),n=0,dupes=0,lowQ=0,bad=[];
   list.reduce(function(p,f){
     return p.then(function(){
-      var u=URL.createObjectURL(f);
-      return loadImgEl(u,(f.name||'ملف')+': الملف تالف أو صيغته غير مدعومة').then(function(i){var cv=toCanvas(i),hh=imgHash(cv);var dup=IMGS.some(function(x){if(!x.hash)x.hash=imgHash(x.orig||x.c);return hamm(x.hash,hh)<=4});if(dup){dupes++;URL.revokeObjectURL(u);return}var ni=addCanvas(cv);ni.hash=hh;setQuality(ni,qualityOf(i));if(qualityWarn(ni))lowQ++;n++;URL.revokeObjectURL(u)}).catch(function(e){URL.revokeObjectURL(u);bad.push((f.name||'صورة')+' — '+((e&&e.message)||e));logEvent('error',((f.name?f.name+': ':'')+((e&&e.message)||e)),'image')});    }).then(nextFrame);
+      return decodeImageToCanvas(f,(f.name||'ملف')+': الملف تالف أو صيغته غير مدعومة').then(function(r){var cv=r.canvas,hh=imgHash(cv);var dup=IMGS.some(function(x){if(!x.hash)x.hash=imgHash(x.orig||x.c);return hamm(x.hash,hh)<=4});if(dup){dupes++;return}var ni=addCanvas(cv);ni.hash=hh;setQuality(ni,qualityOf(cv,r.srcW,r.srcH));if(qualityWarn(ni))lowQ++;n++}).catch(function(e){bad.push((f.name||'صورة')+' — '+((e&&e.message)||e));logEvent('error',((f.name?f.name+': ':'')+((e&&e.message)||e)),'image')});    }).then(nextFrame);
   },Promise.resolve()).then(function(){
     perf('images',performance.now()-t0,8000);bump('images_added',n);renderImgs();
     var badTxt=bad.length?('تعذر قراءة '+bad.length+' صورة: '+bad.slice(0,2).join(' · ')):'';
