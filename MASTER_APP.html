@@ -5392,6 +5392,14 @@ function wpWarm(){
   WP_WARM.promise=window.WolfPhotoVideoRenderer.createSet({left:L?L.checked:true,right:R?R.checked:false,swap:S?S.checked:false,width:640,height:768}).then(function(r){WP_WARM.set=r;WP_WARM.promise=null;return r},function(e){WP_WARM.promise=null;WP_WARM.key='';throw e});
   return WP_WARM.promise;
 }
+/* مكان بِيل اسم اللون (مركزه رأسياً) — نفس الحساب اللي البِيل نفسه بيترسم بيه،
+   فبيستخدمه الستيكر كمان عشان يعرف يترفع قد إيه عشان البِيل يغطي الجزء السفلي منه. */
+function colorPillY(W,H,cur,imgShape){
+  var c=(cur&&cur.c)||{width:1,height:1},iw=c.width||1,ih=c.height||1,bw=W-W*.03*2,bh=bw*ih/iw;
+  if(bh>H*.8)bh=H*.8;
+  var y=(imgShape==='top')?(H*.025+bh+H*.07):((imgShape==='center')?(H*.5+bh/2+H*.07):H*.60);
+  return clampN(y,H*.60,H*.78);
+}
 function renderFrame(ctx,W,H,t,M,characterRenderer){
   var pst=ptStyle(M.ptp),pal=PALS[(pst&&pst.pal)||M.pal]||PALS.green,u=W/720,B=CG(ctx);
   /* loop dissolve: the first shot is captured once it has settled (full opacity, full scale, no slide), so the last SEAM_T seconds fade into that picture and not into a half-drawn card */
@@ -5494,6 +5502,14 @@ function renderFrame(ctx,W,H,t,M,characterRenderer){
     var ms=H*.30/260*(lb.msize||100)/100*mscale;
     var mY=bothSides?H*.10:H*.455;
     mx=mside==='right'?W*.84:W*.16;right=mside==='right';
+    /* بِيل اسم اللون بيترسم بعد الستيكر فبيغطيه. لو الستيكر واقف على نفس جهة البِيل،
+       بنرفعه شوية عشان البِيل يقع على الجزء السفلي منه (قرار المستخدم 9 ديسمبر 3:14 ص). */
+    var colNameHere=(M.colors&&M.colors[sh.img]!=null)?String(M.colors[sh.img]).trim():'';
+    if(!bothSides&&colNameHere&&mside==='right'){
+      var mascotDraw=(window.drawMascot!==drawMascot)?.60:1;/* غلاف runtime-enhancements بيرسم الستيكر على 60% */
+      var feetY=mY+250*ms*mascotDraw,pillY=colorPillY(W,H,cur,M.imgShape);
+      if(feetY>pillY)mY-=Math.min(H*.09,feetY-pillY);
+    }
     var f=clampN((t-b1+.2)/.4,0,1)+clampN((t-b2+.2)/.4,0,1);
     /* وضع حسب دور المشهد لما الاختيار يتفعّل — بيستخدم نفس دالة sceneRoleOf بتاعة الإيموجي. */
     if(lb.poseAuto){var rr=sceneRoleOf(ov,sc,(M.ov||[]).length);f=ROLE_POSE[rr]!=null?ROLE_POSE[rr]:1}
@@ -5552,10 +5568,7 @@ function renderFrame(ctx,W,H,t,M,characterRenderer){
      لو البِيل هيتقاطع مع الكلمة الكبيرة، البِيل بس هو اللي بيتزحزح (تحت منطقة الكلمة). فاضي = مفيش بِيل خالص. */
   var colName=(M.colors&&M.colors[sh.img]!=null)?String(M.colors[sh.img]).trim():'';
   if(colName){
-    var _c0=cur.c,_iw0=_c0.width,_ih0=_c0.height,_bw0=W-W*.03*2,_bh0=_bw0*_ih0/_iw0;
-    if(_bh0>H*.8){_bh0=H*.8}
-    var by0=(M.imgShape==='top')?(H*.025+_bh0+H*.07):((M.imgShape==='center')?(H*.5+_bh0/2+H*.07):H*.60);
-    by0=clampN(by0,H*.60,H*.78);
+    var by0=colorPillY(W,H,cur,M.imgShape);
     pill(ctx,W,H,colName,W*.78,by0,Math.round(W*34/720),'rgba(10,26,22,0.72)','#fff',clampN(sloc/.25,0,1));
   }
   /* شريط تقدم رفيع */
