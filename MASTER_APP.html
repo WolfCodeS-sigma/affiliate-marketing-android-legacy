@@ -5503,13 +5503,11 @@ function renderFrame(ctx,W,H,t,M,characterRenderer){
     var mY=bothSides?H*.10:H*.455;
     mx=mside==='right'?W*.84:W*.16;right=mside==='right';
     /* بِيل اسم اللون بيترسم بعد الستيكر فبيغطيه. لو الستيكر واقف على نفس جهة البِيل،
-       بنرفعه شوية عشان البِيل يقع على الجزء السفلي منه (قرار المستخدم 9 ديسمبر 3:14 ص). */
+       بنزحزحه أفقياً بس (مكانه الرأسي ما بيتغيرش) عشان مركزه يقع على مركز البِيل
+       (قرار المستخدم 9 ديسمبر 3:16 ص: إزاحة أفقية، مش رفع). */
     var colNameHere=(M.colors&&M.colors[sh.img]!=null)?String(M.colors[sh.img]).trim():'';
-    if(!bothSides&&colNameHere&&mside==='right'){
-      var mascotDraw=(window.drawMascot!==drawMascot)?.60:1;/* غلاف runtime-enhancements بيرسم الستيكر على 60% */
-      var feetY=mY+250*ms*mascotDraw,pillY=colorPillY(W,H,cur,M.imgShape);
-      if(feetY>pillY)mY-=Math.min(H*.09,feetY-pillY);
-    }
+    var pillCentered=!!(!bothSides&&colNameHere&&mside==='right');
+    if(pillCentered)mx=W*.78;
     var f=clampN((t-b1+.2)/.4,0,1)+clampN((t-b2+.2)/.4,0,1);
     /* وضع حسب دور المشهد لما الاختيار يتفعّل — بيستخدم نفس دالة sceneRoleOf بتاعة الإيموجي. */
     if(lb.poseAuto){var rr=sceneRoleOf(ov,sc,(M.ov||[]).length);f=ROLE_POSE[rr]!=null?ROLE_POSE[rr]:1}
@@ -5517,7 +5515,9 @@ function renderFrame(ctx,W,H,t,M,characterRenderer){
     else if(lb.mshape!=null&&lb.mshape!=='auto'&&isFinite(Number(lb.mshape)))f=clampN(Number(lb.mshape),0,POSES.length-1);
     var p=poseAt(f);
     /* الشخصية بتتزحزح للداخل بالحد الأدنى اللي يخلي الكف والنجوم جوه الكادر */
-    var mHalf=mascotReach(p)*ms,mLo=mHalf+W*.01,mHi=W-mHalf-W*.01;
+    /* متوسّط على البِيل: الحصار بعرض الجسم (200 وحدة) مش بأقصى امتداد الكف والنجوم،
+       وإلا البِيل ما يقدرش يبقى في نص الستيكر. الكف ممكن تلمس حد الكادر في الحالة دي. */
+    var mHalf=(pillCentered?100:mascotReach(p))*ms,mLo=mHalf+W*.01,mHi=W-mHalf-W*.01;
     mx=(mLo<=mHi)?clampN(mx,mLo,mHi):W/2;
     (window.drawMascot||drawMascot)(B,p,mx,mY,ms,t,right);
   }

@@ -82,22 +82,22 @@ test('the renderFrame wrapper forwards the character renderer', () => {
   assert.ok(!/originalRenderFrame\.call\(this,ctx,width,height,time,model\)/.test(runtime), 'the wrapper still drops the sixth argument');
 });
 
-test('the colour pill lifts the sticker only on its own side and covers its lower part', () => {
-  /* the pill's position comes from one helper, used by the pill and by the sticker lift */
+test('the colour pill centres the sticker horizontally on its own side', () => {
+  /* one calculation for the pill's y, shared by the pill itself */
   assert.match(html, /function colorPillY\(W,H,cur,imgShape\)\{/);
-  assert.equal((html.match(/colorPillY\(W,H,cur,M\.imgShape\)/g) || []).length, 2, 'the pill and the sticker lift must share one calculation');
-  assert.ok(!/var by0=\(M\.imgShape==='top'\)/.test(html), 'the pill still recomputes its own y inline');
-  assert.match(renderFrame, /if\(!bothSides&&colNameHere&&mside==='right'\)\{/);
-  assert.match(renderFrame, /if\(feetY>pillY\)mY-=Math\.min\(H\*\.09,feetY-pillY\);/);
-  assert.match(renderFrame, /var mascotDraw=\(window\.drawMascot!==drawMascot\)\?\.60:1;/);
+  assert.match(html, /var by0=colorPillY\(W,H,cur,M\.imgShape\);/);
+  /* horizontal shift only: the sticker's centre lands on the pill's centre, y untouched */
+  assert.match(renderFrame, /var pillCentered=!!\(!bothSides&&colNameHere&&mside==='right'\);/);
+  assert.match(renderFrame, /if\(pillCentered\)mx=W\*\.78;/);
+  assert.ok(!/mY-=/.test(renderFrame), 'the sticker must not be lifted vertically');
+  assert.ok(!/feetY/.test(renderFrame), 'the vertical lift is still in the code');
   /* the pill is drawn after the sticker, so it covers it */
   assert.ok(renderFrame.indexOf('(window.drawMascot||drawMascot)(B,p,mx,mY,ms,t,right)') < renderFrame.indexOf('pill(ctx,W,H,colName,W*.78,by0'));
 });
 
-test('the lift never touches the no-character and the two-character layouts', () => {
-  /* default y is still the old one, and the both-sides branch still pins its own y */
+test('the shift never touches the no-character and the two-character layouts', () => {
   assert.match(renderFrame, /var mY=bothSides\?H\*\.10:H\*\.455;/);
-  assert.match(renderFrame, /if\(!bothSides&&colNameHere&&mside==='right'\)\{/);
-  /* the raise is capped, so a tall pill cannot drag the sticker up the frame */
-  assert.match(renderFrame, /Math\.min\(H\*\.09,/);
+  assert.match(renderFrame, /var pillCentered=!!\(!bothSides&&colNameHere&&mside==='right'\);/);
+  /* centred on the pill: the frame clamp uses the body width, not the full arm reach */
+  assert.match(renderFrame, /var mHalf=\(pillCentered\?100:mascotReach\(p\)\)\*ms/);
 });
