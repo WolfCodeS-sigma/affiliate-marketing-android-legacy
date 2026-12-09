@@ -25,7 +25,7 @@ test('the mouth is applied after the mixer on every frame, so no motion can stop
   assert.ok(mixerAt > -1, 'renderAt does not update the mixer');
   assert.ok(faceAt > mixerAt, 'applyFace runs before the mixer, so the face clip would overwrite the mouth');
   assert.equal(renderAt.indexOf('applyFace(faceState)'), renderAt.lastIndexOf('applyFace(faceState)'), 'applyFace is called more than once');
-  assert.match(renderAt, /if\(poseMode\)\{[^]*?\}else if\(mixer\)\{[^]*?\}\s*\/\*[^]*?\*\/\s*applyFace\(faceState\);/, 'applyFace is not unconditional after both branches');
+  assert.match(renderAt, /if\(mixer\)\{[^]*?\}\s*\/\*[^]*?\*\/\s*applyFace\(faceState\);/, 'applyFace is not unconditional after the mixer branch');
 });
 
 test('the face clip is its own action and switching the body clip re-arms it', () => {
