@@ -881,7 +881,7 @@ details.card>summary::-webkit-details-marker{display:none}
               <button class="btn" id="s-peye" type="button" aria-label="إظهار أو إخفاء المفتاح"><span class="ico" data-i="eye"></span></button>
               <button class="btn" id="s-ptest" type="button">اختبار</button>
             </div>
-            <p class="hint">صور المخزون بقت من Pixabay الأول (قرار المستخدم). المفتاح المجاني من <a href="https://pixabay.com/api/docs/" target="_blank" rel="noopener">pixabay.com/api/docs</a>. الترخيص بيسمح بالاستخدام التجاري بدون ذكر المصدر، وممنوع إعادة توزيع الملف نفسه كملف.</p>
+            <p class="hint">Pixabay آخر مصدر احتياطي في ترتيب توليد الصور (قرار المستخدم ٩ ديسمبر). المفتاح المجاني من <a href="https://pixabay.com/api/docs/" target="_blank" rel="noopener">pixabay.com/api/docs</a>. الترخيص بيسمح بالاستخدام التجاري بدون ذكر المصدر، وممنوع إعادة توزيع الملف نفسه كملف.</p>
             <p class="hint" id="s-pstate" hidden></p>
           </div>
           <div class="field">
@@ -4272,33 +4272,35 @@ function imgError(e){
 /* قاعدة ثابتة من المستخدم: التطبيق مجاني بالكامل. الخدمات اللي تحت كلها مجانية بس، وممنوع أي خدمة مدفوعة
    أو أي شحن/دفع جوه التطبيق، وممنوع بديل مدفوع لو خدمة وقفت. */
 var IMG_SERVICES=[
-  /* صور المخزون من Pixabay بقت أول اختيار (قرار المستخدم): صور حقيقية، تجاري بدون ذكر مصدر، ومفتاحها في الإعدادات. */
-  {id:'pixabay',name:'Pixabay (صور مخزون)',gap:1200,perDay:0,kind:'stock',base:'https://pixabay.com/api/'},
+  /* الترتيب بقرار المستخدم ٩ ديسمبر ٢٠٢٦: Pollinations بمفتاحه، ثم المجانية، ثم موديلات Hugging Face،
+     ثم OVH، ثم AI Horde، ثم Puter، وأخيراً Pixabay كاحتياطي أخير. الترتيب هنا هو ترتيب التنفيذ بالحرف
+     (imgPick بيمشي من فوق لتحت)، فأول مصدر جاهز هو اللي بيولّد. */
   /* الواجهة الجديدة (gen.pollinations.ai) بقت قبل القديمة (قرار المستخدم ١:١٤ صباحًا): بترجع صور من غير علامة مائية،
      وبترجع في ٦٫٦ ثانية في المتوسط على 768×768. ومحتاجة مفتاح إلزامي — من غيره الخدمة بترد 401 (اتقاس: ٤ محاولات بدون
      مفتاح كلها 401، ومحاولة واحدة قديمة رجعت 200 كانت رد متخزن للبرومبت نفسه مش وصول مجهول).
      عشان كده القديمة المجانية فضلت موجودة كاحتياطي: التطبيق مجاني ومينفعش يتوقف على مفتاح. */
   {id:'pollinations_key',name:'Pollinations (بمفتاحك)',gap:6000,perDay:0,kind:'url',base:'https://gen.pollinations.ai/image/',keyed:true},
   {id:'pollinations',name:'Pollinations (المجانية بدون مفتاح)',gap:45000,perDay:0,kind:'url',base:''},
-  /* Veida: اتجربت فعلاً — أول صورة مجانية بدون تسجيل على الموقع، بس مفيش واجهة برمجية عامة (الـAPI عندهم MCP وبيحتاج تسجيل دخول)،
-     يعني مش ينفع تتندى من كود التطبيق. سايبينها مطفية لحد ما يبقى ليها نقطة نهاية مجانية. */
-  {id:'veida',name:'Veida',gap:15000,perDay:7,kind:'api',base:''},
-  {id:'sd',name:'Stable Diffusion',gap:8000,perDay:0,kind:'api',base:''},
-  {id:'ovh_sdxl',name:'OVH SDXL (مجاني بدون مفتاح)',gap:30000,perDay:0,kind:'post',base:'https://stable-diffusion-xl.endpoints.kepler.ai.cloud.ovh.net/api/text2image'},
-  {id:'horde',name:'AI Horde (مجاني بدون مفتاح)',gap:10000,perDay:0,kind:'horde',base:'https://stablehorde.net/api/v2'},
   /* FLUX و Z-Image على Hugging Face: مجانيين بدون مفتاح ولا حساب، والـCORS بيوافق على الأصل فبيشتغلوا من جوه التطبيق.
      اتجربوا فعلاً ورجّعوا صور حقيقية (1152×864)، بس الحصة المجانية المجهولة صغيرة جداً (تقريباً صورتين تلاتة وبعدها الخدمة بترفض
-     برسالة ZeroGPU quota exceeded)، فمكانهم قبل آخر القائمة: احتياطي متأخر مش أساسي — وPuter بعدهم، فهو آخر واحد في القائمة. */
+     برسالة ZeroGPU quota exceeded). مكانهم بعد Pollinations وقبل OVH: أقوى المولّدات المجانية المتاحة. */
   {id:'flux',name:'FLUX.1 schnell (Hugging Face مجاني بدون مفتاح)',gap:8000,perDay:0,kind:'hf',base:'https://black-forest-labs-flux-1-schnell.hf.space',api:'infer',timeoutMs:150000,
    hfData:function(p){return [p,Math.floor(Math.random()*1e6),false,1152,864,4]}},
   {id:'zimage',name:'Z-Image Turbo (Hugging Face مجاني بدون مفتاح)',gap:8000,perDay:0,kind:'hf',base:'https://tongyi-mai-z-image-turbo.hf.space',api:'generate',timeoutMs:180000,
    hfData:function(p){return [p,'1152x864 ( 4:3 )',Math.floor(Math.random()*1e6),9,3,false,null]}},
-  /* Puter: قرار المستخدم (كان مؤجل، واتفتح لما بقى معاه توكن). مكانه آخر القائمة — آخر مصدر بعد Pixabay وPollinations
-     وكل البدائل. النداء مباشر على drivers/call، والرد ممكن يكون data URI (base64) أو لينك مستضاف صالح 24 ساعة.
+  {id:'ovh_sdxl',name:'OVH SDXL (مجاني بدون مفتاح)',gap:30000,perDay:0,kind:'post',base:'https://stable-diffusion-xl.endpoints.kepler.ai.cloud.ovh.net/api/text2image'},
+  {id:'horde',name:'AI Horde (مجاني بدون مفتاح)',gap:10000,perDay:0,kind:'horde',base:'https://stablehorde.net/api/v2'},
+  /* Puter: قرار المستخدم (كان مؤجل، واتفتح لما بقى معاه توكن). مكانه قبل Pixabay — مش آخر واحد في القائمة بقرار ٩ ديسمبر.
+     النداء مباشر على drivers/call، والرد ممكن يكون data URI (base64) أو لينك مستضاف صالح 24 ساعة.
      الحساب عليه 1000 كريدت شهرياً والصورة الواحدة بتاكل 108–149، فبنقفل على أي خطأ رصيد (402 / insufficient_funds)
      من غير إعادة محاولة والطلب يكمل على المصدر اللي قبله. الموديل الافتراضي من توثيق Puter الرسمي
      (docs.puter.com/AI/txt2img): gpt-image-2.6-flare — والموديل بيتبعت صريح عشان مايتغيرش لو غيّروا الافتراضي. */
-  {id:'puter',name:'Puter (آخر احتياطي)',gap:2000,perDay:0,kind:'puter',base:'https://api.puter.com/drivers/call'}
+  {id:'puter',name:'Puter (احتياطي بالكريدت)',gap:2000,perDay:0,kind:'puter',base:'https://api.puter.com/drivers/call'},
+  /* Pixabay آخر مصدر (قرار المستخدم ٩ ديسمبر): صور مخزون حقيقية، ترخيص تجاري بدون ذكر مصدر، ومفتاحها في الإعدادات.
+     مكانها هنا لأنها مش صورة للمنتج نفسه — آخر احتياطي لما كل المولّدات تفشل. */
+  {id:'pixabay',name:'Pixabay (آخر احتياطي، صور مخزون)',gap:1200,perDay:0,kind:'stock',base:'https://pixabay.com/api/'},
+  /* Veida: صف محجوز لسه مش موصّل (نوعه 'api' ومفيش نقطة نهاية). مكانه في آخر القائمة لحد ما يتحدد مساره. */
+  {id:'veida',name:'Veida',gap:15000,perDay:7,kind:'api',base:''}
 ];
 var PUTER_MODEL='gpt-image-2.6-flare';
 var IMG_USED_KEY='aff_img_used',imgQueue=[],imgBusy=false,imgLastAt={},imgFails={},imgDown={},imgCool={};

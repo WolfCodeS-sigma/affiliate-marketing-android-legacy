@@ -16,10 +16,13 @@ function grab(name) {
   throw new Error('unbalanced ' + name);
 }
 
-test('Puter is the last image source and needs a token', () => {
+test('Puter comes right before the last-resort Pixabay source and needs a token', () => {
   const list = inline.slice(inline.indexOf('var IMG_SERVICES=['), inline.indexOf('var PUTER_MODEL='));
   const ids = [...list.matchAll(/\{id:'([^']+)'/g)].map(m => m[1]);
-  assert.equal(ids[ids.length - 1], 'puter', 'Puter must be last: ' + ids.join(','));
+  /* قرار المستخدم ٩ ديسمبر: Pixabay آخر مصدر، وPuter قبله مباشرة */
+  assert.equal(ids[ids.length - 3], 'puter', 'Puter must sit right before Pixabay: ' + ids.join(','));
+  assert.equal(ids[ids.length - 2], 'pixabay', 'Pixabay is the last real source: ' + ids.join(','));
+  assert.equal(ids[ids.length - 1], 'veida', 'unwired Veida row is parked last: ' + ids.join(','));
   assert.match(list, /id:'puter'[^}]*kind:'puter'[^}]*base:'https:\/\/api\.puter\.com\/drivers\/call'/);
   assert.match(inline, /if\(sv\.kind==='puter'&&!securePuter\)return false;/);
   assert.match(inline, /if\(sv\.kind==='puter'\)return puterSend\(\);/);
