@@ -1715,7 +1715,7 @@ function tplBlock(ptp,dp){
   var out='\n\nقالب الخانات المختار ('+(PTYPES[ptp]||PTYPES.general)+'). رتّب مضمون كابشن فيسبوك على الخانات دي بالترتيب، وكل خانة ما فيهاش معلومة في مدخلات المستخدم تتساب من غير ما تخترع حاجة ولا تكتب قوسين فاضيين:\n'+slots.map(function(x,i){return (i+1)+') '+x}).join('\n');
   if(dp&&TPL_PLAT[dp])out+='\n'+TPL_PLAT[dp];
   if(ptp==='furniture')out+='\nمهما كانت المنصة: ممنوع أي رقم سعر في المفروشات.';
-  out+='\n\nقواعد الكابشن الثابتة: كل كابشن (فيسبوك وتيك توك وإنستغرام ووصف يوتيوب) من 350 إلى 400 كلمة (عدّ الكلمات قبل ما ترد). أسلوب إنساني دافي بالمصري، قريب من قلب المشاهد، بيحاور مش بيعلن، وبالمنتج نفسه مش بكلام عام. لو في كشف (إفصاح) عن العمولة فهو سطر صادق قصير مش عيب. ممنوع «اكتب تم» وأي طلب كتابة كلمة. إيموجي قليل متوازن من هذه المجموعة فقط ('+EMO_SET+'): حد أقصى 5 في كل كابشن طويل (فيسبوك وتيك توك وإنستغرام ووصف يوتيوب)، و3 في التعليق المثبت أو الرد القصير، وواحد كحد أقصى في كل جملة على الشاشة. 5 هاشتاجات بالظبط في الآخر. لا وعود مطلقة (أفضل، أرخص، مضمون 100%، علاج، نتيجة مضمونة).';
+  out+='\n\nقواعد الكابشن الثابتة: كل كابشن (فيسبوك وتيك توك وإنستغرام ووصف يوتيوب) من 350 إلى 400 كلمة (عدّ الكلمات قبل ما ترد). أسلوب إنساني دافي بالمصري، قريب من قلب المشاهد، بيحاور مش بيعلن، وبالمنتج نفسه مش بكلام عام. لو في كشف (إفصاح) عن العمولة فهو سطر صادق قصير مش عيب. ممنوع «اكتب تم» وأي طلب كتابة كلمة. إيموجي مناسب من هذه المجموعة فقط ('+EMO_SET+')، وموزّع على الكابشن كله: إيموجي واحد كل سطرين تقريباً، وكل إيموجي بيليق بالجملة اللي جنبه، وممنوع تجميع الإيموجي في آخر النص أو في سطر واحد. حد أقصى 10 إيموجي في الكابشن الطويل كله (فيسبوك وتيك توك وإنستغرام ووصف يوتيوب)، و3 في التعليق المثبت أو الرد القصير موزّعين على النص مش مجمّعين في آخره، وواحد كحد أقصى في كل جملة على الشاشة. 5 هاشتاجات بالظبط في الآخر. لا وعود مطلقة (أفضل، أرخص، مضمون 100%، علاج، نتيجة مضمونة).';
   return out;
 }
 /* أرقام النطق والمدة في مكان واحد: متوسط سرعة الكلام بالكلمة/ثانية، وهامش التقريب على عدد الكلمات، ومدى سرعة الصوت اللي التطبيق بيقبله (نفس مدى السلايدر 0.1–2.0) */
@@ -1821,7 +1821,7 @@ function fixCapLength(s,text,offers,notes,label,opt){
   function step(t,k){
     if(ok(t)||k>=CAP_RETRIES)return Promise.resolve(t);
     var n=fin(t),gap=n<CAP_MIN?('ناقص '+(CAP_MIN-n)+' كلمة'):('زيادة '+(n-CAP_MAX)+' كلمة');
-    var p='أعد صياغة '+label+' التالي ليصبح طوله النهائي بين '+CAP_MIN+' و'+CAP_MAX+' كلمة. الطول الحالي '+n+' كلمة، فإنت '+gap+'. يعني جسم الكابشن لازم يكون بين '+lo+' و'+hi+' كلمة بالظبط، لأن '+pad+' كلمة سطور تنبيه جاهزة بتتضاف آلياً بعده. احتفظ بنفس الهوك والمعنى وترتيب الأفكار، وبنفس الخاتمة «التفاصيل في التعليقات» ثم الـ5 هاشتاجات الثابتة في الآخر. ممنوع إضافة أي سعر أو مواصفة أو ضمان أو ادعاء جديد غير موجود في النص أو في معلومات المستخدم التالية، وممنوع الروابط، وحد أقصى 5 إيموجي. اللهجة مصرية دافئة. اخرج نص الكابشن فقط بدون أي شرح.\n\nمعلومات المستخدم:\n'+(offers||'(لا يوجد)')+'\n\nالكابشن الحالي ('+n+' كلمة):\n'+t;
+    var p='أعد صياغة '+label+' التالي ليصبح طوله النهائي بين '+CAP_MIN+' و'+CAP_MAX+' كلمة. الطول الحالي '+n+' كلمة، فإنت '+gap+'. يعني جسم الكابشن لازم يكون بين '+lo+' و'+hi+' كلمة بالظبط، لأن '+pad+' كلمة سطور تنبيه جاهزة بتتضاف آلياً بعده. احتفظ بنفس الهوك والمعنى وترتيب الأفكار، وبنفس الخاتمة «التفاصيل في التعليقات» ثم الـ5 هاشتاجات الثابتة في الآخر. ممنوع إضافة أي سعر أو مواصفة أو ضمان أو ادعاء جديد غير موجود في النص أو في معلومات المستخدم التالية، وممنوع الروابط، وإيموجي واحد كل سطرين تقريباً بحد أقصى 10 إيموجي في الكابشن كله. اللهجة مصرية دافئة. اخرج نص الكابشن فقط بدون أي شرح.\n\nمعلومات المستخدم:\n'+(offers||'(لا يوجد)')+'\n\nالكابشن الحالي ('+n+' كلمة):\n'+t;
     return gem(s,p,null).then(function(r){
       /* الفلتر بيتشغّل تاني على نتيجة الإعادة: إعادة الصياغة ممكن ترجّع سعر أو وعد أو هاشتاجات زيادة */
       var t2=pol(String(r||'').replace(/^```\w*\s*/,'').replace(/```\s*$/,'').trim());
@@ -2303,6 +2303,11 @@ function isColdStart(){
 /* سطور التنبيه بتتضاف بعد ضبط طول الكابشن، وعدد كلماتها بيتحسب قبل الضبط
    عشان الرقم اللي بيتعرض هو الرقم اللي بيتنشر فعلاً (قرار المستخدم ٩ ديسمبر ٢٠٢٦). */
 function noticeSuffix(lines){return (lines&&lines.length)?('\n\n'+lines.join('\n')):''}
+/* حد الإيموجي في النص المنشور: 10 في الكابشن، 3 في التعليق المثبت/الرد (قرار المستخدم ٩ ديسمبر ٢٠٢٦).
+   سطور التنبيه كل سطر فيه إيموجي، فميزانية الكابشن بتتخصم بطول إيموجي السطور دي عشان
+   الحد الأقصى يتحسب على النص اللي بيتنشر فعلاً. */
+var CAP_EMOJI_MAX=10,PIN_EMOJI_MAX=3;
+function capEmojiBudget(lines,max){var used=countEmoji(noticeSuffix(lines));return Math.max(0,(max==null?CAP_EMOJI_MAX:max)-used)}
 function addAppNotices(caps,lines){
   if(!lines||!lines.length)return caps;
   var suffix=noticeSuffix(lines);
@@ -2350,7 +2355,7 @@ function analyze(){
   gem(s,buyerPrompt(product,offers,pickedOffer),BUYER_SCHEMA).then(function(buyer){
     $('#btn-analyze-t').textContent='اكتمل تحليل دوافع الشراء؛ جارٍ إنشاء المحتوى...';
     return noticesP.then(function(nlines){
-    var padW=wordCount(noticeSuffix(nlines));
+    var padW=wordCount(noticeSuffix(nlines)),padE=capEmojiBudget(nlines);
     return callGemini(s,buildPrompt(product,offers,s,aff,buyer,mode,effPtype(mode),voiceSpeed(),videoTargetSecs(),pickedOffer,padW)).then(function(r){
       var noon=s.noon.split(/\n+/).map(function(x){return x.trim()}).filter(Boolean),
         plat=mode==='single'?'product':(((pickedOffer||{}).offer||{}).store||'unknown'),
@@ -2397,9 +2402,10 @@ function analyze(){
         return {question:x.question||'',reply:t};
       });
       var P=function(t,em){return polishText(t,{noPrice:pcfg.noPrice,tags:5,emoji:em})};
-      var Pcap=function(t){return P(t,5)};
+      /* ميزانية الإيموجي بعد خصم إيموجي سطور التنبيه، عشان النص المنشور ما يعديش الحد */
+      var Pcap=function(t){return P(t,padE)};
       ['fb','tt','ig','yt'].forEach(function(k){pin[k]=P(pin[k],3)});
-      ytDesc=P(ytDesc,5);
+      ytDesc=Pcap(ytDesc);
       replies=replies.map(function(x){return {question:x.question,reply:P(x.reply,3)}});
       var ovAll=arrN([r.ov1,r.ov2,r.ov3,r.ov4,r.ov5],5),ovBudget=3;
       ovAll=ovAll.map(function(t){var c=countEmoji(t),keep=Math.min(1,ovBudget);ovBudget-=Math.min(c,keep);return capEmoji(t,keep)});
@@ -2409,7 +2415,7 @@ function analyze(){
         fixCapLength(s,Pcap(fillNo(r.ig_caption)),offers,bl.notes,'كابشن إنستغرام',{pad:padW,polish:Pcap}),
         fixCapLength(s,Pcap(ytDesc),offers,bl.notes,'وصف يوتيوب',{pad:padW,polish:Pcap})
       ]).then(function(caps){
-        return addAppNotices(caps,nlines);
+        return addAppNotices(caps,nlines).map(function(c){return capEmoji(c,CAP_EMOJI_MAX)});
       }).then(function(caps){
       var rec={
         id:'c'+Date.now(),date:new Date().toISOString(),product:product,mode:mode,platform:plat,link:link,notes:bl.notes,
