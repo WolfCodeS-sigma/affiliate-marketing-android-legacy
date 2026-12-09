@@ -278,7 +278,9 @@ if(typeof originalRenderFrame==='function'&&typeof window.pill==='function'){
         return savedPill.call(this,c,w,h,label,x,y,size,bg,fg,scale);
       };
     }
-    try{originalRenderFrame.call(this,ctx,width,height,time,model);}
+    /* arguments بتتبعت كلها: الدالة الأصلية بتاخد characterRenderer كسادس بارامتر، وتمرير الخمسة
+       بس كان بيخلي الشخصية ما تترسمش لأي كود بينادي window.renderFrame من بره. */
+    try{originalRenderFrame.apply(this,arguments);}
     finally{if(savedPill)window.pill=savedPill;}
     var scale=width/720;
     var remaining=(Number(model&&model.total)||0)-time;

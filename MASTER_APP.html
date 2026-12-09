@@ -5434,10 +5434,12 @@ function renderFrame(ctx,W,H,t,M,characterRenderer){
       drawRing(ctx,W*.80,yPrice,pw/2+15*u,rs*.9+11*u,rv,lb.ring);
     }
   }/* الشارة في المنطقة الآمنة أعلى اليمين، بعيد عن نص الدعوة (نفس القيم اللي كان اللف في runtime-enhancements بيحاول يفرضها) */
-  /* الشخصية */
-  if(lb.mascot){
-    var right=lb.mside==='right',mx=right?W*.84:W*.16;
-    if(M.character==='wolfphoto'){
+  /* الشخصية والستيكر عنصرين مستقلين: الستيكر بيترسم لما يكون مفعّل مهما كانت الشخصية المختارة.
+     لو الشخصية واخدة نفس جهة الستيكر، الستيكر بيتنقل للجهة التانية، ولو الجهتين مشغولين بيرجع
+     لنص الكادر بحجم 45% فوق الكلمة الكبيرة (أعلى منطقة فاضية في الكادر). */
+  var right=lb.mside==='right',mx=right?W*.84:W*.16;
+  var charSides={left:false,right:false};
+  if(M.character==='wolfphoto'){
       /* Σ.W.C: up to two characters, one on each side; the pose set follows the side, size and in-plane tilt come from the studio settings */
       if(characterRenderer&&window.WolfPhotoCharacter){
         var wpFrac=clampN((Number(lb.wpSize)||100)/100,.1,1.3),wpHeight=H*.48*wpFrac,wpIn=Math.max(0,wpFrac-1)*.2,wpTilt=clampN(Number(lb.wpTilt)||0,-15,15),wpFace=M.faceAt?M.faceAt(t):null;
@@ -5445,6 +5447,7 @@ function renderFrame(ctx,W,H,t,M,characterRenderer){
         ['left','right'].forEach(function(pos){
           if(lb.wpFull&&pos==='right')return;
           var wpR=characterRenderer[pos];if(!wpR)return;
+          charSides[pos]=true;
           if(wpR.setFace)wpR.setFace(wpFace);
           wpR.renderAt(t);
           /* الإزاحة بتاعة الشخصية نفسها مش مكان الشاشة: مع «تبديل» بتتبدل معاها */
@@ -5452,7 +5455,9 @@ function renderFrame(ctx,W,H,t,M,characterRenderer){
           window.WolfPhotoCharacter.drawPlaced(ctx,wpR,{x:(lb.wpFull?W*.5:(pos==='right'?W*(.84-wpIn):W*(.16+wpIn))+W*wpOff/100),bottom:H*(.695+(lb.wpFull?0:wpOffY/100)),height:wpHeight,tilt:wpTilt});
         });
       }
-    }else if(M.character==='wolf3d'&&characterRenderer){
+    }else if(M.character==='wolf3d'){
+      if(!characterRenderer)throw new Error('تعذر تحميل المجسم ثلاثي الأبعاد للشخصية، فالفيديو لم يبدأ.');
+      charSides[right?'right':'left']=true;
       var g3=lb.g3||{size:100,x:0,y:0,yaw:0,tilt:0},characterHeight=H*.48*(g3.size/100),characterWidth=characterHeight*(2/3);
       mx+=W*g3.x/100*(right?-1:1);
       /* الشخصية ثلاثية الأبعاد: تعبير ووضع جسم لكل مشهد، نظر وإشارة ناحية المنتج، وميرور حسب الجهة */
@@ -5478,20 +5483,27 @@ function renderFrame(ctx,W,H,t,M,characterRenderer){
       ctx.save();ctx.globalAlpha=1;
       ctx.drawImage(characterRenderer.canvas,mx-characterWidth/2,H*(.455+g3.y/100)-characterHeight/2,characterWidth,characterHeight);
       ctx.restore();
-    }else{
-      /* المجسم: لو مش محمّل، الرندر يقف برسالة واضحة بدل ما يرسم الاستيكر بداله */
-      if(M.character==='wolf3d')throw new Error('تعذر تحميل المجسم ثلاثي الأبعاد للشخصية، فالفيديو لم يبدأ.');
-      var f=clampN((t-b1+.2)/.4,0,1)+clampN((t-b2+.2)/.4,0,1),ms=H*.30/260*(lb.msize||100)/100;
-      /* وضع حسب دور المشهد لما الاختيار يتفعّل — بيستخدم نفس دالة sceneRoleOf بتاعة الإيموجي. */
-      if(lb.poseAuto){var rr=sceneRoleOf(ov,sc,(M.ov||[]).length);f=ROLE_POSE[rr]!=null?ROLE_POSE[rr]:1}
-      /* شكل ثابت مختار من مكتبة التسويق: بيغلب الحركة التلقائية، و«حسب دور المشهد» لسه بيغلب الكل */
-      else if(lb.mshape!=null&&lb.mshape!=='auto'&&isFinite(Number(lb.mshape)))f=clampN(Number(lb.mshape),0,POSES.length-1);
-      var p=poseAt(f);
-      /* الشخصية بتتزحزح للداخل بالحد الأدنى اللي يخلي الكف والنجوم جوه الكادر */
-      var mHalf=mascotReach(p)*ms,mLo=mHalf+W*.01,mHi=W-mHalf-W*.01;
-      mx=(mLo<=mHi)?clampN(mx,mLo,mHi):W/2;
-      (window.drawMascot||drawMascot)(B,p,mx,H*.455,ms,t,right);
     }
+  if(lb.mascot){
+    /* جهة الستيكر: جهته المختارة، وإلا الجهة الفاضية. لو الجهتين مشغولين بشخصيتين
+       بيرجع لنفس جهته بحجم 45% في الشريط الفاضي فوق (مفيش مكان تاني فاضي في الكادر). */
+    var mside=right?'right':'left';
+    if(charSides[mside]&&!charSides[mside==='left'?'right':'left'])mside=mside==='left'?'right':'left';
+    var bothSides=charSides.left&&charSides.right;
+    var mscale=bothSides?.45:1;
+    var ms=H*.30/260*(lb.msize||100)/100*mscale;
+    var mY=bothSides?H*.10:H*.455;
+    mx=mside==='right'?W*.84:W*.16;right=mside==='right';
+    var f=clampN((t-b1+.2)/.4,0,1)+clampN((t-b2+.2)/.4,0,1);
+    /* وضع حسب دور المشهد لما الاختيار يتفعّل — بيستخدم نفس دالة sceneRoleOf بتاعة الإيموجي. */
+    if(lb.poseAuto){var rr=sceneRoleOf(ov,sc,(M.ov||[]).length);f=ROLE_POSE[rr]!=null?ROLE_POSE[rr]:1}
+    /* شكل ثابت مختار من مكتبة التسويق: بيغلب الحركة التلقائية، و«حسب دور المشهد» لسه بيغلب الكل */
+    else if(lb.mshape!=null&&lb.mshape!=='auto'&&isFinite(Number(lb.mshape)))f=clampN(Number(lb.mshape),0,POSES.length-1);
+    var p=poseAt(f);
+    /* الشخصية بتتزحزح للداخل بالحد الأدنى اللي يخلي الكف والنجوم جوه الكادر */
+    var mHalf=mascotReach(p)*ms,mLo=mHalf+W*.01,mHi=W-mHalf-W*.01;
+    mx=(mLo<=mHi)?clampN(mx,mLo,mHi):W/2;
+    (window.drawMascot||drawMascot)(B,p,mx,mY,ms,t,right);
   }
   /* كتلة النص الواحدة: نفس الستايل ونفس المكان للهوك وأول جملة ونص كل مشهد */
   var ov=M.ov[sc],capText='',capLocal=0;
@@ -5991,6 +6003,31 @@ function vEst(){
 ['o-per','o-ratio','o-bg','o-pal','o-sfx','o-hook','o-price','o-character','o-ov1','o-ov2','o-ov3','o-ov4','o-ov5','l-best','l-fast','l-excl','l-lim','l-arrow','l-curve','l-curve-flip','l-mascot','l-mside','wp-left','wp-right','wp-swap','wp-full','wp-size','wp-tilt'].forEach(function(id){
   var e=$('#'+id);if(e)e.addEventListener('input',vEst);
 });
+/* إعدادات الستيكر وأسماء الألوان بتتحفظ محلياً: قبل كده أي إعادة تحميل كانت بترجّع الستيكر
+   مقفول من غير ما المستخدم يعرف، وكانت أسماء الألوان بتتمسح. المفاتيح: aff_lib و aff_colors. */
+(function(){
+  var IDS=['l-mascot','l-msize','l-mside','l-mshape','l-poseauto'];
+  var saved=store.get('aff_lib',null);
+  if(saved&&typeof saved==='object'){
+    IDS.forEach(function(id){
+      var e=$('#'+id);if(!e||!(id in saved))return;
+      if(e.type==='checkbox')e.checked=saved[id]===true;
+      else if(saved[id]!=null)e.value=String(saved[id]);
+    });
+  }
+  var colors=$('#o-colors'),savedColors=store.get('aff_colors','');
+  if(colors&&typeof savedColors==='string'&&savedColors)colors.value=savedColors;
+  function save(){
+    var o={};
+    IDS.forEach(function(id){var e=$('#'+id);if(e)o[id]=(e.type==='checkbox')?e.checked:e.value});
+    store.set('aff_lib',o);
+    if(colors)store.set('aff_colors',colors.value);
+  }
+  IDS.concat(['o-colors']).forEach(function(id){
+    var e=$('#'+id);if(!e)return;
+    e.addEventListener('change',save);e.addEventListener('input',save);
+  });
+})();
 /* اختيار الحركة: بيتحفظ ويتقرأ في runtime-enhancements.js عن طريق window.WolfMotionChoice،
    فالمعاينة والفيديو الاتنين بيستخدموا نفس الحركة. */
 (function(){
@@ -6352,9 +6389,10 @@ function makeVideo(cfg){
       });
   }).then(function(mix){
     if(V.cancel)throw new Error('cancel');
-    var prepareCharacter=mdl.character==='wolf3d'&&mdl.lib.mascot
+    /* الشخصية بتتجهز على اختيارها هي بس — الستيكر بقى مستقل عنها ومش بيوقف تجهيزها. */
+    var prepareCharacter=mdl.character==='wolf3d'
       ?(window.WolfGlbVideoRenderer?window.WolfGlbVideoRenderer.create({width:512,height:768}):Promise.reject(new Error('عارض الشخصية ثلاثية الأبعاد غير جاهز')))
-      :(mdl.character==='wolfphoto'&&mdl.lib.mascot
+      :(mdl.character==='wolfphoto'
         ?(window.WolfPhotoVideoRenderer&&window.WolfPhotoVideoRenderer.createSet
           ?(function(){
               /* نفس تركيبة Σ.W.C اللي اتجهزت في الخلفية: بنستخدمها زي ما هي، فالرندر ما يدفعش
