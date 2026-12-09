@@ -772,6 +772,7 @@ details.card>summary::-webkit-details-marker{display:none}
           <div class="float-item"><span class="txt" id="fl-cap">لا يوجد كابشن بعد</span><button class="btn sm primary" id="fl-cap-c" type="button"><span class="ico" data-i="copy"></span> <span id="fl-cap-c-t">نسخ الكابشن</span></button></div>
           <div class="float-item"><span class="txt" id="fl-com">لا يوجد تعليق بعد</span><button class="btn sm warm" id="fl-com-c" type="button"><span class="ico" data-i="pin"></span> نسخ أول تعليق للتثبيت الفوري</button></div>
         </div>
+        <p class="small-note" id="fl-wc" style="margin:6px 0 0"></p>
         <p class="remind"><strong>تذكير:</strong> فور نشر الفيديو الصق أول تعليق وثبّته قبل أي شيء آخر، فهو ما يحوّل المشاهدة إلى بيع.</p>
       </div>
       <div class="grid2">
@@ -2614,8 +2615,16 @@ function platPanel(r){
   return card('o-yt','عنوان الشورتس (SEO)','msg',r.ytTitle||'','','ytTitle')+card('o-ytd','وصف الفيديو','msg',r.ytDesc||'','الرابط داخل الوصف. انسخه في خانة الوصف عند الرفع. <span id="wc-ytd">'+capWcText(r.ytDesc)+'</span>','ytDesc')+pinCard('o-pin',p.yt,'pin.yt','وجّه المشاهد للرابط في وصف الفيديو، وثبّت التعليق بعد النشر.');
 }
 function capWcText(t){var n=wordCount(t);return 'عدد الكلمات: '+n+(n>=350&&n<=400?' (داخل 350 إلى 400)':' (المطلوب 350 إلى 400)')}
+/* عدّاد مركز النشر: نفس عدّاد كارت التحليل ونفس النص، عشان الرقم اللي المستخدم بيشوفه
+   وقت النسخ هو نفس الرقم اللي بيتنشر. في يوتيوب بيعدّ الوصف مش العنوان. */
+function capWcLine(r,k){
+  if(!r)return '';
+  var t=k==='yt'?(r.ytDesc||''):(r[k]||'');
+  return t?capWcText(t):'';
+}
 function updateWc(){
   if(!state.last)return;var r=state.last;
+  var flw=document.getElementById('fl-wc');if(flw)flw.textContent=capWcLine(r,capKey);
   [['wc-fb',r.fb],['wc-tt',r.tt],['wc-ig',r.ig],['wc-ytd',r.ytDesc]].forEach(function(x){var e=document.getElementById(x[0]);if(e)e.textContent=capWcText(x[1])});
 }
 function renderPlat(){
@@ -7255,6 +7264,7 @@ function capOf(r,k){return !r?'':(k==='yt'?(r.ytTitle||''):(r[k]||''))}
 function renderFloat(){
   var r=state.last;
   $('#fl-cap').textContent=capOf(r,capKey)||'لا يوجد كابشن بعد';
+  var flw=$('#fl-wc');if(flw)flw.textContent=capWcLine(r,capKey);
   $('#fl-com').textContent=(r&&pins(r)[capKey])||'لا يوجد تعليق بعد';
   $('#fl-cap-c-t').textContent=capKey==='yt'?'نسخ العنوان والوصف':'نسخ الكابشن';
   $$('#v-cap-seg button').forEach(function(b){b.setAttribute('aria-pressed',b.getAttribute('data-vcap')===capKey?'true':'false')});
