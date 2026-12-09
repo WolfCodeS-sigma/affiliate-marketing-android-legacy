@@ -780,4 +780,164 @@ public class WolfMediaSaverPlugin extends Plugin {
             call.reject("Could not open the Android share sheet", e);
         }
     }
+
+    /* ---------- generic document save (CSV / JSON / WAV) ----------
+       The CSV/JSON/WAV buttons used to end at an <a download> blob click, which the
+       Android WebView drops because no DownloadListener is registered. These three
+       methods stream the same Blob into the shared Downloads folder through
+       MediaStore, so the file is visible in /sdcard/Download on Android 10+.
+       Nothing about names, columns or the video pipeline changes here. */
+    private static final class DocumentSession {
+        final Uri uri;
+        final OutputStream stream;
+        final String displayName;
+        final String mimeType;
+        long bytesWritten;
+        DocumentSession(Uri uri, OutputStream stream, String displayName, String mimeType) {
+            this.uri = uri; this.stream = stream; this.displayName = displayName;
+            this.mimeType = mimeType; this.bytesWritten = 0L;
+        }
+    }
+    private final ConcurrentHashMap<String, DocumentSession> documents = new ConcurrentHashMap<>();
+
+    @PluginMethod
+    public void beginDocument(PluginCall call) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+            call.reject("MediaStore Downloads requires Android 10 or newer");
+            return;
+        }
+        String requestedName = call.getString("fileName", "document.txt");
+        String mimeType = call.getString("mimeType", "application/octet-stream");
+        String safeName = requestedName == null ? "" : requestedName.replaceAll("[^A-Za-z0-9._-]", "_");
+        safeName = safeName.replaceAll("^\\.+", "");
+        if (safeName.isEmpty()) safeName = "document.txt";
+        if (mimeType == null || mimeType.trim().isEmpty()) mimeType = "application/octet-stream";
+
+        Uri itemUri = null;
+        try {
+            ContentValues values = new ContentValues();
+            values.put(MediaStore.MediaColumns.DISPLAY_NAME, safeName);
+            values.put(MediaStore.MediaColumns.DATE_ADDED, System.currentTimeMillis() / 1000L);
+            values.put(MediaStore.MediaColumns.DATE_MODIFIED, System.currentTimeMillis() / 1000L);
+            values.put(MediaStore.MediaColumns.MIME_TYPE, mimeType);
+            values.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS);
+            values.put(MediaStore.MediaColumns.IS_PENDING, 1);
+
+            itemUri = getContext().getContentResolver().insert(
+                    MediaStore.Downloads.EXTERNAL_CONTENT_URI, values);
+            if (itemUri == null) throw new IllegalStateException("MediaStore did not create a Downloads entry");
+
+            OutputStream stream = getContext().getContentResolver().openOutputStream(itemUri, "w");
+            if (stream == null) throw new IllegalStateException("Could not open the Downloads output stream");
+
+            String sessionId = UUID.randomUUID().toString();
+            documents.put(sessionId, new DocumentSession(itemUri, stream, safeName, mimeType));
+            JSObject result = new JSObject();
+            result.put("sessionId", sessionId);
+            result.put("fileName", safeName);
+            call.resolve(result);
+        } catch (Exception e) {
+            if (itemUri != null) {
+                try { getContext().getContentResolver().delete(itemUri, null, null); } catch (Exception ignored) {}
+            }
+            call.reject("Could not start the document save: " + safeMessage(e), e);
+        }
+    }
+
+    @PluginMethod
+    public void appendDocumentChunk(PluginCall call) {
+        String sessionId = call.getString("sessionId");
+        String encoded = call.getString("base64");
+        if (sessionId == null || encoded == null) {
+            call.reject("sessionId and base64 are required");
+            return;
+        }
+        if (encoded.length() > MAX_CHUNK_BASE64) {
+            call.reject("Document chunk exceeds the safe transfer size");
+            return;
+        }
+        DocumentSession session = documents.get(sessionId);
+        if (session == null) {
+            call.reject("Document save session was not found");
+            return;
+        }
+        try {
+            byte[] bytes = Base64.decode(encoded, Base64.NO_WRAP);
+            session.stream.write(bytes);
+            session.bytesWritten += bytes.length;
+            JSObject result = new JSObject();
+            result.put("bytesWritten", bytes.length);
+            result.put("totalBytesWritten", session.bytesWritten);
+            call.resolve(result);
+        } catch (Exception e) {
+            call.reject("Could not write document data", e);
+        }
+    }
+
+    @PluginMethod
+    public void finishDocument(PluginCall call) {
+        String sessionId = call.getString("sessionId");
+        DocumentSession session = sessionId == null ? null : documents.remove(sessionId);
+        if (session == null) {
+            call.reject("Document save session was not found");
+            return;
+        }
+        try {
+            session.stream.flush();
+            session.stream.close();
+            if (session.bytesWritten <= 0L) throw new IOException("The saved document is empty");
+
+            ContentValues publish = new ContentValues();
+            publish.put(MediaStore.MediaColumns.IS_PENDING, 0);
+            publish.put(MediaStore.MediaColumns.DATE_MODIFIED, System.currentTimeMillis() / 1000L);
+            int changed = getContext().getContentResolver().update(session.uri, publish, null, null);
+            if (changed < 1) throw new IllegalStateException("MediaStore could not publish the document");
+            getContext().getContentResolver().notifyChange(session.uri, null);
+
+            long publishedSize;
+            String publishedName;
+            try (Cursor cursor = getContext().getContentResolver().query(
+                    session.uri,
+                    new String[] {MediaStore.MediaColumns.SIZE, MediaStore.MediaColumns.IS_PENDING,
+                            MediaStore.MediaColumns.DISPLAY_NAME},
+                    null, null, null)) {
+                if (cursor == null || !cursor.moveToFirst()) {
+                    throw new IllegalStateException("MediaStore did not return the document row");
+                }
+                publishedSize = cursor.getLong(cursor.getColumnIndexOrThrow(MediaStore.MediaColumns.SIZE));
+                int pendingColumn = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns.IS_PENDING);
+                if (cursor.getInt(pendingColumn) != 0) {
+                    throw new IllegalStateException("MediaStore kept the document in pending state");
+                }
+                publishedName = cursor.getString(cursor.getColumnIndexOrThrow(MediaStore.MediaColumns.DISPLAY_NAME));
+            }
+            if (publishedSize != session.bytesWritten) {
+                throw new IllegalStateException("The published document size does not match the bytes written");
+            }
+            if (publishedName == null || publishedName.isEmpty()) publishedName = session.displayName;
+
+            JSObject result = new JSObject();
+            result.put("uri", session.uri.toString());
+            result.put("fileName", publishedName);
+            result.put("relativePath", Environment.DIRECTORY_DOWNLOADS + "/" + publishedName);
+            result.put("mimeType", session.mimeType);
+            result.put("bytesWritten", session.bytesWritten);
+            result.put("publishedSize", publishedSize);
+            call.resolve(result);
+        } catch (Exception e) {
+            deleteQuietly(session.uri);
+            call.reject("Could not finish saving the document: " + safeMessage(e), e);
+        }
+    }
+
+    @PluginMethod
+    public void abortDocument(PluginCall call) {
+        String sessionId = call.getString("sessionId");
+        DocumentSession session = sessionId == null ? null : documents.remove(sessionId);
+        if (session != null) {
+            try { session.stream.close(); } catch (Exception ignored) {}
+            try { getContext().getContentResolver().delete(session.uri, null, null); } catch (Exception ignored) {}
+        }
+        call.resolve();
+    }
 }

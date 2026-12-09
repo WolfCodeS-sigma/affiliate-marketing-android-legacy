@@ -1098,6 +1098,17 @@ function copyText(text,label){
   }else fallback();
 }
 function saveBlob(name,blob){
+  /* داخل تطبيق Android الـ WebView بيرمي طلب التحميل (مفيش DownloadListener)، فالملف
+     كان بيتقال عنه «تم تجهيز الملف» من غير ما يتكتب. المسار الأصلي (MediaStore) بيحفظ
+     نفس الملف في مجلد التنزيلات، والمتصفح بيفضل زي ما هو على الـ blob + <a download>. */
+  if(isNativeAndroid()&&typeof window.saveFileToPhone==='function'){
+    window.saveFileToPhone(blob,name).then(function(saved){
+      toast('تم تجهيز الملف: '+((saved&&saved.fileName)||name),'ok');
+    }).catch(function(error){
+      toast('تعذر حفظ الملف: '+((error&&error.message)||'خطأ غير معروف'),'err');
+    });
+    return;
+  }
   var u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();
   setTimeout(function(){URL.revokeObjectURL(u)},8000);
   toast('تم تجهيز الملف: '+name,'ok');

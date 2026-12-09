@@ -9,7 +9,7 @@
     "prepare:android": "node scripts/prepare-android.mjs",
     "build:android": "npm run build:web && npm run prepare:android && npx cap sync android",
     "android:debug": "npm run build:android && cd android && ./gradlew --no-daemon assembleDebug",
-    "test": "node --test tests/compare.test.mjs tests/reset.test.mjs tests/inapp.test.mjs tests/puter.test.mjs tests/signing.test.mjs tests/models.test.mjs tests/gemini-fallback.test.mjs"
+    "test": "node --test tests/compare.test.mjs tests/reset.test.mjs tests/inapp.test.mjs tests/puter.test.mjs tests/signing.test.mjs tests/models.test.mjs tests/gemini-fallback.test.mjs tests/save-file.test.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^8.0.0",
