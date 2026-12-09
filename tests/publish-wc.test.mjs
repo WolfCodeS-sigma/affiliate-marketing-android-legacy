@@ -51,3 +51,26 @@ test('مفيش كابشن = عدّاد فاضي', () => {
 test('تعديل الكابشن بيحدّث العدّادين مع بعض', () => {
   assert.match(html, /var flw=document\.getElementById\('fl-wc'\);if\(flw\)flw\.textContent=capWcLine\(r,capKey\);/);
 });
+
+const rows = new Function(grab('taRows') + '\nreturn taRows;')();
+
+test('ارتفاع خانة كابشن مركز النشر الضعف', () => {
+  const short = 'x'.repeat(200); /* ceil(200/48)+1 = 6 */
+  assert.equal(rows(short, 48), 6);
+  assert.equal(rows(short, 48, 2), 12);
+  assert.equal(rows('', 48), 3);
+  assert.equal(rows('', 48, 2), 6);
+  const long = 'x'.repeat(5000);
+  assert.equal(rows(long, 48), 18);
+  assert.equal(rows(long, 48, 2), 36);
+});
+
+test('الضعف على كارت الكابشن بس، وكارت التحليل زي ما هو', () => {
+  const fc = grab('floatCards');
+  const cap = fc.split('\n').filter((l) => l.includes("card('fl-cap'"));
+  assert.equal(cap.length, 2);
+  for (const l of cap) assert.match(l, /,2\);$/);
+  assert.match(fc, /card\('fl-cap-t','عنوان الشورتس \(SEO\)','msg',r\.ytTitle\|\|'','','ytTitle'\)/);
+  assert.match(grab('card'), /ta\(id,field,val,null,mul\)/);
+  assert.match(grab('ta'), /taRows\(v,cls\?36:48,mul\)/);
+});
