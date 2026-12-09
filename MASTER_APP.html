@@ -2125,6 +2125,7 @@ $('#analysis-mode').addEventListener('click',function(event){
 });
 setAnalysisMode(analysisMode);
 $('#in-product').addEventListener('input',updateSearch);$('#in-offers').addEventListener('input',updateSearch);
+$('#in-offers').addEventListener('input',function(){try{cmpOnOffersEdit()}catch(e){}});
 
 
 /* ---------- رابط الأفلييت ---------- */
@@ -2278,8 +2279,20 @@ function addAppNotices(caps,noPrice){
   });
 }
 /* العرض اللي المستخدم اختاره من جدول المقارنة (أو الفايز لو لسه مختارش) */
+/* نص خانة التفاصيل الحالي، وهو المرجع الوحيد لصلاحية أي نتيجة مقارنة. */
+function cmpOffersNow(){var el=$('#in-offers');return String((el&&el.value)||'').trim()}
+/* نتيجة المقارنة صالحة بس لو الخانة لسه بنفس النص اللي اتعملت عليه.
+   من غير الربط ده، عرض قديم (بسعره ولينكه ومتجره) كان بيفضل «مختار» على منتج تاني خالص. */
+function cmpFresh(){return !!(CMP.last&&CMP.src&&CMP.src===cmpOffersNow())}
+/* أي تعديل في الخانة بيلغي النتيجة المعروضة، والجدول بيتشال بدل ما يفضل معروض كأنه حالي. */
+function cmpOnOffersEdit(){
+  if(!CMP.last||CMP.src===cmpOffersNow())return;
+  CMP.last=null;CMP.offers=[];CMP.src='';cmpPickIdx=null;
+  var out=$('#cmp-out');if(out)out.innerHTML='<p class="hint" style="margin:8px 0">الأسعار أو الروابط في الخانة اتغيّرت بعد آخر مقارنة، فالنتيجة القديمة اتشالت. اضغط «قارن العروض» تاني.</p>';
+  cmpStatus('');
+}
 function cmpPickedRow(){
-  if(!CMP.last||!CMP.last.rows||!CMP.last.rows.length)return null;
+  if(!cmpFresh()||!CMP.last.rows||!CMP.last.rows.length)return null;
   var sel=document.querySelector('#cmp-out input[name="cmp-pick"]:checked');
   var idx=sel?Number(sel.value):CMP.last.winnerIndex;
   var row=(idx>=0&&CMP.last.rows[idx])?CMP.last.rows[idx]:null;
@@ -2289,7 +2302,11 @@ function analyze(){
   if(state.busy)return;
   /* في وضع المقارنة المستخدم هو اللي بيختار العرض، والمحتوى كله بيتبني على اختياره. */
   var pickedOffer=analysisMode==='single'?null:cmpPickedRow();
-  if(analysisMode!=='single'&&!pickedOffer){toast('اعمل المقارنة واختار عرض مقروء من الجدول الأول','err');return}
+  if(analysisMode!=='single'&&!pickedOffer){
+    /* مفيش رجوع لعرض من مقارنة قديمة: السعر واللينك والمتجر لازم يكونوا من العروض اللي في الخانة دلوقتي. */
+    toast(CMP.last?'الأسعار أو الروابط اللي في الخانة اتغيّرت بعد آخر مقارنة، فمفيش عرض مختار يخصها. اضغط «قارن العروض» تاني واختار العرض.':'اعمل المقارنة واختار عرض مقروء من الجدول الأول','err');
+    return;
+  }
   var s=getS(),offers=$('#in-offers').value.trim(),aff=$('#in-aff').value.trim(),mode=analysisMode;
   /* اسم المنتج من الخانة، ولو فاضية والعرض المختار متقرأ ناخده من عنوان العرض */
   var product=$('#in-product').value.trim()||(pickedOffer?String((pickedOffer.offer||{}).title||'').trim():'');
@@ -2384,7 +2401,7 @@ $('#btn-analyze').addEventListener('click',analyze);
 /* ---------- مقارنة العروض بالأرقام (قراءة من جهاز المستخدم) ----------
    المحرك نفسه في src/wolf-compare-core.js، والقراءة من الشبكة في src/wolf-compare.js.
    هنا الواجهة بس: تشغيل، جدول أرقام، اختيار عرض، وكابشن من ملف الصيغ المنفصل. */
-var CMP={last:null,notices:null,busy:false,offers:[]};
+var CMP={last:null,notices:null,busy:false,offers:[],src:''};
 function cmpEl(){return $('#cmp-status')}
 function cmpStatus(text){var el=cmpEl();if(el)el.textContent=text||''}
 function cmpUnread(v){return (v==null||v==='')?window.WOLF_COMPARE.UNREAD:String(v)}
@@ -2420,6 +2437,8 @@ async function cmpRun(){
     CMP.offers=offers;
     var score=window.WOLF_COMPARE.scoreOffers(offers);
     CMP.last=score;
+    /* النتيجة مربوطة بنص الخانة اللي اتعملت عليه بالحرف. */
+    CMP.src=cmpOffersNow();
     cmpRender(score);
     var okCount=offers.filter(function(o){return !o.error}).length;
     cmpStatus('تمت قراءة '+okCount+' من '+links.length+' صفحة. الدرجة محسوبة على البنود المقروءة بس.');
