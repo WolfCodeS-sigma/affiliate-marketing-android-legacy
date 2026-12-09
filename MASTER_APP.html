@@ -5923,20 +5923,16 @@ function renderFrame(ctx,W,H,t,M,characterRenderer){
       charSides[right?'right':'left']=true;
       var g3=lb.g3||{size:100,x:0,y:0,yaw:0,tilt:0},characterHeight=H*.48*(g3.size/100),characterWidth=characterHeight*(2/3);
       mx+=W*g3.x/100*(right?-1:1);
-      /* الشخصية ثلاثية الأبعاد: تعبير ووضع جسم لكل مشهد، نظر وإشارة ناحية المنتج، وميرور حسب الجهة */
+      /* الشخصية ثلاثية الأبعاد: تعبير وحركة جسم لكل مشهد، نظر وإشارة ناحية المنتج، وميرور حسب الجهة.
+         الحركة بقت من كليب الـGLB نفسه (WolfGlbStage)، مش من أوضاع الكود القديمة: الوضع القديم
+         كان بيوقف الميكسر كل فريم، فالكليب ما كانش بيتحرك في الفيديو خالص. */
       /* نفس التعبير اللي سيجمَا واخده في اللحظة دي، من نفس الخط الزمني.
          الرمشة بإزاحة طور 1.9 ث عن سيجمَا عشان الشخصيتين مايغمزوش في نفس اللحظة. */
       var gFace=M.faceAt?M.faceAt(t):null;
       if(gFace)gFace={mouth:gFace.mouth,blink:((t+1.9)%3.7)>3.58?1:0,expr:gFace.expr||'neutral'};
-      if(characterRenderer.setFace)characterRenderer.setFace(gFace);
-      if(characterRenderer.setPose){
-        var gPose=glbPoseAt(M,t,sc);
-        characterRenderer.setPose(gPose,1);
-        if(characterRenderer.setGaze){var gl=clampN(sl/.35,0,1)*clampN((1.6-sl)/.35,0,1);gl=gl*gl*(3-2*gl);characterRenderer.setGaze(.8*gl,-.08*gl)}/* يبص ناحية المنتج وهو بيشاور، وبعدين يرجع يبص للمشاهد */
-        if(characterRenderer.setMirror)characterRenderer.setMirror(!!right);
-        if(characterRenderer.setTransform)characterRenderer.setTransform({size:1,yaw:g3.yaw*(right?-1:1),tilt:g3.tilt});
-      }
-      characterRenderer.renderAt(t);
+      /* يبص ناحية المنتج وهو بيشاور، وبعدين يرجع يبص للمشاهد */
+      var gl=clampN(sl/.35,0,1)*clampN((1.6-sl)/.35,0,1);gl=gl*gl*(3-2*gl);
+      window.WolfGlbStage.frame(characterRenderer,{t:t,face:gFace,gazeX:.8*gl,gazeY:-.08*gl,mirror:!!right,transform:{size:1,yaw:g3.yaw*(right?-1:1),tilt:g3.tilt}});
       /* حدود الجسم جوه صورة الرندرر: الصورة فيها فراغ حوالي الجسم، فالقص بيتحدد بحدود الجسم.
          0.274 = نسبة الفراغ من شمال الصورة، مقاسة على الرندر الحقيقي 1080×1920 (الجسم بيبدأ عند 34 بكسل
          لما الصورة تترسم من -134). الرجوع لجوه بيحصل بس لما الجسم يخرج عن الكادر (حجم كبير أو إزاحة). */
@@ -6551,7 +6547,7 @@ wpSync();
   show();
   /* ===== معاينة حية بأبعاد الفيديو للشخصيتين =====
      نفس مسار الفيديو بالحرف: نفس mdl.faceAt (الفم من غلاف الصوت، والتعبير من جدول المراحل)،
-     ونفس ترتيب setFace/setPose/setGaze/setMirror/setTransform، ونفس إحداثيات الرسم في renderFrame.
+     ونفس ترتيب setFace/الحركة/setGaze/setMirror/setTransform، ونفس إحداثيات الرسم في renderFrame.
      بتشتغل بزرار «معاينة حية»، واحدة بس في نفس الوقت، سقف 30 فريم، وتقف أول ما الرندر يبدأ.
      من غير الزرار بترسم فريم واحد ثابت عند t=2 عشان السلايدرات تفضل مفيدة. */
   var PV={live:'',raf:0,last:0,t0:0,mdl:null,t:2,set:null,setKey:'',glb:null,busySet:false,busyGlb:false,timer:0},PV_MS=1000/30;
@@ -6617,13 +6613,8 @@ wpSync();
       gyaw=clampN(Number($('#g3-yaw').value)||0,-35,35),
       gtl=clampN(Number($('#g3-tilt').value)||0,-8,8),
       right=$('#l-mside').value==='right',f=pvFace(M,t);
-    r.setFace({mouth:f.mouth,blink:((t+1.9)%3.7)>3.58?1:0,expr:f.expr||'neutral'});
-    r.setPose(glbPoseAt(M,t,sc),1);
     var gl=clampN(sl/.35,0,1)*clampN((1.6-sl)/.35,0,1);gl=gl*gl*(3-2*gl);
-    r.setGaze(.8*gl,-.08*gl);
-    r.setMirror(!!right);
-    r.setTransform({size:1,yaw:gyaw*(right?-1:1),tilt:gtl});
-    r.renderAt(t);
+    window.WolfGlbStage.frame(r,{t:t,face:{mouth:f.mouth,blink:((t+1.9)%3.7)>3.58?1:0,expr:f.expr||'neutral'},gazeX:.8*gl,gazeY:-.08*gl,mirror:!!right,transform:{size:1,yaw:gyaw*(right?-1:1),tilt:gtl}});
     var ch=H*.48*gs,cw=ch*(2/3),mx=(right?W*.84:W*.16)+W*gx/100*(right?-1:1);
     g.drawImage(r.canvas,mx-cw/2,H*(.455+gy/100)-ch/2,cw,ch);
   }

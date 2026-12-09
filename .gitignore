@@ -51,6 +51,8 @@ Thumbs.db
 
 # Node / Capacitor generated files
 node_modules/
+www/
+motion-frames/
 /android/
 www/secure-bridge.js
 assets/generated-android-res/
