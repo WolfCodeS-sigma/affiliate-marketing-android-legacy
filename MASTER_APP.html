@@ -2592,10 +2592,10 @@ if(cmpRunButton)cmpRunButton.addEventListener('click',cmpRun);
 
 var PT=[['fb','فيسبوك ريلز'],['tt','تيك توك'],['ig','إنستغرام ريلز'],['yt','يوتيوب شورتس']];
 var SC=['المشهد 1 · الهوك الفيروسي (3–5 ثوانٍ)','المشهد 2 · تعميق المشكلة اليومية (4–7 ثوانٍ)','المشهد 3 · الحل الذكي وطريقة الاستخدام (5–7 ثوانٍ)','المشهد 4 · القيمة و3–4 فوائد (5–8 ثوانٍ)','المشهد 5 · الخاتمة وطلب الإجراء (3–5 ثوانٍ)'];
-function taRows(v,w){return Math.min(18,Math.max(3,Math.ceil(String(v).length/(w||48))+1))}
-function ta(id,f,v,cls){return '<textarea id="'+id+'" data-f="'+f+'" class="input'+(cls?' '+cls:'')+'" rows="'+taRows(v,cls?36:48)+'">'+esc(v)+'</textarea>'}
-function card(id,title,ic,val,hint,field){
-  return '<section class="card"><div class="card-h"><h3>'+icon(ic)+'<span>'+title+'</span></h3><button class="btn sm" type="button" data-copy-for="'+id+'">'+icon('copy')+' نسخ سريع</button></div>'+ta(id,field,val)+(hint?'<p class="hint">'+hint+'</p>':'')+'</section>';
+function taRows(v,w,mul){mul=mul||1;return Math.min(18*mul,Math.max(3*mul,(Math.ceil(String(v).length/(w||48))+1)*mul))}
+function ta(id,f,v,cls,mul){return '<textarea id="'+id+'" data-f="'+f+'" class="input'+(cls?' '+cls:'')+'" rows="'+taRows(v,cls?36:48,mul)+'">'+esc(v)+'</textarea>'}
+function card(id,title,ic,val,hint,field,mul){
+  return '<section class="card"><div class="card-h"><h3>'+icon(ic)+'<span>'+title+'</span></h3><button class="btn sm" type="button" data-copy-for="'+id+'">'+icon('copy')+' نسخ سريع</button></div>'+ta(id,field,val,null,mul)+(hint?'<p class="hint">'+hint+'</p>':'')+'</section>';
 }
 function pinCard(id,val,field,hint){
   return '<section class="card pin"><div class="card-h"><h3>'+icon('pin')+'<span>أول تعليق مثبت بعد النشر مباشرة</span></h3><span class="chip warm">ثبّته فوراً</span></div>'+ta(id,field,val)+
@@ -7285,9 +7285,9 @@ function floatCards(r,k){
   var p=pins(r),out='';
   if(k==='yt'){
     out+=card('fl-cap-t','عنوان الشورتس (SEO)','msg',r.ytTitle||'','','ytTitle');
-    out+=card('fl-cap','وصف يوتيوب شورتس','msg',r.ytDesc||'','<span id="fl-wc"></span>','ytDesc');
+    out+=card('fl-cap','وصف يوتيوب شورتس','msg',r.ytDesc||'','<span id="fl-wc"></span>','ytDesc',2);
   }else{
-    out+=card('fl-cap',CAP_LABELS[k],'msg',r[k]||'','<span id="fl-wc"></span>',k);
+    out+=card('fl-cap',CAP_LABELS[k],'msg',r[k]||'','<span id="fl-wc"></span>',k,2);
   }
   out+=pinCard('fl-pin',p[k]||'','pin.'+k,PIN_HINTS[k]||'');
   out+=floatReplies(r);
