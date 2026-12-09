@@ -18,6 +18,8 @@ function grab(name) {
 
 const fallbacks = [...html.match(/var GEM_FALLBACK_MODELS=\[([^\]]*)\]/)[1].matchAll(/'([^']+)'/g)].map(m => m[1]);
 const defaultModel = html.match(/var DEF=\{key:'',model:'([^']+)'/)[1];
+/* a model whose default thinking is not minimal, so the wider budget path is exercised too */
+const heavyModel = 'gemini-3.8-flash';
 
 function harness(fetchImpl) {
   const constants = [...html.matchAll(/var GEM_[A-Z_]+=[^;]+;/g)].map(m => m[0]).join('\n');
@@ -54,33 +56,43 @@ test('thought parts are dropped but real text in the same reply is kept', async 
   assert.equal(await gemOnce({ key: 'k' }, 'hi', null, defaultModel), 'الرد');
 });
 
-test('an empty MAX_TOKENS reply is retried exactly once with a larger budget', async () => {
+function budgetRun(model, schema) {
   const budgets = [];
   let n = 0;
   const fetchImpl = (url, init) => {
     budgets.push(JSON.parse(init.body).generationConfig.maxOutputTokens);
     n++;
     if (n === 1) return reply({ candidates: [{ content: { parts: [] }, finishReason: 'MAX_TOKENS' }] })();
-    return reply({ candidates: [{ content: { parts: [{ text: 'answer' }] } }] })();
+    return reply({ candidates: [{ content: { parts: [{ text: schema ? '{"a":1}' : 'answer' }] } }] })();
   };
+  return { budgets, fetchImpl };
+}
+
+test('a flash-lite text request starts at 4096 and doubles once', async () => {
+  const { budgets, fetchImpl } = budgetRun(defaultModel, false);
   const { gem } = harness(fetchImpl);
-  const out = await gem({ key: 'k', model: defaultModel }, 'hi', null);
-  assert.equal(out, 'answer');
-  assert.deepEqual(budgets, [8192, 16384], 'one retry with double the output budget');
+  assert.equal(await gem({ key: 'k', model: defaultModel }, 'hi', null), 'answer');
+  assert.deepEqual(budgets, [4096, 8192], 'one retry with double the output budget');
 });
 
-test('a schema request starts at 16384 and doubles to 32768', async () => {
-  const budgets = [];
-  let n = 0;
-  const fetchImpl = (url, init) => {
-    budgets.push(JSON.parse(init.body).generationConfig.maxOutputTokens);
-    n++;
-    if (n === 1) return reply({ candidates: [{ content: { parts: [] }, finishReason: 'MAX_TOKENS' }] })();
-    return reply({ candidates: [{ content: { parts: [{ text: '{"a":1}' }] } }] })();
-  };
+test('a heavy text request keeps the wide budget and doubles once', async () => {
+  const { budgets, fetchImpl } = budgetRun(heavyModel, false);
   const { gem } = harness(fetchImpl);
-  const out = await gem({ key: 'k', model: defaultModel }, 'hi', { type: 'object' });
-  assert.deepEqual(out, { a: 1 });
+  assert.equal(await gem({ key: 'k', model: heavyModel }, 'hi', null), 'answer');
+  assert.deepEqual(budgets, [8192, 16384]);
+});
+
+test('a flash-lite schema request starts at 8192 and doubles to 16384', async () => {
+  const { budgets, fetchImpl } = budgetRun(defaultModel, true);
+  const { gem } = harness(fetchImpl);
+  assert.deepEqual(await gem({ key: 'k', model: defaultModel }, 'hi', { type: 'object' }), { a: 1 });
+  assert.deepEqual(budgets, [8192, 16384]);
+});
+
+test('a heavy schema request starts at 16384 and doubles to 32768', async () => {
+  const { budgets, fetchImpl } = budgetRun(heavyModel, true);
+  const { gem } = harness(fetchImpl);
+  assert.deepEqual(await gem({ key: 'k', model: heavyModel }, 'hi', { type: 'object' }), { a: 1 });
   assert.deepEqual(budgets, [16384, 32768]);
 });
 
@@ -90,7 +102,7 @@ test('the empty-response error carries finishReason and the token counts', async
     usageMetadata: { promptTokenCount: 120, candidatesTokenCount: 0, thoughtsTokenCount: 8192, totalTokenCount: 8312 },
   };
   const { gemOnce } = harness(reply(body));
-  await assert.rejects(gemOnce({ key: 'k' }, 'hi', null, defaultModel), (e) => {
+  await assert.rejects(gemOnce({ key: 'k' }, 'hi', null, heavyModel), (e) => {
     assert.equal(e.finishReason, 'MAX_TOKENS');
     assert.equal(e.maxOutputTokens, 8192);
     assert.equal(e.usage.thinking, 8192);

@@ -40,14 +40,19 @@ test('a saved model choice is never rewritten silently', () => {
   assert.match(body, /var savedModel=String\(\(saved&&saved\.model\)\|\|''\)\.trim\(\)/);
   assert.match(body, /GEM_MODELS\.indexOf\(savedModel\)>=0/);
   assert.match(body, /if\(!savedModel\|\|\(!savedModelKnown&&saved\.modelChoiceExplicit!==true\)\)\{saved\.model=DEF\.model/);
+  /* the old default moves to the new one once, and only for a choice the user never made */
+  assert.match(body, /else if\(savedModel===GEM_OLD_DEFAULT_MODEL&&saved\.modelChoiceExplicit!==true\)\{saved\.model=DEF\.model/);
+  assert.equal(html.match(/var GEM_OLD_DEFAULT_MODEL='([^']+)'/)[1], 'gemini-4-hydrogen');
+  assert.equal(html.match(/var DEF=\{key:'',model:'([^']+)'/)[1], 'gemini-3.1-flash-lite');
 });
 
-test('the request leaves room for thinking and sets a level', () => {
-  const line = html.match(/var gc=\{temperature[^\n]*/)[0];
-  assert.match(line, /thinkingConfig:\{thinkingLevel:'LOW'\}/);
-  assert.match(line, /maxOutputTokens:cap/);
+test('a flash-lite request keeps the shape that worked, other models get a thinking level', () => {
   const onceBody = html.slice(html.indexOf('function gemOnce('), html.indexOf('function gemRetryable('));
-  assert.match(onceBody, /var cap=Number\(budget\)>0\?Number\(budget\):\(schema\?16384:8192\)/);
+  /* flash-lite: no thinkingConfig at all, and the caps from the build that worked (8192 JSON / 4096 text). */
+  assert.match(onceBody, /var lite=\/flash-lite\$\/\.test\(String\(model\|\|''\)\)/);
+  assert.match(onceBody, /var cap=Number\(budget\)>0\?Number\(budget\):\(lite\?\(schema\?8192:4096\):\(schema\?16384:8192\)\)/);
+  assert.match(onceBody, /if\(!lite\)gc\.thinkingConfig=\{thinkingLevel:'LOW'\}/);
+  assert.match(onceBody, /var gc=\{temperature:schema\?0\.85:0\.7,maxOutputTokens:cap\}/);
   const body = html.slice(html.indexOf('function gemOnce('), html.indexOf('function gemRetryable('));
   assert.match(body, /body:JSON\.stringify\(\{contents:\[\{role:'user',parts:\[\{text:prompt\}\]\}\],generationConfig:gc\}\)/);
 });
@@ -97,10 +102,11 @@ test('tapping the model field shows the whole list, and a stray tap does not los
   const start = html.lastIndexOf('(function(){', at);
   const end = html.indexOf('})();', at) + 5;
   const src = html.slice(start, end);
+  const defaultModel = html.match(/var DEF=\{key:'',model:'([^']+)'/)[1];
   const make = () => {
     const h = {};
     return {
-      value: 'gemini-4-hydrogen', placeholder: '', dataset: {},
+      value: defaultModel, placeholder: '', dataset: {},
       addEventListener(t, f) { (h[t] = h[t] || []).push(f); },
       fire(t) { (h[t] || []).forEach(f => f.call(this)); },
     };
@@ -109,9 +115,9 @@ test('tapping the model field shows the whole list, and a stray tap does not los
   new Function('$', src)(() => input);
   input.fire('focus');
   assert.equal(input.value, '', 'an empty field makes the browser show every model');
-  assert.equal(input.placeholder, 'gemini-4-hydrogen', 'the current model must stay visible while picking');
+  assert.equal(input.placeholder, defaultModel, 'the current model must stay visible while picking');
   input.fire('blur');
-  assert.equal(input.value, 'gemini-4-hydrogen', 'a tap that picks nothing keeps the saved model');
+  assert.equal(input.value, defaultModel, 'a tap that picks nothing keeps the saved model');
   input.fire('focus');
   input.value = 'gemini-3.6-flash';
   input.fire('change');
