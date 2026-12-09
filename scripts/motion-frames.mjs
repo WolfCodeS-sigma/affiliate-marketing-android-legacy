@@ -129,6 +129,27 @@ const PAGE_SCRIPT = `(async function(){
   var m1=grab(t,'Idle',{mouth:.02,blink:0,expr:'neutral'});
   var m2=grab(t,'Idle',{mouth:.9,blink:0,expr:'neutral'});
   out.mouth={diff:diff(m1.data,m2.data),png:m2.png};
+  /* المشاهد: خريطة الدور → الحركة من البناء المنشور نفسه، والرندر من نفس مسار الفيديو،
+     والفريمات لازم تختلف من مشهد لمشهد. */
+  var html=await (await fetch('/index.html')).text();
+  var mm=html.match(/var ROLE_MOTION=(\{[^}]*\});/);
+  if(!mm)throw new Error('ROLE_MOTION مش موجود في البناء');
+  var ROLE=JSON.parse(mm[1].replace(/([a-zA-Z_]+):/g,'"$1":').replace(/'/g,'"'));
+  var roles=['hook','problem','features','benefit','quality','price','cta'];
+  out.scenes=[];
+  var prev=null;
+  for(var q=0;q<roles.length;q++){
+    var role=roles[q],want=ROLE[role];
+    r.setMotion(want);
+    grab(t,want,FACE);
+    for(var w2=0;w2<3;w2++){t+=.35;grab(t,want,FACE)}
+    t+=.4;
+    var g1=grab(t,want,FACE);
+    t+=.4;
+    var gg=grab(t,want,FACE);
+    out.scenes.push({role:role,want:want,active:r.motionName?r.motionName():'',diff:prev?diff(prev.data,gg.data):diff(g1.data,gg.data),png:gg.png});
+    prev=gg;
+  }
   r.dispose();
   return JSON.stringify(out);
 })()`;
@@ -158,6 +179,17 @@ for (const m of data.motions) {
 fs.writeFileSync(path.join(outDir, 'mouth.png'), Buffer.from(String(data.mouth.png).split(',')[1], 'base64'));
 const mouthOk = data.mouth.diff >= MIN_DIFF;
 if (!mouthOk) bad++;
+const sceneRows = [];
+let scenesBad = 0;
+for (const sc of data.scenes || []) {
+  const file = path.join(outDir, `scene-${sc.role}.png`);
+  fs.writeFileSync(file, Buffer.from(String(sc.png).split(',')[1], 'base64'));
+  const ok = sc.active === sc.want && sc.diff >= MIN_DIFF;
+  if (!ok) scenesBad++;
+  sceneRows.push({ الدور: sc.role, المطلوب: sc.want, الحالية: sc.active, 'بكسل مختلف عن المشهد اللي قبله': sc.diff, الحكم: ok ? 'تمام' : 'فشل' });
+}
+if (sceneRows.length) { console.table(sceneRows); if (scenesBad) bad++; }
+else { console.error('مفيش مشاهد اتجربت'); bad++; }
 console.log('مجلد الصور:', outDir);
 console.table(rows);
 console.log(`الفم مع حركة ثابتة: ${data.mouth.diff} بكسل مختلف (${mouthOk ? 'شغال' : 'مش شغال'}) — mouth.png`);

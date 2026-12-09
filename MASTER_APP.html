@@ -5932,7 +5932,7 @@ function renderFrame(ctx,W,H,t,M,characterRenderer){
       if(gFace)gFace={mouth:gFace.mouth,blink:((t+1.9)%3.7)>3.58?1:0,expr:gFace.expr||'neutral'};
       /* يبص ناحية المنتج وهو بيشاور، وبعدين يرجع يبص للمشاهد */
       var gl=clampN(sl/.35,0,1)*clampN((1.6-sl)/.35,0,1);gl=gl*gl*(3-2*gl);
-      window.WolfGlbStage.frame(characterRenderer,{t:t,face:gFace,gazeX:.8*gl,gazeY:-.08*gl,mirror:!!right,transform:{size:1,yaw:g3.yaw*(right?-1:1),tilt:g3.tilt}});
+      window.WolfGlbStage.frame(characterRenderer,{t:t,face:gFace,motion:glbMotionAt(M,t,sc),gazeX:.8*gl,gazeY:-.08*gl,mirror:!!right,transform:{size:1,yaw:g3.yaw*(right?-1:1),tilt:g3.tilt}});
       /* حدود الجسم جوه صورة الرندرر: الصورة فيها فراغ حوالي الجسم، فالقص بيتحدد بحدود الجسم.
          0.274 = نسبة الفراغ من شمال الصورة، مقاسة على الرندر الحقيقي 1080×1920 (الجسم بيبدأ عند 34 بكسل
          لما الصورة تترسم من -134). الرجوع لجوه بيحصل بس لما الجسم يخرج عن الكادر (حجم كبير أو إزاحة). */
@@ -6401,13 +6401,16 @@ function vModel(voice){
 var ROLE_EXPR={hook:'curious',price:'thinking',cta:'excited',features:'confident',quality:'proud',social:'happy',shipping:'relieved',urgency:'determined',benefit:'happy',problem:'worried'};
 /* أقل مدة يفضل فيها التعبير قبل ما يتغير، عشان التغيير يتقري مقصود مش رمشة */
 var EXPR_HOLD_MIN=1.2;
-/* وضع جسم الـ3D من معنى الجملة، بنفس الأدوار اللي الماسكوت بيستخدمها في ROLE_POSE.
-   نفس حدود مقاطع الجُمل بتاعة التعبير، فالوضعية والتعبير بيتغيروا مع بعض على بداية الجملة. */
-var GLB_ROLE_POSE={hook:'wave',price:'point',cta:'thumbs',features:'present',quality:'presentr',social:'present',shipping:'presentr',urgency:'pointin',benefit:'present',problem:'present'};
-function glbPoseAt(mdl,t,sc){
-  if(t<1.8)return 'wave';
+/* حركة جسم الـ3D من معنى الجملة: كل دور في المشهد ليه كليب من كليبات الـGLB، والحركة
+   بتتغيّر مع بداية كل جملة، فالفيديو فيه كذا حركة مش حركة واحدة طول الوقت.
+   الترتيب المعتمد (قرار المستخدم ٩ ديسمبر): هوك Idle، مشكلة Shrugging، مميزات Looking Around،
+   فايدة ShrugThenLook، جودة Idle، سعر Looking Around، دعوة ShrugThenLook.
+   التلاتة اللي المستخدم ماذكرهاش في القايمة: اجتماعي Looking Around، شحن Idle، إلحاح Shrugging،
+   وأي دور مش معروف بيرجع Idle. */
+var ROLE_MOTION={hook:'Idle',problem:'Shrugging',features:'Looking Around',benefit:'ShrugThenLook',quality:'Idle',price:'Looking Around',cta:'ShrugThenLook',social:'Looking Around',shipping:'Idle',urgency:'Shrugging'};
+function glbMotionAt(mdl,t,sc){
   var ov=(mdl&&mdl.ov)||[],role=sceneRoleOf(ov[sc]==null?'':String(ov[sc]),sc,Math.max(1,ov.length));
-  return GLB_ROLE_POSE[role]||'present';
+  return ROLE_MOTION[role]||'Idle';
 }
 /* خط زمني واحد للتعبير: مقاطع الجُمل من bounds (بدايات التعليق)، والتعبير من معنى كل جملة.
    المقطع اللي أقصر من EXPR_HOLD_MIN بياخد تعبير اللي قبله بدل ما يعمل تغيير مش مقروء. */
@@ -6614,7 +6617,7 @@ wpSync();
       gtl=clampN(Number($('#g3-tilt').value)||0,-8,8),
       right=$('#l-mside').value==='right',f=pvFace(M,t);
     var gl=clampN(sl/.35,0,1)*clampN((1.6-sl)/.35,0,1);gl=gl*gl*(3-2*gl);
-    window.WolfGlbStage.frame(r,{t:t,face:{mouth:f.mouth,blink:((t+1.9)%3.7)>3.58?1:0,expr:f.expr||'neutral'},gazeX:.8*gl,gazeY:-.08*gl,mirror:!!right,transform:{size:1,yaw:gyaw*(right?-1:1),tilt:gtl}});
+    window.WolfGlbStage.frame(r,{t:t,face:{mouth:f.mouth,blink:((t+1.9)%3.7)>3.58?1:0,expr:f.expr||'neutral'},motion:glbMotionAt(M,t,sc),gazeX:.8*gl,gazeY:-.08*gl,mirror:!!right,transform:{size:1,yaw:gyaw*(right?-1:1),tilt:gtl}});
     var ch=H*.48*gs,cw=ch*(2/3),mx=(right?W*.84:W*.16)+W*gx/100*(right?-1:1);
     g.drawImage(r.canvas,mx-cw/2,H*(.455+gy/100)-ch/2,cw,ch);
   }
