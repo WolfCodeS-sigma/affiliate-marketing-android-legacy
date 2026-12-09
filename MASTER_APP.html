@@ -1436,7 +1436,7 @@ function pixabaySearch(key,query,opt){
   if(!k)return Promise.reject(new Error('مفيش مفتاح Pixabay. ضيفه من الإعدادات.'));
   var url='https://pixabay.com/api/?key='+encodeURIComponent(k)+'&q='+encodeURIComponent(query)+'&image_type=photo&safesearch=true&per_page='+(opt.perPage||20);
   if(opt.orientation)url+='&orientation='+encodeURIComponent(opt.orientation);
-  var ac=new AbortController(),to=setTimeout(function(){ac.abort()},20000);
+  var ac=new AbortController(),to=abortAfter(ac,20000,'Pixabay');
   return fetch(url,{signal:ac.signal}).then(function(r){
     clearTimeout(to);
     if(!r.ok){var e=new Error('Pixabay HTTP '+r.status);e.status=r.status;e.pixabay=true;throw e}
@@ -1456,7 +1456,7 @@ function pixabayErr(e){
 function tavilySearch(key,query){
   var keys=keyList(key);
   function send(k){
-    var ctrl=new AbortController(),to=setTimeout(function(){ctrl.abort()},30000);
+    var ctrl=new AbortController(),to=abortAfter(ctrl,30000,'Tavily');
     return fetch('https://api.tavily.com/search',{method:'POST',signal:ctrl.signal,headers:{'Content-Type':'application/json','Authorization':'Bearer '+k},
       body:JSON.stringify({query:query,topic:'general',search_depth:'basic',max_results:4,time_range:'month',include_answer:false})})
     .then(function(r){return r.json().catch(function(){return {}}).then(function(d){
@@ -1760,7 +1760,7 @@ function fixCapLength(s,text,offers,notes,label){
 }
 /* One request to one model. Separate from gem() so a failure can be retried and another model tried. */
 function gemOnce(s,prompt,schema,model,budget){
-  var ctrl=new AbortController(),to=setTimeout(function(){ctrl.abort()},90000);
+  var ctrl=new AbortController(),to=abortAfter(ctrl,GEM_REQUEST_TIMEOUT_MS,'Gemini');
   var url='https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(model)+':generateContent';
   /* سقف maxOutputTokens بيشمل توكنز التفكير، ولما يخلص الرد بيرجع فاضي أو مقطوع (وثائق Gemini).
      فبنثبّت thinkingLevel=LOW ونوسّع السقف: 16384 لمخرجات JSON و8192 للنص العادي،
@@ -1779,7 +1779,14 @@ function gemOnce(s,prompt,schema,model,budget){
           if(sec>0)e.retryAfter=sec}}catch(ignoreRa){}
       throw e;
     }
-    return d})})
+    return d})},function(e){
+    /* المهلة بقت خطأ مسمّى ومفهوم، مش AbortError غامض، ومالهاش إعادة: خدمة مش بترد في 90 ث مش هترد في 20 ث. */
+    if(ctrl.signal.aborted){
+      var te=new Error('انتهت مهلة طلب Gemini بعد '+(GEM_REQUEST_TIMEOUT_MS/1000)+' ثانية من غير رد');
+      te.code='gem-timeout';te.timeout=true;te.name='AbortError';te.status=0;throw te;
+    }
+    throw e;
+  })
   .then(function(d){
     var c=d.candidates&&d.candidates[0];
     /* أجزاء التفكير بتيجي بـp.thought=true وهي مش جزء من الرد، فمش بتتحسب نص (docs: thinking). */
@@ -1808,6 +1815,8 @@ var GEM_FALLBACK_MODELS=['gemini-3.8-flash','gemini-3.5-flash-lite'];
    A rejected key or a malformed request is not retried: the same request would fail again. */
 function gemRetryable(e){
   if(!e)return false;
+  /* مهلة أو إلغاء مش إعادة: الطلب اللي خلص وقته مش هينجح في محاولة تانية بنفس المهلة. */
+  if(e.code==='gem-timeout'||e.code==='gem-cancelled')return false;
   if(e.name==='AbortError')return true;
   /* رد 2xx من غير نص: التفكير ممكن ياخد السقف كله، فمحاولة تانية أو نموذج تاني ممكن ينجح. */
   if(e.emptyResponse)return true;
@@ -1834,8 +1843,19 @@ var GEM_BACKOFF_BASE_MS=1000;   /* 1s ثم 2s ثم 4s ثم 8s */
 var GEM_BACKOFF_MAX_MS=8000;
 var GEM_JITTER_MS=250;          /* jitter عشوائي إضافي أقل من ربع ثانية */
 var GEM_ATTEMPTS_PER_MODEL=2;   /* المحاولة الأولى + إعادة واحدة على نفس النموذج */
+var GEM_REQUEST_TIMEOUT_MS=90000;  /* سقف الطلب الواحد: الخدمة بترد في ثواني، و90 ث كفاية لرد طويل */
+var GEM_CALL_BUDGET_MS=110000;      /* سقف المكالمة كلها (طابور + طلب + إعادة): الطلب الواحد 90 ث فمفيش داعي نستنى أكتر */
+/* كل إلغاء بياخد سبب مسمّى: من غيره Chrome بيرمي «signal is aborted without reason» والسجل بيبقى أعمى. */
+function abortAfter(ctrl,ms,label){
+  return setTimeout(function(){
+    var why;
+    try{why=new DOMException('انتهت المهلة بعد '+Math.round(ms/1000)+' ثانية'+(label?' ('+label+')':''),'AbortError')}
+    catch(ignoreReason){why=new Error('انتهت المهلة بعد '+Math.round(ms/1000)+' ثانية');why.name='AbortError'}
+    try{ctrl.abort(why)}catch(ignoreAbort){}
+  },ms);
+}
 var GEM_Q={tail:Promise.resolve(),lastAt:0,coolUntil:0,pending:0};
-function gemAbortError(){var e=new Error('تم إلغاء الطلب');e.name='AbortError';return e}
+function gemAbortError(){var e=new Error('تم إلغاء الطلب');e.name='AbortError';e.code='gem-cancelled';return e}
 function gemBackoffMs(attempt,retryAfterSec){
   var ra=Number(retryAfterSec);
   if(isFinite(ra)&&ra>0)return Math.min(GEM_BACKOFF_MAX_MS,Math.round(ra*1000));
@@ -1886,6 +1906,11 @@ function gem(s,prompt,schema,opts){
   var keys=keyList(s.key);
   function attempt(mi,ri,budget){
     if(mi>=chain.length)return Promise.reject(lastError);
+    /* سقف للمكالمة كلها: من غيره الطابور بيقعد محجوز ورا طلب واحد أكتر من دقيقتين (السجل شاف 128 ث). */
+    if(performance.now()-t0>GEM_CALL_BUDGET_MS){
+      var be=new Error('المكالمة عدّت '+Math.round((performance.now()-t0)/1000)+' ثانية من غير رد نهائي، فوق سقف '+(GEM_CALL_BUDGET_MS/1000)+' ثانية');
+      be.code='gem-budget';be.name='TimeoutError';be.status=0;throw be;
+    }
     var useKey=keys.length?keyPick('gem',keys):s.key;
     if(keys.length&&!useKey)return Promise.reject(allKeysError('Gemini','gem',keys));
     var s2=keys.length?Object.assign({},s,{key:useKey}):s;
@@ -4190,7 +4215,7 @@ function imgGen(prompt,opts){
     var job={prompt:prompt,opts:opts,resolve:resolve,reject:reject,tried:[]};
     job.run=function(sv,s){
       /* الخدمات اللي بتولّد على طابور مشترك (Hugging Face) ممكن تستنى أكتر من دقيقة، فكل خدمة بتحدد وقتها. */
-      var ac=new AbortController(),to=setTimeout(function(){ac.abort()},sv.timeoutMs||60000);
+      var ac=new AbortController(),to=abortAfter(ac,sv.timeoutMs||60000,sv.name||'خدمة الصور');
       var keys=imgKeysOf(sv,s),lastErr=null;
       /* AI Horde: طلب واحد بيرجع صورتين 512 مختلفتين، وبنلزقهم جنب لجنب على 1024×512. الانتظار بيوصل دقايق. */
       function hordeSend(){
@@ -6874,7 +6899,7 @@ function readyHint(){
 }
 function probeImgBase(base){
   var url=base+encodeURIComponent('red apple product photo')+'?width=64&height=64&nologo=true&seed=1';
-  var ac=new AbortController(),to=setTimeout(function(){ac.abort()},20000);
+  var ac=new AbortController(),to=abortAfter(ac,20000,'فحص خدمة الصور');
   return fetch(url,{signal:ac.signal}).then(function(x){
     clearTimeout(to);
     var ct=(x.headers.get('content-type')||'').toLowerCase();
