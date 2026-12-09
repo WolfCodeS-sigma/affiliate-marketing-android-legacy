@@ -24,7 +24,7 @@ test('only mp4-muxer is inlined; no webm muxer ships', () => {
 test('the offline path encodes frame i at t=i/24 with a fixed timestamp', () => {
   assert.match(html, /var WC_FPS=24,WC_KEYFRAME=48,WC_VBITRATE=2500000,WC_ABITRATE=128000/);
   assert.match(wc, /Math\.round\(total\*WC_FPS\)/);
-  assert.match(wc, /renderFrame\(ctx,W,H,Math\.min\(i\/WC_FPS,total\),mdl,V\.wolfVideoRenderer\)/);
+  assert.match(wc, /renderFrame(?:Timed)?\(ctx,W,H,Math\.min\(i\/WC_FPS,total\),mdl,V\.wolfVideoRenderer\)/);
   assert.match(wc, /new window\.VideoFrame\(cv,\{timestamp:Math\.round\(i\*1e6\/WC_FPS\),duration:Math\.round\(1e6\/WC_FPS\)\}\)/);
   assert.match(wc, /keyFrame:i%WC_KEYFRAME===0/);
   assert.doesNotMatch(wc, /setTimeout\([^)]*frameMs/);

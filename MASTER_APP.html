@@ -1124,7 +1124,33 @@ function saveBlob(name,blob){
 }
 function canShareFile(file){try{return !!(navigator.canShare&&navigator.share&&navigator.canShare({files:[file]}))}catch(e){return false}}
 function shareFile(file,title){
-  return navigator.share({files:[file],title:title||''}).catch(function(e){if(e&&e.name==='AbortError')return;throw e});
+  /* WebView على أندرويد مفيهوش navigator.share خالص، والنداء المباشر بيرمي TypeError متزامن
+     بيطلع من معالج الضغط كخطأ غير ملتقط (السجل: MASTER_APP.html:1107). فالتحقق الأول، والنداء جوه try. */
+  if(typeof navigator.share!=='function'){
+    var e1=new Error('المشاركة مش متاحة هنا (navigator.share غير موجود)');e1.code='share-unsupported';return Promise.reject(e1);
+  }
+  try{
+    if(typeof navigator.canShare==='function'&&!navigator.canShare({files:[file]})){
+      var e2=new Error('النظام مش بيقبل مشاركة الملف ده');e2.code='share-rejected';return Promise.reject(e2);
+    }
+  }catch(ignoreCan){}
+  try{
+    return Promise.resolve(navigator.share({files:[file],title:title||''})).catch(function(e){
+      if(e&&e.name==='AbortError')return;
+      throw e;
+    });
+  }catch(e3){
+    var e4=new Error((e3&&e3.message)||'المشاركة فشلت');e4.code='share-failed';return Promise.reject(e4);
+  }
+}
+/* مشاركة النظام مش متاحة: بنروح لمسار الحفظ الموجود بدل ما نرمي خطأ في وش المستخدم. */
+function saveVideoFallback(){
+  try{
+    var gallery=$('#v-save-gallery');
+    if(gallery&&!gallery.hidden&&typeof window.saveVideoToPhone==='function'&&V.blob){gallery.click();return true}
+    if(V.blob){saveBlob('promo.'+V.ext,V.blob);return true}
+  }catch(ignoreFallback){}
+  return false;
 }
 
 /* ---------- الإعدادات ---------- */
@@ -1307,11 +1333,39 @@ function logReport(){
   var l=store.get(LOGK,[]);
   return l.map(function(x){return '['+new Date(x.t).toLocaleString('en-GB')+'] '+x.type+(x.ctx?'/'+x.ctx:'')+(x.n>1?' x'+x.n:'')+': '+x.msg+'\n  => '+x.tip}).join('\n')||'السجل فارغ';
 }
+/* قياس فقط: marks/measures بتسجّل أطول مدة لكل عملية. مفيش أي تأثير على الرسم أو التوقيت:
+   الأسماء بتتمسح بعد كل قياس، فالجدول الزمني مش بيتضخم، والرقم بيتحفظ في DIAG_MAX للسجل. */
+var DIAG_MAX={};
+function diagStart(name){
+  try{if(!(window.performance&&performance.mark))return 0;performance.mark('wcs-'+name+'-s');return performance.now()}catch(ignoreDiag){return 0}
+}
+function diagEnd(name,t0){
+  if(!t0)return;
+  try{
+    var ms=performance.now()-t0;
+    if(!(DIAG_MAX[name]>=ms))DIAG_MAX[name]=ms;
+    if(performance.measure){
+      performance.measure('wcs-'+name,'wcs-'+name+'-s');
+      performance.clearMarks('wcs-'+name+'-s');performance.clearMeasures('wcs-'+name);
+    }
+  }catch(ignoreDiag){}
+}
+function diagTop(){var best='',ms=0;for(var k in DIAG_MAX){if(DIAG_MAX[k]>ms){ms=DIAG_MAX[k];best=k}}return best?{name:best,ms:ms}:null}
+/* نفس renderFrame بالحرف، بغلاف بيقيس المدة بس. */
+function renderFrameTimed(ctx,W,H,t,M,characterRenderer){
+  var d0=diagStart('renderFrame');
+  try{return renderFrame(ctx,W,H,t,M,characterRenderer)}finally{diagEnd('renderFrame',d0)}
+}
 function initDiag(){
   try{
     if(window.PerformanceObserver&&PerformanceObserver.supportedEntryTypes&&PerformanceObserver.supportedEntryTypes.indexOf('longtask')>=0){
       new PerformanceObserver(function(list){
-        list.getEntries().forEach(function(en){if(en.duration>700&&!document.hidden&&!diagBusy)logEvent('slow','مهمة طويلة '+Math.round(en.duration)+'ms','ui')});
+        list.getEntries().forEach(function(en){
+          if(!(en.duration>700)||document.hidden||diagBusy)return;
+          var top=diagTop();
+          logEvent('slow','مهمة طويلة '+Math.round(en.duration)+'ms'+(top?(' · أطول عملية مقاسة: '+top.name+' '+Math.round(top.ms)+'ms'):' · مفيش عملية مقاسة مطابقة'),'ui');
+          DIAG_MAX={};
+        });
       }).observe({entryTypes:['longtask']});
     }
   }catch(e){}
@@ -1430,7 +1484,7 @@ function pixabaySearch(key,query,opt){
   if(!k)return Promise.reject(new Error('مفيش مفتاح Pixabay. ضيفه من الإعدادات.'));
   var url='https://pixabay.com/api/?key='+encodeURIComponent(k)+'&q='+encodeURIComponent(query)+'&image_type=photo&safesearch=true&per_page='+(opt.perPage||20);
   if(opt.orientation)url+='&orientation='+encodeURIComponent(opt.orientation);
-  var ac=new AbortController(),to=setTimeout(function(){ac.abort()},20000);
+  var ac=new AbortController(),to=abortAfter(ac,20000,'Pixabay');
   return fetch(url,{signal:ac.signal}).then(function(r){
     clearTimeout(to);
     if(!r.ok){var e=new Error('Pixabay HTTP '+r.status);e.status=r.status;e.pixabay=true;throw e}
@@ -1450,7 +1504,7 @@ function pixabayErr(e){
 function tavilySearch(key,query){
   var keys=keyList(key);
   function send(k){
-    var ctrl=new AbortController(),to=setTimeout(function(){ctrl.abort()},30000);
+    var ctrl=new AbortController(),to=abortAfter(ctrl,30000,'Tavily');
     return fetch('https://api.tavily.com/search',{method:'POST',signal:ctrl.signal,headers:{'Content-Type':'application/json','Authorization':'Bearer '+k},
       body:JSON.stringify({query:query,topic:'general',search_depth:'basic',max_results:4,time_range:'month',include_answer:false})})
     .then(function(r){return r.json().catch(function(){return {}}).then(function(d){
@@ -1753,25 +1807,49 @@ function fixCapLength(s,text,offers,notes,label){
   },function(){notes.push(label+': عدد الكلمات '+n+' (المطلوب 350 إلى 400) ولم أستطع إعادة الصياغة الآن. عدّله يدوياً.');return text});
 }
 /* One request to one model. Separate from gem() so a failure can be retried and another model tried. */
-function gemOnce(s,prompt,schema,model){
-  var ctrl=new AbortController(),to=setTimeout(function(){ctrl.abort()},90000);
+function gemOnce(s,prompt,schema,model,budget){
+  var ctrl=new AbortController(),to=abortAfter(ctrl,GEM_REQUEST_TIMEOUT_MS,'Gemini');
   var url='https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(model)+':generateContent';
-  /* سقف maxOutputTokens بيشمل توكنز التفكير، ولما يخلص الرد بيرجع فاضي (وثائق Gemini).
-     فبنثبّت thinkingLevel=LOW ونوسّع السقف: 16384 لمخرجات JSON و8192 للنص العادي. */
-  var gc={temperature:schema?0.85:0.7,maxOutputTokens:schema?16384:8192,thinkingConfig:{thinkingLevel:'LOW'}};if(schema){gc.responseMimeType='application/json';gc.responseSchema=schema}
+  /* سقف maxOutputTokens بيشمل توكنز التفكير، ولما يخلص الرد بيرجع فاضي أو مقطوع (وثائق Gemini).
+     فبنثبّت thinkingLevel=LOW ونوسّع السقف: 16384 لمخرجات JSON و8192 للنص العادي،
+     وبيتضاعف مرة واحدة لو الرد رجع فاضي بسبب MAX_TOKENS. */
+  var cap=Number(budget)>0?Number(budget):(schema?16384:8192);
+  var gc={temperature:schema?0.85:0.7,maxOutputTokens:cap,thinkingConfig:{thinkingLevel:'LOW'}};if(schema){gc.responseMimeType='application/json';gc.responseSchema=schema}
   return fetch(url,{method:'POST',signal:ctrl.signal,headers:{'Content-Type':'application/json','x-goog-api-key':s.key},
     body:JSON.stringify({contents:[{role:'user',parts:[{text:prompt}]}],generationConfig:gc})})
   .then(function(r){return r.json().catch(function(){return {}}).then(function(d){
-    if(!r.ok){var m=(d.error&&d.error.message)||'';var e=new Error(m||('HTTP '+r.status));e.status=r.status;throw e}
-    return d})})
+    if(!r.ok){
+      var m=(d.error&&d.error.message)||'',e=new Error(m||('HTTP '+r.status));
+      e.status=r.status;
+      /* Retry-After (ثواني أو تاريخ) بيحدد مدة التهدئة اللي الخدمة نفسها طلبتها. */
+      try{var ra=r.headers&&r.headers.get?r.headers.get('retry-after'):null;
+        if(ra){var sec=Number(ra);if(!isFinite(sec)||sec<=0){var at=Date.parse(ra);sec=isFinite(at)?Math.max(0,(at-Date.now())/1000):0}
+          if(sec>0)e.retryAfter=sec}}catch(ignoreRa){}
+      throw e;
+    }
+    return d})},function(e){
+    /* المهلة بقت خطأ مسمّى ومفهوم، مش AbortError غامض، ومالهاش إعادة: خدمة مش بترد في 90 ث مش هترد في 20 ث. */
+    if(ctrl.signal.aborted){
+      var te=new Error('انتهت مهلة طلب Gemini بعد '+(GEM_REQUEST_TIMEOUT_MS/1000)+' ثانية من غير رد');
+      te.code='gem-timeout';te.timeout=true;te.name='AbortError';te.status=0;throw te;
+    }
+    throw e;
+  })
   .then(function(d){
-    var c=d.candidates&&d.candidates[0];var t=c&&c.content&&c.content.parts?c.content.parts.map(function(p){return p.text||''}).join(''):'';
+    var c=d.candidates&&d.candidates[0];
+    /* أجزاء التفكير بتيجي بـp.thought=true وهي مش جزء من الرد، فمش بتتحسب نص (docs: thinking). */
+    var t=c&&c.content&&c.content.parts?c.content.parts.filter(function(p){return p&&!p.thought}).map(function(p){return p.text||''}).join(''):'';
     if(!t){
       var br=d.promptFeedback&&d.promptFeedback.blockReason;
       if(br)throw new Error('تم حجب الطلب: '+br);
-      var nCand=(d.candidates||[]).length,fr=(c&&c.finishReason)||'بدون';
-      var er=new Error('رد فارغ من النموذج '+model+' (finishReason: '+fr+' · candidates: '+nCand+')');
-      er.emptyResponse=true;er.finishReason=fr;er.candCount=nCand;
+      var u=d.usageMetadata||{},nCand=(d.candidates||[]).length,fr=(c&&c.finishReason)||'بدون';
+      var er=new Error('رد فارغ من النموذج '+model+' (finishReason: '+fr+' · candidates: '+nCand+
+        ' · prompt '+(u.promptTokenCount==null?'?':u.promptTokenCount)+
+        ' · output '+(u.candidatesTokenCount==null?'?':u.candidatesTokenCount)+
+        ' · thinking '+(u.thoughtsTokenCount==null?'?':u.thoughtsTokenCount)+
+        ' · maxOutputTokens '+cap+')');
+      er.emptyResponse=true;er.finishReason=fr;er.candCount=nCand;er.maxOutputTokens=cap;
+      er.usage={prompt:u.promptTokenCount,output:u.candidatesTokenCount,thinking:u.thoughtsTokenCount,total:u.totalTokenCount};
       throw er;
     }
     if(!schema)return t;
@@ -1785,6 +1863,8 @@ var GEM_FALLBACK_MODELS=['gemini-3.8-flash','gemini-3.5-flash-lite'];
    A rejected key or a malformed request is not retried: the same request would fail again. */
 function gemRetryable(e){
   if(!e)return false;
+  /* مهلة أو إلغاء مش إعادة: الطلب اللي خلص وقته مش هينجح في محاولة تانية بنفس المهلة. */
+  if(e.code==='gem-timeout'||e.code==='gem-cancelled')return false;
   if(e.name==='AbortError')return true;
   /* رد 2xx من غير نص: التفكير ممكن ياخد السقف كله، فمحاولة تانية أو نموذج تاني ممكن ينجح. */
   if(e.emptyResponse)return true;
@@ -1802,18 +1882,87 @@ function gemFallbackLog(from,to,e){
     :('النموذج مش متاح: '+from+' ('+((e&&e.status)||'بدون حالة')+')');
   logEvent('error',head+' — بنجرّب النموذج البديل '+to,'gemini-fallback');
 }
-/* The model in settings first, then one other model. Each is tried twice before moving on,
-   so a single 429 or a dropped connection does not lose the whole analysis. */
-function gem(s,prompt,schema){
-  var t0=performance.now(),first=String(s.model||'').trim()||DEF.model,chain=[first],lastError=null;
+/* ---------- طابور Gemini: طلب واحد في المرة، بفاصل أدنى، وتهدئة على مستوى الخدمة ----------
+   حدود Gemini بتتحسب على المشروع مش على المفتاح (ai.google.dev/gemini-api/docs/rate-limits)،
+   فتهدئة مفتاح واحد مش كفاية: أي 429 بيهدّي الخدمة كلها. الإعادة بتباعد أسّي مع jitter،
+   بتحترم Retry-After، وبحد أقصى للمحاولات (نموذجين × محاولتين). */
+var GEM_MIN_GAP_MS=1000;        /* أقل فاصل بين بداية طلب وبداية اللي بعده */
+var GEM_BACKOFF_BASE_MS=1000;   /* 1s ثم 2s ثم 4s ثم 8s */
+var GEM_BACKOFF_MAX_MS=8000;
+var GEM_JITTER_MS=250;          /* jitter عشوائي إضافي أقل من ربع ثانية */
+var GEM_ATTEMPTS_PER_MODEL=2;   /* المحاولة الأولى + إعادة واحدة على نفس النموذج */
+var GEM_REQUEST_TIMEOUT_MS=90000;  /* سقف الطلب الواحد: الخدمة بترد في ثواني، و90 ث كفاية لرد طويل */
+var GEM_CALL_BUDGET_MS=110000;      /* سقف المكالمة كلها (طابور + طلب + إعادة): الطلب الواحد 90 ث فمفيش داعي نستنى أكتر */
+/* كل إلغاء بياخد سبب مسمّى: من غيره Chrome بيرمي «signal is aborted without reason» والسجل بيبقى أعمى. */
+function abortAfter(ctrl,ms,label){
+  return setTimeout(function(){
+    var why;
+    try{why=new DOMException('انتهت المهلة بعد '+Math.round(ms/1000)+' ثانية'+(label?' ('+label+')':''),'AbortError')}
+    catch(ignoreReason){why=new Error('انتهت المهلة بعد '+Math.round(ms/1000)+' ثانية');why.name='AbortError'}
+    try{ctrl.abort(why)}catch(ignoreAbort){}
+  },ms);
+}
+var GEM_Q={tail:Promise.resolve(),lastAt:0,coolUntil:0,pending:0};
+function gemAbortError(){var e=new Error('تم إلغاء الطلب');e.name='AbortError';e.code='gem-cancelled';return e}
+function gemBackoffMs(attempt,retryAfterSec){
+  var ra=Number(retryAfterSec);
+  if(isFinite(ra)&&ra>0)return Math.min(GEM_BACKOFF_MAX_MS,Math.round(ra*1000));
+  var base=Math.min(GEM_BACKOFF_MAX_MS,GEM_BACKOFF_BASE_MS*Math.pow(2,Math.max(0,Number(attempt)||0)));
+  return Math.round(base+Math.random()*GEM_JITTER_MS);
+}
+/* الطابور: كل طلبات Gemini بتتصف واحدة ورا التانية؛ الطلب بيعرف مكانه (onQueue) ويقدر يتلغي (signal). */
+function gemQueue(fn,opts){
+  opts=opts||{};
+  var signal=opts.signal||null;
+  GEM_Q.pending++;
+  function waitUntil(t){
+    var ms=Math.max(0,t-Date.now());
+    if(!ms)return Promise.resolve();
+    return new Promise(function(res,rej){
+      var timer=setTimeout(function(){cleanup();res()},ms);
+      function cleanup(){clearTimeout(timer);if(signal&&signal.removeEventListener)signal.removeEventListener('abort',onAbort)}
+      function onAbort(){cleanup();rej(gemAbortError())}
+      if(signal&&signal.addEventListener)signal.addEventListener('abort',onAbort,{once:true});
+    });
+  }
+  function run(){
+    if(signal&&signal.aborted)return Promise.reject(gemAbortError());
+    var start=Math.max(Date.now(),GEM_Q.lastAt+GEM_MIN_GAP_MS,GEM_Q.coolUntil);
+    if(typeof opts.onQueue==='function'){try{opts.onQueue({waitMs:Math.max(0,start-Date.now()),pending:GEM_Q.pending})}catch(ignoreQueue){}}
+    return waitUntil(start).then(function(){
+      if(signal&&signal.aborted)throw gemAbortError();
+      GEM_Q.lastAt=Date.now();
+      return fn();
+    });
+  }
+  var p=GEM_Q.tail.then(run,run);
+  GEM_Q.tail=p.then(function(){},function(){});
+  return p.then(function(v){GEM_Q.pending--;return v},function(e){GEM_Q.pending--;throw e});
+}
+/* الانتظار قبل الإعادة: تباعد أسّي + jitter، والتهدئة بتتسجّل على الخدمة كلها مش على مفتاح واحد. */
+function gemBackoffWait(attempt,e){
+  var ms=gemBackoffMs(attempt,e&&e.retryAfter);
+  GEM_Q.coolUntil=Math.max(GEM_Q.coolUntil,Date.now()+ms);
+  return gemWait(ms).then(function(){return ms});
+}
+/* The model in settings first, then one other model, each tried twice. Every request goes
+   through the Gemini queue, so parallel callers (the four captions) run one after another. */
+function gem(s,prompt,schema,opts){
+  opts=opts||{};
+  var t0=performance.now(),first=String(s.model||'').trim()||DEF.model,chain=[first],lastError=null,backoffs=0;
   for(var i=0;i<GEM_FALLBACK_MODELS.length&&chain.length<2;i++){if(GEM_FALLBACK_MODELS[i]!==first)chain.push(GEM_FALLBACK_MODELS[i])}
   var keys=keyList(s.key);
-  function attempt(mi,ri){
+  function attempt(mi,ri,budget){
     if(mi>=chain.length)return Promise.reject(lastError);
+    /* سقف للمكالمة كلها: من غيره الطابور بيقعد محجوز ورا طلب واحد أكتر من دقيقتين (السجل شاف 128 ث). */
+    if(performance.now()-t0>GEM_CALL_BUDGET_MS){
+      var be=new Error('المكالمة عدّت '+Math.round((performance.now()-t0)/1000)+' ثانية من غير رد نهائي، فوق سقف '+(GEM_CALL_BUDGET_MS/1000)+' ثانية');
+      be.code='gem-budget';be.name='TimeoutError';be.status=0;throw be;
+    }
     var useKey=keys.length?keyPick('gem',keys):s.key;
     if(keys.length&&!useKey)return Promise.reject(allKeysError('Gemini','gem',keys));
     var s2=keys.length?Object.assign({},s,{key:useKey}):s;
-    return gemOnce(s2,prompt,schema,chain[mi]).then(function(v){
+    return gemOnce(s2,prompt,schema,chain[mi],budget).then(function(v){
       if(keys.length)keyMark('gem',useKey,'ok');
       /* the model in settings failed; tell the user which model actually answered. The saved setting is not changed. */
       if(mi>0)toast('النموذج المختار ('+chain[0]+') فشل، والرد ده من النموذج البديل: '+chain[mi],null,7000);
@@ -1821,17 +1970,24 @@ function gem(s,prompt,schema){
     },function(e){
       lastError=e;
       var kst=Number(e&&e.status)||0;
+      /* 401/403: المفتاح نفسه مرفوض، فبيطلع من الجلسة والطلب بيكمل بمفتاح تاني (ده تبديل اعتماد مش إعادة لنفس الطلب).
+         400: الطلب نفسه غلط، ومش بيتعاد أبداً. */
       if(keys.length&&(kst===401||kst===403)){keyMark('gem',useKey,'dead');if(keyAny('gem',keys))return attempt(mi,ri)}
-      if(keys.length&&kst===429){keyMark('gem',useKey,'cool');if(keyAny('gem',keys))return attempt(mi,ri)}
-      if(keys.length&&!keyAny('gem',keys))throw allKeysError('Gemini','gem',keys);
+      if(kst===400)throw e;
       if(gemModelMissing(e)){if(mi+1<chain.length){gemFallbackLog(chain[mi],chain[mi+1],e);return attempt(mi+1,0)}throw e}
+      /* رد فاضي بسبب MAX_TOKENS: إعادة واحدة بسقف توكنز أكبر قبل أي إعادة تانية. */
+      if(e&&e.emptyResponse&&String(e.finishReason||'')==='MAX_TOKENS'&&!budget&&ri+1<GEM_ATTEMPTS_PER_MODEL){
+        var bigger=Number(e.maxOutputTokens||0)*2;
+        return gemBackoffWait(backoffs++,e).then(function(){return attempt(mi,ri+1,bigger)});
+      }
       if(!gemRetryable(e))throw e;
-      if(ri===0)return gemWait(1200).then(function(){return attempt(mi,1)});
-      if(mi+1<chain.length){gemFallbackLog(chain[mi],chain[mi+1],e);return attempt(mi+1,0)}
+      /* 429/408/5xx: تهدئة على مستوى الخدمة + إعادة بتباعد أسّي. مفيش انتظار بيتحجز لو مفيش محاولة جاية. */
+      if(ri+1<GEM_ATTEMPTS_PER_MODEL)return gemBackoffWait(backoffs++,e).then(function(){return attempt(mi,ri+1,budget)});
+      if(mi+1<chain.length){gemFallbackLog(chain[mi],chain[mi+1],e);return gemBackoffWait(backoffs++,e).then(function(){return attempt(mi+1,0)})}
       throw e;
     });
   }
-  return attempt(0,0).then(function(v){perf('gemini',performance.now()-t0,30000);return v},function(e){perf('gemini',performance.now()-t0,30000);throw e});
+  return gemQueue(function(){return attempt(0,0)},opts).then(function(v){perf('gemini',performance.now()-t0,30000);return v},function(e){perf('gemini',performance.now()-t0,30000);throw e});
 }
 function callGemini(s,prompt){return gem(s,prompt,SCHEMA)}
 
@@ -3673,7 +3829,7 @@ function openImageDB(){
   return imageDbPromise;
 }
 function canvasToImageBlob(canvas){return new Promise(function(resolve,reject){canvas.toBlob(function(blob){if(blob)resolve(blob);else reject(new Error('تعذر ضغط الصورة للتخزين'))},'image/webp',0.86)})}
-function blobToCanvas(blob){return new Promise(function(resolve,reject){var u=URL.createObjectURL(blob);loadImgEl(u).then(function(im){var c=toCanvas(im);URL.revokeObjectURL(u);resolve(c)},function(e){URL.revokeObjectURL(u);reject(e)})})}
+function blobToCanvas(blob){return decodeImageToCanvas(blob).then(function(r){return r.canvas})}
 function persistImageSnapshot(snapshot){
   return Promise.all(snapshot.map(async function(it,index){return {id:it.id||('img-'+index),position:index,role:it.role||'',stage:(it.stage==null?'':it.stage),kw:(it.kw||''),line:(it.line==null?null:Number(it.line)),gen:!!it.gen,enh:!!it.enh,sharp:(it.sharp==null?null:it.sharp),bright:(it.bright==null?null:it.bright),w0:it.w0||0,h0:it.h0||0,fit:it.fit||'product',zoom:(it.zoom||1),cut:!!it.cut,blob:await canvasToImageBlob(it.c),originalBlob:it.orig?await canvasToImageBlob(it.orig):null}}))
   .then(async function(rows){var db=await openImageDB();return new Promise(function(resolve,reject){var tx=db.transaction(IMAGE_DB_STORE,'readwrite'),os=tx.objectStore(IMAGE_DB_STORE);os.clear();rows.forEach(function(row){os.put(row)});tx.oncomplete=function(){resolve()};tx.onerror=function(){reject(tx.error||new Error('فشل حفظ الصور'))};tx.onabort=function(){reject(tx.error||new Error('تم إلغاء حفظ الصور'))}})});
@@ -3698,6 +3854,68 @@ function thumbOf(c){var s=240/Math.max(c.width,c.height);if(s>1)s=1;var t=mkCanv
 var HEIC_RE=/\.(heic|heif)$/i;
 function isHeicFile(f){return /image\/hei[cf]/i.test(String((f&&f.type)||''))||HEIC_RE.test(String((f&&f.name)||''))}
 function loadImgEl(src,label){return new Promise(function(res,rej){var i=new Image();i.onload=function(){res(i)};i.onerror=function(){rej(new Error('تعذر قراءة الصورة'+(label?(' — '+label):'')))};i.src=src})}
+/* أبعاد الصورة من الهيدر بس، من غير فك ترميز: JPEG وPNG وWebP وGIF. بترجّع {w,h} أو null لو مش معروف. */
+function imageDimsFromHeader(b){
+  try{
+    if(!b||b.length<24)return null;
+    if(b[0]===0x89&&b[1]===0x50&&b[2]===0x4e&&b[3]===0x47){
+      var pw=((b[16]<<24)|(b[17]<<16)|(b[18]<<8)|b[19])>>>0,ph=((b[20]<<24)|(b[21]<<16)|(b[22]<<8)|b[23])>>>0;
+      return (pw&&ph)?{w:pw,h:ph}:null;
+    }
+    if(b[0]===0x47&&b[1]===0x49&&b[2]===0x46)return {w:b[6]|(b[7]<<8),h:b[8]|(b[9]<<8)};
+    if(b[0]===0x52&&b[1]===0x49&&b[2]===0x46&&b[3]===0x46&&b[8]===0x57&&b[9]===0x45&&b[10]===0x42&&b[11]===0x50){
+      var four=String.fromCharCode(b[12],b[13],b[14],b[15]);
+      if(four==='VP8X')return {w:1+(b[24]|(b[25]<<8)|(b[26]<<16)),h:1+(b[27]|(b[28]<<8)|(b[29]<<16))};
+      if(four==='VP8L'){var lbits=(b[21]|(b[22]<<8)|(b[23]<<16)|(b[24]<<24))>>>0;return {w:1+(lbits&0x3fff),h:1+((lbits>>14)&0x3fff)}}
+      if(four==='VP8 ')return {w:(b[26]|(b[27]<<8))&0x3fff,h:(b[28]|(b[29]<<8))&0x3fff};
+      return null;
+    }
+    if(b[0]===0xff&&b[1]===0xd8){
+      var i=2;
+      while(i+9<b.length){
+        if(b[i]!==0xff){i++;continue}
+        var mk=b[i+1];
+        if(mk===0xd8||mk===0x01||(mk>=0xd0&&mk<=0xd7)){i+=2;continue}
+        var len=(b[i+2]<<8)|b[i+3];
+        if(mk>=0xc0&&mk<=0xcf&&mk!==0xc4&&mk!==0xc8&&mk!==0xcc)return {w:(b[i+7]<<8)|b[i+8],h:(b[i+5]<<8)|b[i+6]};
+        if(len<2)return null;
+        i+=2+len;
+      }
+    }
+  }catch(ignoreDims){}
+  return null;
+}
+/* فك ترميز الصورة للكانفس: createImageBitmap بيفك بره الخيط الرئيسي وبيصغّر في نفس الخطوة
+   (resizeWidth/resizeHeight)، فالصورة الكبيرة مش بتتفك بحجمها الكامل ومش بتعمل مهمة طويلة.
+   الأبعاد بتتقرأ من الهيدر الأول عشان التصغير يحصل في نفس الفك. لو مش متاح أو رفض، بنرجع لمسار <img> القديم. */
+function decodeImageToCanvas(blob,label){
+  function viaImg(){
+    return new Promise(function(res,rej){
+      var u=URL.createObjectURL(blob);
+      loadImgEl(u,label).then(function(im){
+        var srcW=im.naturalWidth||im.width,srcH=im.naturalHeight||im.height,c=toCanvas(im);
+        URL.revokeObjectURL(u);
+        res({canvas:c,srcW:srcW,srcH:srcH,via:'img'});
+      },function(e){URL.revokeObjectURL(u);rej(e)});
+    });
+  }
+  if(typeof createImageBitmap!=='function')return viaImg();
+  return blob.arrayBuffer().then(function(buf){
+    var dims=imageDimsFromHeader(new Uint8Array(buf)),opts={},scaled=false;
+    if(dims&&Math.max(dims.w,dims.h)>MAXPX){
+      var sc=MAXPX/Math.max(dims.w,dims.h);
+      opts={resizeWidth:Math.max(1,Math.round(dims.w*sc)),resizeHeight:Math.max(1,Math.round(dims.h*sc)),resizeQuality:'high'};
+      scaled=true;
+    }
+    return createImageBitmap(blob,opts).then(function(bmp){
+      try{
+        var c=mkCanvas(Math.max(1,bmp.width),Math.max(1,bmp.height));
+        c.getContext('2d').drawImage(bmp,0,0);
+        return {canvas:c,srcW:(dims&&dims.w)||bmp.width,srcH:(dims&&dims.h)||bmp.height,via:scaled?'bitmap-scaled':'bitmap'};
+      }finally{if(bmp.close)bmp.close()}
+    }).catch(function(){return viaImg()});
+  },function(){return viaImg()});
+}
 function toCanvas(img){
   var w=img.naturalWidth||img.width,h=img.naturalHeight||img.height,s=Math.min(1,MAXPX/Math.max(w,h));
   var c=mkCanvas(Math.max(1,Math.round(w*s)),Math.max(1,Math.round(h*s)));c.getContext('2d').drawImage(img,0,0,c.width,c.height);return c;
@@ -3752,6 +3970,7 @@ function imageLine(it,i){
   return 'الصورة '+(i+1)+': '+sharpWord(it.sharp)+' (وضوح '+Math.round(it.sharp||0)+') · '+lightWord(it.bright)+' (إضاءة '+Math.round(it.bright||0)+' من 255) · العمق '+depthWhy(it);
 }
 function addFiles(files){
+  var _d0=diagStart('addFiles');
   var all=Array.prototype.slice.call(files||[]);
   var heic=all.filter(isHeicFile);
   var empty=all.filter(function(f){return !isHeicFile(f)&&!f.size});
@@ -3764,8 +3983,7 @@ function addFiles(files){
   var t0=performance.now(),n=0,dupes=0,lowQ=0,bad=[];
   list.reduce(function(p,f){
     return p.then(function(){
-      var u=URL.createObjectURL(f);
-      return loadImgEl(u,(f.name||'ملف')+': الملف تالف أو صيغته غير مدعومة').then(function(i){var cv=toCanvas(i),hh=imgHash(cv);var dup=IMGS.some(function(x){if(!x.hash)x.hash=imgHash(x.orig||x.c);return hamm(x.hash,hh)<=4});if(dup){dupes++;URL.revokeObjectURL(u);return}var ni=addCanvas(cv);ni.hash=hh;setQuality(ni,qualityOf(i));if(qualityWarn(ni))lowQ++;n++;URL.revokeObjectURL(u)}).catch(function(e){URL.revokeObjectURL(u);bad.push((f.name||'صورة')+' — '+((e&&e.message)||e));logEvent('error',((f.name?f.name+': ':'')+((e&&e.message)||e)),'image')});    }).then(nextFrame);
+      return decodeImageToCanvas(f,(f.name||'ملف')+': الملف تالف أو صيغته غير مدعومة').then(function(r){var cv=r.canvas,hh=imgHash(cv);var dup=IMGS.some(function(x){if(!x.hash)x.hash=imgHash(x.orig||x.c);return hamm(x.hash,hh)<=4});if(dup){dupes++;return}var ni=addCanvas(cv);ni.hash=hh;setQuality(ni,qualityOf(cv,r.srcW,r.srcH));if(qualityWarn(ni))lowQ++;n++}).catch(function(e){bad.push((f.name||'صورة')+' — '+((e&&e.message)||e));logEvent('error',((f.name?f.name+': ':'')+((e&&e.message)||e)),'image')});    }).then(nextFrame);
   },Promise.resolve()).then(function(){
     perf('images',performance.now()-t0,8000);bump('images_added',n);renderImgs();
     var badTxt=bad.length?('تعذر قراءة '+bad.length+' صورة: '+bad.slice(0,2).join(' · ')):'';
@@ -3773,6 +3991,7 @@ function addFiles(files){
     else if(dupes)toast('تخطّيت '+dupes+' صورة شبيهة جداً بصور موجودة','');
     else if(badTxt)toast(badTxt,'err');
   });
+  diagEnd('addFiles',_d0);
 }
 var ROLES={problem:'المشكلة',use:'الاستخدام',result:'النتيجة',cta:'الدعوة'};
 function boxAR(){var d=dims(($("#o-ratio")&&$("#o-ratio").value)||"9:16"),bw=typeof IMG_BOX_W==="number"?IMG_BOX_W:.88,bh=typeof IMG_BOX_H==="number"?IMG_BOX_H:.80;return (d[0]*bw)/(d[1]*bh)}
@@ -4046,7 +4265,7 @@ function imgGen(prompt,opts){
     var job={prompt:prompt,opts:opts,resolve:resolve,reject:reject,tried:[]};
     job.run=function(sv,s){
       /* الخدمات اللي بتولّد على طابور مشترك (Hugging Face) ممكن تستنى أكتر من دقيقة، فكل خدمة بتحدد وقتها. */
-      var ac=new AbortController(),to=setTimeout(function(){ac.abort()},sv.timeoutMs||60000);
+      var ac=new AbortController(),to=abortAfter(ac,sv.timeoutMs||60000,sv.name||'خدمة الصور');
       var keys=imgKeysOf(sv,s),lastErr=null;
       /* AI Horde: طلب واحد بيرجع صورتين 512 مختلفتين، وبنلزقهم جنب لجنب على 1024×512. الانتظار بيوصل دقايق. */
       function hordeSend(){
@@ -4098,9 +4317,11 @@ function imgGen(prompt,opts){
       }
       /* كلمات البحث: بناخد أول ٦ كلمات من الوصف من غير ستايل الصورة، لأن بيكسا باي بتبحث بكلمات مش ببرومبت كامل. */
       function stockQuery(){
+        var prod=String((opts&&opts.product)||'').replace(/^product:\s*/i,'').replace(/[.,;:!?\n()]+/g,' ').replace(/\s+/g,' ').trim();
+        if(!prod)throw new Error('بحث صور المخزون محتاج اسم المنتج — مفيش استعلام عام');
         var t=String(prompt||'').replace(IMG_STYLE,'').replace(/[.,;:!?\n]+/g,' ').trim();
-        var w=t.split(/\s+/).filter(function(x){return x.length>1}).slice(0,6);
-        return w.join(' ')||'product';
+        var w=t.split(/\s+/).filter(function(x){return x.length>1}).slice(0,4);
+        return (prod+' '+w.join(' ')).replace(/\s+/g,' ').trim();
       }
       /* بند 103: فلترة الوسوم — بنختار من نتايج بيكسا باي النتيجة اللي وسومها بتطابق كلمات البحث، ومن غير تكرار لصورة اتاخدت قبل كده في نفس الجلسة. */
       var PIX_USED={};
@@ -4112,7 +4333,9 @@ function imgGen(prompt,opts){
           if(h.id&&PIX_USED[h.id])continue;
           tags=normAr(h.tags||'');
           sc=0;
-          for(q=0;q<words.length;q++)if(tags.indexOf(words[q])>=0)sc+=2;
+          var hit=false;
+          for(q=0;q<words.length;q++)if(tags.indexOf(words[q])>=0){sc+=2;hit=true}
+          if(!hit)continue;/* وسوم مش مطابقة لكلمات البحث = الصورة مش بتتاخد */
           area=(Math.min(h.width||0,1200)*Math.min(h.height||0,2133))/(1200*2133);
           sc+=area;
           if(sc>bestScore){bestScore=sc;best=h}
@@ -4124,7 +4347,7 @@ function imgGen(prompt,opts){
         return pixabaySearch(securePixabay,stockQuery(),{perPage:20,orientation:'vertical'}).then(function(list){
           if(!list.length)throw new Error('Pixabay: مفيش نتايج للكلمات: '+stockQuery());
           var pick=stockPick(list,stockQuery());
-          if(!pick)throw new Error('Pixabay: كل النتايج اتاخدت قبل كده للكلمات: '+stockQuery());
+          if(!pick)throw new Error('Pixabay: مفيش صورة وسومها مطابقة للكلمات (أو كل النتايج اتاخدت): '+stockQuery());
           if(opts.onStatus)try{opts.onStatus('Pixabay: صورة مخزون ('+pick.tags+')')}catch(ig){}
           return fetch(pick.url,{signal:ac.signal}).then(function(r){
             clearTimeout(to);
@@ -4355,6 +4578,14 @@ function imgLineOf(r,role){
   return (ln>=0&&ln<=4)?ln:null;
 }
 function imgHasProblem(){return (IMGS||[]).some(function(it){return Number(it.stage)===0})}
+/* الاسم والنوع اللي لازم يدخلوا في كل برومبت صورة وفي كل بحث صور — من التحليل مش من نص السطر لوحده. */
+function imageProductBrief(r){
+  var name=String((r&&(r.product_name||r.product))||'').trim();
+  if(!name)return '';
+  var kind=String((typeof ptype==='string'?ptype:'')||'').trim();
+  if(!/^[a-z][a-z _-]*$/i.test(kind))kind='';
+  return 'product: '+name+(kind?' ('+kind+')':'');
+}
 function genRoleImage(id){
   var role=imgRole(id);
   if(!role)return Promise.resolve(null);
@@ -4381,16 +4612,23 @@ function genRoleImage(id){
   return prompts.then(function(ps){
     var pr=String((ps[role.idx]||ps[0]||''))+role.extra;
     if(!String(pr).trim())throw new Error('مفيش وصف صورة للسطر ده');
+    /* المنتج نفسه لازم يبقى في الوصف: من غيره الموديل بيرسم مشهد عام (عيلة في عربية بدل بطاطين). */
+    var brief=imageProductBrief(r);
+    if(!brief)throw new Error('اسم المنتج مش معروف — التحليل لازم يطلع اسم المنتج قبل توليد صور الفيديو');
+    pr=pr+', '+brief+', the product itself must be clearly visible and in focus';
     var ln=imgLineOf(r,role),kw=(ln!=null)?(lineKeyword(scriptLines()[ln]||'')||((r.keywords&&r.keywords[ln])?String(r.keywords[ln]).trim():'')):'';
     var where=ln!=null?(' (السطر '+(ln+1)+(kw?': '+kw:'')+')'):'';
     var attempt=function(left){
       st.textContent='جارٍ توليد صورة '+role.label+where+' ...'+(left?'':' (إعادة المحاولة)');
-      return imgGen(pr,{onWait:function(sv,ms){st.textContent='صورة '+role.label+' في الطابور على '+sv.name+' بعد '+Math.ceil(ms/1000)+' ثانية'},onStatus:function(msg){st.textContent='صورة '+role.label+': '+msg}}).then(function(blob){
-        var u=URL.createObjectURL(blob);
-        return loadImgEl(u).then(function(im){
-          var c=toCanvas(im);URL.revokeObjectURL(u);
+      return imgGen(pr,{product:brief,onWait:function(sv,ms){st.textContent='صورة '+role.label+' في الطابور على '+sv.name+' بعد '+Math.ceil(ms/1000)+' ثانية'},onStatus:function(msg){st.textContent='صورة '+role.label+': '+msg}}).then(function(blob){
+        return decodeImageToCanvas(blob,role.label).then(function(dec){
+          var c=dec.canvas;
+          /* صورة مطابقة لصورة موجودة في القائمة مش بتتحط: إعادة محاولة مرة، وبعدها إعلان فشل. */
+          var hh=imgHash(c),dup=IMGS.some(function(x){if(!x.hash)x.hash=imgHash(x.orig||x.c);return hamm(x.hash,hh)<=4});
+          if(dup)throw new Error('الصورة اللي رجعت مكررة لصورة موجودة في القائمة — إعادة محاولة');
           var pos=role.pos==='first'?0:(role.pos==='use'?Math.min(1,IMGS.length):IMGS.length);
           var gi=addCanvas(c,role.id==='problem2'?'problem':role.id,pos);
+          gi.hash=hh;
           gi.gen=true;gi.stage=role.stage;gi.role=role.id==='problem2'?'problem':role.id;gi.line=ln;gi.kw=kw;renderImgs();
           st.textContent='تمت إضافة صورة '+role.label+where;
           toast('تمت إضافة صورة '+role.label,'ok');bump('ai_images',1);
@@ -5143,19 +5381,21 @@ function stageEdgesOf(total,bounds){
 }
 function imgName(items,i){var it=items[i]||{};return 'الصورة '+(i+1)+(it.role?(' ('+(ROLES[it.role]||it.role)+')'):'')}
 function planShots(o){
-  var total=o.total,items=o.items,seed=o.seed||0,log=[],warn=[],exhaust=[],k;
+  var _d0=diagStart('planShots');
+  var total=o.total,items=o.items,seed=o.seed||0,log=[],warn=[],exhaust=[],missing=[],k;
   items.forEach(function(it,i){log.push(imageLine(it,i))});
   var se=stageEdgesOf(total,o.bounds),natural=se[0];
   if(se[0]>PRODUCT_BY){log.push('المنتج ظهر عند '+PRODUCT_BY.toFixed(1)+' ث بدل '+se[0].toFixed(1)+' ث (القاعدة: المنتج يظهر عند 5 ثوانٍ بالكتير)');se[0]=PRODUCT_BY}
   var edges=[0].concat(se).concat([total]);
   var stages=assignStages(items,o.opener,log,o.lines);
   var filled=stages.map(function(l){return l.length>0});
+  /* مفيش استعارة بين المراحل: المرحلة اللي بلا صورة بتتعلّم كفاشلة بدل ما تاخد صورة مرحلة تانية.
+     الاستعارة كانت بتخلي نفس الصورة تظهر في سطرين بلافتين مختلفين (المشكلة والنتيجة). */
   stages.forEach(function(l,s){
     if(l.length)return;
-    var src=null,j;
-    for(j=s-1;j>=0&&!src;j--)if(filled[j])src=stages[j];
-    for(j=s+1;j<5&&!src;j++)if(filled[j])src=stages[j];
-    if(src&&src.length){l.push(src[src.length-1]);warn.push('مرحلة '+STAGES[s]+' بلا صورة؛ استُخدمت '+imgName(items,src[src.length-1])+' بدل ما تتوقف');log.push('مرحلة '+STAGES[s]+' بلا صورة: تكرار '+imgName(items,src[src.length-1]))}
+    missing.push(s);
+    warn.push('مرحلة '+STAGES[s]+' بلا صورة خاصة بيها — مش هنستخدم صورة مرحلة تانية. ولّد صورة للمرحلة دي قبل الرندر');
+    log.push('مرحلة '+STAGES[s]+' بلا صورة: اتعلّمت كفاشلة');
   });
   /* الوقت بيتوزّع قبل التقسيم: كل مرحلة تاخد حدها الأدنى لكل صورها، والزيادة تتنقل من المراحل اللي عندها سعة */
   var fit=fitStageFloors(edges,stages,total);
@@ -5223,7 +5463,8 @@ function planShots(o){
   else if(total>totMax())warn.push('طول الفيديو '+total.toFixed(1)+' ث أطول من سقف وضع «'+({quality:'جودة عالية',speed:'أداء أعلى'}[perfMode()])+'» ('+Math.round(totMax()/60)+' دقيقة)، والتطبيق مش هيرندر أطول من كده');
   else if(total>SOFT_T)warn.push('فيديو طويل ('+Math.round(total)+' ث): الرندر بيحصل بالوقت الحقيقي فالمتصفح هيفضل شغال حوالي '+(total/60).toFixed(1)+' دقيقة، والميكس الصوتي لوحده بياخد حوالي '+Math.round(total*.353)+' ميجا من الذاكرة، والجهاز هيسخن');
   log.push('الطول '+total.toFixed(1)+' ث من الصوت · '+out.length+' لقطة · كل لقطة بين 1.0 و1.8 ث (وسقف 2.5)');
-  out.log=log;out.warn=warn;out.exhaust=exhaust;out.stageTable=tbl;out.edges=edges;
+  out.log=log;out.warn=warn;out.exhaust=exhaust;out.missingStages=missing;out.stageTable=tbl;out.edges=edges;
+  diagEnd('planShots',_d0);
   return out;
 }
 /* The only render stop: an image has used every distinct view it has. Everything else is a warning. */
@@ -6524,7 +6765,7 @@ function wcExport(W,H,mdl,mix){
       if(err)return Promise.reject(err);
       if(i>=N)return Promise.resolve();
       if(V.cancel)return Promise.reject(new Error('cancel'));
-      renderFrame(ctx,W,H,Math.min(i/WC_FPS,total),mdl,V.wolfVideoRenderer);
+      renderFrameTimed(ctx,W,H,Math.min(i/WC_FPS,total),mdl,V.wolfVideoRenderer);
       var vf=new window.VideoFrame(cv,{timestamp:Math.round(i*1e6/WC_FPS),duration:Math.round(1e6/WC_FPS)});
       venc.encode(vf,{keyFrame:i%WC_KEYFRAME===0});vf.close();i++;
       if(i%6===0)vProg(Math.min(1,i/N),'جارٍ التصدير '+fmtSec(i/WC_FPS)+' / '+fmtSec(total)+' · أبقِ التبويب ظاهراً');
@@ -6610,7 +6851,7 @@ function makeVideo(cfg){
       (function loop(){
         if(V.cancel){try{srcNode.stop()}catch(e){}try{rec.stop()}catch(e){}return}
         var now=performance.now(),n=Math.max(fn,Math.round((now-start)/frameMs)),t=n/FPS;
-        try{renderFrame(ctx,W,H,Math.min(t,total),mdl,V.wolfVideoRenderer);if(typeof paced!=='undefined'&&paced)vtrack.requestFrame()}catch(e){rej(e);try{rec.stop()}catch(x){}return}
+        try{renderFrameTimed(ctx,W,H,Math.min(t,total),mdl,V.wolfVideoRenderer);if(typeof paced!=='undefined'&&paced)vtrack.requestFrame()}catch(e){rej(e);try{rec.stop()}catch(x){}return}
         frames++;fn=n+1;
         if(frames%6===0)vProg(Math.min(1,t/total),'جارٍ التسجيل '+fmtSec(t)+' / '+fmtSec(total)+' · أبقِ التبويب ظاهراً');
         if(t>=total){setTimeout(function(){try{rec.stop()}catch(e){}},200);return}
@@ -6794,8 +7035,20 @@ $('#v-save-gallery').addEventListener('click',function(){
   });
 });
 $('#v-share').addEventListener('click',function(){
-  if(!V.blob)return;var f=new File([V.blob],'promo.'+V.ext,{type:V.blob.type});
-  (window.shareFile||shareFile)(f,'فيديو ترويجي').catch(function(e){logEvent('error',(e&&e.message)||e,'share');toast('تعذرت المشاركة، استخدم التحميل','err')});
+  /* أي خطأ متزامن جوه المعالج بيتحوّل لرسالة، ومش بيطلع كخطأ غير ملتقط في السجل. */
+  try{
+    if(!V.blob)return;
+    var f=new File([V.blob],'promo.'+V.ext,{type:V.blob.type});
+    Promise.resolve().then(function(){return (window.shareFile||shareFile)(f,'فيديو ترويجي')}).catch(function(e){
+      logEvent('error',(e&&e.message)||e,'share');
+      var saved=saveVideoFallback();
+      toast(saved?'مشاركة النظام مش متاحة هنا، فحفظنا الفيديو بدل المشاركة':'تعذرت المشاركة، استخدم التحميل',saved?'ok':'err');
+    });
+  }catch(e){
+    logEvent('error',(e&&e.message)||e,'share');
+    var ok=saveVideoFallback();
+    toast(ok?'مشاركة النظام مش متاحة هنا، فحفظنا الفيديو بدل المشاركة':'تعذرت المشاركة، استخدم التحميل',ok?'ok':'err');
+  }
 });
 
 /* متصفح جوه التطبيق للمواقع اللي بترفض الإطار (ميتا بيزنس سوت وميني شات بس).
@@ -6914,7 +7167,7 @@ function readyHint(){
 }
 function probeImgBase(base){
   var url=base+encodeURIComponent('red apple product photo')+'?width=64&height=64&nologo=true&seed=1';
-  var ac=new AbortController(),to=setTimeout(function(){ac.abort()},20000);
+  var ac=new AbortController(),to=abortAfter(ac,20000,'فحص خدمة الصور');
   return fetch(url,{signal:ac.signal}).then(function(x){
     clearTimeout(to);
     var ct=(x.headers.get('content-type')||'').toLowerCase();

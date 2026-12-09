@@ -407,9 +407,21 @@ if(typeof originalCanShareFile==='function'){
 }
 var originalShareFile=window.shareFile;
 if(typeof originalShareFile==='function'){
+  /* داخل Android مفيش navigator.share، فالمشاركة لازم تعدي على WolfMediaSaver.share (ACTION_SEND + createChooser).
+     لو الملف لسه مش محفوظ في المعرض، بنحفظه الأول بنفس مسار الحفظ، وبعدين بنفتح شيت المشاركة. */
   window.shareFile=function(file,title){
-    if(isNativeAndroid()&&window.V&&window.V.savedUri&&window.WolfMediaSaver){
-      return window.WolfMediaSaver.share({uri:window.V.savedUri,mimeType:window.V.savedMimeType||'video/mp4'});
+    if(isNativeAndroid()&&window.WolfMediaSaver){
+      var blob=(window.V&&window.V.blob)||file;
+      var ready=(window.V&&window.V.savedUri&&window.V.savedBlob===blob)
+        ?Promise.resolve({uri:window.V.savedUri,mimeType:window.V.savedMimeType||'video/mp4'})
+        :(typeof window.saveVideoToPhone==='function'
+            ?window.saveVideoToPhone(blob,window.V&&window.V.expectedDurationMs)
+            :Promise.reject(new Error('مسار الحفظ الأصلي غير متاح داخل Android')));
+      return ready.then(function(saved){
+        var uri=(saved&&saved.uri)||(window.V&&window.V.savedUri);
+        if(!uri)throw new Error('مفيش ملف محفوظ في المعرض للمشاركة');
+        return window.WolfMediaSaver.share({uri:uri,mimeType:(saved&&saved.mimeType)||'video/mp4'});
+      });
     }
     return originalShareFile.call(this,file,title);
   };

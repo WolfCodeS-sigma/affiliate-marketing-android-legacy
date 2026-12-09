@@ -32,7 +32,10 @@ async function fetchPage(url) {
     }
   }
   const controller = new AbortController();
-  const timer = setTimeout(function () { controller.abort(); }, TIMEOUT_MS);
+  const timer = setTimeout(function () {
+    const why = new DOMException('انتهت المهلة بعد ' + Math.round(TIMEOUT_MS / 1000) + ' ثانية (مقارنة العروض)', 'AbortError');
+    controller.abort(why);
+  }, TIMEOUT_MS);
   try {
     const res = await fetch(url, {
       signal: controller.signal,

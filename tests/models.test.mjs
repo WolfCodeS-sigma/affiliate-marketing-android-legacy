@@ -45,14 +45,18 @@ test('a saved model choice is never rewritten silently', () => {
 test('the request leaves room for thinking and sets a level', () => {
   const line = html.match(/var gc=\{temperature[^\n]*/)[0];
   assert.match(line, /thinkingConfig:\{thinkingLevel:'LOW'\}/);
-  assert.match(line, /maxOutputTokens:schema\?16384:8192/);
+  assert.match(line, /maxOutputTokens:cap/);
+  const onceBody = html.slice(html.indexOf('function gemOnce('), html.indexOf('function gemRetryable('));
+  assert.match(onceBody, /var cap=Number\(budget\)>0\?Number\(budget\):\(schema\?16384:8192\)/);
   const body = html.slice(html.indexOf('function gemOnce('), html.indexOf('function gemRetryable('));
   assert.match(body, /body:JSON\.stringify\(\{contents:\[\{role:'user',parts:\[\{text:prompt\}\]\}\],generationConfig:gc\}\)/);
 });
 
 test('an empty 2xx answer names finishReason, candidate count and is retryable', () => {
   const once = html.slice(html.indexOf('function gemOnce('), html.indexOf('function gemRetryable('));
-  assert.match(once, /finishReason: '\+fr\+' · candidates: '\+nCand\+'/);
+  assert.match(once, /finishReason: '\+fr\+'/);
+  assert.match(once, /candidates: '\+nCand\+/);
+  assert.match(once, /filter\(function\(p\)\{return p&&!p\.thought\}\)/, 'thinking parts must be dropped from the answer');
   assert.match(once, /er\.emptyResponse=true/);
   const retry = new Function(grab('gemRetryable') + '\nreturn gemRetryable;')();
   assert.equal(retry({ emptyResponse: true }), true, 'an empty answer must fall through to the other model');
@@ -83,7 +87,7 @@ test('HEIC is rejected up front and a failed read names the file', () => {
   assert.match(add, /var heic=all\.filter\(isHeicFile\)/);
   assert.match(add, /HEIC\/HEIF مش مدعومة/);
   assert.match(add, /ملف فاضي \(0 بايت\)/);
-  assert.match(add, /loadImgEl\(u,\(f\.name\|\|'ملف'\)/);
+  assert.match(add, /decodeImageToCanvas\(f,\(f\.name\|\|'ملف'\)/);
   assert.match(add, /bad\.push\(/);
 });
 
