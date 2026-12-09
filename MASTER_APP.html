@@ -2386,12 +2386,13 @@ function analyze(){
         replies:replies
       };
       state.last=rec;store.set('aff_last',rec);
+      planMarkAnalyzed(rec&&rec.product);
       var h=store.get('aff_history',[]);h.unshift(rec);if(h.length>100){h.length=100;toast('الأرشيف اتملى (100 حملة). أقدم حملة اتشالت. صدّر CSV من الأرشيف لو عايز تحتفظ بكل حاجة','ok')}if(!store.set('aff_history',h))toast('مساحة التخزين ممتلئة: قد لا تُحفظ هذه الحملة في الأرشيف','err');
       renderResult(rec);prefillStudio(rec);renderFloat();scheduleVoice(300);bump('analyses');
       toast(mode==='single'?'تم تحليل المنتج الفردي وتوليد المحتوى. جارٍ تجهيز الصوت':'تم تحليل المنتج والعروض وحفظ الحملة. جارٍ تجهيز الصوت','ok');
       });
     });
-  }).catch(function(e){logEvent('error',(e&&e.message)||e,'gemini-buyer-or-content');toast(explain(e),'err')}).then(function(){
+  }).catch(function(e){planPending=null;logEvent('error',(e&&e.message)||e,'gemini-buyer-or-content');toast(explain(e),'err')}).then(function(){
     GEM_OP.deadline=0;
     state.busy=false;b.disabled=false;b.querySelector('.ico').innerHTML=icon('sparkles');
     $('#btn-analyze-t').textContent=analyzeBtnText(analysisMode);
@@ -2704,17 +2705,34 @@ function planDayProduct(p,dayIdx){
   for(var i=0;i<day.items.length;i++){var n=String(day.items[i].product_type||'').trim();if(n)return n}
   return '';
 }
+/* اليوم اللي اتبعت للتحليل: بنحتفظ برقمه واسم منتجه عشان علامة «تم التحليل» تتكتب لليوم الصح بس. */
+var planPending=null;
 /* زر اليوم بينقل منتج اليوم لخانة التحليل بس. مفيش تحليل بيبدأ لوحده: المستخدم هو اللي بيدوس «إنشاء المحتوى». */
 function planSend(dayIdx){
   var p=planGet();if(!p){toast('مفيش خطة محفوظة','err');return}
   var name=planDayProduct(p,dayIdx);
   if(!name){toast('اليوم ده مالوش منتج مكتوب في الخطة','err');return}
+  planPending={day:String(dayIdx),product:name};
   var el=$('#in-product');if(el)el.value=name;
   updateSearch();
   /* منتج الخطة اسم نوع ومفيش معاه عروض مقارنة، فالوضع بيتحول لمنتج فردي عشان التحليل يبقى ممكن. */
   setAnalysisMode('single');
   showTab('home');
   toast('المنتج «'+name+'» اتحط في خانة التحليل على وضع «منتج فردي». التحليل مش بيبدأ لوحده — اضغط «إنشاء المحتوى» لما تكون جاهز.','ok',6500);
+}
+/* علامة «تم التحليل»: بتتكتب في aff_plan بس، ولليوم اللي اتبعت فعلاً وبعد ما التحليل ينجح على نفس المنتج. */
+function planMarkAnalyzed(product){
+  if(!planPending)return;
+  var want=String(planPending.product||'').trim(),got=String(product==null?'':product).trim();
+  var day=planPending.day;planPending=null;
+  if(!want||want!==got)return;
+  var p=planGet();if(!p)return;
+  var d=p.daysArr.filter(function(x){return String(x.day)===String(day)})[0];
+  if(!d)return;
+  d.analyzedAt=Date.now();
+  store.set('aff_plan',p);
+  var tab=document.getElementById('tab-plan');
+  if(tab&&!tab.hidden)renderPlan();
 }
 /* حذف يوم واحد من الخطة: بيشيل اليوم من aff_plan بس، وباقي التطبيق مابيقراش المفتاح ده أصلاً. */
 var planDelArm=0,planDelTimer=0,planDelDayNo='';
@@ -2769,7 +2787,7 @@ function renderPlan(){
     var its=d.items.map(function(it){
       return '<div class="reply" style="align-items:flex-start"><div style="min-width:0"><div class="q">'+(it.kind==='reel'?'ريل':'منشور')+' · '+esc(it.time||'—')+'</div><div class="a"><b>'+esc(it.product_type||'—')+'</b> · زاوية: '+esc(it.angle||'—')+'<br>'+esc(it.idea||'—')+'</div></div></div>';
     }).join('')||'<p class="hint">لا يوجد محتوى مخصص لهذا اليوم.</p>';
-    return '<section class="card"><div class="card-h"><h3>'+icon('chart')+'<span>'+esc(planDayLabel(d.day,p.start))+'</span></h3><span class="chip">'+d.items.length+' عنصر</span></div><div class="stack" style="gap:8px">'+its+'</div>'+
+    return '<section class="card"><div class="card-h"><h3>'+icon('chart')+'<span>'+esc(planDayLabel(d.day,p.start))+'</span></h3><span class="chip">'+d.items.length+' عنصر</span>'+(d.analyzedAt?'<span class="chip" style="color:#1b7f3b">تم التحليل</span>':'')+'</div><div class="stack" style="gap:8px">'+its+'</div>'+
       '<div class="row" style="margin-top:8px;gap:8px"><button class="btn sm" type="button" data-plan-send="'+d.day+'">'+icon('sparkles')+' ابعث منتج اليوم للتحليل</button><button class="btn sm danger" type="button" data-plan-del="'+d.day+'"><span class="pl-del-t">حذف اليوم</span></button></div></section>';
   }).join('');
   box.hidden=false;
