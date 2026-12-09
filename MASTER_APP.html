@@ -7251,13 +7251,27 @@ function renderHistory(){
     '<div><div class="label">السكريبت الصوتي</div><pre>'+esc(r.script)+'</pre></div></div></details>';
   }).join(''):'<div class="empty">'+(h.length?'لا توجد نتائج مطابقة للبحث.':'الأرشيف فارغ. ستظهر هنا كل حملة بعد تحليلها.')+'</div>';
 }
+/* حذف حملة من الأرشيف: بتتشال من aff_history، ولو هي نفسها المحفوظة في aff_last بتتشال من التخزين كمان مش من القائمة بس. */
+function histDelete(id){
+  var h=store.get('aff_history',[]);
+  store.set('aff_history',h.filter(function(x){return x.id!==id}));
+  var last=store.get('aff_last',null);
+  if(last&&last.id===id){
+    store.set('aff_last',null);
+    state.last=null;
+    var res=document.getElementById('results');
+    if(res){res.hidden=true;res.innerHTML=''}
+  }
+  renderHistory();
+  toast('تم الحذف');
+}
 $('#h-search').addEventListener('input',renderHistory);
 $('#h-list').addEventListener('click',function(e){
   var b=e.target.closest('[data-h]');if(!b)return;var id=b.getAttribute('data-id'),h=store.get('aff_history',[]),r=h.filter(function(x){return x.id===id})[0];if(!r)return;
   var a=b.getAttribute('data-h');
   if(a==='link')copyText(r.link,'تم نسخ الرابط');
   else if(a==='cap')copyText(r.fb,'تم نسخ الكابشن');
-  else if(a==='del'){store.set('aff_history',h.filter(function(x){return x.id!==id}));renderHistory();toast('تم الحذف')}
+  else if(a==='del'){histDelete(id)}
   else if(a==='open'){
     if(!r.scenes){r.scenes=String(r.script||'').split('\n');r.tts=r.tts||r.scenes}
     state.last=r;store.set('aff_last',r);$('#in-product').value=r.product;updateSearch();renderResult(r);prefillStudio(r);scheduleVoice(300);showTab('home');
