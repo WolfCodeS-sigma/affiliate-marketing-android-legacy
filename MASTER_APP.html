@@ -1720,11 +1720,14 @@ function tplBlock(ptp,dp){
 }
 /* أرقام النطق والمدة في مكان واحد: متوسط سرعة الكلام بالكلمة/ثانية، وهامش التقريب على عدد الكلمات، ومدى سرعة الصوت اللي التطبيق بيقبله (نفس مدى السلايدر 0.1–2.0) */
 var WPS_SPEECH=3.1,DUR_TOL=.03,SPEED_MIN=.1,SPEED_MAX=2;
-function buildPrompt(product,offers,s,aff,buyer,mode,ptp,rate,targetSecs,picked){
+function buildPrompt(product,offers,s,aff,buyer,mode,ptp,rate,targetSecs,picked,noticeWords){
   var noon=s.noon.split(/\n+/).map(function(x){return x.trim()}).filter(Boolean);
   var isUrl=/^https?:\/\//i.test(aff||''),isCode=!!aff&&!isUrl,isSingle=mode==='single';
   var noManualLink=!String(aff||'').trim();
   var pickedLine=pickedText(picked),pickedUrl=(picked&&picked.offer&&picked.offer.url)?String(picked.offer.url):'';
+  /* سطور التنبيه بتتضاف آخر الكابشن بعد التوليد، فطولها بيتخصم من النطاق اللي الموديل بيكتبه
+     عشان الطول النهائي المنشور يبقى 350–400 كلمة (قرار المستخدم ٩ ديسمبر ٢٠٢٦). */
+  var capPad=Number(noticeWords)>0?Math.round(Number(noticeWords)):0,capLo=350-capPad,capHi=400-capPad;
   var modeGuidance=isSingle?'وضع العمل الحالي: منتج فردي مباشر. حلّل منتجاً واحداً فقط مما كتبه المستخدم. ممنوع مقارنة المتاجر أو الأسعار أو البدائل، وممنوع جداول المقارنة أو اختيار صفقة. اعتبر التفاصيل وصفاً ومميزات للمنتج، واكتب المحتوى مباشرة حوله.':'وضع العمل الحالي: مقارنة العروض. قارن البيانات التي قدمها المستخدم فقط ولا تخترع أسعاراً أو تفاصيل.';
   var linkGuidance=noManualLink?(pickedUrl?'المستخدم مختارش رابط في خانة الشراء، والرابط الصح هو رابط العرض المختار المذكور فوق. استخدم {{LINK}} للينك ده بالظبط، وممنوع تخترع أي رابط تاني أو تكتب عنوان موقع في الكابشنات أو التعليقات المثبتة أو الردود.':'لم يُدخل المستخدم رابطاً أو كوداً في خانة رابط الشراء/الأفلييت. ممنوع اختراع أو إنشاء أي رابط بحث أو رابط متجر أو رابط خارجي، وممنوع كتابة {{LINK}} أو وضع عنوان موقع في الكابشنات أو التعليقات المثبتة أو الردود. اكتب التعليقات والردود بمحتواها الطبيعي المعتاد من دون رابط ومن دون استبدالها بعبارة CTA جديدة.'):'استخدم فقط الرابط أو الكود الذي أدخله المستخدم في خانة الرابط. لا تنشئ أي روابط بديلة أو روابط بحث.';
   var typeLine='نوع المنتج المختار من المستخدم: '+({general:'منتج مادي عام',affiliate:'منتج أفلييت من متجر إلكتروني',furniture:'مفروشات',service:'خدمة'}[ptp]||'منتج عام')+'.';
@@ -1776,6 +1779,9 @@ function buildPrompt(product,offers,s,aff,buyer,mode,ptp,rate,targetSecs,picked)
   '- yt_pinned: يوجه إلى الرابط في وصف الفيديو، بلا رابط مباشر.\n'+
   '- replies: من 5 إلى 6 ردود على أسئلة السعر والتوصيل والضمان والتفاصيل، لا تخترع إجابة غير مذكورة، واستخدم {{LINK}} عندما يكون مناسباً.\n'+
   'قاعدة صارمة: لا تذكر خامة أو مقاساً أو قدرة أو جودة أو ضماناً أو سعراً أو خصماً أو نتيجة غير مثبتة في مدخلات المستخدم أو معروفة بشكل موثوق. لا تزعم نفاد الكمية أو عرضاً مؤقتاً بلا دليل. اجعل الفوائد والهوكات والكابشنات خاصة بهذا المنتج وبنتيجة التحليل السيكولوجي.'
+  /* سطور التنبيه بتتضاف آلياً بعد الكابشن، فطولها بيتخصم من النطاق اللي الموديل بيكتبه
+     عشان الطول النهائي المنشور يبقى 350–400 كلمة (قرار المستخدم ٩ ديسمبر ٢٠٢٦). */
+  if(capPad>0)promptOut=promptOut.split('من 350 إلى 400 كلمة').join('من '+capLo+' إلى '+capHi+' كلمة').split('بنطاق 350 إلى 400 كلمة').join('بنطاق '+capLo+' إلى '+capHi+' كلمة');
   if(secT>0)promptOut=promptOut.replace('من 25 إلى 30 ثانية تقريباً (نحو 77 إلى 92 كلمة)','من '+wLo+' إلى '+wHi+' كلمة تقريباً ('+WPS+' كلمة في الثانية على سرعة '+rateN.toFixed(1)+'×)');
   return promptOut;;
 }
@@ -1798,20 +1804,35 @@ function polishText(t,o){
   if(o.emoji!=null)x=capEmoji(x,o.emoji);
   return x.trim();
 }
-/* كابشن فيسبوك لازم 350 إلى 400 كلمة: لو برّه المدى، محاولة واحدة لإعادة الصياغة بنفس الحقائق */
-function fixCapLength(s,text,offers,notes,label){
-  label=label||'الكابشن';
-  /* الكابشن بيتظبط كامل على ٣٥٠–٤٠٠ كلمة (نفس النطاق المقبول)، وسطور التنبيه بتتضاف بعده
-   (قرار المستخدم ٧ ديسمبر ١٢:٤٨ ص و١:٢٦ ص) */
-  var n=wordCount(text);
-  if(n>=350&&n<=400)return Promise.resolve(text);
-  var p='أعد صياغة '+label+' التالي ليصبح بين 350 و400 كلمة. احتفظ بنفس الهوك والمعنى وترتيب الأفكار، وبنفس الخاتمة «التفاصيل في التعليقات» ثم الـ5 هاشتاجات الثابتة في الآخر. ممنوع إضافة أي سعر أو مواصفة أو ضمان أو ادعاء جديد غير موجود في النص أو في معلومات المستخدم التالية، وممنوع الروابط، وحد أقصى 5 إيموجي. اللهجة مصرية دافئة. اخرج نص الكابشن فقط بدون أي شرح.\n\nمعلومات المستخدم:\n'+(offers||'(لا يوجد)')+'\n\nالكابشن الحالي ('+n+' كلمة):\n'+text;
-  return gem(s,p,null).then(function(r){
-    var t=String(r||'').replace(/^```\w*\s*/,'').replace(/```\s*$/,'').trim(),m=wordCount(t);
-    var dist=function(k){return k<350?350-k:(k>400?k-400:0)};
-    if(t&&dist(m)<dist(n)){if(dist(m)>0)notes.push(label+': عدد الكلمات '+m+' (المطلوب 350 إلى 400). عدّله يدوياً.');return t}
-    notes.push(label+': عدد الكلمات '+n+' (المطلوب 350 إلى 400). عدّله يدوياً.');return text;
-  },function(){notes.push(label+': عدد الكلمات '+n+' (المطلوب 350 إلى 400) ولم أستطع إعادة الصياغة الآن. عدّله يدوياً.');return text});
+/* كابشن فيسبوك لازم 350 إلى 400 كلمة في النص النهائي اللي بيتنشر، يعني بعد سطور التنبيه.
+   المحاولة بتتكرر مرتين كحد أقصى، والقبول للنطاق بالظبط مش للأقرب، وكل نتيجة راجعة من
+   الإعادة بتتفلتر تاني بـpolish عشان ما تدخلش سعر ولا وعد ولا هاشتاجات زيادة
+   (قرار المستخدم ٩ ديسمبر ٢٠٢٦). */
+var CAP_MIN=350,CAP_MAX=400,CAP_RETRIES=2;
+function fixCapLength(s,text,offers,notes,label,opt){
+  label=label||'الكابشن';opt=opt||{};
+  /* pad = عدد كلمات سطور التنبيه اللي بتتضاف بعد الكابشن. النطاق بيتحسب على جسم الكابشن لوحده
+     عشان الناتج النهائي (جسم + تنبيه) يبقى 350–400، والرقم اللي بيتعرض هو اللي بيتنشر. */
+  var pad=Number(opt.pad)>0?Math.round(Number(opt.pad)):0;
+  var pol=typeof opt.polish==='function'?opt.polish:function(t){return String(t||'')};
+  var lo=CAP_MIN-pad,hi=CAP_MAX-pad;
+  function fin(t){return wordCount(t)+pad}
+  function ok(t){var n=fin(t);return n>=CAP_MIN&&n<=CAP_MAX}
+  function step(t,k){
+    if(ok(t)||k>=CAP_RETRIES)return Promise.resolve(t);
+    var n=fin(t),gap=n<CAP_MIN?('ناقص '+(CAP_MIN-n)+' كلمة'):('زيادة '+(n-CAP_MAX)+' كلمة');
+    var p='أعد صياغة '+label+' التالي ليصبح طوله النهائي بين '+CAP_MIN+' و'+CAP_MAX+' كلمة. الطول الحالي '+n+' كلمة، فإنت '+gap+'. يعني جسم الكابشن لازم يكون بين '+lo+' و'+hi+' كلمة بالظبط، لأن '+pad+' كلمة سطور تنبيه جاهزة بتتضاف آلياً بعده. احتفظ بنفس الهوك والمعنى وترتيب الأفكار، وبنفس الخاتمة «التفاصيل في التعليقات» ثم الـ5 هاشتاجات الثابتة في الآخر. ممنوع إضافة أي سعر أو مواصفة أو ضمان أو ادعاء جديد غير موجود في النص أو في معلومات المستخدم التالية، وممنوع الروابط، وحد أقصى 5 إيموجي. اللهجة مصرية دافئة. اخرج نص الكابشن فقط بدون أي شرح.\n\nمعلومات المستخدم:\n'+(offers||'(لا يوجد)')+'\n\nالكابشن الحالي ('+n+' كلمة):\n'+t;
+    return gem(s,p,null).then(function(r){
+      /* الفلتر بيتشغّل تاني على نتيجة الإعادة: إعادة الصياغة ممكن ترجّع سعر أو وعد أو هاشتاجات زيادة */
+      var t2=pol(String(r||'').replace(/^```\w*\s*/,'').replace(/```\s*$/,'').trim());
+      if(!String(t2||'').trim())return t;
+      return step(t2,k+1);
+    },function(){return t});
+  }
+  return step(text,0).then(function(t){
+    if(!ok(t))notes.push(label+': عدد الكلمات '+fin(t)+' (المطلوب '+CAP_MIN+' إلى '+CAP_MAX+'). عدّله يدوياً.');
+    return t;
+  });
 }
 /* One request to one model. Separate from gem() so a failure can be retried and another model tried. */
 function gemOnce(s,prompt,schema,model,budget){
@@ -2279,17 +2300,13 @@ function isColdStart(){
     return had!==null;
   }catch(e){return false}
 }
-/* سطور التنبيه بتتضاف بعد ضبط طول الكابشن: الكابشن يفضل كامل ٣٥٠–٤٠٠ كلمة،
-   ولو المستخدم شال سطر تنبيه ميبقاش الكابشن ناقص. */
-function addAppNotices(caps,noPrice){
-  return appNoticeLines(noPrice).then(function(lines){
-    if(!lines.length)return caps;
-    var suffix='\n\n'+lines.join('\n');
-    return caps.map(function(c){return String(c==null?'':c)+suffix});
-  }).catch(function(e){
-    logEvent('error',(e&&e.message)||e,'compare-notices');
-    return caps;
-  });
+/* سطور التنبيه بتتضاف بعد ضبط طول الكابشن، وعدد كلماتها بيتحسب قبل الضبط
+   عشان الرقم اللي بيتعرض هو الرقم اللي بيتنشر فعلاً (قرار المستخدم ٩ ديسمبر ٢٠٢٦). */
+function noticeSuffix(lines){return (lines&&lines.length)?('\n\n'+lines.join('\n')):''}
+function addAppNotices(caps,lines){
+  if(!lines||!lines.length)return caps;
+  var suffix=noticeSuffix(lines);
+  return caps.map(function(c){return String(c==null?'':c)+suffix});
 }
 /* العرض اللي المستخدم اختاره من جدول المقارنة (أو الفايز لو لسه مختارش) */
 /* نص خانة التفاصيل الحالي، وهو المرجع الوحيد لصلاحية أي نتيجة مقارنة. */
@@ -2325,11 +2342,16 @@ function analyze(){
   var product=$('#in-product').value.trim()||(pickedOffer?String((pickedOffer.offer||{}).title||'').trim():'');
   if(!s.key){toast('أضف مفتاح Gemini أولاً من الإعدادات','err');showTab('setup');return}
   if(!product){toast('اكتب اسم المنتج أو وصفه','err');$('#in-product').focus();return}
+  /* نفس حساب منع السعر، مرفوع قبل التوليد عشان سطور التنبيه تتحدد الأول: طولها داخل في عدّ الكلمات */
+  var pcfg={noPrice:(mode==='single'&&(effPtype(mode)==='furniture'||effDplat(mode)==='amazon'||effDplat(mode)==='noon'))||(mode!=='single'&&String((((pickedOffer||{}).offer)||{}).store||'unknown')==='amazon')};
+  var noticesP=appNoticeLines(pcfg.noPrice).catch(function(e){logEvent('error',(e&&e.message)||e,'compare-notices');return []});
   state.busy=true;GEM_OP.deadline=performance.now()+GEM_OP_BUDGET_MS;var b=$('#btn-analyze');b.disabled=true;b.querySelector('.ico').innerHTML='<span class="spin"></span>';
   $('#btn-analyze-t').textContent=mode==='single'?'جارٍ تحليل المنتج الفردي سيكولوجياً...':'جارٍ تحليل دوافع الشراء ومقارنة العروض...';
   gem(s,buyerPrompt(product,offers,pickedOffer),BUYER_SCHEMA).then(function(buyer){
     $('#btn-analyze-t').textContent='اكتمل تحليل دوافع الشراء؛ جارٍ إنشاء المحتوى...';
-    return callGemini(s,buildPrompt(product,offers,s,aff,buyer,mode,effPtype(mode),voiceSpeed(),videoTargetSecs(),pickedOffer)).then(function(r){
+    return noticesP.then(function(nlines){
+    var padW=wordCount(noticeSuffix(nlines));
+    return callGemini(s,buildPrompt(product,offers,s,aff,buyer,mode,effPtype(mode),voiceSpeed(),videoTargetSecs(),pickedOffer,padW)).then(function(r){
       var noon=s.noon.split(/\n+/).map(function(x){return x.trim()}).filter(Boolean),
         plat=mode==='single'?'product':(((pickedOffer||{}).offer||{}).store||'unknown'),
         bl={link:'',notes:[]},link='',isUrl=/^https?:\/\//i.test(aff),noManualLink=!aff;
@@ -2374,20 +2396,20 @@ function analyze(){
         if(linkIsUrl&&link&&t.indexOf(link)<0)t+='\n'+link;
         return {question:x.question||'',reply:t};
       });
-      var pcfg={noPrice:(mode==='single'&&(ptype==='furniture'||dplat==='amazon'||dplat==='noon'))||(mode!=='single'&&plat==='amazon')};
       var P=function(t,em){return polishText(t,{noPrice:pcfg.noPrice,tags:5,emoji:em})};
+      var Pcap=function(t){return P(t,5)};
       ['fb','tt','ig','yt'].forEach(function(k){pin[k]=P(pin[k],3)});
       ytDesc=P(ytDesc,5);
       replies=replies.map(function(x){return {question:x.question,reply:P(x.reply,3)}});
       var ovAll=arrN([r.ov1,r.ov2,r.ov3,r.ov4,r.ov5],5),ovBudget=3;
       ovAll=ovAll.map(function(t){var c=countEmoji(t),keep=Math.min(1,ovBudget);ovBudget-=Math.min(c,keep);return capEmoji(t,keep)});
       return Promise.all([
-        fixCapLength(s,P(fill(r.fb_caption),5),offers,bl.notes,'كابشن فيسبوك'),
-        fixCapLength(s,P(fillNo(r.tt_caption),5),offers,bl.notes,'كابشن تيك توك'),
-        fixCapLength(s,P(fillNo(r.ig_caption),5),offers,bl.notes,'كابشن إنستغرام'),
-        fixCapLength(s,ytDesc,offers,bl.notes,'وصف يوتيوب')
+        fixCapLength(s,Pcap(fill(r.fb_caption)),offers,bl.notes,'كابشن فيسبوك',{pad:padW,polish:Pcap}),
+        fixCapLength(s,Pcap(fillNo(r.tt_caption)),offers,bl.notes,'كابشن تيك توك',{pad:padW,polish:Pcap}),
+        fixCapLength(s,Pcap(fillNo(r.ig_caption)),offers,bl.notes,'كابشن إنستغرام',{pad:padW,polish:Pcap}),
+        fixCapLength(s,Pcap(ytDesc),offers,bl.notes,'وصف يوتيوب',{pad:padW,polish:Pcap})
       ]).then(function(caps){
-        return addAppNotices(caps,pcfg.noPrice);
+        return addAppNotices(caps,nlines);
       }).then(function(caps){
       var rec={
         id:'c'+Date.now(),date:new Date().toISOString(),product:product,mode:mode,platform:plat,link:link,notes:bl.notes,
@@ -2403,6 +2425,7 @@ function analyze(){
       renderResult(rec);prefillStudio(rec);renderFloat();scheduleVoice(300);bump('analyses');
       toast(mode==='single'?'تم تحليل المنتج الفردي وتوليد المحتوى. جارٍ تجهيز الصوت':'تم تحليل المنتج والعروض وحفظ الحملة. جارٍ تجهيز الصوت','ok');
       });
+    });
     });
   }).catch(function(e){planPending=null;logEvent('error',(e&&e.message)||e,'gemini-buyer-or-content');toast(explain(e),'err')}).then(function(){
     GEM_OP.deadline=0;
