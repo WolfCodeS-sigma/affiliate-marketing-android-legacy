@@ -2741,6 +2741,7 @@ function renderResult(r){
   box.innerHTML=
   '<div class="step-h" style="margin-bottom:0"><span class="step-n">2</span><h2>النتيجة</h2></div>'+
   '<section class="card winner"><div class="card-h"><h3>'+icon('check')+'<span>'+(r.mode==='single'?'المنتج المختار':'الصفقة الأفضل')+'</span></h3><span class="chip warm">'+esc(PLAT[r.platform]||r.platform||'متجر تاني')+'</span></div>'+
+  '<div class="hint" style="margin:0 0 4px">المنتج: <b>'+esc(r.product||'غير معروف')+'</b></div>'+
   (r.price?'<p class="sub" style="margin:0">'+esc(r.price)+'</p>':'')+'<div class="reason">'+esc(r.reason)+'</div>'+
   '<label class="label" for="r-link">رابط الأفلييت / الكود</label><div class="link-box"><input class="input" id="r-link" readonly placeholder="لم يتم إدخال رابط يدوي" value="'+esc(r.link)+'">'+
   '<button class="btn sm primary" type="button" data-copy-for="r-link">'+icon('copy')+' نسخ</button>'+
@@ -7373,7 +7374,15 @@ setTimeout(function(){try{if(window.__sigWarm)window.__sigWarm()}catch(ignore){}
   if(state.last&&state.last.product){
     try{
       if(!state.last.scenes){state.last.scenes=String(state.last.script||'').split('\n');state.last.tts=state.last.tts||state.last.scenes}
-      $('#in-product').value=state.last.product;updateSearch();renderResult(state.last);prefillStudio(state.last);
+      /* ممنوع نكتب منتج محفوظ في خانة الإدخال: الخانة بتعبر عن اختيار المستخدم دلوقتي،
+         وكتابتها بمنتج قديم كانت بتخلي التحليل يشتغل على منتج تاني غير اللي المستخدم اختاره. */
+      updateSearch();renderResult(state.last);prefillStudio(state.last);
+      var rbox=$('#results');
+      if(rbox&&rbox.firstChild){
+        var rnote=document.createElement('p');rnote.className='hint';rnote.id='restored-note';
+        rnote.textContent='دي نتيجة آخر عملية محفوظة (المنتج: '+String(state.last.product||'غير معروف')+')، مش ناتج اختيارك الحالي. اكتب منتجك أو اختار العرض، والتحليل مش بيبدأ غير لما تدوس «إنشاء المحتوى».';
+        rbox.insertBefore(rnote,rbox.firstChild);
+      }
     }catch(e){logEvent('error',e.message,'restore');state.last=null}
   }
   showTab(location.hash.slice(1)||'home');
