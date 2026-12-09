@@ -5235,10 +5235,68 @@ function shotState(sh,t){
 /* شكلان جديدان لعرض الصورة (اختياريان، الافتراضي card ما اتغيرش خالص):
    center = كارت بعرض الإطار في نص الإطار، top = نفس الكارت ملزوق فوق بهامش.
    الصورة كاملة من غير أي قص (contain مش cover)، والحواف المدورة بنفس قيمة الكارت الحالي (W*.03). */
-function drawCardFull(ctx,W,H,it,sh,t,xoff,alpha,shape){
+/* تكبير الهزة اليدوية على الفريم كله — ثابت واحد بيتستخدم في الرسم وفي حساب المسافة. */
+var FRAME_ZOOM=1.02;
+/* مسافة وضع «أعلى الإطار»: آخر الصورة بيقف فوق أول الكلمة الكبيرة بالمسافة دي بالظبط (بكسل على الفريم النهائي). */
+var TOP_GAP=5;
+/* أقل شفافية بتتشاف كحبر في قياس أعلى الكلمة الكبيرة (٨ من ٢٥٥ ≈ ٣٪). */
+var INK_EPS=8;
+/* أعلى الكلمة الكبيرة (أول حبر ظاهر، شامل الحد الأسود) بإحداثيات الفريم، أو null لو مفيش كلمة كبيرة في اللقطة دي.
+   القياس حقيقي: بنرسم الكلمة بنفس ترانسفورم الفريم الحالي على كانفس مساعد وبناخد أول صف فيه حبر،
+   فالنتيجة مطابقة للبكسل اللي بيتشاف. النتيجة بتتخزن لكل كلمة عشان تتقاس مرة واحدة. */
+var BIG_INK_CACHE={};
+function bigWordTopY(ctx,W,H,M,t){
+  var stops=[0].concat(Array.isArray(M.bounds)?M.bounds:[]),sc=0;while(sc<stops.length-1&&t>=stops[sc+1])sc++;
+  sc=Math.min(sc,Math.max(0,((M.ov||[]).length-1)));
+  var w=(M.words&&M.words[sc]!=null)?String(M.words[sc]).trim():'';
+  var capText=(t<3.2)?(M.hook||M.firstLine||''):((M.ov||[])[sc]||'');
+  if(w&&capText&&String(capText).indexOf(w)>=0)w='';
+  if(!w)return null;
+  var key=w+'|'+W+'|'+H;
+  if(BIG_INK_CACHE[key]!==undefined)return BIG_INK_CACHE[key];
+  var bws=Math.round(W*130/1080),bstk=Math.max(2,Math.round(W*11.5/1080));
+  var ht=null;
+  try{
+    /* بنرسم الكلمة بنفس ترانسفورم الفريم على كانفس فاضي (من غير خلفية)، وبناخد أول صف فيه حبر ظاهر
+       من قناة الشفافية — كده القياس مستقل عن لون اللي تحت الكلمة، والصفوف اللي شفافيتها أقل من INK_EPS مش حبر. */
+    var cv=document.createElement('canvas');cv.width=W;cv.height=H;
+    var g=cv.getContext('2d');
+    var m=ctx.getTransform();
+    g.setTransform(m.a,m.b,m.c,m.d,m.e,m.f);
+    g.font='900 '+bws+'px '+FONT;
+    try{g.direction='rtl'}catch(e){}
+    g.textAlign='center';g.textBaseline='middle';
+    function inkDraw(col,ox,oy){
+      if(window.WOLF_BIDI&&WOLF_BIDI.ok())WOLF_BIDI.draw(g,w,W/2+ox,H/2+oy,{align:'center',fill:col});
+      else{g.fillStyle=col;g.fillText(w,W/2+ox,H/2+oy)}
+    }
+    for(var bi=0;bi<12;bi++){var ba=bi*Math.PI/6;inkDraw('rgba(0,0,0,.92)',Math.cos(ba)*bstk,Math.sin(ba)*bstk)}
+    inkDraw('#fff',0,0);
+    var aft=g.getImageData(0,0,W,H).data,top=-1,topX=W/2;
+    for(var yy=0;yy<H&&top<0;yy++){
+      for(var xx=0;xx<W;xx++){
+        if(aft[(yy*W+xx)*4+3]>=INK_EPS){top=yy;topX=xx;break}
+      }
+    }
+    /* بناخد صف الحبر نفسه وننزل منه TOP_GAP صف بالظبط (بالبكسل النهائي)، فالفراغ يطلع TOP_GAP صف لكل كلمة.
+       الفريم فيه دوران بسيط فإحداثي y بيتغيّر مع x، فبنحسب مكان الصورة عند نص الفريم — نفس العمود اللي الفراغ بيتقاس فيه. */
+    if(top>=0)ht=(top-TOP_GAP-m.f-m.b*(W/2))/m.d;
+  }catch(e){ht=null}
+  BIG_INK_CACHE[key]=ht;
+  return ht;
+}
+function drawCardFull(ctx,W,H,it,sh,t,xoff,alpha,shape,htTop){
   var c=it.c,iw=c.width,ih=c.height,mg=W*.03,bw=W-mg*2,bh=bw*ih/iw;
   if(bh>H*.8){bh=H*.8;bw=bh*iw/ih}
-  var cy=(shape==='top')?(H*.025+bh/2):(H*.5),r=W*.03,st=shotState(sh,t),z=st.sc,uz=clampN(Number(it.zoom)||1,.8,1.6);
+  var cy=H*.5;
+  if(shape==='top'){
+    /* الافتراضي: ملزوق فوق بهامش 2.5%. لو الكلمة الكبيرة معروفة، الصورة تنزل (أو تفضل مكانها لو مفيش مساحة)
+       بحيث آخرها يبعد عن أول الكلمة بالمسافة TOP_GAP بالظبط. */
+    var top=H*.025;
+    if(htTop!=null)top=Math.max(top,htTop-bh);
+    cy=top+bh/2;
+  }
+  var r=W*.03,st=shotState(sh,t),z=st.sc,uz=clampN(Number(it.zoom)||1,.8,1.6);
   ctx.save();ctx.globalAlpha=alpha;
   ctx.translate(W/2+xoff,cy);
   ctx.shadowColor='rgba(0,0,0,.45)';ctx.shadowBlur=W*.04;ctx.shadowOffsetY=H*.012;
@@ -5249,8 +5307,8 @@ function drawCardFull(ctx,W,H,it,sh,t,xoff,alpha,shape){
   ctx.drawImage(c,-iw*k/2,-ih*k/2,iw*k,ih*k);
   ctx.restore();
 }
-function drawCard(ctx,W,H,it,sh,t,xoff,alpha,shape){
-  if(shape==='center'||shape==='top')return drawCardFull(ctx,W,H,it,sh,t,xoff,alpha,shape);
+function drawCard(ctx,W,H,it,sh,t,xoff,alpha,shape,htTop){
+  if(shape==='center'||shape==='top')return drawCardFull(ctx,W,H,it,sh,t,xoff,alpha,shape,htTop);
   var bw=W*IMG_BOX_W,bh=H*IMG_BOX_H,st=shotState(sh,t),z=st.sc,c=it.c,iw=c.width,ih=c.height,uz=clampN(Number(it.zoom)||1,.8,1.6);
   ctx.save();ctx.globalAlpha=alpha;
   ctx.translate(W/2+xoff,H*IMG_BOX_CY);
@@ -5387,7 +5445,7 @@ function renderFrame(ctx,W,H,t,M,characterRenderer){
   if(!M.seamCv&&!M.seamBusy&&t<.05&&M.shots){M.seamBusy=true;try{var scv=document.createElement('canvas');scv.width=W;scv.height=H;var f0=M.shots[0],at=Math.min(SEAM_AT,Math.max(.2,(f0.end-f0.start)*.6));renderFrame(scv.getContext('2d'),W,H,at,M,(M.character==='wolfphoto'||M.character==='wolf3d')?characterRenderer:null);M.seamCv=scv}catch(e){}M.seamBusy=false}
   ctx.save();
   /* slight handheld drift on the whole frame (scaled 1.02 so edges never show) */
-  ctx.translate(W/2,H/2);ctx.rotate(.004*Math.sin(t*1.3)+.002*Math.sin(t*2.9+1));ctx.scale(1.02,1.02);ctx.translate(-W/2+W*.004*Math.sin(t*1.9+1)+W*.002*Math.sin(t*3.7),-H/2+H*.003*Math.sin(t*1.5+2));
+  ctx.translate(W/2,H/2);ctx.rotate(.004*Math.sin(t*1.3)+.002*Math.sin(t*2.9+1));ctx.scale(FRAME_ZOOM,FRAME_ZOOM);ctx.translate(-W/2+W*.004*Math.sin(t*1.9+1)+W*.002*Math.sin(t*3.7),-H/2+H*.003*Math.sin(t*1.5+2));
   var shots=M.shots,si=0;while(si<shots.length-1&&t>=shots[si+1].start)si++;
   var sh=shots[si],su=clampN((t-sh.start)/Math.max(.001,sh.end-sh.start),0,1),sloc=t-sh.start,cur=M.items[sh.img];
   /* parallax: a cut-out subject and its background move at different speeds */
@@ -5396,8 +5454,9 @@ function renderFrame(ctx,W,H,t,M,characterRenderer){
   drawBg(ctx,W,H,t,M.bg,pal);
   ctx.restore();
   var slide=si>0&&sh.cut==='slide'&&sloc<.18,e2=slide?easeOut(sloc/.18):1,dir=si%2?1:-1;
-  if(slide){drawCard(ctx,W,H,M.items[shots[si-1].img],shots[si-1],shots[si-1].end,-dir*W*.6*e2,1-e2*.6,M.imgShape)}
-  drawCard(ctx,W,H,cur,sh,t,slide?dir*W*.6*(1-e2):0,clampN(sloc/.06,0,1),M.imgShape);
+  var htTop=(M.imgShape==='top')?bigWordTopY(ctx,W,H,M,t):null;
+  if(slide){drawCard(ctx,W,H,M.items[shots[si-1].img],shots[si-1],shots[si-1].end,-dir*W*.6*e2,1-e2*.6,M.imgShape,htTop)}
+  drawCard(ctx,W,H,cur,sh,t,slide?dir*W*.6*(1-e2):0,clampN(sloc/.06,0,1),M.imgShape,htTop);
   if(si>0&&sh.cut==='flash'&&sloc<.1){ctx.fillStyle='rgba(255,255,255,'+(.5*(1-sloc/.1))+')';ctx.fillRect(0,0,W,H)}
   var stops=[0].concat(Array.isArray(M.bounds)?M.bounds:[]),sc=0;while(sc<stops.length-1&&t>=stops[sc+1])sc++;sc=Math.min(sc,Math.max(0,(M.ov||[]).length-1));var sT=stops[sc]||0,sl=t-sT;var b1=stops[1]||M.total*0.2,b2=stops[Math.min(3,stops.length-1)]||stops[stops.length-1]||M.total*0.68;
   /* شارات وأسهم */
