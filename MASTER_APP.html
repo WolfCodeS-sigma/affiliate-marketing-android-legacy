@@ -1759,12 +1759,14 @@ function fixCapLength(s,text,offers,notes,label){
   },function(){notes.push(label+': عدد الكلمات '+n+' (المطلوب 350 إلى 400) ولم أستطع إعادة الصياغة الآن. عدّله يدوياً.');return text});
 }
 /* One request to one model. Separate from gem() so a failure can be retried and another model tried. */
-function gemOnce(s,prompt,schema,model){
+function gemOnce(s,prompt,schema,model,budget){
   var ctrl=new AbortController(),to=setTimeout(function(){ctrl.abort()},90000);
   var url='https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(model)+':generateContent';
-  /* سقف maxOutputTokens بيشمل توكنز التفكير، ولما يخلص الرد بيرجع فاضي (وثائق Gemini).
-     فبنثبّت thinkingLevel=LOW ونوسّع السقف: 16384 لمخرجات JSON و8192 للنص العادي. */
-  var gc={temperature:schema?0.85:0.7,maxOutputTokens:schema?16384:8192,thinkingConfig:{thinkingLevel:'LOW'}};if(schema){gc.responseMimeType='application/json';gc.responseSchema=schema}
+  /* سقف maxOutputTokens بيشمل توكنز التفكير، ولما يخلص الرد بيرجع فاضي أو مقطوع (وثائق Gemini).
+     فبنثبّت thinkingLevel=LOW ونوسّع السقف: 16384 لمخرجات JSON و8192 للنص العادي،
+     وبيتضاعف مرة واحدة لو الرد رجع فاضي بسبب MAX_TOKENS. */
+  var cap=Number(budget)>0?Number(budget):(schema?16384:8192);
+  var gc={temperature:schema?0.85:0.7,maxOutputTokens:cap,thinkingConfig:{thinkingLevel:'LOW'}};if(schema){gc.responseMimeType='application/json';gc.responseSchema=schema}
   return fetch(url,{method:'POST',signal:ctrl.signal,headers:{'Content-Type':'application/json','x-goog-api-key':s.key},
     body:JSON.stringify({contents:[{role:'user',parts:[{text:prompt}]}],generationConfig:gc})})
   .then(function(r){return r.json().catch(function(){return {}}).then(function(d){
@@ -1779,13 +1781,20 @@ function gemOnce(s,prompt,schema,model){
     }
     return d})})
   .then(function(d){
-    var c=d.candidates&&d.candidates[0];var t=c&&c.content&&c.content.parts?c.content.parts.map(function(p){return p.text||''}).join(''):'';
+    var c=d.candidates&&d.candidates[0];
+    /* أجزاء التفكير بتيجي بـp.thought=true وهي مش جزء من الرد، فمش بتتحسب نص (docs: thinking). */
+    var t=c&&c.content&&c.content.parts?c.content.parts.filter(function(p){return p&&!p.thought}).map(function(p){return p.text||''}).join(''):'';
     if(!t){
       var br=d.promptFeedback&&d.promptFeedback.blockReason;
       if(br)throw new Error('تم حجب الطلب: '+br);
-      var nCand=(d.candidates||[]).length,fr=(c&&c.finishReason)||'بدون';
-      var er=new Error('رد فارغ من النموذج '+model+' (finishReason: '+fr+' · candidates: '+nCand+')');
-      er.emptyResponse=true;er.finishReason=fr;er.candCount=nCand;
+      var u=d.usageMetadata||{},nCand=(d.candidates||[]).length,fr=(c&&c.finishReason)||'بدون';
+      var er=new Error('رد فارغ من النموذج '+model+' (finishReason: '+fr+' · candidates: '+nCand+
+        ' · prompt '+(u.promptTokenCount==null?'?':u.promptTokenCount)+
+        ' · output '+(u.candidatesTokenCount==null?'?':u.candidatesTokenCount)+
+        ' · thinking '+(u.thoughtsTokenCount==null?'?':u.thoughtsTokenCount)+
+        ' · maxOutputTokens '+cap+')');
+      er.emptyResponse=true;er.finishReason=fr;er.candCount=nCand;er.maxOutputTokens=cap;
+      er.usage={prompt:u.promptTokenCount,output:u.candidatesTokenCount,thinking:u.thoughtsTokenCount,total:u.totalTokenCount};
       throw er;
     }
     if(!schema)return t;
@@ -1875,12 +1884,12 @@ function gem(s,prompt,schema,opts){
   var t0=performance.now(),first=String(s.model||'').trim()||DEF.model,chain=[first],lastError=null,backoffs=0;
   for(var i=0;i<GEM_FALLBACK_MODELS.length&&chain.length<2;i++){if(GEM_FALLBACK_MODELS[i]!==first)chain.push(GEM_FALLBACK_MODELS[i])}
   var keys=keyList(s.key);
-  function attempt(mi,ri){
+  function attempt(mi,ri,budget){
     if(mi>=chain.length)return Promise.reject(lastError);
     var useKey=keys.length?keyPick('gem',keys):s.key;
     if(keys.length&&!useKey)return Promise.reject(allKeysError('Gemini','gem',keys));
     var s2=keys.length?Object.assign({},s,{key:useKey}):s;
-    return gemOnce(s2,prompt,schema,chain[mi]).then(function(v){
+    return gemOnce(s2,prompt,schema,chain[mi],budget).then(function(v){
       if(keys.length)keyMark('gem',useKey,'ok');
       /* the model in settings failed; tell the user which model actually answered. The saved setting is not changed. */
       if(mi>0)toast('النموذج المختار ('+chain[0]+') فشل، والرد ده من النموذج البديل: '+chain[mi],null,7000);
@@ -1893,9 +1902,14 @@ function gem(s,prompt,schema,opts){
       if(keys.length&&(kst===401||kst===403)){keyMark('gem',useKey,'dead');if(keyAny('gem',keys))return attempt(mi,ri)}
       if(kst===400)throw e;
       if(gemModelMissing(e)){if(mi+1<chain.length){gemFallbackLog(chain[mi],chain[mi+1],e);return attempt(mi+1,0)}throw e}
+      /* رد فاضي بسبب MAX_TOKENS: إعادة واحدة بسقف توكنز أكبر قبل أي إعادة تانية. */
+      if(e&&e.emptyResponse&&String(e.finishReason||'')==='MAX_TOKENS'&&!budget&&ri+1<GEM_ATTEMPTS_PER_MODEL){
+        var bigger=Number(e.maxOutputTokens||0)*2;
+        return gemBackoffWait(backoffs++,e).then(function(){return attempt(mi,ri+1,bigger)});
+      }
       if(!gemRetryable(e))throw e;
       /* 429/408/5xx: تهدئة على مستوى الخدمة + إعادة بتباعد أسّي. مفيش انتظار بيتحجز لو مفيش محاولة جاية. */
-      if(ri+1<GEM_ATTEMPTS_PER_MODEL)return gemBackoffWait(backoffs++,e).then(function(){return attempt(mi,ri+1)});
+      if(ri+1<GEM_ATTEMPTS_PER_MODEL)return gemBackoffWait(backoffs++,e).then(function(){return attempt(mi,ri+1,budget)});
       if(mi+1<chain.length){gemFallbackLog(chain[mi],chain[mi+1],e);return gemBackoffWait(backoffs++,e).then(function(){return attempt(mi+1,0)})}
       throw e;
     });
