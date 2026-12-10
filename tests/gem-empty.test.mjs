@@ -68,32 +68,34 @@ function budgetRun(model, schema) {
   return { budgets, fetchImpl };
 }
 
-test('a flash-lite text request starts at 4096 and doubles once', async () => {
+/* بالمحاولة الواحدة لكل موديل (GEM_ATTEMPTS_PER_MODEL=1) مفيش مضاعفة سقف على نفس الموديل:
+   الرد الفاضي بيمشي على طول للموديل البديل بسقفه الأساسي. */
+test('a flash-lite text request: no same-model doubling, the fallback gets the base cap', async () => {
   const { budgets, fetchImpl } = budgetRun(defaultModel, false);
   const { gem } = harness(fetchImpl);
   assert.equal(await gem({ key: 'k', model: defaultModel }, 'hi', null), 'answer');
-  assert.deepEqual(budgets, [4096, 8192], 'one retry with double the output budget');
+  assert.deepEqual(budgets, [4096, 4096], 'one try per model, no doubling');
 });
 
-test('a heavy text request keeps the wide budget and doubles once', async () => {
+test('a heavy text request falls back to the lite cap, no doubling', async () => {
   const { budgets, fetchImpl } = budgetRun(heavyModel, false);
   const { gem } = harness(fetchImpl);
   assert.equal(await gem({ key: 'k', model: heavyModel }, 'hi', null), 'answer');
-  assert.deepEqual(budgets, [8192, 16384]);
+  assert.deepEqual(budgets, [8192, 4096]);
 });
 
-test('a flash-lite schema request starts at 8192 and doubles to 16384', async () => {
+test('a flash-lite schema request: base cap on both tries', async () => {
   const { budgets, fetchImpl } = budgetRun(defaultModel, true);
   const { gem } = harness(fetchImpl);
   assert.deepEqual(await gem({ key: 'k', model: defaultModel }, 'hi', { type: 'object' }), { a: 1 });
-  assert.deepEqual(budgets, [8192, 16384]);
+  assert.deepEqual(budgets, [8192, 8192]);
 });
 
-test('a heavy schema request starts at 16384 and doubles to 32768', async () => {
+test('a heavy schema request falls back to the lite schema cap, no doubling', async () => {
   const { budgets, fetchImpl } = budgetRun(heavyModel, true);
   const { gem } = harness(fetchImpl);
   assert.deepEqual(await gem({ key: 'k', model: heavyModel }, 'hi', { type: 'object' }), { a: 1 });
-  assert.deepEqual(budgets, [16384, 32768]);
+  assert.deepEqual(budgets, [16384, 8192]);
 });
 
 test('the empty-response error carries finishReason and the token counts', async () => {
@@ -113,10 +115,10 @@ test('the empty-response error carries finishReason and the token counts', async
   });
 });
 
-test('the MAX_TOKENS retry does not push the attempt count past the bound', async () => {
+test('an empty answer costs exactly one try per model', async () => {
   let calls = 0;
   const fetchImpl = () => { calls++; return reply({ candidates: [{ content: { parts: [] }, finishReason: 'MAX_TOKENS' }] })(); };
   const { gem } = harness(fetchImpl);
   await assert.rejects(gem({ key: 'k', model: defaultModel }, 'hi', null), /رد فارغ/);
-  assert.equal(calls, 4, 'two models x two attempts');
+  assert.equal(calls, 2, 'one try per model, two models');
 });

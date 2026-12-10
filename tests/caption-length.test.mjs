@@ -16,12 +16,14 @@ function grab(name) {
   throw new Error('unbalanced ' + name);
 }
 
-const consts = html.match(/var CAP_MIN=350,CAP_MAX=400,CAP_RETRIES=\d+;/);
+const consts = html.match(/var CAP_MIN=(\d+),CAP_MAX=(\d+),CAP_RETRIES=(\d+);/);
 assert.ok(consts, 'missing caption length constants');
+const CAP_MIN = Number(consts[1]), CAP_MAX = Number(consts[2]), CAP_RETRIES = Number(consts[3]);
+const CONSTS = consts[0];
 
-function harness(gemImpl) {
+function harness(gemImpl, retries) {
   const src = [
-    consts[0],
+    CONSTS.replace(/CAP_RETRIES=\d+/, 'CAP_RETRIES=' + (retries == null ? CAP_RETRIES : retries)),
     html.match(/var EMO_RE;[^\n]*\n/)[0],
     grab('countEmoji'), grab('capEmoji'), grab('stripEmoji'), grab('wordCount'),
     html.match(/var PRICE_RE=[^\n]*\n/)[0],
@@ -29,7 +31,7 @@ function harness(gemImpl) {
     html.match(/var HARD_PROMISE_RE=[^\n]*\n/)[0],
     grab('dropSentences'), grab('capTags'), grab('polishText'), grab('fixCapLength'),
   ].join('\n');
-  const factory = new Function('gem', src + '\nreturn {fixCapLength:fixCapLength,wordCount:wordCount,polishText:polishText,capEmoji:capEmoji,countEmoji:countEmoji,CAP_RETRIES:CAP_RETRIES};');
+  const factory = new Function('gem', src + '\nreturn {fixCapLength:fixCapLength,wordCount:wordCount,polishText:polishText,capEmoji:capEmoji,countEmoji:countEmoji,CAP_MIN:CAP_MIN,CAP_MAX:CAP_MAX,CAP_RETRIES:CAP_RETRIES};');
   const calls = [];
   const api = factory((s, prompt) => {
     calls.push(prompt);
@@ -47,7 +49,24 @@ function words(n, tag) {
   return out.join(' ');
 }
 
-test('كابشن داخل 350–400 كلمة بيتقبل من غير أي إعادة صياغة', async () => {
+test('الثوابت المنشورة: 280–430 كلمة وصفر إعادات', () => {
+  assert.equal(CAP_MIN, 280);
+  assert.equal(CAP_MAX, 430);
+  assert.equal(CAP_RETRIES, 0);
+});
+
+test('بالقيمة المنشورة CAP_RETRIES=0 مفيش أي نداء إصلاح، وملاحظة بالرقم', async () => {
+  const api = harness(() => { throw new Error('should not call'); });
+  const notes = [];
+  const text = words(CAP_MIN - 60);
+  const out = await api.fixCapLength({}, text, '', notes, 'كابشن فيسبوك', { pad: 0 });
+  assert.equal(out, text);
+  assert.equal(api.calls.length, 0);
+  assert.equal(notes.length, 1);
+  assert.match(notes[0], new RegExp('المطلوب ' + CAP_MIN + ' إلى ' + CAP_MAX));
+});
+
+test('كابشن داخل النطاق بيتقبل من غير أي إعادة صياغة', async () => {
   const api = harness(() => { throw new Error('should not retry'); });
   const notes = [];
   const text = words(372);
@@ -68,64 +87,64 @@ test('الرقم اللي بيتحاسب عليه هو الرقم بعد سطو�
   assert.deepEqual(notes, []);
 });
 
-test('جسم 370 + تنبيه 50 = 420 برّه النطاق، فبيتعمل إعادة صياغة', async () => {
-  const api = harness(() => words(330));
+test('جسم + تنبيه فوق النطاق: البرومبت بيقول الزيادة ونطاق الجسم', async () => {
+  const api = harness(() => words(CAP_MIN), 2);
   const notes = [];
-  const out = await api.fixCapLength({}, words(370), '', notes, 'كابشن فيسبوك', { pad: 50 });
-  assert.equal(api.wordCount(out), 330);
+  const out = await api.fixCapLength({}, words(CAP_MAX), '', notes, 'كابشن فيسبوك', { pad: 50 });
+  assert.equal(api.wordCount(out), CAP_MIN);
   assert.equal(api.calls.length, 1);
-  assert.match(api.calls[0], /الطول الحالي 420 كلمة/);
-  assert.match(api.calls[0], /زيادة 20 كلمة/);
-  assert.match(api.calls[0], /بين 300 و350 كلمة/);
+  assert.match(api.calls[0], new RegExp('الطول الحالي ' + (CAP_MAX + 50) + ' كلمة'));
+  assert.match(api.calls[0], /زيادة 50 كلمة/);
+  assert.match(api.calls[0], new RegExp('بين ' + (CAP_MIN - 50) + ' و' + (CAP_MAX - 50) + ' كلمة'));
   assert.deepEqual(notes, []);
 });
 
 test('ناقص: البرومبت بيقول كام كلمة ناقصة', async () => {
-  const api = harness(() => words(360));
+  const api = harness(() => words(CAP_MIN), 2);
   const notes = [];
-  await api.fixCapLength({}, words(300), '', notes, 'كابشن تيك توك', { pad: 10 });
+  await api.fixCapLength({}, words(CAP_MIN - 50), '', notes, 'كابشن تيك توك', { pad: 10 });
   assert.equal(api.calls.length, 1);
-  assert.match(api.calls[0], /الطول الحالي 310 كلمة/);
+  assert.match(api.calls[0], new RegExp('الطول الحالي ' + (CAP_MIN - 40) + ' كلمة'));
   assert.match(api.calls[0], /ناقص 40 كلمة/);
 });
 
 test('القبول للنطاق بالظبط مش للأقرب: نتيجة أقرب بس برّه النطاق مش بتتقبل', async () => {
-  const api = harness((n) => (n === 1 ? words(345) : words(372)));
+  const api = harness((n) => (n === 1 ? words(CAP_MIN - 5) : words(372)), 2);
   const notes = [];
-  const out = await api.fixCapLength({}, words(300), '', notes, 'كابشن فيسبوك', { pad: 0 });
-  /* 345 قريبة من 350 لكن مش داخلة، فلازم محاولة تانية */
+  const out = await api.fixCapLength({}, words(CAP_MIN - 60), '', notes, 'كابشن فيسبوك', { pad: 0 });
+  /* أقرب بـ5 كلمات بس برّه النطاق، فلازم محاولة تانية */
   assert.equal(api.calls.length, 2);
   assert.equal(api.wordCount(out), 372);
   assert.deepEqual(notes, []);
 });
 
 test('عدد المحاولات محدود، والفشل بيتكتب بالرقم النهائي اللي بيتعرض', async () => {
-  const api = harness(() => words(200));
+  const api = harness(() => words(200), 2);
   const notes = [];
-  const out = await api.fixCapLength({}, words(300), '', notes, 'وصف يوتيوب', { pad: 0 });
-  assert.equal(api.calls.length, api.CAP_RETRIES);
+  const out = await api.fixCapLength({}, words(CAP_MIN - 60), '', notes, 'وصف يوتيوب', { pad: 0 });
+  assert.equal(api.calls.length, 2);
   assert.equal(api.wordCount(out), 200);
   assert.equal(notes.length, 1);
   assert.match(notes[0], /عدد الكلمات 200/);
 });
 
 test('فلتر polish بيتشغّل تاني على نتيجة الإعادة: سعر وهاشتاجات زيادة بيتشالوا', async () => {
-  const api = harness(() => words(360) + ' السعر 250 جنيه.' + ' #a #b #c #d #e #f #g');
+  const api = harness(() => words(360) + ' السعر 250 جنيه.' + ' #a #b #c #d #e #f #g', 2);
   const notes = [];
   const pol = (t) => api.polishText(t, { noPrice: true, tags: 5, emoji: 5 });
-  const out = await api.fixCapLength({}, words(300), '', notes, 'كابشن فيسبوك', { pad: 0, polish: pol });
+  const out = await api.fixCapLength({}, words(CAP_MIN - 60), '', notes, 'كابشن فيسبوك', { pad: 0, polish: pol });
   assert.ok(!/جنيه/.test(out), 'السعر لازم يتشال من نتيجة الإعادة');
   assert.equal((out.match(/#/g) || []).length, 5);
 });
 
 test('فشل الإعادة بيسيب النص الأصلي وبيكتب ملاحظة', async () => {
-  const api = harness(() => { throw new Error('boom'); });
+  const api = harness(() => { throw new Error('boom'); }, 2);
   const notes = [];
-  const text = words(300);
+  const text = words(CAP_MIN - 60);
   const out = await api.fixCapLength({}, text, '', notes, 'كابشن إنستغرام', { pad: 0 });
   assert.equal(out, text);
   /* محاولة واحدة فاشلة بتوقف السلسلة، مش بتلف على الموديل مرتين */
   assert.equal(api.calls.length, 1);
   assert.equal(notes.length, 1);
-  assert.match(notes[0], /عدد الكلمات 300/);
+  assert.match(notes[0], new RegExp('عدد الكلمات ' + (CAP_MIN - 60)));
 });

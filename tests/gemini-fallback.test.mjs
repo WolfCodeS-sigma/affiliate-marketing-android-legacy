@@ -38,9 +38,11 @@ function harness(fetchImpl) {
 
 const emptyBody = { candidates: [{ content: { parts: [] }, finishReason: 'MAX_TOKENS' }] };
 const goodBody = { candidates: [{ content: { parts: [{ text: 'answer' }] } }] };
+/* أول بديل مختلف فعلاً عن الموديل الأساسي: السلسلة بتتخطى أي اسم مساوي للأساسي */
+const altModel = fallbacks.find(m => m !== defaultModel);
 const modelOf = url => decodeURIComponent(url).match(/models\/([^:]+):/)[1];
 
-test('the chosen model is tried twice, then one fallback, and the failure is logged', async () => {
+test('the chosen model is tried once, then one fallback, and the failure is logged', async () => {
   const calls = [];
   const { gem, logs } = harness((url) => {
     const m = modelOf(url);
@@ -50,7 +52,7 @@ test('the chosen model is tried twice, then one fallback, and the failure is log
   });
   const out = await gem({ key: 'k', model: defaultModel }, 'hi', null);
   assert.equal(out, 'answer');
-  assert.deepEqual(calls, [defaultModel, defaultModel, fallbacks[0]], 'two tries on the chosen model, then the fallback');
+  assert.deepEqual(calls, [defaultModel, altModel], 'one try on the chosen model, then the fallback');
   assert.equal(logs.length, 1, 'the first failure must leave exactly one log line');
   const line = logs[0];
   assert.equal(line.type, 'error');
@@ -58,18 +60,18 @@ test('the chosen model is tried twice, then one fallback, and the failure is log
   assert.match(line.msg, new RegExp('رد فارغ من النموذج ' + defaultModel));
   assert.match(line.msg, /finishReason: MAX_TOKENS/);
   assert.match(line.msg, /candidates: 1/);
-  assert.match(line.msg, new RegExp('بنجرّب النموذج البديل ' + fallbacks[0]));
+  assert.match(line.msg, new RegExp('بنجرّب النموذج البديل ' + altModel));
 });
 
-test('four attempts at most when both models answer empty, and no third model', async () => {
+test('two attempts at most when both models answer empty, and no third model', async () => {
   const calls = [];
   const { gem, logs } = harness((url) => {
     calls.push(modelOf(url));
     return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(emptyBody) });
   });
   await assert.rejects(gem({ key: 'k', model: defaultModel }, 'hi', null), /رد فارغ/);
-  assert.equal(calls.length, 4, 'two models x two attempts');
-  assert.deepEqual([...new Set(calls)], [defaultModel, fallbacks[0]], 'only one fallback model is ever used');
+  assert.equal(calls.length, 2, 'two models x one try');
+  assert.deepEqual([...new Set(calls)], [defaultModel, altModel], 'only one fallback model is ever used');
   assert.equal(logs.length, 1);
 });
 
@@ -83,10 +85,10 @@ test('a missing model name moves on at once and is logged too', async () => {
   });
   const out = await gem({ key: 'k', model: defaultModel }, 'hi', null);
   assert.equal(out, 'answer');
-  assert.deepEqual(calls, [defaultModel, fallbacks[0]], 'no retry on a missing model name');
+  assert.deepEqual(calls, [defaultModel, altModel], 'no retry on a missing model name');
   assert.equal(logs.length, 1);
   assert.match(logs[0].msg, new RegExp('النموذج مش موجود عند Gemini: ' + defaultModel + ' \\(404\\)'));
-  assert.match(logs[0].msg, new RegExp('بنجرّب النموذج البديل ' + fallbacks[0]));
+  assert.match(logs[0].msg, new RegExp('بنجرّب النموذج البديل ' + altModel));
 });
 
 test('a failed attempt waits with exponential backoff, not a flat 1.2 seconds', () => {
@@ -102,7 +104,7 @@ test('a 503 moves straight to the other model, one try each', async () => {
     return Promise.resolve({ ok: false, status: 503, json: () => Promise.resolve({ error: { message: 'This model is currently experiencing high demand.' } }) });
   });
   await assert.rejects(gem({ key: 'k', model: defaultModel }, 'hi', null), /high demand/);
-  assert.deepEqual(calls, [defaultModel, fallbacks[0]], 'one try per model on a capacity error');
+  assert.deepEqual(calls, [defaultModel, altModel], 'one try per model on a capacity error');
   assert.equal(logs.length, 1);
   assert.match(logs[0].msg, /خدمة Gemini مشغولة/);
 });
@@ -116,7 +118,7 @@ test('a timeout on one model still gets the other model one try', async () => {
     return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(goodBody) });
   });
   assert.equal(await gem({ key: 'k', model: defaultModel }, 'hi', null), 'answer');
-  assert.deepEqual(calls, [defaultModel, fallbacks[0]]);
+  assert.deepEqual(calls, [defaultModel, altModel]);
 });
 
 test('the operation deadline stops the call before it reaches the network', async () => {
