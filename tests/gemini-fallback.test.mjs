@@ -40,6 +40,7 @@ const emptyBody = { candidates: [{ content: { parts: [] }, finishReason: 'MAX_TO
 const goodBody = { candidates: [{ content: { parts: [{ text: 'answer' }] } }] };
 /* أول بديل مختلف فعلاً عن الموديل الأساسي: السلسلة بتتخطى أي اسم مساوي للأساسي */
 const altModel = fallbacks.find(m => m !== defaultModel);
+const altModel2 = fallbacks.filter(m => m !== defaultModel)[1];
 const modelOf = url => decodeURIComponent(url).match(/models\/([^:]+):/)[1];
 
 test('the chosen model is tried once, then one fallback, and the failure is logged', async () => {
@@ -63,16 +64,16 @@ test('the chosen model is tried once, then one fallback, and the failure is logg
   assert.match(line.msg, new RegExp('بنجرّب النموذج البديل ' + altModel));
 });
 
-test('two attempts at most when both models answer empty, and no third model', async () => {
+test('one try per model when every model answers empty, and the chain stops at three', async () => {
   const calls = [];
   const { gem, logs } = harness((url) => {
     calls.push(modelOf(url));
     return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(emptyBody) });
   });
   await assert.rejects(gem({ key: 'k', model: defaultModel }, 'hi', null), /رد فارغ/);
-  assert.equal(calls.length, 2, 'two models x one try');
-  assert.deepEqual([...new Set(calls)], [defaultModel, altModel], 'only one fallback model is ever used');
-  assert.equal(logs.length, 1);
+  assert.equal(calls.length, 3, 'three models x one try');
+  assert.deepEqual([...new Set(calls)], [defaultModel, altModel, altModel2], 'two fallback models at most');
+  assert.equal(logs.length, 2, 'one line per hop: chosen to first fallback, then to the second');
 });
 
 test('a missing model name moves on at once and is logged too', async () => {
@@ -97,15 +98,21 @@ test('a failed attempt waits with exponential backoff, not a flat 1.2 seconds', 
   assert.doesNotMatch(body, /gemWait\(1200\)/);
 });
 
-test('a 503 moves straight to the other model, one try each', async () => {
+test('the chain can carry two fallback models, not one', () => {
+  const body = grab('gem');
+  assert.match(body, /chain\.length<3/, 'the loop must be allowed to add a second fallback');
+  assert.doesNotMatch(body, /chain\.length<2/, 'the old one-fallback bound must be gone');
+});
+
+test('a 503 moves straight to the next model, one try each, until the chain ends', async () => {
   const calls = [];
   const { gem, logs } = harness((url) => {
     calls.push(modelOf(url));
     return Promise.resolve({ ok: false, status: 503, json: () => Promise.resolve({ error: { message: 'This model is currently experiencing high demand.' } }) });
   });
   await assert.rejects(gem({ key: 'k', model: defaultModel }, 'hi', null), /high demand/);
-  assert.deepEqual(calls, [defaultModel, altModel], 'one try per model on a capacity error');
-  assert.equal(logs.length, 1);
+  assert.deepEqual(calls, [defaultModel, altModel, altModel2], 'one try per model on a capacity error');
+  assert.equal(logs.length, 2, 'one line per hop');
   assert.match(logs[0].msg, /خدمة Gemini مشغولة/);
 });
 
