@@ -58,10 +58,10 @@ test('a timeout, a cancel or a spent budget is never retried on the same model',
 test('a whole call has a budget, and it is above one request timeout', () => {
   const req = num('GEM_REQUEST_TIMEOUT_MS');
   const budget = num('GEM_CALL_BUDGET_MS');
-  assert.equal(req, 60000, 'one hung request may not cost a minute and a half');
-  assert.equal(budget, 75000);
+  assert.equal(req, 90000, 'the approved request timeout is 90 s');
+  assert.equal(budget, 120000, 'the approved call budget is 120 s');
   assert.ok(budget > req, 'the call budget must allow one full request');
-  assert.ok(budget < 120000, 'the budget must keep the queue slot under two minutes');
+  assert.ok(budget <= 120000, 'the budget keeps the queue slot at two minutes at most');
   assert.ok(num('GEM_OP_BUDGET_MS') <= 180000, 'one user operation must not run for minutes');
   const gem = grab('gem');
   assert.match(gem, /performance\.now\(\)-t0>GEM_CALL_BUDGET_MS/);

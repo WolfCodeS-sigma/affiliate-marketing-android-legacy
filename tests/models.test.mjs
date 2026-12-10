@@ -26,12 +26,15 @@ test('the model list is the free-tier set, newest first, no duplicates', () => {
   }
 });
 
-test('GEM_MODELS and the fallback models stay inside the list', () => {
+test('GEM_MODELS is the approved order, and every fallback is inside it', () => {
   const arr = html.match(/var GEM_MODELS=\[([^\]]*)\]/)[1];
   const ids = [...arr.matchAll(/'([^']+)'/g)].map(m => m[1]);
-  assert.deepEqual(ids, datalist(), 'GEM_MODELS must match the dropdown');
+  /* الترتيب اللي المستخدم أقره ١٠ ديسمبر: 3.5-flash-lite الأول، وبعده 3.1 ثم 2.5-flash-lite */
+  assert.deepEqual(ids, ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-2.5-flash-lite', 'gemini-3.8-flash', 'gemini-4-hydrogen']);
   const fb = html.match(/var GEM_FALLBACK_MODELS=\[([^\]]*)\]/)[1];
-  for (const id of [...fb.matchAll(/'([^']+)'/g)].map(m => m[1])) assert.ok(ids.includes(id), 'fallback ' + id + ' is not in the list');
+  const fids = [...fb.matchAll(/'([^']+)'/g)].map(m => m[1]);
+  assert.deepEqual(fids, ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-2.5-flash-lite']);
+  for (const id of fids) assert.ok(ids.includes(id), 'fallback ' + id + ' is not in the list');
 });
 
 test('a saved model choice is never rewritten silently', () => {
@@ -43,7 +46,7 @@ test('a saved model choice is never rewritten silently', () => {
   /* the old default moves to the new one once, and only for a choice the user never made */
   assert.match(body, /else if\(savedModel===GEM_OLD_DEFAULT_MODEL&&saved\.modelChoiceExplicit!==true\)\{saved\.model=DEF\.model/);
   assert.equal(html.match(/var GEM_OLD_DEFAULT_MODEL='([^']+)'/)[1], 'gemini-4-hydrogen');
-  assert.equal(html.match(/var DEF=\{key:'',model:'([^']+)'/)[1], 'gemini-3.1-flash-lite');
+  assert.equal(html.match(/var DEF=\{key:'',model:'([^']+)'/)[1], 'gemini-3.5-flash-lite');
 });
 
 test('a flash-lite request keeps the shape that worked, other models get a thinking level', () => {

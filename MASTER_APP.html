@@ -1150,7 +1150,7 @@ function saveVideoFallback(){
 }
 
 /* ---------- الإعدادات ---------- */
-var DEF={key:'',model:'gemini-3.1-flash-lite',amz:'',jumia:'',noon:'',noonTpl:'',imgBase:'https://image.pollinations.ai/prompt/',imgKey:'',imgCrop:false};
+var DEF={key:'',model:'gemini-3.5-flash-lite',amz:'',jumia:'',noon:'',noonTpl:'',imgBase:'https://image.pollinations.ai/prompt/',imgKey:'',imgCrop:false};
 /* نماذج القائمة: كلها متاحة في الطبقة المجانية وبتقبل generateContent (صفحة كل موديل في AI Studio، 9 ديسمبر 2026).
    الأحدث أولاً. اللي برّه القائمة: gemini-4-carbon وgemini-4-neon وgemini-4-argon مدفوعة بس،
    وgemini-2.5-flash وgemini-2.5-pro وgemini-2.0-flash اتقفلوا.
@@ -1158,7 +1158,7 @@ var DEF={key:'',model:'gemini-3.1-flash-lite',amz:'',jumia:'',noon:'',noonTpl:''
    تفكيره الافتراضي minimal فبيرد في ثواني، وسقف مخرجاته 65,536 توكن. اللوج بتاع 15:36-15:42 ورّى
    إن 4-hydrogen (تفكيره الافتراضي high) هو اللي وقع في مهلة 90 ثانية مرتين، وإن 503 ضرب كل الموديلات
    في نفس الدقايق (ضغط على خدمة جوجل نفسها مش اختيار موديل). */
-var GEM_MODELS=['gemini-4-hydrogen','gemini-3.8-flash','gemini-3.6-flash','gemini-3.5-flash-lite','gemini-3.1-flash-lite'];
+var GEM_MODELS=['gemini-3.5-flash-lite','gemini-3.1-flash-lite','gemini-2.5-flash-lite','gemini-3.8-flash','gemini-4-hydrogen'];
 /* ---------- مفاتيح متعددة لكل خدمة (قرار المستخدم 10:53 م، تنفيذ بأمر «نفذ» 10:58 م) ----------
    كل حقل مفتاح ممكن يحتوي على أكتر من مفتاح، مفصولين بفاصلة أو مسافة أو سطر جديد، من غير حد لعددهم.
    لكل مفتاح حالة مستقلة: آخر استخدام، عدّاد استخدام، تهدئة مؤقتة، أو مرفوض باقي الجلسة.
@@ -1807,7 +1807,7 @@ function polishText(t,o){
    المحاولة بتتكرر مرتين كحد أقصى، والقبول للنطاق بالظبط مش للأقرب، وكل نتيجة راجعة من
    الإعادة بتتفلتر تاني بـpolish عشان ما تدخلش سعر ولا وعد ولا هاشتاجات زيادة
    (قرار المستخدم ٩ ديسمبر ٢٠٢٦). */
-var CAP_MIN=350,CAP_MAX=400,CAP_RETRIES=2;
+var CAP_MIN=280,CAP_MAX=430,CAP_RETRIES=0;
 function fixCapLength(s,text,offers,notes,label,opt){
   label=label||'الكابشن';opt=opt||{};
   /* pad = عدد كلمات سطور التنبيه اللي بتتضاف بعد الكابشن. النطاق بيتحسب على جسم الكابشن لوحده
@@ -1892,7 +1892,7 @@ function gemOnce(s,prompt,schema,model,budget){
 /* A model to try when the one in settings cannot answer. Kept out of the user's field so his choice stays his.
    The lite model comes first: it answers fastest, and the log of 9 December shows 503s hitting every model
    at the same minute, so the cheap fast one is the best first stop. */
-var GEM_FALLBACK_MODELS=['gemini-3.5-flash-lite','gemini-3.8-flash'];
+var GEM_FALLBACK_MODELS=['gemini-3.5-flash-lite','gemini-3.1-flash-lite','gemini-2.5-flash-lite'];
 /* الافتراضي القديم قبل 9 ديسمبر 2026: بيترحّل مرة واحدة للي ما اختاروش بنفسهم. */
 var GEM_OLD_DEFAULT_MODEL='gemini-4-hydrogen';
 /* Worth another try: rate limit, server trouble, dropped connection, timeout, or a model name the API does not know.
@@ -1932,13 +1932,13 @@ function gemFallbackLog(from,to,e){
    حدود Gemini بتتحسب على المشروع مش على المفتاح (ai.google.dev/gemini-api/docs/rate-limits)،
    فتهدئة مفتاح واحد مش كفاية: أي 429 بيهدّي الخدمة كلها. الإعادة بتباعد أسّي مع jitter،
    بتحترم Retry-After، وبحد أقصى للمحاولات (نموذجين × محاولتين). */
-var GEM_MIN_GAP_MS=1000;        /* أقل فاصل بين بداية طلب وبداية اللي بعده */
-var GEM_BACKOFF_BASE_MS=1000;   /* 1s ثم 2s ثم 4s ثم 8s */
-var GEM_BACKOFF_MAX_MS=8000;
-var GEM_JITTER_MS=250;          /* jitter عشوائي إضافي أقل من ربع ثانية */
-var GEM_ATTEMPTS_PER_MODEL=2;   /* المحاولة الأولى + إعادة واحدة على نفس النموذج */
-var GEM_REQUEST_TIMEOUT_MS=60000;  /* سقف الطلب الواحد: موديلات flash-lite بترد في ثواني، و90 ث كانت بتخلي الطلب المعلّق ياخد دقيقة ونص (لوج 9 ديسمبر: 94/95/102 ث) */
-var GEM_CALL_BUDGET_MS=75000;      /* سقف المكالمة كلها (طابور + طلب + إعادة): طلب كامل 60 ث + فرصة للنموذج البديل، ومش أكتر */
+var GEM_MIN_GAP_MS=2500;        /* أقل فاصل بين بداية طلب وبداية اللي بعده */
+var GEM_BACKOFF_BASE_MS=2000;   /* 1s ثم 2s ثم 4s ثم 8s */
+var GEM_BACKOFF_MAX_MS=10000;
+var GEM_JITTER_MS=500;          /* jitter عشوائي إضافي أقل من ربع ثانية */
+var GEM_ATTEMPTS_PER_MODEL=1;   /* المحاولة الأولى + إعادة واحدة على نفس النموذج */
+var GEM_REQUEST_TIMEOUT_MS=90000;  /* سقف الطلب الواحد: موديلات flash-lite بترد في ثواني، و90 ث كانت بتخلي الطلب المعلّق ياخد دقيقة ونص (لوج 9 ديسمبر: 94/95/102 ث) */
+var GEM_CALL_BUDGET_MS=120000;      /* سقف المكالمة كلها (طابور + طلب + إعادة): طلب كامل 60 ث + فرصة للنموذج البديل، ومش أكتر */
 /* كل إلغاء بياخد سبب مسمّى: من غيره Chrome بيرمي «signal is aborted without reason» والسجل بيبقى أعمى. */
 function abortAfter(ctrl,ms,label){
   return setTimeout(function(){

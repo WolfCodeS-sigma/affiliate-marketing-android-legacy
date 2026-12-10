@@ -60,12 +60,12 @@ test('four parallel calls run one after another, never together', async () => {
   assert.equal(maxActive, 1, 'only one Gemini request may be in flight at a time');
 });
 
-test('a 429 backs off 1s, 2s, 4s and stops after a bounded number of attempts', async () => {
+test('a 429 backs off once and stops after one try per model', async () => {
   let calls = 0;
   const { gem, waits } = harness(() => { calls++; return err429(); }, { GEM_JITTER_MS: 0 });
   await assert.rejects(gem({ key: 'k', model: defaultModel }, 'hi', null), /quota|429/);
-  assert.deepEqual(waits, [1000, 2000, 4000], 'exponential backoff: 1s then 2s then 4s');
-  assert.equal(calls, 4, 'two models x two attempts, then stop');
+  assert.deepEqual(waits, [2000], 'one backoff before the fallback model');
+  assert.equal(calls, 2, 'one try per model, two models, then stop');
 });
 
 test('Retry-After from the response sets the wait instead of the guess', async () => {
@@ -74,14 +74,14 @@ test('Retry-After from the response sets the wait instead of the guess', async (
   assert.equal(waits[0], 3000, 'the service asked for three seconds');
 });
 
-test('the backoff is capped at eight seconds', () => {
+test('the backoff starts at two seconds and is capped at ten', () => {
   const { gemBackoffMs } = harness(ok, { GEM_JITTER_MS: 0 });
-  assert.equal(gemBackoffMs(0), 1000);
-  assert.equal(gemBackoffMs(1), 2000);
-  assert.equal(gemBackoffMs(2), 4000);
-  assert.equal(gemBackoffMs(3), 8000);
-  assert.equal(gemBackoffMs(9), 8000, 'capped');
-  assert.equal(gemBackoffMs(0, 60), 8000, 'Retry-After is capped too');
+  assert.equal(gemBackoffMs(0), 2000);
+  assert.equal(gemBackoffMs(1), 4000);
+  assert.equal(gemBackoffMs(2), 8000);
+  assert.equal(gemBackoffMs(3), 10000);
+  assert.equal(gemBackoffMs(9), 10000, 'capped');
+  assert.equal(gemBackoffMs(0, 60), 10000, 'Retry-After is capped too');
 });
 
 test('a 400 is never retried', async () => {
