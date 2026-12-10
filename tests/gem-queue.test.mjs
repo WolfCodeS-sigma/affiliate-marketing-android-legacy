@@ -60,12 +60,12 @@ test('four parallel calls run one after another, never together', async () => {
   assert.equal(maxActive, 1, 'only one Gemini request may be in flight at a time');
 });
 
-test('a 429 backs off once and stops after one try per model', async () => {
+test('a 429 backs off before each fallback and stops after one try per model', async () => {
   let calls = 0;
   const { gem, waits } = harness(() => { calls++; return err429(); }, { GEM_JITTER_MS: 0 });
   await assert.rejects(gem({ key: 'k', model: defaultModel }, 'hi', null), /quota|429/);
-  assert.deepEqual(waits, [2000], 'one backoff before the fallback model');
-  assert.equal(calls, 2, 'one try per model, two models, then stop');
+  assert.deepEqual(waits, [2000, 4000], 'one backoff before each of the two fallback models');
+  assert.equal(calls, 3, 'one try per model, three models, then stop');
 });
 
 test('Retry-After from the response sets the wait instead of the guess', async () => {

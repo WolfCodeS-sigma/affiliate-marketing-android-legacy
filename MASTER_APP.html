@@ -897,7 +897,7 @@ details.card>summary::-webkit-details-marker{display:none}
           <div class="field">
             <label class="label" for="s-model">نموذج Gemini</label>
             <input class="input" id="s-model" list="models" dir="ltr" style="text-align:left" autocomplete="off">
-            <datalist id="models"><option value="gemini-4-hydrogen"><option value="gemini-3.8-flash"><option value="gemini-3.6-flash"><option value="gemini-3.5-flash-lite"><option value="gemini-3.1-flash-lite"></datalist>
+            <datalist id="models"><option value="gemini-4-hydrogen"><option value="gemini-3.8-flash"><option value="gemini-3.5-flash-lite"><option value="gemini-3.1-flash-lite"><option value="gemini-2.5-flash-lite"></datalist>
             <p class="hint">القائمة دي كلها نماذج متاحة في الطبقة المجانية. لو ظهر خطأ أن النموذج غير متاح، اكتب اسم نموذج أحدث من قائمة AI Studio.</p>
           </div>
           <div class="grid2">
@@ -1999,7 +1999,7 @@ function gemBackoffWait(attempt,e){
 function gem(s,prompt,schema,opts){
   opts=opts||{};
   var t0=performance.now(),first=String(s.model||'').trim()||DEF.model,chain=[first],lastError=null,backoffs=0;
-  for(var i=0;i<GEM_FALLBACK_MODELS.length&&chain.length<2;i++){if(GEM_FALLBACK_MODELS[i]!==first)chain.push(GEM_FALLBACK_MODELS[i])}
+  for(var i=0;i<GEM_FALLBACK_MODELS.length&&chain.length<3;i++){if(GEM_FALLBACK_MODELS[i]!==first)chain.push(GEM_FALLBACK_MODELS[i])}
   var keys=keyList(s.key);
   function attempt(mi,ri,budget){
     if(mi>=chain.length)return Promise.reject(lastError);

@@ -120,5 +120,5 @@ test('an empty answer costs exactly one try per model', async () => {
   const fetchImpl = () => { calls++; return reply({ candidates: [{ content: { parts: [] }, finishReason: 'MAX_TOKENS' }] })(); };
   const { gem } = harness(fetchImpl);
   await assert.rejects(gem({ key: 'k', model: defaultModel }, 'hi', null), /رد فارغ/);
-  assert.equal(calls, 2, 'one try per model, two models');
+  assert.equal(calls, 3, 'one try per model, three models in the chain');
 });

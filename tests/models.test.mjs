@@ -19,7 +19,7 @@ const datalist = () => [...html.match(/<datalist id="models">([\s\S]*?)<\/datali
 
 test('the model list is the free-tier set, newest first, no duplicates', () => {
   const ids = datalist();
-  assert.deepEqual(ids, ['gemini-4-hydrogen', 'gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite']);
+  assert.deepEqual(ids, ['gemini-4-hydrogen', 'gemini-3.8-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-2.5-flash-lite']);
   assert.equal(new Set(ids).size, ids.length, 'duplicate model id in the list');
   for (const bad of ['gemini-4-carbon', 'gemini-4-neon', 'gemini-4-argon', 'gemini-2.5-flash', 'gemini-2.5-pro', 'gemini-2.0-flash']) {
     assert.ok(!ids.includes(bad), bad + ' is paid-only or shut down and must not be offered');
@@ -138,8 +138,8 @@ test('tapping the model field shows the whole list, and a stray tap does not los
   input.fire('blur');
   assert.equal(input.value, defaultModel, 'a tap that picks nothing keeps the saved model');
   input.fire('focus');
-  input.value = 'gemini-3.6-flash';
+  input.value = 'gemini-3.8-flash';
   input.fire('change');
   input.fire('blur');
-  assert.equal(input.value, 'gemini-3.6-flash', 'a picked model survives the blur');
+  assert.equal(input.value, 'gemini-3.8-flash', 'a picked model survives the blur');
 });
