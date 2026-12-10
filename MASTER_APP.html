@@ -521,6 +521,7 @@ details.card>summary::-webkit-details-marker{display:none}
           <button class="btn" id="im-gen-problem" type="button"><span class="ico" data-i="sparkles"></span> صورة المشكلة (أساسية)</button>
           <button class="btn" id="im-gen-problem2" type="button"><span class="ico" data-i="sparkles"></span> المشكلة — زاوية تانية</button>
           <button class="btn" id="im-gen-use" type="button"><span class="ico" data-i="sparkles"></span> صورة الاستخدام</button>
+          <button class="btn" id="im-gen-use2" type="button"><span class="ico" data-i="sparkles"></span> الاستخدام — زاوية تانية</button>
           <button class="btn" id="im-gen-result" type="button"><span class="ico" data-i="sparkles"></span> صورة النتيجة</button>
           <button class="btn danger sm" id="im-clear" type="button"><span class="ico" data-i="trash"></span> مسح الكل</button>
         </div>
@@ -1416,7 +1417,7 @@ var HARD_RULES=[
 '5. الدعوة في كل كابشن بصيغة «التفاصيل في التعليقات».',
 '6. ممنوع «اكتب تم» وأي طلب كتابة كلمة أو لايك أو شير.'
 ].join('\n');
-var STR_KEYS=['price_short','scene1','scene2','scene3','scene4','scene5','tts1','tts2','tts3','tts4','tts5','ov1','ov2','ov3','ov4','ov5','fb_caption','fb_pinned','tt_caption','tt_pinned','ig_caption','ig_keyword','ig_pinned','yt_title','yt_description','yt_pinned','product_name','product_desc','post_time','marketing_angle'];
+var STR_KEYS=['price_short','scene1','scene2','scene3','scene4','scene5','tts1','tts2','tts3','tts4','tts5','ov1','ov2','ov3','ov4','ov5','fb_caption','fb_pinned','tt_caption','tt_pinned','ig_caption','ig_keyword','ig_pinned','yt_title','yt_description','yt_pinned','product_name','product_desc','visual_product_desc','post_time','marketing_angle'];
 var SCHEMA=(function(){
   var p={reason:str(),price_summary:str()};
   STR_KEYS.forEach(function(k){p[k]=str()});
@@ -1742,7 +1743,7 @@ function buildPrompt(product,offers,s,aff,buyer,mode,ptp,rate,targetSecs,picked,
   'أكواد خصم نون المتاحة: '+(noon.length?noon.join(' ، '):'لا يوجد')+'\n'+
   (aff?('المستخدم لديه '+(isUrl?'رابط أفلييت جاهز':'كود خصم')+' للمنتج. لا تكتبه أنت ولا تغيّره أبداً، استخدم العلامة {{LINK}} فقط وسيُستبدل آلياً بالنص الأصلي حرفياً.\n'):'')+'\n'+
   'المطلوب كـ JSON وبالعربية المصرية، عدا image_prompts بالإنجليزية:\n'+
-  '- price_short: '+(isFurn?'جملة قصيرة جذابة تدعو للسؤال عن السعر وتفاصيل الجملة والقطاعي في الرسائل الخاصة، ولا تكتب أي رقم سعر.':'سعر مختصر من مدخلات المستخدم فقط، وإلا نص فارغ.')+'\n'+
+  '- price_short: '+(isFurn?'عبارة قصيرة جداً من كلمتين إلى ثلاث كلمات بحد أقصى تدعو للسؤال عن السعر (مثال: «اسأل عن السعر» أو «التفاصيل في الخاص»)، ولا تكتب أي رقم سعر ولا جملة كاملة.':'سعر مختصر من مدخلات المستخدم فقط، وإلا نص فارغ.')+'\n'+
   '- reason: وصف موجز لقيمة المنتج وسبب ملاءمته للمشكلة المحددة، دون أي مقارنة متاجر ودون اختيار منصة (المنصة اختارها المستخدم بنفسه).\n'+
   '- price_summary: '+(isFurn?'نص فارغ دائماً (لا أسعار للمفروشات).':'ملخص الأسعار المذكورة فقط.')+'\n'+
   '- keywords: 5 عبارات بحث مصرية دقيقة عن المنتج.\n'+
@@ -1764,6 +1765,7 @@ function buildPrompt(product,offers,s,aff,buyer,mode,ptp,rate,targetSecs,picked,
   '- ig_caption: كابشن إنستغرام (من 350 إلى 400 كلمة) بالمواصفات أعلاه؛ بلا رابط مباشر، وينتهي بـ«التفاصيل في التعليقات».\n'+
   '- product_name: اسم المنتج الدقيق والجذاب فقط، سطر واحد بلا شرح ولا تسمية.\n'+
   '- product_desc: وصف المنتج الشامل في فقرة متكاملة بدون تكرار الاسم كعنوان: المشكلة التي يحلها، طريقة الاستخدام، المميزات المؤكدة، الخامة أو المقاس، والفئة المستهدفة (من 25 إلى 44 سنة، أو الجمهور المحدد في تعليمات النوع). '+(isFurn?'ممنوع أي سعر.':'اذكر السعر فقط لو المستخدم كتبه فعلاً، بدون تقريب أو تخمين.')+' كل معلومة من مدخلات المستخدم فقط، ولا تخترع خامة أو مقاساً أو ضماناً.\n'+
+  '- visual_product_desc: وصف بصري إنجليزي قصير (من 8 إلى 16 كلمة) لشكل المنتج الحقيقي زي ما بيبان في الصور: اللون الأساسي، الخامة، وأي تفاصيل شكلية مؤكدة من مدخلات المستخدم (مثال: mint green luxury bedding set with silver embroidered lace trim). ممنوع تخترع تفاصيل مش مذكورة، وممنوع أي نصوص أو شعارات أو أسماء ماركات.\n'+
   '- marketing_angle: زاوية التسويق الأفضل لهذا المنتج في سطر واحد، اختر من: لقطة وعرض توفير، منتج عملي لا غنى عنه، حل مشكلة، ترند تقني، مقارنة، ثم سبب الاختيار في جملة. لا تذكر زاوية للستوري.\n'+
   '- post_time: موعد النشر المقترح للريل: اليوم والساعة المناسبة لجمهور مصر من 25 إلى 44 سنة، مع ترتيب مختصر لنشر الريل والقصص المرتبطة به في اليوم نفسه. هذا اقتراح تقديري وليس مبنياً على بيانات.\n'+
   '- yt_title: عنوان شورتس واضح وجذاب ومتوافق مع البحث، أقل من 70 حرفاً.\n'+
@@ -2420,7 +2422,7 @@ function analyze(){
         id:'c'+Date.now(),date:new Date().toISOString(),product:product,mode:mode,platform:plat,link:link,notes:bl.notes,
         reason:mode==='single'?String(r.reason||'').trim():((function(){var pk=cmpPickedRow();return pk?window.WOLF_COMPARE.reasonLine(Object.assign({},CMP.last,{row:pk}),pk.offer.storeName):''})()),price:(mode!=='single'&&pickedOffer&&(pickedOffer.offer||{}).price!=null?String(pickedOffer.offer.price)+' جنيه':(r.price_summary||'')),priceShort:(mode!=='single'&&pickedOffer&&(pickedOffer.offer||{}).price!=null?String(pickedOffer.offer.price)+' جنيه':String(r.price_short||'').trim()),buyer:buyer,
         keywords:arrN(r.keywords,5).filter(Boolean),hooks:arrN(r.hooks,3),hook:0,imgPrompts:arrN(r.image_prompts,3).filter(Boolean),shotWords:arrN(r.shot_words,5).map(function(x){return String(x==null?'':x).trim()}),imgLines:arrN(r.image_lines,3).map(function(x){var n=Number(String(x).replace(/[^0-9]/g,''));return (n>=0&&n<=4)?n:null}),
-        fb:caps[0],tt:caps[1],ig:caps[2],ytTitle:String(r.yt_title||'').trim(),ytDesc:caps[3],keyword:String(r.ig_keyword||'الرابط').trim(),offers:offers,noPrice:!!pcfg.noPrice,ptp:effPtype(mode),dp:effDplat(mode),productName:String(r.product_name||'').trim(),productDesc:P(r.product_desc,0),angle:String(r.marketing_angle||'').trim(),postTime:String(r.post_time||'').trim(),
+        fb:caps[0],tt:caps[1],ig:caps[2],ytTitle:String(r.yt_title||'').trim(),ytDesc:caps[3],keyword:String(r.ig_keyword||'الرابط').trim(),offers:offers,noPrice:!!pcfg.noPrice,ptp:effPtype(mode),dp:effDplat(mode),productName:String(r.product_name||'').trim(),productDesc:P(r.product_desc,0),visualProductDesc:String(r.visual_product_desc||'').trim(),angle:String(r.marketing_angle||'').trim(),postTime:String(r.post_time||'').trim(),
         pin:pin,scenes:scenes,tts:tts,ov:ovAll,script:scenes.join('\n'),
         replies:replies
       };
@@ -4187,7 +4189,7 @@ function addFiles(files){
   });
   diagEnd('addFiles',_d0);
 }
-var ROLES={problem:'المشكلة',use:'الاستخدام',result:'النتيجة',cta:'الدعوة'};
+var ROLES={problem:'المشكلة',use:'الاستخدام',use2:'الاستخدام',result:'النتيجة',cta:'الدعوة'};
 function boxAR(){var d=dims(($("#o-ratio")&&$("#o-ratio").value)||"9:16"),bw=typeof IMG_BOX_W==="number"?IMG_BOX_W:.88,bh=typeof IMG_BOX_H==="number"?IMG_BOX_H:.80;return (d[0]*bw)/(d[1]*bh)}
 /* the preview frame has the shape of the image box in the video (88% x 80% of the frame); a photo covers it, a cut-out fits it on its limiting side, product zoom applies as in the video */
 function thumbZoom(it){var z=clampN(Number(it.zoom)||1,.8,1.6);return it.cut?z:Math.max(1,z)}
@@ -4457,6 +4459,16 @@ function cropPollinationsLogo(blob,sv){
     return new Promise(function(res,rej){c.toBlob(function(b){b?res(b):rej(new Error('تعذر تجهيز الصورة بعد القص'))},'image/png')});
   }).then(function(b){URL.revokeObjectURL(u);return b},function(e){URL.revokeObjectURL(u);throw e});
 }
+function imgGenTimeout(p,ms){
+  return new Promise(function(resolve,reject){
+    var done=false,t=setTimeout(function(){
+      if(done)return;done=true;
+      var e=new Error('خدمة الصور ما ردتش خلال '+Math.round(ms/1000)+' ثانية');
+      e.code='img-timeout';e.imgTimeout=true;reject(e);
+    },ms);
+    Promise.resolve(p).then(function(v){if(done)return;done=true;clearTimeout(t);resolve(v)},function(e){if(done)return;done=true;clearTimeout(t);reject(e)});
+  });
+}
 function imgGen(prompt,opts){
   opts=opts||{};
   return new Promise(function(resolve,reject){
@@ -4707,11 +4719,12 @@ function imgPump(){
 /* ---------- توليد صورة واحدة لدور محدد: كل زرار لوظيفته، بحالة وإعادة محاولة لوحده ---------- */
 var IMG_ROLES=[
   {id:'problem',label:'المشكلة',stage:0,idx:0,pos:'first',extra:''},
-  {id:'problem2',label:'المشكلة — زاوية تانية',stage:0,idx:0,pos:'first',extra:', same situation from a different angle, closer detail, no text in the image'},
+  {id:'problem2',label:'المشكلة — زاوية تانية',stage:0,idx:0,pos:'first',extra:', extreme close-up macro shot showing fabric wear and messy wrinkles, dramatic side lighting, completely different camera angle, no text'},
   {id:'use',label:'الاستخدام',stage:2,idx:1,pos:'use',extra:''},
+  {id:'use2',label:'الاستخدام — زاوية تانية',stage:2,idx:1,pos:'after_use',extra:', wide lifestyle shot in a bright modern bedroom showing the product in daily use from a different angle, warm natural light, no text'},
   {id:'result',label:'النتيجة',stage:3,idx:2,pos:'end',extra:''}
 ];
-var IMG_BUSY={},LINE_OF_ROLE={problem:0,use:2,result:3};
+var IMG_BUSY={},LINE_OF_ROLE={problem:0,use:2,use2:2,result:3},IMG_GEN_TIMEOUT_MS=30000;
 /* صورة النتيجة = صورة واحدة فيها «قبل» (صورة المشكلة) و«بعد» (صورة المنتج الحقيقية) ولقطة قريبة لتفصيلة المنتج.
    بتتركب محلياً على مقاس الفيديو 9:16، من غير أي خدمة صور ومن غير أي طلب شبكة. */
 function composePanel(g,src,x,y,w,h,zoom){
@@ -4755,18 +4768,22 @@ function composeResultImage(){
   var botY=Math.round(H*.5)+Math.round(gap/2),botH=H-pad-botY;
   composePanel(g,prob.c,pad,topY,W-pad*2,topH,1);
   composePanel(g,sol.c,pad,botY,W-pad*2,botH,1);
+  /* مربع المنتج في النص: 2.5 ضعف المقاس القديم بسقف عرض W*.72 عشان ما يخرجش عن الكادر، ومتمركز في النص. */
+  var ps0=Math.round(Math.min(W,H)*.30);
+  var boxW=Math.min(Math.round(ps0*2.5),Math.round(W*.72)),boxH=Math.round(ps0*2.5);
+  var px=Math.round((W-boxW)/2),py=Math.round((H-boxH)/2);
+  var fr=Math.round(Math.min(boxW,boxH)*.03),rr=Math.round(Math.min(boxW,boxH)*.10);
+  g.save();
+  g.shadowColor='rgba(0,0,0,.55)';g.shadowBlur=Math.round(Math.min(boxW,boxH)*.14);g.shadowOffsetY=Math.round(Math.min(boxW,boxH)*.03);
+  g.fillStyle='#fff';roundRectPath(g,px-fr,py-fr,boxW+fr*2,boxH+fr*2,rr);g.fill();
+  g.restore();
+  g.save();roundRectPath(g,px,py,boxW,boxH,Math.round(Math.min(boxW,boxH)*.08));g.clip();
+  var iw=real.c.width,ih=real.c.height,k=Math.max(boxW/iw,boxH/ih),dw=iw*k,dh=ih*k;
+  g.drawImage(real.c,(px+boxW/2)-dw/2,(py+boxH/2)-dh/2,dw,dh);
+  g.restore();
+  /* شارتا «قبل» و«بعد» بيترسموا بعد المربع عشان يفضلوا ظاهرين مهما كبر */
   composeBadge(g,'قبل',W-pad-Math.round(W*.03),topY+Math.round(W*.055),'right');
   composeBadge(g,'بعد',W-pad-Math.round(W*.03),botY+Math.round(W*.055),'right');
-  var ps=Math.round(Math.min(W,H)*.30),px=Math.round((W-ps)/2),py=Math.round((H-ps)/2);
-  var fr=Math.round(ps*.03),rr=Math.round(ps*.10);
-  g.save();
-  g.shadowColor='rgba(0,0,0,.55)';g.shadowBlur=Math.round(ps*.14);g.shadowOffsetY=Math.round(ps*.03);
-  g.fillStyle='#fff';roundRectPath(g,px-fr,py-fr,ps+fr*2,ps+fr*2,rr);g.fill();
-  g.restore();
-  g.save();roundRectPath(g,px,py,ps,ps,Math.round(ps*.08));g.clip();
-  var iw=real.c.width,ih=real.c.height,k=Math.max(ps/iw,ps/ih),dw=iw*k,dh=ih*k;
-  g.drawImage(real.c,(px+ps/2)-dw/2,(py+ps/2)-dh/2,dw,dh);
-  g.restore();
   return {canvas:c};
 }
 function imgRole(id){for(var i=0;i<IMG_ROLES.length;i++)if(IMG_ROLES[i].id===id)return IMG_ROLES[i];return null}
@@ -4779,10 +4796,13 @@ function imgHasProblem(){return (IMGS||[]).some(function(it){return Number(it.st
 /* الاسم والنوع اللي لازم يدخلوا في كل برومبت صورة وفي كل بحث صور — من التحليل مش من نص السطر لوحده. */
 function imageProductBrief(r){
   var name=String((r&&(r.product_name||r.product))||'').trim();
-  if(!name)return '';
+  var vis=String((r&&(r.visualProductDesc||r.visual_product_desc))||'').replace(/[\r\n]+/g,' ').replace(/\s+/g,' ').trim().slice(0,240);
+  if(!name&&!vis)return '';
   var kind=String((typeof ptype==='string'?ptype:'')||'').trim();
   if(!/^[a-z][a-z _-]*$/i.test(kind))kind='';
-  return 'product: '+name+(kind?' ('+kind+')':'');
+  var out=name?('product: '+name+(kind?' ('+kind+')':'')):'product';
+  if(vis)out+=', appearance: '+vis;
+  return out;
 }
 function genRoleImage(id){
   var role=imgRole(id);
@@ -4818,14 +4838,18 @@ function genRoleImage(id){
     var where=ln!=null?(' (السطر '+(ln+1)+(kw?': '+kw:'')+')'):'';
     var attempt=function(left){
       st.textContent='جارٍ توليد صورة '+role.label+where+' ...'+(left?'':' (إعادة المحاولة)');
-      return imgGen(pr,{product:brief,onWait:function(sv,ms){st.textContent='صورة '+role.label+' في الطابور على '+sv.name+' بعد '+Math.ceil(ms/1000)+' ثانية'},onStatus:function(msg){st.textContent='صورة '+role.label+': '+msg}}).then(function(blob){
+      return imgGenTimeout(imgGen(pr,{product:brief,onWait:function(sv,ms){st.textContent='صورة '+role.label+' في الطابور على '+sv.name+' بعد '+Math.ceil(ms/1000)+' ثانية'},onStatus:function(msg){st.textContent='صورة '+role.label+': '+msg}}),IMG_GEN_TIMEOUT_MS).then(function(blob){
         return decodeImageToCanvas(blob,role.label).then(function(dec){
           var c=dec.canvas;
           /* صورة مطابقة لصورة موجودة في القائمة مش بتتحط: إعادة محاولة مرة، وبعدها إعلان فشل. */
           var hh=imgHash(c),dup=IMGS.some(function(x){if(!x.hash)x.hash=imgHash(x.orig||x.c);return hamm(x.hash,hh)<=4});
           if(dup)throw new Error('الصورة اللي رجعت مكررة لصورة موجودة في القائمة — إعادة محاولة');
-          var pos=role.pos==='first'?0:(role.pos==='use'?Math.min(1,IMGS.length):IMGS.length);
-          var gi=addCanvas(c,role.id==='problem2'?'problem':role.id,pos);
+          var pos;
+          if(role.pos==='first')pos=0;
+          else if(role.pos==='use')pos=Math.min(1,IMGS.length);
+          else if(role.pos==='after_use'){var ux=-1,q;for(q=0;q<IMGS.length;q++)if(IMGS[q].role==='use')ux=q;pos=ux>=0?ux+1:Math.min(1,IMGS.length)}
+          else pos=IMGS.length;
+          var gi=addCanvas(c,role.id==='problem2'?'problem':(role.id==='use2'?'use':role.id),pos);
           gi.hash=hh;
           gi.gen=true;gi.stage=role.stage;gi.role=role.id==='problem2'?'problem':role.id;gi.line=ln;gi.kw=kw;renderImgs();
           st.textContent='تمت إضافة صورة '+role.label+where;
@@ -4834,7 +4858,7 @@ function genRoleImage(id){
         });
       }).catch(function(e){
         if(left)return attempt(0);
-        var msg=(e&&e.imgNoService?e.message:imgError(e));
+        var msg=(e&&(e.imgNoService||e.imgTimeout)?e.message:imgError(e));
         st.textContent='فشل توليد صورة '+role.label+': '+msg;
         logEvent('error',(e&&e.message)||e,'ai-image-'+role.id);
         toast('فشل توليد صورة '+role.label+': '+msg,'err');
@@ -4846,7 +4870,7 @@ function genRoleImage(id){
     logEvent('error',(e&&e.message)||e,'ai-image-'+role.id);
     if(st)st.textContent='';
     toast(explain(e),'err');return null;
-  }).then(function(v){IMG_BUSY[id]=false;if(btn)btn.disabled=false;return v});
+  }).finally(function(){IMG_BUSY[id]=false;if(btn)btn.disabled=false;});
 }
 IMG_ROLES.forEach(function(role){var b=$('#im-gen-'+role.id);if(b)b.addEventListener('click',function(){genRoleImage(role.id)})});
 
@@ -5497,13 +5521,10 @@ function assignStages(items,opener,log,lines){
     else U.push(ix);
   });
   if(U.length){
-    var T=[];for(i=0;i<5;i++)if(!st[i].length)T.push(i);
-    if(!T.length)T=[0];
-    U.forEach(function(ix,j){
-      var ti=U.length<=T.length?j:Math.floor(j*T.length/U.length);/* upload order: problem, product, use, result, call to action */
-      st[T[ti]].push(ix);
-    });
-    log.push('صور بلا دور: وُزعت بترتيبها على المراحل الفارغة ('+U.length+' صورة)');
+    /* الصور اللي رفعها المستخدم بتروح لمرحلة «المنتج» افتراضياً، ومش بتتوزع على المراحل الفاضية،
+       إلا لو المستخدم غيّر مرحلتها بنفسه (الفرع الأول فوق بيحترم اختياره). */
+    U.forEach(function(ix){st[1].push(ix)});
+    log.push('الصور المرفوعة ('+U.length+' صورة) في مرحلة '+STAGES[1]+' — مش بتتوزع على المراحل التانية');
   }
   /* جوه المرحلة: الصورة اللي كلمتها هي كلمة السطر الأول، وبعدها اللي كلمتها بتيجي بدري في السطر، والباقي بترتيب الرفع */
   st.forEach(function(l,si){
@@ -5823,7 +5844,7 @@ function kinetic(ctx,W,H,text,local,y,size,fill,stroke,shake){text=emoSafe(text)
   ctx.save();ctx.font='800 '+size+'px '+FONT_TEXT;ctx.textBaseline='middle';ctx.textAlign='left';
   var mot=textMotion(),bidi=(window.WOLF_BIDI&&WOLF_BIDI.ok())?WOLF_BIDI:null;
   if(!bidi)try{ctx.direction='rtl'}catch(e){}
-  var words=text.split(/\s+/),sp=ctx.measureText(' ').width,maxW=W*.86,lines=[],cur=[],cw=0;
+  var words=text.split(/\s+/),sp=ctx.measureText(' ').width,maxW=W*.78,lines=[],cur=[],cw=0;
   words.forEach(function(w){var m=bidi?bidi.width(ctx,w):ctx.measureText(w).width;if(cur.length&&cw+sp+m>maxW){lines.push({w:cur,wd:cw});cur=[];cw=0}cur.push({t:w,m:m});cw+=(cur.length>1?sp:0)+m});
   if(cur.length)lines.push({w:cur,wd:cw});
   var lh=size*1.35,y0=y-(lines.length-1)*lh/2,k=0;
@@ -5859,22 +5880,46 @@ function kinetic(ctx,W,H,text,local,y,size,fill,stroke,shake){text=emoSafe(text)
     }
   });
   /* مكان آخر سطر من الكابشن وعرضه — بيستخدمه الخط السفلي (٥ من الخمسة). */
-  CAP_BOX={y:y0+(lines.length-1)*lh+size*.72,w:lines[lines.length-1].wd,cx:W/2};
+  var lastLine=lines[lines.length-1],inkW=lastLine?lastLine.wd:0;
+  try{
+    var lastTxt=lastLine?lastLine.w.map(function(w){return w.t}).join(' '):'';
+    if(lastTxt){
+      ctx.save();ctx.font='800 '+size+'px '+FONT_TEXT;try{ctx.direction='rtl'}catch(e){}
+      var mt=ctx.measureText(lastTxt);
+      if(mt&&isFinite(mt.actualBoundingBoxLeft)&&isFinite(mt.actualBoundingBoxRight))inkW=mt.actualBoundingBoxLeft+mt.actualBoundingBoxRight;
+      ctx.restore();
+    }
+  }catch(e){}
+  CAP_BOX={y:y0+(lines.length-1)*lh+size*.72,w:inkW,cx:W/2,rtl:true};
   ctx.restore();
 }
 var CAP_BOX=null;
 /* خط سفلي بيترسم تحت آخر سطر من الكابشن (٥ من الخمسة) — بالكود، من غير أي مكتبة. */
 function drawUnderline(ctx,b,prog){
   prog=clampN(prog,0,1);if(!b||prog<=0)return;
-  var w=b.w*.92,left=b.cx-w/2;
+  var w=b.w,left=b.cx-w/2;
   ctx.save();ctx.lineCap='round';
-  ctx.beginPath();ctx.moveTo(left,b.y);ctx.lineTo(left+w*prog,b.y);
+  ctx.beginPath();
+  /* الكابشن عربي: الخط بينمو من ناحية اليمين (بداية القراءة) لحد ما يغطي آخر سطر بالكامل. */
+  if(b.rtl!==false){ctx.moveTo(left+w,b.y);ctx.lineTo(left+w-w*prog,b.y)}
+  else{ctx.moveTo(left,b.y);ctx.lineTo(left+w*prog,b.y)}
   ctx.strokeStyle=OUTL;ctx.lineWidth=13;ctx.stroke();
   ctx.strokeStyle='#ffd166';ctx.lineWidth=7;ctx.stroke();
   ctx.restore();
 }
+var PILL_LAST=null;
 function pill(ctx,W,H,text,x,y,size,bg,fg,s){text=emoSafe(text);
-  ctx.save();ctx.font='800 '+size+'px '+FONT;var w=ctx.measureText(text).width+size*1.4,h=size*1.8;ctx.translate(x,y);ctx.scale(s,s);
+  ctx.save();ctx.font='800 '+size+'px '+FONT;
+  /* سقف عرض المربع 76% من الكادر: لو النص أوسع بنصغّر الخط لحد ما يدخل، وبعدين بنزحزح المركز
+     عشان الحواف تفضل جوه هامش 4% من اليمين والشمال. */
+  var maxPillW=W*.76,guard=0;
+  while(ctx.measureText(text).width+size*1.4>maxPillW&&size>10&&guard++<300){size-=1;ctx.font='800 '+size+'px '+FONT}
+  var w=ctx.measureText(text).width+size*1.4,h=size*1.8;
+  var sc=Math.abs(Number(s)||1),half=(w/2)*sc,edge=W*.04,cx=x;
+  if(cx-half<edge)cx=edge+half;
+  if(cx+half>W-edge)cx=W-edge-half;
+  PILL_LAST={w:w*sc,size:size,cx:cx};
+  ctx.translate(cx,y);ctx.scale(s,s);
   ctx.fillStyle=bg;ctx.strokeStyle='#fff';ctx.lineWidth=size*.12;ctx.beginPath();var r=h/2;ctx.moveTo(-w/2+r,-h/2);ctx.arcTo(w/2,-h/2,w/2,h/2,r);ctx.arcTo(w/2,h/2,-w/2,h/2,r);ctx.arcTo(-w/2,h/2,-w/2,-h/2,r);ctx.arcTo(-w/2,-h/2,w/2,-h/2,r);ctx.closePath();ctx.fill();ctx.stroke();
   ctx.fillStyle=fg;ctx.textAlign='center';ctx.textBaseline='middle';
   if(window.WOLF_BIDI&&WOLF_BIDI.ok())WOLF_BIDI.draw(ctx,text,0,size*.05,{align:'center',fill:fg});
@@ -5945,8 +5990,10 @@ function renderFrame(ctx,W,H,t,M,characterRenderer){
   if(lb.ring&&lb.ring!=='none'&&M.price&&t>=b2){
     var rs=34*u*.88,rv=clampN((t-b2-.55)/.55,0,1);
     if(rv>0){
-      ctx.save();ctx.font='800 '+rs+'px '+FONT;var pw=ctx.measureText(emoSafe(M.price)).width+rs*1.4;ctx.restore();
-      drawRing(ctx,W*.80,yPrice,pw/2+15*u,rs*.9+11*u,rv,lb.ring);
+      var pw,rcx=W*.80,rrs=rs;
+      if(PILL_LAST&&PILL_LAST.w>0){pw=PILL_LAST.w;rcx=PILL_LAST.cx;rrs=PILL_LAST.size}
+      else{ctx.save();ctx.font='800 '+rs+'px '+FONT;pw=ctx.measureText(emoSafe(M.price)).width+rs*1.4;ctx.restore()}
+      drawRing(ctx,rcx,yPrice,pw/2+15*u,rrs*.9+11*u,rv,lb.ring);
     }
   }/* الشارة في المنطقة الآمنة أعلى اليمين، بعيد عن نص الدعوة (نفس القيم اللي كان اللف في runtime-enhancements بيحاول يفرضها) */
   /* الشخصية والستيكر عنصرين مستقلين: الستيكر بيترسم لما يكون مفعّل مهما كانت الشخصية المختارة.
@@ -6058,12 +6105,16 @@ function renderFrame(ctx,W,H,t,M,characterRenderer){
       ctx.globalAlpha=clampN(wa,0,1);ctx.textAlign='center';ctx.textBaseline='middle';
       var bidiB=(window.WOLF_BIDI&&WOLF_BIDI.ok())?WOLF_BIDI:null;
       if(!bidiB)try{ctx.direction='rtl'}catch(e){}
-      function bigDraw(col,ox,oy){
-        if(bidiB)WOLF_BIDI.draw(ctx,bigWord,W/2+ox,H/2+oy,{align:'center',fill:col});
-        else{ctx.fillStyle=col;ctx.fillText(bigWord,W/2+ox,H/2+oy)}
+      /* حد واحد بخط عريض + ملء واحد، بدل 12 نسخة متراكمة: النسخ كانت بتتجمع فتبان الكلمة غامقة ومشوّشة
+         في أي فريم شفافيته أقل من 1. */
+      ctx.lineJoin='round';ctx.miterLimit=2;ctx.lineWidth=bstk*2;
+      if(bidiB){
+        WOLF_BIDI.draw(ctx,bigWord,W/2,H/2,{align:'center',stroke:'rgba(0,0,0,0.95)',lineWidth:bstk*2});
+        WOLF_BIDI.draw(ctx,bigWord,W/2,H/2,{align:'center',fill:'#ffffff'});
+      }else{
+        ctx.strokeStyle='rgba(0,0,0,0.95)';ctx.strokeText(bigWord,W/2,H/2);
+        ctx.fillStyle='#ffffff';ctx.fillText(bigWord,W/2,H/2);
       }
-      for(var bi=0;bi<12;bi++){var ba=bi*Math.PI/6;bigDraw('rgba(0,0,0,.92)',Math.cos(ba)*bstk,Math.sin(ba)*bstk)}
-      bigDraw('#fff',0,0);
       ctx.restore();
     }
   }
@@ -6991,7 +7042,7 @@ function makeVideo(cfg){
   var t0=performance.now(),dsz=dims($('#o-ratio').value),W=dsz[0],H=dsz[1],voice,mdl,rec,stream,srcNode,raf=0;
   stopPlay();
   var result=null;
-  return finalVoice().then(function(v){return prepVoice(v,cfg)}).then(function(v){
+  return (window.fontsReady?fontsReady():Promise.resolve(true)).then(function(){return finalVoice()}).then(function(v){return prepVoice(v,cfg)}).then(function(v){
     voice=v;var m=vModel(v);
     if(m.total>totMax()){toast('طول الفيديو '+(m.total/60).toFixed(1)+' دقيقة، والحد الأقصى في وضع «'+({quality:'جودة عالية',speed:'أداء أعلى'}[perfMode()])+'» '+Math.round(totMax()/60)+' دقيقة','err');throw new Error('طول الفيديو أطول من الحد المسموح ('+Math.round(totMax()/60)+' دقيقة)')}
     mdl=getModel(v,m,cfg);mdl.faceAt=makeFaceTrack(voice,mdl);
