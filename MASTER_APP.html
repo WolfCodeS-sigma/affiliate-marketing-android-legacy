@@ -1203,6 +1203,9 @@ function allKeysError(service,id,list){
   e.allKeysStopped=true;return e;
 }
 function getS(){var s=store.get('aff_settings',{}),o={};for(var k in DEF){if(k==='key')continue;o[k]=(s&&s[k]!=null&&s[k]!=='')?s[k]:DEF[k]}o.key=isNativeAndroid()?secureApiKey:((s&&s.key)||secureApiKey||'');return o}
+/* كلمات إنجليزية شائعة في أسماء البراندات والموديلات: بتتحوّل لنطق عربي قبل محرك الصوت.
+   القاموس الشخصي بييجي قبلها، فأي كلمة يضيفها المستخدم بتغلب الترجمة الافتراضية. */
+var BUILTIN_PRON=[{w:'ultra',p:'ألترا'},{w:'pro',p:'برو'},{w:'smart',p:'سمارت'},{w:'max',p:'ماكس'},{w:'plus',p:'بلس'},{w:'led',p:'ليد'},{w:'usb',p:'يو إس بي'}];
 function getDict(){var d=store.get('aff_dict',[]);return Array.isArray(d)?d.filter(function(x){return x&&x.w&&x.p}):[]}
 
 /* ---------- التبويبات ---------- */
@@ -1382,9 +1385,10 @@ var BUYER_SCHEMA={
     main_trigger:str(),trigger_reason:str(),daily_problem:str(),pain_without_solution:str(),
     viral_visual_hook:str(),visual_demo:str(),audience_context:str(),decision_moment:str(),
     benefit_chain:{type:'ARRAY',items:str()},objections:{type:'ARRAY',items:str()},
-    evidence_gaps:{type:'ARRAY',items:str()},claim_guardrails:{type:'ARRAY',items:str()}
+    evidence_gaps:{type:'ARRAY',items:str()},claim_guardrails:{type:'ARRAY',items:str()},
+    visual_product_desc:str()
   },
-  required:['main_trigger','trigger_reason','daily_problem','pain_without_solution','viral_visual_hook','visual_demo','audience_context','decision_moment','benefit_chain','objections','evidence_gaps','claim_guardrails']
+  required:['main_trigger','trigger_reason','daily_problem','pain_without_solution','viral_visual_hook','visual_demo','audience_context','decision_moment','benefit_chain','objections','evidence_gaps','claim_guardrails','visual_product_desc']
 };
 /* العرض اللي المستخدم اختاره من جدول المقارنة: بياناته بتتغذى للبرومبت وللحملة صراحة،
    عشان الموديل ما يكتبش سعر أو عنوان متجر تاني. */
@@ -1405,6 +1409,7 @@ function buyerPrompt(product,offers,picked){
   return 'أنت باحث سلوك مستهلك وخبير Buyer Psychology في السوق المصري، ومهمتك تحليل هذا المنتج المحدد قبل كتابة أي إعلان. لا تكتب سكريبتاً أو كابشن الآن. حلّل دوافع الشراء الخاصة بالمنتج نفسه، وليس قالباً عاماً.\n\n'+
   'المنتج: '+product+'\n\nالمواصفات والعروض والنصوص التي قدمها المستخدم:\n'+(offers||'(لم يقدم المستخدم وصفاً أو مواصفات إضافية)')+'\n\n'+(pickedLine?pickedLine+'\n\n':'')+
   'أجب بالعربية المصرية الواضحة داخل JSON فقط وفق الحقول المطلوبة. حدّد الدافع النفسي الأقوى من بين: الخوف من الخسارة أو الخطر (فقط عند وجود صلة حقيقية)، توفير الوقت والمجهود، الراحة والفخامة في البيت، التوفير المادي، سهولة التنظيم، الجمال أو المكانة أو الهدية؛ ويمكنك اختيار دافع مختلف إذا كان أدق. لا تفرض دافعاً لا يناسب المنتج.\n'+
+  'visual_product_desc: وصف بصري إنجليزي قصير (من 8 إلى 16 كلمة) لشكل المنتج الحقيقي: اللون الأساسي، والخامة، وأي تفاصيل شكلية مؤكدة. لو فيه صورة مرفوعة للمنتج خُد الوصف منها حرفياً زي ما هي باينة، ولو مفيش صورة خُده من نص المستخدم. ممنوع تخترع تفاصيل مش ظاهرة، وممنوع أي نصوص أو شعارات أو أسماء ماركات.\n'+
   'حلّل: (1) الدافع الرئيسي وسبب تأثيره على العميل المصري تحديداً، (2) أكثر مشكلة يومية مزعجة يحلها المنتج وما الذي يظل متعباً أو مكلفاً من دونه، (3) لحظة اتخاذ القرار التي تدفع الشخص للشراء، (4) عامل إبهار بصري يمكن تصويره خلال أول ثانية ويوقف التمرير ويحفّز المشاركة، مع وصف لقطة عملية قابلة للتصوير، (5) سلسلة من 3 إلى 4 فوائد مرتبطة بحياة المستخدم، (6) اعتراضات العميل المتوقعة وكيف نجيب عنها بصدق.\n'+
   'مهم جداً: لا تخترع خامة أو مقاساً أو قدرة أو ضماناً أو سعراً أو خصماً أو نتيجة صحية أو مستوى أمان أو توافراً. إذا لم ترد معلومة في المدخلات أو لم تكن حقيقة عامة موثوقة، اذكرها ضمن evidence_gaps ولا تحولها إلى ادعاء. اجعل claim_guardrails قائمة بالعبارات التي يجب عدم قولها قبل التحقق. اجعل benefit_chain فوائد واقعية محددة وليست صفات دعائية عامة. اجعل viral_visual_hook مشهداً مرئياً مميزاً لهذا المنتج لا جملة تسويقية مستهلكة. لا تدّعِ أنك أجريت استطلاعاً ميدانياً أو بحثاً مباشراً في متاجر الإنترنت.';
 }
@@ -1755,6 +1760,7 @@ function buildPrompt(product,offers,s,aff,buyer,mode,ptp,rate,targetSecs,picked,
   '- scene4: القيمة والميزة التنافسية، 5 إلى 8 ثوانٍ؛ اذكر 3 إلى 4 فوائد حقيقية، والخامة أو الجودة فقط إذا كانت موثقة في المدخلات.\n'+
   '- scene5: الخاتمة وCTA، 3 إلى 5 ثوانٍ؛ جملة الدعوة «التفاصيل في التعليقات» كاملة زي ما هي، وبعدها جملة منفصلة قصيرة (4 إلى 8 كلمات) هي حلقة الوصل اللي ترجع لأول الفيديو (سؤال الهوك أو نفس الصورة الذهنية اللي بدأ بها) من غير ما تبان خاتمة، عشان الفيديو يتعاد من غير ما المشاهد يحس إنه خلص. ممنوع أن تطلب من المشاهد كتابة كلمة أو رمز معين (مثل «اكتب تم») ولا أي طلب تفاعل غير الإشارة للتفاصيل، ولا تختلق نفاد مخزون.\n'+
   '- tts1 إلى tts5: النسخة الصوتية المُشكّلة لكل مشهد على حدة، بنفس المعنى والطول تقريباً. شكّل الكلمات العربية بالحركات قدر الإمكان للنطق القاهري؛ القاف همزة في الكلام الدارج عند اللزوم، والجيم المصرية تُكتب گ عند نطقها g، اكتب الأرقام بالحروف، واستخدم الفواصل والنقاط للوقف. لا تدمج المشاهد في حقل واحد.\n'+
+  '- ممنوع كتابة أي حروف إنجليزية داخل حقول tts1 إلى tts5؛ اكتب النطق الصوتي لأي اسم براند أو موديل أجنبي بالحروف العربية المشكّلة (مثل: CELEN تُكتب سِيلِين).\n'+
   '- ov1 إلى ov5: شرح توضيحي متزامن مع كل مشهد، واضح وجاذب ويلخص فكرته دون اختصار مخل، عبارة من 4 إلى 8 كلمات تقريباً. ov1 يلخّص الهوك، ov2 الألم، ov3 آلية الحل، ov4 القيمة والفوائد، ov5 الطلب/التعليق.\n'+
   '- image_prompts: ثلاثة أوصاف إنجليزية واقعية مساعدة للقصة: المشكلة، تجربة استخدام المنتج، النتيجة؛ لا نصوص أو شعارات أو علامات تجارية، ولا تُظهر خاصية غير مؤكدة. كل وصف لازم يعكس كلام السطر اللي بيخدمه والكلمة المفتاحية بتاعته، مش وصف عام للمنتج.\n'+
   '- shot_words: خمس كلمات مستقلة، واحدة لكل مشهد، من موضوع كلام المشهد ومختلفة عن نص جمله (مش مقتطفة منه)، من كلمة إلى كلمتين، بالعربية المصرية، بدون إيموجي وبدون علامات ترقيم. الكلمة دي بتظهر كبيرة لوحدها أول كل مشهد.\n'+
@@ -1836,7 +1842,7 @@ function fixCapLength(s,text,offers,notes,label,opt){
   });
 }
 /* One request to one model. Separate from gem() so a failure can be retried and another model tried. */
-function gemOnce(s,prompt,schema,model,budget){
+function gemOnce(s,prompt,schema,model,budget,imgPart){
   var ctrl=new AbortController(),to=abortAfter(ctrl,GEM_REQUEST_TIMEOUT_MS,'Gemini');
   var url='https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(model)+':generateContent';
   /* سقف maxOutputTokens بيشمل توكنز التفكير، ولما يخلص الرد بيرجع فاضي أو مقطوع (وثائق Gemini).
@@ -1850,7 +1856,7 @@ function gemOnce(s,prompt,schema,model,budget){
   if(!lite)gc.thinkingConfig={thinkingLevel:'LOW'};
   if(schema){gc.responseMimeType='application/json';gc.responseSchema=schema}
   return fetch(url,{method:'POST',signal:ctrl.signal,headers:{'Content-Type':'application/json','x-goog-api-key':s.key},
-    body:JSON.stringify({contents:[{role:'user',parts:[{text:prompt}]}],generationConfig:gc})})
+    body:JSON.stringify({contents:[{role:'user',parts:imgPart?[{text:prompt},{inlineData:{mimeType:String(imgPart.mime||'image/jpeg'),data:String(imgPart.data||'')}}]:[{text:prompt}]}],generationConfig:gc})})
   .then(function(r){return r.json().catch(function(){return {}}).then(function(d){
     if(!r.ok){
       var m=(d.error&&d.error.message)||'',e=new Error(m||('HTTP '+r.status));
@@ -2019,7 +2025,7 @@ function gem(s,prompt,schema,opts){
     var useKey=keys.length?keyPick('gem',keys):s.key;
     if(keys.length&&!useKey)return Promise.reject(allKeysError('Gemini','gem',keys));
     var s2=keys.length?Object.assign({},s,{key:useKey}):s;
-    return gemOnce(s2,prompt,schema,chain[mi],budget).then(function(v){
+    return gemOnce(s2,prompt,schema,chain[mi],budget,opts.image).then(function(v){
       if(keys.length)keyMark('gem',useKey,'ok');
       /* the model in settings failed; tell the user which model actually answered. The saved setting is not changed. */
       if(mi>0)toast('النموذج المختار ('+chain[0]+') فشل، والرد ده من النموذج البديل: '+chain[mi],null,7000);
@@ -2334,6 +2340,24 @@ function cmpPickedRow(){
   var row=(idx>=0&&CMP.last.rows[idx])?CMP.last.rows[idx]:null;
   return row&&row.offer&&!row.offer.error?row:null;
 }
+/* أول صورة مرفوعة من المستخدم بتتصغّر لـ512px عرض بجودة JPEG 0.7 وبتتبعت مع نص الـbuyer كـinlineData،
+   عشان الموديل يوصف لون المنتج وخامته من الصورة نفسها بدل التخمين. */
+function visionImage(){
+  try{
+    for(var i=0;i<IMGS.length;i++){
+      var it=IMGS[i];
+      if(!it||it.gen||!it.c||!it.c.width||!it.c.height)continue;
+      var src=it.c,k=Math.min(1,512/Math.max(1,src.width));
+      var w=Math.max(1,Math.round(src.width*k)),h=Math.max(1,Math.round(src.height*k));
+      var c=mkCanvas(w,h),g=c.getContext('2d');
+      g.fillStyle='#ffffff';g.fillRect(0,0,w,h);g.drawImage(src,0,0,w,h);
+      var url=c.toDataURL('image/jpeg',0.7),comma=url.indexOf(',');
+      if(comma>0&&url.length>comma+32)return {mime:'image/jpeg',data:url.slice(comma+1)};
+      return null;
+    }
+  }catch(e){logEvent('error',(e&&e.message)||e,'vision-image')}
+  return null;
+}
 function analyze(){
   if(state.busy)return;
   /* في وضع المقارنة المستخدم هو اللي بيختار العرض، والمحتوى كله بيتبني على اختياره. */
@@ -2353,11 +2377,13 @@ function analyze(){
   var noticesP=appNoticeLines(pcfg.noPrice).catch(function(e){logEvent('error',(e&&e.message)||e,'compare-notices');return []});
   state.busy=true;GEM_OP.deadline=performance.now()+GEM_OP_BUDGET_MS;var b=$('#btn-analyze');b.disabled=true;b.querySelector('.ico').innerHTML='<span class="spin"></span>';
   $('#btn-analyze-t').textContent=mode==='single'?'جارٍ تحليل المنتج الفردي سيكولوجياً...':'جارٍ تحليل دوافع الشراء ومقارنة العروض...';
-  gem(s,buyerPrompt(product,offers,pickedOffer),BUYER_SCHEMA).then(function(buyer){
+  gem(s,buyerPrompt(product,offers,pickedOffer),BUYER_SCHEMA,{image:visionImage()}).then(function(buyer){
     $('#btn-analyze-t').textContent='اكتمل تحليل دوافع الشراء؛ جارٍ إنشاء المحتوى...';
     return noticesP.then(function(nlines){
     var padW=wordCount(noticeSuffix(nlines)),padE=capEmojiBudget(nlines);
     return callGemini(s,buildPrompt(product,offers,s,aff,buyer,mode,effPtype(mode),voiceSpeed(),videoTargetSecs(),pickedOffer,padW)).then(function(r){
+      /* وصف المنتج البصري: لو المحتوى ما كتبهوش، بناخد اللي الـbuyer شافه في الصورة المرفوعة */
+      if(r&&buyer&&buyer.visual_product_desc&&!String(r.visual_product_desc||'').trim())r.visual_product_desc=String(buyer.visual_product_desc||'').trim();
       var noon=s.noon.split(/\n+/).map(function(x){return x.trim()}).filter(Boolean),
         plat=mode==='single'?'product':(((pickedOffer||{}).offer||{}).store||'unknown'),
         bl={link:'',notes:[]},link='',isUrl=/^https?:\/\//i.test(aff),noManualLink=!aff;
@@ -3780,13 +3806,13 @@ function genVoice(){
         logEvent('error',(nativeError&&nativeError.message)||nativeError,'android-native-tts');
         if(/^NO_(MALE|FEMALE)_ARABIC_VOICE:/.test(String(nativeError&&nativeError.message||'')))throw nativeError;
         toast('تعذر محرك Android الطبيعي؛ تم استخدام الصوت المحلي الاحتياطي. '+(nativeError.message||''),'');
-        var local=TTS.synthScenes(texts,{dict:getDict()}),raw=floatToBuf(local.samples,local.sr);
+        var local=TTS.synthScenes(texts,{dict:getDict().concat(BUILTIN_PRON)}),raw=floatToBuf(local.samples,local.sr);
         return fxVoice(raw,'market').then(function(fx){
           VOICE.engine={raw:raw,buf:fx,scenes:local.scenes,dur:fx.duration,wpm:local.speechWpm,n:texts.length,provider:'المحرك المحلي الاحتياطي'};
         });
       });
     }
-    var o=TTS.synthScenes(texts,{dict:getDict()}),raw=floatToBuf(o.samples,o.sr);
+    var o=TTS.synthScenes(texts,{dict:getDict().concat(BUILTIN_PRON)}),raw=floatToBuf(o.samples,o.sr);
     return fxVoice(raw,'market').then(function(fx){
       VOICE.engine={raw:raw,buf:fx,scenes:o.scenes,dur:fx.duration,wpm:o.speechWpm,n:texts.length,provider:'المحرك المحلي'};
     });
@@ -4852,6 +4878,8 @@ function genRoleImage(id){
           else if(role.pos==='after_use'){var ux=-1,q;for(q=0;q<IMGS.length;q++)if(IMGS[q].role==='use')ux=q;pos=ux>=0?ux+1:Math.min(1,IMGS.length)}
           else pos=IMGS.length;
           var gi=addCanvas(c,role.id==='problem2'?'problem':(role.id==='use2'?'use':role.id),pos);
+          /* الصورة المولدة كانت بتتحفظ بحدّة وإضاءة 0 (غير مقاسة)؛ بنقيسها بنفس دالة الرفع قبل الحفظ */
+          try{setQuality(gi,qualityOf(c))}catch(eq){logEvent('error',(eq&&eq.message)||eq,'ai-image-quality')}
           gi.hash=hh;
           gi.gen=true;gi.stage=role.stage;gi.role=role.id==='problem2'?'problem':role.id;gi.line=ln;gi.kw=kw;renderImgs();
           st.textContent='تمت إضافة صورة '+role.label+where;
@@ -5528,6 +5556,12 @@ function assignStages(items,opener,log,lines){
     U.forEach(function(ix){st[1].push(ix)});
     log.push('الصور المرفوعة ('+U.length+' صورة) في مرحلة '+STAGES[1]+' — مش بتتوزع على المراحل التانية');
   }
+  /* مرحلة الدعوة (4): لو مفيش صورة ليها بتاخد صورة النتيجة، وإلا أول صورة منتج مرفوعة —
+     عشان ما تتسجّلش مرحلة فاشلة في تقرير الـCSV. */
+  if(!st[4].length){
+    var src4=st[3].length?st[3]:st[1];
+    if(src4.length){st[4]=src4.slice(0,1);log.push('مرحلة '+STAGES[4]+' كانت فاضية، فخدت صورة من مرحلة '+STAGES[st[3].length?3:1])}
+  }
   /* جوه المرحلة: الصورة اللي كلمتها هي كلمة السطر الأول، وبعدها اللي كلمتها بتيجي بدري في السطر، والباقي بترتيب الرفع */
   st.forEach(function(l,si){
     var txt=LN?String(LN[si]||''):'';
@@ -5646,6 +5680,17 @@ function planShots(o){
     var seq=[],full=Math.floor(S/m),r=S%m,c;
     if(seqSpread)seq=seqSpread;
     else{for(c=0;c<full;c++)seq=seq.concat(L);if(r)seq=seq.concat(L.slice(m-r))}/* a partial last cycle takes the LAST images of the stage */
+    /* اللقطات أكتر من صور المرحلة: التكرار ممكن يخلّي نفس الصورة في لقطتين ورا بعض (خصوصاً لما المرحلة فيها صورة واحدة).
+       بنبدّل اللقطة المتكررة بصورة من مرحلة تانية متاحة، عشان ما يحصلش نفس الصورة مرتين ورا بعض. */
+    if(S>m&&seq.length>1){
+      var pool=[];stages.forEach(function(l2,s2){if(s2===s)return;l2.forEach(function(ix){pool.push({ix:ix,s:s2})})});
+      for(k=1;k<seq.length;k++){
+        if(seq[k]!==seq[k-1])continue;
+        var alt=null,nextImg=(k+1<seq.length)?seq[k+1]:null;
+        for(var pi=0;pi<pool.length;pi++){if(pool[pi].ix!==seq[k-1]&&pool[pi].ix!==nextImg){alt=pool[pi];break}}
+        if(alt){seq[k]=alt.ix;log.push('لقطة '+(k+1)+' في مرحلة '+STAGES[s]+': كانت هتكرر نفس صورة اللقطة اللي قبلها، فاتبدلت بصورة من مرحلة '+STAGES[alt.s])}
+      }
+    }
     var Dmin=99,stageCyc=0;
     for(k=0;k<S;k++){
       var img=seq[k],it=items[img],zr=itemZoom(it),D=viewCount(zr),a=appear[s+':'+img]||0;appear[s+':'+img]=a+1;/* views are counted per stage: a picture never repeats a view inside its stage */

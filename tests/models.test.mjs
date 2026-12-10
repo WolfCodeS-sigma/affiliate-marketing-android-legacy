@@ -58,7 +58,9 @@ test('a flash-lite request keeps the shape that worked, other models get a think
   assert.match(onceBody, /if\(!lite\)gc\.thinkingConfig=\{thinkingLevel:'LOW'\}/);
   assert.match(onceBody, /var gc=\{temperature:schema\?0\.85:0\.7,maxOutputTokens:cap\}/);
   const body = html.slice(html.indexOf('function gemOnce('), html.indexOf('function gemRetryable('));
-  assert.match(body, /body:JSON\.stringify\(\{contents:\[\{role:'user',parts:\[\{text:prompt\}\]\}\],generationConfig:gc\}\)/);
+  /* النص لوحده، أو نص + صورة مرفوعة (inlineData) لما الـbuyer يتبعت مع صورة المنتج */
+  assert.match(body, /body:JSON\.stringify\(\{contents:\[\{role:'user',parts:imgPart\?\[\{text:prompt\},\{inlineData:\{mimeType:/);
+  assert.match(body, /\[\{text:prompt\}\]\}\],generationConfig:gc\}\)/);
 });
 
 test('an empty 2xx answer names finishReason, candidate count and is retryable', () => {
