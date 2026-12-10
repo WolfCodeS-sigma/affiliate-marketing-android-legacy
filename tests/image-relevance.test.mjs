@@ -41,7 +41,7 @@ test('no product name means no brief, and no image generation', () => {
   const fn = grab('genRoleImage');
   assert.match(fn, /var brief=imageProductBrief\(r\);/);
   assert.match(fn, /if\(!brief\)throw new Error\(/);
-  assert.match(fn, /pr=pr\+', '\+brief\+', the product itself must be clearly visible and in focus'/);
+  assert.match(fn, /if\(Number\(role\.stage\)!==0\)pr=pr\+', '\+brief\+', the product itself must be clearly visible and in focus'/);
   assert.match(fn, /imgGen\(pr,\{product:brief,/);
 });
 
@@ -92,4 +92,11 @@ test('a stage with no image is marked failed instead of borrowing a neighbour im
   assert.match(blk, /missing\.push\(s\);/);
   assert.match(blk, /بلا صورة خاصة بيها/);
   assert.match(html, /out\.missingStages=missing;/);
+});
+
+test('the problem shot carries no product description', () => {
+  const fn = grab('genRoleImage');
+  /* الوصف بيتحط في مراحل الاستخدام والنتيجة بس، وصورة المشكلة تترسم من غير المنتج الجديد */
+  assert.match(fn, /if\(Number\(role\.stage\)!==0\)pr=pr\+', '\+brief\+', the product itself must be clearly visible and in focus'/);
+  assert.doesNotMatch(fn, /\n\s*pr=pr\+', '\+brief\+/);
 });

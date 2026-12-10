@@ -19,7 +19,7 @@ const datalist = () => [...html.match(/<datalist id="models">([\s\S]*?)<\/datali
 
 test('the model list is the free-tier set, newest first, no duplicates', () => {
   const ids = datalist();
-  assert.deepEqual(ids, ['gemini-4-hydrogen', 'gemini-3.8-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-2.5-flash-lite']);
+  assert.deepEqual(ids, ['gemini-4-hydrogen', 'gemini-3.8-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite']);
   assert.equal(new Set(ids).size, ids.length, 'duplicate model id in the list');
   for (const bad of ['gemini-4-carbon', 'gemini-4-neon', 'gemini-4-argon', 'gemini-2.5-flash', 'gemini-2.5-pro', 'gemini-2.0-flash']) {
     assert.ok(!ids.includes(bad), bad + ' is paid-only or shut down and must not be offered');
@@ -29,11 +29,12 @@ test('the model list is the free-tier set, newest first, no duplicates', () => {
 test('GEM_MODELS is the approved order, and every fallback is inside it', () => {
   const arr = html.match(/var GEM_MODELS=\[([^\]]*)\]/)[1];
   const ids = [...arr.matchAll(/'([^']+)'/g)].map(m => m[1]);
-  /* الترتيب اللي المستخدم أقره ١٠ ديسمبر: 3.5-flash-lite الأول، وبعده 3.1 ثم 2.5-flash-lite */
-  assert.deepEqual(ids, ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-2.5-flash-lite', 'gemini-3.8-flash', 'gemini-4-hydrogen']);
+  /* الترتيب اللي المستخدم أقره ١٠ ديسمبر: 3.5-flash-lite الأول، وبعده 3.1 ثم 3.8. و2.5-flash-lite اتشال نهائياً (بيرد 404) */
+  assert.deepEqual(ids, ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-3.8-flash', 'gemini-4-hydrogen']);
+  assert.ok(!ids.includes('gemini-2.5-flash-lite'), '2.5-flash-lite returns 404 and must not be offered or used');
   const fb = html.match(/var GEM_FALLBACK_MODELS=\[([^\]]*)\]/)[1];
   const fids = [...fb.matchAll(/'([^']+)'/g)].map(m => m[1]);
-  assert.deepEqual(fids, ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-2.5-flash-lite']);
+  assert.deepEqual(fids, ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-3.8-flash']);
   for (const id of fids) assert.ok(ids.includes(id), 'fallback ' + id + ' is not in the list');
 });
 

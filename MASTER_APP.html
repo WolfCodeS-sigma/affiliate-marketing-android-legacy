@@ -898,7 +898,7 @@ details.card>summary::-webkit-details-marker{display:none}
           <div class="field">
             <label class="label" for="s-model">نموذج Gemini</label>
             <input class="input" id="s-model" list="models" dir="ltr" style="text-align:left" autocomplete="off">
-            <datalist id="models"><option value="gemini-4-hydrogen"><option value="gemini-3.8-flash"><option value="gemini-3.5-flash-lite"><option value="gemini-3.1-flash-lite"><option value="gemini-2.5-flash-lite"></datalist>
+            <datalist id="models"><option value="gemini-4-hydrogen"><option value="gemini-3.8-flash"><option value="gemini-3.5-flash-lite"><option value="gemini-3.1-flash-lite"></datalist>
             <p class="hint">القائمة دي كلها نماذج متاحة في الطبقة المجانية. لو ظهر خطأ أن النموذج غير متاح، اكتب اسم نموذج أحدث من قائمة AI Studio.</p>
           </div>
           <div class="grid2">
@@ -1159,7 +1159,7 @@ var DEF={key:'',model:'gemini-3.5-flash-lite',amz:'',jumia:'',noon:'',noonTpl:''
    تفكيره الافتراضي minimal فبيرد في ثواني، وسقف مخرجاته 65,536 توكن. اللوج بتاع 15:36-15:42 ورّى
    إن 4-hydrogen (تفكيره الافتراضي high) هو اللي وقع في مهلة 90 ثانية مرتين، وإن 503 ضرب كل الموديلات
    في نفس الدقايق (ضغط على خدمة جوجل نفسها مش اختيار موديل). */
-var GEM_MODELS=['gemini-3.5-flash-lite','gemini-3.1-flash-lite','gemini-2.5-flash-lite','gemini-3.8-flash','gemini-4-hydrogen'];
+var GEM_MODELS=['gemini-3.5-flash-lite','gemini-3.1-flash-lite','gemini-3.8-flash','gemini-4-hydrogen'];
 /* ---------- مفاتيح متعددة لكل خدمة (قرار المستخدم 10:53 م، تنفيذ بأمر «نفذ» 10:58 م) ----------
    كل حقل مفتاح ممكن يحتوي على أكتر من مفتاح، مفصولين بفاصلة أو مسافة أو سطر جديد، من غير حد لعددهم.
    لكل مفتاح حالة مستقلة: آخر استخدام، عدّاد استخدام، تهدئة مؤقتة، أو مرفوض باقي الجلسة.
@@ -1894,7 +1894,7 @@ function gemOnce(s,prompt,schema,model,budget){
 /* A model to try when the one in settings cannot answer. Kept out of the user's field so his choice stays his.
    The lite model comes first: it answers fastest, and the log of 9 December shows 503s hitting every model
    at the same minute, so the cheap fast one is the best first stop. */
-var GEM_FALLBACK_MODELS=['gemini-3.5-flash-lite','gemini-3.1-flash-lite','gemini-2.5-flash-lite'];
+var GEM_FALLBACK_MODELS=['gemini-3.5-flash-lite','gemini-3.1-flash-lite','gemini-3.8-flash'];
 /* الافتراضي القديم قبل 9 ديسمبر 2026: بيترحّل مرة واحدة للي ما اختاروش بنفسهم. */
 var GEM_OLD_DEFAULT_MODEL='gemini-4-hydrogen';
 /* Worth another try: rate limit, server trouble, dropped connection, timeout, or a model name the API does not know.
@@ -4833,7 +4833,9 @@ function genRoleImage(id){
     /* المنتج نفسه لازم يبقى في الوصف: من غيره الموديل بيرسم مشهد عام (عيلة في عربية بدل بطاطين). */
     var brief=imageProductBrief(r);
     if(!brief)throw new Error('اسم المنتج مش معروف — التحليل لازم يطلع اسم المنتج قبل توليد صور الفيديو');
-    pr=pr+', '+brief+', the product itself must be clearly visible and in focus';
+    /* صورة المشكلة بترسم المشكلة اليومية نفسها (فوضى، مفرش متهالك) — من غير وصف المنتج الجديد ولا جملة إظهاره.
+       وصف المنتج بيتحط في مراحل الاستخدام والنتيجة بس (stage 2 و3). */
+    if(Number(role.stage)!==0)pr=pr+', '+brief+', the product itself must be clearly visible and in focus';
     var ln=imgLineOf(r,role),kw=(ln!=null)?(lineKeyword(scriptLines()[ln]||'')||((r.keywords&&r.keywords[ln])?String(r.keywords[ln]).trim():'')):'';
     var where=ln!=null?(' (السطر '+(ln+1)+(kw?': '+kw:'')+')'):'';
     var attempt=function(left){
