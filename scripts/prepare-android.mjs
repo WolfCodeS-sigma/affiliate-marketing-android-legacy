@@ -140,6 +140,19 @@ for(const [permission,maxSdk] of requiredPermissions){
   }
 }
 await fs.writeFile(manifestPath,manifest);
+
+/* FileProvider كان معرّف على جذر التخزين الخارجي وكاش التطبيق كله (path=".")، يعني أي ملف
+   فيهم كان ممكن يتشارك لو حصل استدعاء غلط. اتضيّق لمجلد مشاركة واحد بس.
+   مفيش حاجة في التطبيق بتمر من الـFileProvider: مشاركة الفيديو بتروح MediaStore URI
+   (WolfMediaSaverPlugin.share)، وصور المستخدم بتتقرا من <input type="file"> (SAF). */
+const filePathsPath=path.join(androidDir,'app/src/main/res/xml/file_paths.xml');
+await fs.mkdir(path.dirname(filePathsPath),{recursive:true});
+await fs.writeFile(filePathsPath,
+  '<?xml version="1.0" encoding="utf-8"?>\n'+
+  '<paths xmlns:android="http://schemas.android.com/apk/res/android">\n'+
+  '    <external-path name="wolf_share" path="share/" />\n'+
+  '    <cache-path name="wolf_share_cache" path="share/" />\n'+
+  '</paths>\n');
 await fs.cp(generatedRes,path.join(androidDir,'app/src/main/res'),{recursive:true,force:true});
 
 const appGradlePath=path.join(androidDir,'app/build.gradle');
