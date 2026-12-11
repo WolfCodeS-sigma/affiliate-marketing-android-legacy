@@ -4,7 +4,8 @@ name: R8 release probe (temporary)
 # بيتشال قبل الدمج. جوب التوقيع الحقيقي في build-apk.yml لسه على main بس.
 
 on:
-  workflow_dispatch:
+  push:
+    branches: [feat/r8-release]
 
 permissions:
   contents: read
