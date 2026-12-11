@@ -34,3 +34,12 @@ test('5: إضافاتنا وmedia3 محميين من الـR8', () => {
 test('5: الـdebug ما اتلمسش — مفيش تصغير فيه', () => {
   assert.equal(/debug \{[\s\S]{0,200}minifyEnabled/.test(prep), false);
 });
+
+test('5: المحاكي بيثبت نسخة الـrelease المصغّرة كمان لما تكون موجودة', () => {
+  const wf = fs.readFileSync(new URL('../.github/workflows/build-apk.yml', import.meta.url), 'utf8');
+  const smoke = fs.readFileSync(new URL('../scripts/emulator-smoke.sh', import.meta.url), 'utf8');
+  assert.match(wf, /if: needs\.build-release-apk\.result == .success./);
+  assert.match(wf, /RELEASE_APK_DIR: apk-release/);
+  assert.match(smoke, /app-release\.apk/);
+  assert.match(smoke, /emulator-release-launch\.png/);
+});

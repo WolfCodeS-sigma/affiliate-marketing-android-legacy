@@ -11,7 +11,7 @@ test('the debug APK path is still built, smoke-tested and uploaded the same way'
   assert.match(wf, /app-debug\.apk/);
   assert.match(wf, /name: affiliate-marketing-debug-apk/);
   assert.match(wf, /emulator-smoke:/);
-  assert.match(wf, /needs: build-debug-apk/);
+  assert.match(wf, /needs: \[build-debug-apk, build-release-apk\]/);
 });
 
 test('a signed release job exists and runs on main only', () => {

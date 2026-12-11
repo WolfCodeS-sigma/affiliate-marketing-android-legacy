@@ -50,4 +50,35 @@ fi
 echo "== سكرين شوت =="
 adb exec-out screencap -p > emulator-launch.png
 ls -l emulator-launch.png
-echo "الاختبار نجح: التطبيق اتثبت وفتح وفضل شغال."
+echo "نجح: نسخة الـdebug اتثبتت وفتحت وفضلت شغالة."
+
+# نسخة الـrelease المصغّرة (R8) موجودة على main بس. بتتثبت لوحدها لأن توقيعها ممكن يختلف.
+REL_DIR="${RELEASE_APK_DIR:-apk-release}"
+REL="$(find "$REL_DIR" -name 'app-release.apk' 2>/dev/null | head -n 1 || true)"
+if [ -z "${REL:-}" ]; then
+  echo "مفيش نسخة release في الـartifact — الاختبار خلص على الـdebug."
+  exit 0
+fi
+
+echo "== نسخة الـrelease المصغّرة =="
+echo "RELEASE APK: $REL"
+adb uninstall "$PKG" >/dev/null 2>&1 || true
+adb install -r "$REL"
+adb logcat -c
+adb shell am start -W -n "$ACTIVITY"
+sleep 12
+REL_PID="$(adb shell pidof "$PKG" | tr -d '\r')"
+echo "release pid after launch: ${REL_PID:-<none>}"
+if [ -z "$REL_PID" ]; then
+  echo "::error::نسخة الـrelease المصغّرة قفلت بعد التشغيل (مفيش عملية للباكدج)"
+  adb logcat -d | tail -n 200
+  exit 1
+fi
+if adb logcat -d -s AndroidRuntime:E | grep -F "FATAL EXCEPTION"; then
+  echo "::error::فيه FATAL EXCEPTION في logcat بعد تشغيل نسخة الـrelease"
+  adb logcat -d | tail -n 200
+  exit 1
+fi
+adb exec-out screencap -p > emulator-release-launch.png
+ls -l emulator-release-launch.png
+echo "الاختبار نجح: نسخة الـdebug ونسخة الـrelease المصغّرة الاتنين اتثبتوا وفتحوا وفضلوا شغالين."
