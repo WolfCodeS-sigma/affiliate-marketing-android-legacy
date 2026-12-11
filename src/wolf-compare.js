@@ -54,10 +54,15 @@ async function fetchPage(url) {
 
 /* خطأ القراءة بيتسجل في سجل أخطاء التطبيق نفسه (logEvent في MASTER_APP.html)،
    عشان المستخدم يشوف السبب في السجل بدل ما الصفحة تطلع «غير مقروء» من غير تفسير. */
+/* اسم الدومين بس في السجل: الرابط الكامل ممكن يشيل كود خصم أو باراميتر شخصي. */
+function logHostOf(url) {
+  try { return new URL(String(url || '')).hostname.replace(/^www\./i, '') || ''; } catch (e) { return ''; }
+}
+
 function logReadFailure(url, message, status) {
   try {
     if (typeof window === 'undefined' || typeof window.logEvent !== 'function') return;
-    window.logEvent('error', 'قراءة صفحة المنتج فشلت: ' + String(message || '').slice(0, 200), 'compare-read ' + (status || 0) + ' ' + String(url || '').slice(0, 160));
+    window.logEvent('error', 'قراءة صفحة المنتج فشلت: ' + String(message || '').slice(0, 200), 'compare-read ' + (status || 0) + ' ' + logHostOf(url));
   } catch (e) { /* السجل مش حرج */ }
 }
 

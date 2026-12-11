@@ -841,7 +841,7 @@ details.card>summary::-webkit-details-marker{display:none}
       </div>
       <div class="card">
         <div class="card-h"><h3><span class="ico" data-i="chart"></span> المستشار الذكي لتطوير التطبيق</h3></div>
-        <p class="sub">يرسل سجل الأخطاء وإحصائيات استخدامك (بدون مفتاحك أو روابطك) إلى Gemini ليقترح حلولاً وميزات تزيد مبيعاتك.</p>
+        <p class="sub">يرسل سجل الأخطاء وإحصائيات استخدامك إلى Gemini ليقترح حلولاً وميزات تزيد مبيعاتك. قبل الإرسال بيتشال أي رابط كامل وأي نص يشبه مفتاح (sk_، AIza، Bearer، أو سلسلة طويلة عشوائية)؛ نوع الخطأ وكود الحالة بيفضلوا.</p>
         <button class="btn warm" id="ar-adv" type="button"><span class="ico" data-i="sparkles"></span> المستشار الذكي لتطوير التطبيق</button>
       </div>
       <div class="stack" id="h-list"></div>
@@ -1188,13 +1188,13 @@ function keyAny(id,list){
   for(var i=0;i<list.length;i++)if(keyUsable(id,list[i]))return true;
   return false;
 }
-function keyTag(k){k=String(k||'');return k.length>10?(k.slice(0,4)+'…'+k.slice(-4)):k}
+/* ممنوع أي حرف من أي مفتاح يتكتب في أي رسالة أو سجل: المفتاح بيتسمّى بترتيبه في الخانة. */
 function keyWhy(id,list){
   var out=[];
-  list.forEach(function(k){
+  list.forEach(function(k,i){
     var st=keySt(id,k);
-    if(st.dead)out.push(keyTag(k)+': مرفوض');
-    else if(st.cool>Date.now())out.push(keyTag(k)+': تهدئة '+Math.ceil((st.cool-Date.now())/1000)+' ثانية');
+    if(st.dead)out.push('مفتاح '+(i+1)+': مرفوض');
+    else if(st.cool>Date.now())out.push('مفتاح '+(i+1)+': تهدئة '+Math.ceil((st.cool-Date.now())/1000)+' ثانية');
   });
   return out.join(' · ');
 }
@@ -7625,10 +7625,21 @@ $('#dg-clear').addEventListener('click',function(){
 });
 
 /* ---------- المستشار الذكي لتطوير التطبيق ---------- */
+/* قبل ما أي سطر من السجل يتبعت لموديل خارجي: الروابط الكاملة وأي شكل يشبه مفتاح بيتشالوا،
+   ونوع الخطأ وكود الحالة بيفضلوا زي ما هما عشان التحليل يبقى مفيد. */
+function scrubLogText(v){
+  var s=String(v==null?'':v);
+  s=s.replace(/[a-zA-Z][a-zA-Z0-9+.\-]*:\/\/[^\s"'<>)]+/g,'[رابط]');
+  s=s.replace(/Bearer\s+[A-Za-z0-9._\-]+/gi,'Bearer [محجوب]');
+  s=s.replace(/\bsk_[A-Za-z0-9_\-]{6,}/g,'[مفتاح]');
+  s=s.replace(/\bAIza[0-9A-Za-z_\-]{8,}/g,'[مفتاح]');
+  s=s.replace(/\b(?=[A-Za-z0-9_\-]*[0-9])(?=[A-Za-z0-9_\-]*[A-Za-z])[A-Za-z0-9_\-]{24,}\b/g,'[محجوب]');
+  return s.slice(0,600);
+}
 var ADV_SCHEMA={type:'OBJECT',properties:{summary:str(),fixes:{type:'ARRAY',items:{type:'OBJECT',properties:{title:str(),why:str(),how:str()},required:['title','why','how']}},features:{type:'ARRAY',items:{type:'OBJECT',properties:{title:str(),why:str(),how:str()},required:['title','why','how']}}},required:['summary','fixes','features']};
 function advise(){
   var s=getS();if(!s.key){toast('أضف مفتاح Gemini أولاً','err');showTab('setup');return}
-  var payload={stats:store.get(STK,{}),perf:store.get(PFK,[]).slice(-30),errors:store.get(LOGK,[]).slice(0,25).map(function(x){return {type:x.type,ctx:x.ctx,msg:x.msg,count:x.n}}),
+  var payload={stats:store.get(STK,{}),perf:store.get(PFK,[]).slice(-30),errors:store.get(LOGK,[]).slice(0,25).map(function(x){return {type:x.type,ctx:scrubLogText(x.ctx),msg:scrubLogText(x.msg),count:x.n}}),
     ua:(navigator.userAgent||'').slice(0,120),features:['تحليل Gemini','محرك صوت أوفلاين','تسجيل صوتي','تفريغ خلفية','موشن جرافيك','مؤثرات صوتية','أرشيف']};
   var prompt='أنت مهندس برمجيات ومستشار تسويق بالعمولة في السوق المصري. هذه بيانات تشغيل تطبيق ويب أوفلاين لصناعة فيديوهات الأفلييت القصيرة (JSON). حلّل السجلات والإحصائيات واقترح: 1) إصلاحات فنية محددة للأخطاء والبطء 2) ميزات جديدة تزيد المبيعات. اشرح بالعربية المبسطة لشخص غير مبرمج، وكل اقتراح يحتوي عنواناً وسبباً وخطوات عملية قصيرة. البيانات:\n'+JSON.stringify(payload);
   var outs=[$('#dg-out'),$('#ar-out')].filter(Boolean),btns=[$('#dg-adv'),$('#ar-adv')];
