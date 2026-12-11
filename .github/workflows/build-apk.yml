@@ -115,7 +115,10 @@ jobs:
 
   emulator-smoke:
     name: Android Emulator smoke (install + launch)
-    needs: build-debug-apk
+    needs: [build-debug-apk, build-release-apk]
+    # على PR جوب الـrelease بيتخطى، فالاختبار بيكمل على نسخة الـdebug بس.
+    # على main بيتثبت كمان نسخة الـrelease المصغّرة (R8) ويتأكد إنها بتفتح من غير كراش.
+    if: always() && !cancelled() && needs.build-debug-apk.result == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -134,8 +137,18 @@ jobs:
           name: affiliate-marketing-debug-apk
           path: apk
 
+      - name: Download the signed Release APK (main only)
+        if: needs.build-release-apk.result == 'success'
+        continue-on-error: true
+        uses: actions/download-artifact@v6
+        with:
+          name: affiliate-marketing-release-apk
+          path: apk-release
+
       - name: Boot emulator, install the APK, launch it and check it stays alive
         uses: reactivecircus/android-emulator-runner@v2
+        env:
+          RELEASE_APK_DIR: apk-release
         with:
           api-level: 34
           target: google_apis
@@ -145,12 +158,14 @@ jobs:
           # الـaction بينفّذ كل سطر في شيل لوحده، فالسكربت كله في ملف واحد
           script: bash scripts/emulator-smoke.sh
 
-      - name: Upload emulator screenshot
+      - name: Upload emulator screenshots
         if: always()
         uses: actions/upload-artifact@v7.0.2
         with:
           name: emulator-launch-screenshot
-          path: emulator-launch.png
+          path: |
+            emulator-launch.png
+            emulator-release-launch.png
           if-no-files-found: warn
           retention-days: 7
 

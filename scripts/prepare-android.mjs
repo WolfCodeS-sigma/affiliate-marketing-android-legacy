@@ -256,6 +256,51 @@ if(!appGradle.includes('signingConfig signingConfigs.wolfStableRelease')){
     "                signingConfig signingConfigs.wolfStableRelease\n"+
     "            }\n");
 }
+/* R8 في نسخة الـrelease بس: تصغير الكود والموارد. القواعد في app/proguard-rules.pro لأن جسر
+   Capacitor بيحمّل الـplugins بالاسم من assets/capacitor.plugins.json عبر Class.forName —
+   أي قص للأسماء دي بيكسر الجسر من غير أي خطأ في البناء. */
+const proguardRulesPath=path.join(androidDir,'app/proguard-rules.pro');
+await fs.writeFile(proguardRulesPath,[
+  '# WOLF_CODE_S_R8_RULES',
+  '# Capacitor bridge: الـplugins بتتحمّل بالاسم عبر Class.forName من capacitor.plugins.json.',
+  '-keepattributes *Annotation*,Signature,InnerClasses,EnclosingMethod,MethodParameters',
+  '-keep class com.getcapacitor.** { *; }',
+  '-keep @com.getcapacitor.annotation.CapacitorPlugin class * { *; }',
+  '-keep public class * extends com.getcapacitor.Plugin { *; }',
+  '-keepclassmembers class * {',
+  '    @com.getcapacitor.PluginMethod public <methods>;',
+  '}',
+  '-keepclassmembers class * {',
+  '    @android.webkit.JavascriptInterface <methods>;',
+  '}',
+  '# إضافاتنا الأصلية (SecureStore / MediaSaver / TTS) — الباكدج الحقيقي هو applicationId.',
+  '-keep class com.wolfcodes.fullstackmarketer.** { *; }',
+  '# media3 بتستخدم reflection في Transformer: منسيبها زي ما هي عشان حفظ الفيديو مايتكسرش.',
+  '-keep class androidx.media3.** { *; }',
+  '-dontwarn androidx.media3.**',
+  ''
+].join('\n'));
+
+if(!appGradle.includes('minifyEnabled true')){
+  /* قالب Capacitor بيحط minifyEnabled false وproguard-android.txt في بلوك الـrelease؛ بنستبدلهم
+     بدل ما نضيف سطور جديدة، لأن آخر سطر هو اللي بيحكم في Gradle. */
+  const templateRelease=[
+    "            minifyEnabled false",
+    "            proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'"
+  ].join('\n');
+  const r8Release=[
+    "            minifyEnabled true",
+    "            shrinkResources true",
+    "            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'"
+  ].join('\n');
+  if(appGradle.includes(templateRelease)){
+    appGradle=appGradle.replace(templateRelease,r8Release);
+  }else{
+    const releaseStart="        release {\n";
+    if(!appGradle.includes(releaseStart))throw new Error('Could not locate the release build type for R8');
+    appGradle=appGradle.replace(releaseStart,"        release {\n"+r8Release+"\n");
+  }
+}
 await fs.writeFile(appGradlePath,appGradle);
 
 const gradleProps=path.join(androidDir,'gradle.properties');
