@@ -26,7 +26,8 @@ test('5: proguard-rules.pro بيتكتب فيه قواعد جسر Capacitor', ()
 });
 
 test('5: إضافاتنا وmedia3 محميين من الـR8', () => {
-  assert.match(prep, /'-keep class com\.wolfcodes\.affiliatemarketing\.\*\* \{ \*; \}'/);
+  assert.match(prep, /'-keep class com\.wolfcodes\.fullstackmarketer\.\*\* \{ \*; \}'/);
+  assert.equal(prep.includes("com.wolfcodes.affiliatemarketing.** { *; }"), false);
   assert.match(prep, /'-keep class androidx\.media3\.\*\* \{ \*; \}'/);
 });
 
