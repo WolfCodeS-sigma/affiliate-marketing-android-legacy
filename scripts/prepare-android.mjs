@@ -120,11 +120,7 @@ if(!manifest.includes('<queries>')){
 const requiredPermissions=[
   ['android.permission.INTERNET',null],
   ['android.permission.RECORD_AUDIO',null],
-  ['android.permission.MODIFY_AUDIO_SETTINGS',null],
-  ['android.permission.READ_EXTERNAL_STORAGE',32],
-  ['android.permission.WRITE_EXTERNAL_STORAGE',29],
-  ['android.permission.READ_MEDIA_IMAGES',null],
-  ['android.permission.READ_MEDIA_VIDEO',null]
+  ['android.permission.MODIFY_AUDIO_SETTINGS',null]
 ];
 for(const [permission,maxSdk] of requiredPermissions){
   const marker='android:name="'+permission+'"';
