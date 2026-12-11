@@ -156,10 +156,13 @@ jobs:
 
   build-release-apk:
     name: Capacitor 8 / Android Release APK (signed)
-    # نسخة الـRelease بتتبني على الدفع لـmain، وعلى التشغيل اليدوي، وعلى PR من نفس الريبو (الأسرار
-    # متاحة هناك، فالتوقيع بيتحقق قبل الدمج). PR جاي من fork بيتخطى: مفيش أسرار عنده والجوب
-    # مايفشلش من غير سبب.
-    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    # جوب التوقيع مابيشتغلش غير على main: مش على PR، ومش على فرع تاني في تشغيل يدوي.
+    # قبل كده كان بيشتغل على PR من نفس الريبو كمان، وده كان بيعرّض أسرار التوقيع لجوب
+    # بيتشغل على كود لسه ماتدمجش.
+    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
+    # environment محمي: القيود (موافقة/فرع مسموح) بتتظبط من إعدادات المستودع
+    # Settings ← Environments ← release، وبتتحقق قبل أي خطوة بتقرا أسرار التوقيع.
+    environment: release
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:

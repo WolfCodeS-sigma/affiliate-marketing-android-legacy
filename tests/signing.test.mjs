@@ -14,9 +14,10 @@ test('the debug APK path is still built, smoke-tested and uploaded the same way'
   assert.match(wf, /needs: build-debug-apk/);
 });
 
-test('a signed release job exists and skips pull requests from forks', () => {
+test('a signed release job exists and runs on main only', () => {
   assert.match(wf, /build-release-apk:/);
-  assert.match(wf, /if: github\.event_name != 'pull_request' \|\| github\.event\.pull_request\.head\.repo\.full_name == github\.repository/);
+  assert.match(wf, /if: \(github\.event_name == 'push' \|\| github\.event_name == 'workflow_dispatch'\) && github\.ref == 'refs\/heads\/main'/);
+  assert.match(wf, /^\s+environment: release$/m);
   assert.match(wf, /assembleRelease/);
   assert.match(wf, /name: affiliate-marketing-release-apk/);
 });
