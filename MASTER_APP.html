@@ -1082,7 +1082,7 @@ function clampN(x,a,b){return x<a?a:(x>b?b:x)}
 function fmtSec(s){s=Math.max(0,Math.round(s));var m=Math.floor(s/60),r=s%60;return (m<10?'0':'')+m+':'+(r<10?'0':'')+r}
 
 var store={mem:{},get:function(k,d){try{var v=localStorage.getItem(k);if(v!==null)return JSON.parse(v)}catch(e){}return (k in this.mem)?this.mem[k]:d},set:function(k,v){this.mem[k]=v;try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}}};
-var secureApiKey='',secureTavily='',securePixabay='',secureHf='',securePuter='';
+var secureApiKey='',secureTavily='',securePixabay='',secureHf='',securePuter='',secureImgKey='';
 function isNativeAndroid(){var p=window.WolfNativePlatform;return !!(p&&p.isNative&&p.platform==='android')}
 
 
@@ -1202,7 +1202,7 @@ function allKeysError(service,id,list){
   var e=new Error('كل مفاتيح '+service+' وقفت ('+keyWhy(id,list)+')');
   e.allKeysStopped=true;return e;
 }
-function getS(){var s=store.get('aff_settings',{}),o={};for(var k in DEF){if(k==='key')continue;o[k]=(s&&s[k]!=null&&s[k]!=='')?s[k]:DEF[k]}o.key=isNativeAndroid()?secureApiKey:((s&&s.key)||secureApiKey||'');return o}
+function getS(){var s=store.get('aff_settings',{}),o={};for(var k in DEF){if(k==='key')continue;o[k]=(s&&s[k]!=null&&s[k]!=='')?s[k]:DEF[k]}o.key=isNativeAndroid()?secureApiKey:((s&&s.key)||secureApiKey||'');o.imgKey=isNativeAndroid()?(secureImgKey||(s&&s.imgKey)||''):((s&&s.imgKey)||DEF.imgKey);return o}
 /* كلمات إنجليزية شائعة في أسماء البراندات والموديلات: بتتحوّل لنطق عربي قبل محرك الصوت.
    القاموس الشخصي بييجي قبلها، فأي كلمة يضيفها المستخدم بتغلب الترجمة الافتراضية. */
 var BUILTIN_PRON=[{w:'ultra',p:'ألترا'},{w:'pro',p:'برو'},{w:'smart',p:'سمارت'},{w:'max',p:'ماكس'},{w:'plus',p:'بلس'},{w:'led',p:'ليد'},{w:'usb',p:'يو إس بي'}];
@@ -7477,6 +7477,32 @@ $('#h-clear').addEventListener('click',function(){
 });
 
 /* ---------- الإعدادات ---------- */
+/* ترحيل مفتاح Pollinations من aff_settings (نص مكشوف في localStorage) للتخزين المشفر.
+   الترتيب مقصود: بنكتب، بنقرا تاني ونتأكد إن اللي اتخزن هو نفسه، وبعد كده بس بنمسح
+   النسخة المكشوفة. لو أي خطوة فشلت المفتاح القديم بيفضل مكانه — مفيش مفتاح بيضيع. */
+async function migrateImgKey(settings,secure){
+  var out={moved:false,kept:false,value:'',error:''};
+  var legacy=String((settings&&settings.imgKey)||'').trim();
+  if(!legacy)return out;
+  try{
+    if(!secure)throw new Error('SecureStore native bridge is unavailable');
+    var existing=(await secure.get({key:'pollinations_api_key'}))||{};
+    if(existing.value){
+      out.value=String(existing.value);
+    }else{
+      await secure.set({key:'pollinations_api_key',value:legacy});
+      var check=(await secure.get({key:'pollinations_api_key'}))||{};
+      if(String(check.value||'')!==legacy)throw new Error('القيمة اللي رجعت من التخزين المشفر مش مطابقة للمفتاح الأصلي');
+      out.value=legacy;
+    }
+    delete settings.imgKey;
+    out.moved=true;
+    return out;
+  }catch(e){
+    out.kept=true;out.error=(e&&e.message)||String(e);
+    return out;
+  }
+}
 async function loadSettings(){
   var saved=store.get('aff_settings',{})||{};
   /* الترحيل بيمسك القيمة الفاضية أو اسم مش في القائمة بس. النموذج اللي المستخدم اختاره وحفظه ما بيتغيّرش لوحده. */
@@ -7494,6 +7520,11 @@ async function loadSettings(){
       try{var psec=await window.WolfSecureStore.get({key:'pixabay_api_key'});securePixabay=(psec&&psec.value)||''}catch(e3){securePixabay=''}
       try{var hsec=await window.WolfSecureStore.get({key:'hf_token'});secureHf=(hsec&&hsec.value)||''}catch(e4){secureHf=''}
       try{var pusec=await window.WolfSecureStore.get({key:'puter_token'});securePuter=(pusec&&pusec.value)||''}catch(e5){securePuter=''}
+      try{var isec=await window.WolfSecureStore.get({key:'pollinations_api_key'});secureImgKey=(isec&&isec.value)||''}catch(e6){secureImgKey=''}
+      var mig=await migrateImgKey(saved,window.WolfSecureStore);
+      if(mig.value)secureImgKey=mig.value;
+      if(mig.moved)store.set('aff_settings',saved);
+      else if(mig.kept)logEvent('error','ترحيل مفتاح Pollinations للتخزين المشفر فشل: '+mig.error,'imgkey-migrate');
       if(!secureApiKey&&saved.key){await window.WolfSecureStore.set({key:'gemini_api_key',value:String(saved.key)});secureApiKey=String(saved.key)}
       if(Object.prototype.hasOwnProperty.call(saved,'key')){delete saved.key;store.set('aff_settings',saved)}
     }catch(e){secureApiKey='';logEvent('error',e.message||e,'secure-key-load');toast('تعذر فتح التخزين الآمن للمفتاح. لن يُحفظ المفتاح في التخزين العادي.','err')}
@@ -7519,7 +7550,7 @@ function probeImgBase(base){
 }
 async function saveSettingsCore(imgBase){
   var key=$('#s-key').value.trim();
-  var settings={model:$('#s-model').value.trim()||DEF.model,modelChoiceExplicit:true,amz:$('#s-amz').value.trim(),jumia:$('#s-jumia').value.trim(),noon:$('#s-noon').value.trim(),noonTpl:$('#s-noon-tpl').value.trim(),imgBase:imgBase,imgKey:$('#s-imgkey').value.trim(),imgCrop:$('#s-imgcrop').checked===true};
+  var settings={model:$('#s-model').value.trim()||DEF.model,modelChoiceExplicit:true,amz:$('#s-amz').value.trim(),jumia:$('#s-jumia').value.trim(),noon:$('#s-noon').value.trim(),noonTpl:$('#s-noon-tpl').value.trim(),imgBase:imgBase,imgCrop:$('#s-imgcrop').checked===true};
   if(isNativeAndroid()){
     try{
       if(!window.WolfSecureStore)throw new Error('SecureStore native bridge is unavailable');
@@ -7541,12 +7572,22 @@ async function saveSettingsCore(imgBase){
       var pt=$('#s-puter').value.trim();
       if(pt)await window.WolfSecureStore.set({key:'puter_token',value:pt});
       else await window.WolfSecureStore.remove({key:'puter_token'});
-      securePuter=pt;var ok=store.set('aff_settings',settings);readyHint();
-      toast(ok?'تم حفظ المفتاح مشفراً باستخدام Android Keystore':'تعذر حفظ بقية الإعدادات محلياً','ok');
+      securePuter=pt;
+      var ik=$('#s-imgkey').value.trim();
+      if(ik)await window.WolfSecureStore.set({key:'pollinations_api_key',value:ik});
+      else await window.WolfSecureStore.remove({key:'pollinations_api_key'});
+      secureImgKey=ik;
+      /* الرسالة بتقول اللي حصل فعلاً في الأربع حالات، ومابتخبّيش فشل حفظ باقي الإعدادات. */
+      var keysNote=(key&&ik)?'مفتاح Gemini ومفتاح Pollinations محفوظين مشفرين بـAndroid Keystore'
+        :(key?'مفتاح Gemini محفوظ مشفراً بـAndroid Keystore، ومفتاح Pollinations مش محفوظ'
+        :(ik?'مفتاح Pollinations محفوظ مشفراً بـAndroid Keystore، ومفتاح Gemini مش محفوظ'
+        :'مفيش مفاتيح محفوظة — خانتي Gemini وPollinations فاضيين'));
+      var ok=store.set('aff_settings',settings);readyHint();
+      toast(ok?keysNote+'، وباقي الإعدادات محفوظة محلياً':keysNote+'، لكن تعذر حفظ باقي الإعدادات محلياً',ok?'ok':'err');
     }catch(e){logEvent('error',e.message||e,'secure-key-save');toast('فشل حفظ المفتاح الآمن؛ لم يتم تخزينه كنص مكشوف. '+(e.message||''),'err')}
     return;
   }
-  settings.key=key;secureApiKey=key;settings.tkey=$('#s-tkey').value.trim();secureTavily=settings.tkey;settings.pkey=$('#s-pkey').value.trim();securePixabay=settings.pkey;settings.hftoken=$('#s-hf').value.trim();secureHf=settings.hftoken;settings.putertoken=$('#s-puter').value.trim();securePuter=settings.putertoken;
+  settings.key=key;settings.imgKey=$('#s-imgkey').value.trim();secureApiKey=key;settings.tkey=$('#s-tkey').value.trim();secureTavily=settings.tkey;settings.pkey=$('#s-pkey').value.trim();securePixabay=settings.pkey;settings.hftoken=$('#s-hf').value.trim();secureHf=settings.hftoken;settings.putertoken=$('#s-puter').value.trim();securePuter=settings.putertoken;
   var ok=store.set('aff_settings',settings);readyHint();
   toast(ok?'تم حفظ الإعدادات محلياً في المتصفح (دون تشفير أصلي)':'تعذر حفظ الإعدادات في المتصفح',ok?'ok':'err');
 }
