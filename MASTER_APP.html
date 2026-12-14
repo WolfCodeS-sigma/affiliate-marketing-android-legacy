@@ -1823,6 +1823,21 @@ function dropSentences(t,re){return String(t||'').split('\n').map(function(line)
 var DETAILS_CTA_RE=/التفاصيل\s+في\s+التعليقات/;
 function stripPinCTA(t){return dropSentences(String(t||''),DETAILS_CTA_RE)}
 function capTags(t,max){var n=0;return String(t||'').replace(/#[^\s#]+/g,function(m){n++;return n<=max?m:''}).replace(/[ \t]{2,}/g,' ').replace(/[ \t]+\n/g,'\n')}
+/* بعد التوليد: أي سطر بيبدأ برقم بند أو باسم خانة بيتشال (قرار المستخدم ١٥ ديسمبر ٢٠٢٦).
+   الشرط محصور في بداية السطر + اسم خانة من القايمة + نقطتين، فمش بيقطع نص سليم في وسط فقرة:
+   «السعر:» و«1) الهوك:» بيتشالوا، و«السعر النهارده على أمازون» و«١٢٠ جنيه» بيفضلوا زي ما هما.
+   الأرقام العربية الهندية (٠-٩) والفارسية (۰-۹) مكتوبة صريح في المدى عشان ما تعتمدش على دعم المتصفح لـ\p{Nd}. */
+var SLOT_LABELS='الهوك|هوك فيروسي|اسم المنتج|المنتج|الفايدة|الفوائد|المواصفات|مواصفات|السعر|الاعتراضات|الإفصاح|الافصاح|الأكشن|الاكشن|هاشتاجات|الهاشتاجات|الخاتمة|المشكلة|الحل|CTA';
+var SLOT_HEAD_RE=new RegExp('^[\\s\\u200e\\u200f]*(?:[0-9\\u0660-\\u0669\\u06f0-\\u06f9]+\\s*[)\\.\\-–:]\\s*|[-*•]\\s*)?(?:'+SLOT_LABELS+')\\s*(?:\\([^)\\n]{0,30}\\))?\\s*[:：]\\s*','i');
+var SLOT_NUM_ONLY_RE=/^[\s\u200e\u200f]*[0-9\u0660-\u0669\u06f0-\u06f9]+\s*[)\.\-–]\s*$/;
+function stripSlotLabels(t){
+  return String(t==null?'':t).split('\n').map(function(line){
+    var s=String(line),guard=0;
+    while(guard++<3){var m=s.match(SLOT_HEAD_RE);if(!m)break;s=s.slice(m[0].length)}
+    if(SLOT_NUM_ONLY_RE.test(s))return null; /* سطر كان رقم بند لوحده: بيتشال خالص مش بيسيب فراغ */
+    return s.replace(/^\s+/,'').replace(/\s+$/,'');
+  }).filter(function(l){return l!==null}).join('\n').replace(/\n{3,}/g,'\n\n').trim();
+}
 function polishText(t,o){
   o=o||{};var x=String(t||'');
   x=dropSentences(x,NO_TAMM_RE);x=dropSentences(x,HARD_PROMISE_RE);
@@ -2474,7 +2489,8 @@ function analyze(){
       });
       var P=function(t,em){return polishText(t,{noPrice:pcfg.noPrice,tags:5,emoji:em})};
       /* ميزانية الإيموجي بعد خصم إيموجي سطور التنبيه، عشان النص المنشور ما يعديش الحد */
-      var Pcap=function(t){return P(t,padE)};
+      /* التنظيف من عناوين الخانات بيحصل قبل التلميع، وfixCapLength بيرجّع يمرّر النص على نفس الدالة */
+      var Pcap=function(t){return P(stripSlotLabels(t),padE)};
       ['fb','tt','ig','yt'].forEach(function(k){pin[k]=stripPinCTA(P(pin[k],3))});
       ytDesc=Pcap(ytDesc);
       replies=replies.map(function(x){return {question:x.question,reply:P(x.reply,3)}});
@@ -2722,7 +2738,7 @@ function genPost(){
   var b=$('#post-gen');b.disabled=true;$('#post-gen-t').textContent='جارٍ كتابة المنشور...';
   gem(s,postPrompt(r,s),POST_SCHEMA).then(function(o){
     var link=/^https?:\/\//i.test(r.link||'')?r.link:'';
-    var P=function(t,em){return polishText(String(t||'').split('{{LINK}}').join(link),{noPrice:r.noPrice,tags:5,emoji:em})};
+    var P=function(t,em){return polishText(stripSlotLabels(String(t||'')).split('{{LINK}}').join(link),{noPrice:r.noPrice,tags:5,emoji:em})};
     var txt=P(o.post_text,5).replace(/https?:\/\/[^\s]+/gi,'').trim();
     r.post={text:txt,pinned:stripPinCTA(P(o.post_pinned,3)),reply:P(o.post_reply,3),time:String(o.post_time||'').trim()};
     if(link){if(r.post.pinned.indexOf(link)<0)r.post.pinned+='\n'+link;if(r.post.reply.indexOf(link)<0)r.post.reply+='\n'+link}
