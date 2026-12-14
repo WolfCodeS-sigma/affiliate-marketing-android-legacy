@@ -556,7 +556,7 @@ details.card>summary::-webkit-details-marker{display:none}
             <p class="hint">بتحدد طول التعليق الصوتي المطلوب من جيميني. فاضية = عدد الصور × مدة الصورة. المدة الفعلية للفيديو بتفضل بتيجي من طول الصوت.</p></div>
         </div>
         <div class="stack" style="margin-top:14px">
-          <div class="field"><label class="label" for="o-hook">الهوك (يظهر في أول 3 ثوانٍ)</label>
+          <div class="field"><label class="label" for="o-hook">الهوك المختار (مرجع — الفيديو بيبدأ بالمشهد 1 اللي هو الهوك نفسه)</label>
             <input class="input" id="o-hook" type="text" placeholder="اختره من نتيجة التحليل أو اكتبه" autocomplete="off"></div>
           <div class="grid2">
             <div class="field"><label class="label" for="o-ov1">المشهد 1 · الهوك الفيروسي</label><input class="input" id="o-ov1" type="text" autocomplete="off"></div>
@@ -2925,7 +2925,7 @@ function renderResult(r){
   buyerHtml+metaCards(r)+postSection(r)+
   '<div class="step-h" style="margin-bottom:0"><span class="step-n">3</span><h2>أفكار النمو والسيو</h2></div>'+
   '<div class="grid2"><section class="card"><div class="card-h"><h3>'+icon('zap')+'<span>أقوى 5 كلمات بحثية (SEO)</span></h3><button class="btn sm" type="button" id="kw-all">'+icon('copy')+' نسخ الكل</button></div><div class="kw">'+kw+'</div><p class="hint">اضغط على أي كلمة لنسخها.</p></section>'+
-  '<section class="card"><div class="card-h"><h3>'+icon('sparkles')+'<span>3 هوكات فيرال مبنية على دافع الشراء</span></h3></div><div class="stack" style="gap:8px">'+hk+'</div><p class="hint">الهوك المحدد يظهر في أول 3 ثوانٍ من الفيديو.</p></section></div>'+
+  '<section class="card"><div class="card-h"><h3>'+icon('sparkles')+'<span>3 هوكات فيرال مبنية على دافع الشراء</span></h3></div><div class="stack" style="gap:8px">'+hk+'</div><p class="hint">المشهد الأول في الفيديو هو الهوك نفسه، فمفيش هوك منفصل قبله. الهوك المحدد هنا بيبني عليه المشهد الأول.</p></section></div>'+
   '<div class="step-h" style="margin-bottom:0"><span class="step-n">4</span><h2>سكريبت الإلقاء (5 مشاهد · الطول من الصوت)</h2></div>'+
   '<section class="card"><div class="vbar" style="margin-bottom:12px"><span class="grow" id="res-voice-t">جارٍ تجهيز الصوت...</span><button class="btn sm" type="button" id="rv-play">'+icon('play')+' تشغيل</button><button class="btn sm" type="button" id="rv-stop">'+icon('stop')+' إيقاف</button><button class="btn sm" type="button" id="copy-script">'+icon('copy')+' نسخ السكريبت</button><button class="btn sm" type="button" id="to-studio">'+icon('film')+' الاستوديو</button></div><div class="stack">'+scenes+'</div></section>'+
   '<div class="step-h" style="margin-bottom:0"><span class="step-n">5</span><h2>النشر حسب المنصة</h2></div>'+
@@ -5778,7 +5778,7 @@ function bigWordTopY(ctx,W,H,M,t){
   var stops=[0].concat(Array.isArray(M.bounds)?M.bounds:[]),sc=0;while(sc<stops.length-1&&t>=stops[sc+1])sc++;
   sc=Math.min(sc,Math.max(0,((M.ov||[]).length-1)));
   var w=(M.words&&M.words[sc]!=null)?String(M.words[sc]).trim():'';
-  var capText=(t<3.2)?(M.hook||M.firstLine||''):((M.ov||[])[sc]||'');
+  var capText=((M.scenes&&M.scenes[sc])||(M.ov||[])[sc]||'');
   if(w&&capText&&String(capText).indexOf(w)>=0)w='';
   if(!w)return null;
   var key=w+'|'+W+'|'+H;
@@ -6144,9 +6144,9 @@ function renderFrame(ctx,W,H,t,M,characterRenderer){
     (window.drawMascot||drawMascot)(B,p,mx,mY,ms,t,right);
   }
   /* كتلة النص الواحدة: نفس الستايل ونفس المكان للهوك وأول جملة ونص كل مشهد */
-  var ov=M.ov[sc],capText='',capLocal=0;
-  if(t<3.2){capText=(M.hook||M.firstLine||'');capLocal=t}
-  else{capText=ov||'';capLocal=(sc===0?t-3.2:sl)}
+  /* مفيش هوك منفصل في أول ٣٫٢ ثانية: المشهد الأول هو الهوك الفيروسي أصلاً (قرار المستخدم ١٥ ديسمبر ٢٠٢٦)،
+     فالفيديو بيبدأ بجملة المشهد الأول مباشرة ومن غير سؤالين هوك ورا بعض. النص من M.scenes (جملة كاملة). */
+  var ov=(M.scenes&&M.scenes[sc]!=null)?M.scenes[sc]:(M.ov[sc]||''),capText=ov,capLocal=sl;
   if(capText)(window.kinetic||kinetic)(ctx,W,H,capText,capLocal,H*CAPTION.y,W*CAPTION.size*(pst?pst.size:1),CAPTION.fill,CAPTION.stroke,false);
   if(lb.ul&&capText)drawUnderline(ctx,CAP_BOX,clampN((capLocal-.9)/.5,0,1));
   /* إيموجي المكتبة: واحد بالكتير في المشهد، فوق الكابشن على اليمين. */
@@ -6940,7 +6940,9 @@ function getModel(voice,m,cfg){
     texts.forEach(function(tx,ix){if(!on){out.push('');return}var pk=pickEmoji(tx,sceneRoleOf(tx,ix,texts.length),prev);out.push(pk?pk.e:'');prev=pk?pk.e:null});
     return out})();
   return {shots:shots,log:shots.log||[],hits:beatsOut?beatsOut.map(function(b){return b.peak}):[],firstLine:cfg.firstLine||'',check:checkPlan(shots,m.total,vItems.length,vItems),seed:seed,items:vItems,total:m.total,bounds:m.bounds,bg:$('#o-bg').value,pal:$('#o-pal').value,ptp:effPtype('single'),hook:$('#o-hook').value.trim(),
-    ov:[$('#o-ov1').value.trim(),$('#o-ov2').value.trim(),$('#o-ov3').value.trim(),$('#o-ov4').value.trim(),$('#o-ov5').value.trim()],price:$('#o-price').value.trim(),
+    ov:[$('#o-ov1').value.trim(),$('#o-ov2').value.trim(),$('#o-ov3').value.trim(),$('#o-ov4').value.trim(),$('#o-ov5').value.trim()],
+    /* نفس الخمس خانات، بس باسم صريح: دي جمل المشاهد اللي بتتكتب على الشاشة (المشهد الأول = الهوك) */
+    scenes:[$('#o-ov1').value.trim(),$('#o-ov2').value.trim(),$('#o-ov3').value.trim(),$('#o-ov4').value.trim(),$('#o-ov5').value.trim()],price:$('#o-price').value.trim(),
     words:(state.last&&Array.isArray(state.last.shotWords))?state.last.shotWords:[],
     ctaMode:state.last&&state.last.link?'link':'message',emoji:emoPicks,
     character:({wolf3d:'wolf3d',wolfphoto:'wolfphoto',none:'none',cartoon:'cartoon'})[$('#o-character').value]||'none',psound:SND.sel||'none',
