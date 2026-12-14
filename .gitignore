@@ -57,3 +57,6 @@ motion-frames/
 www/secure-bridge.js
 assets/generated-android-res/
 www/runtime-enhancements.js
+
+# مخرجات أدوات التحقق المحلية (فريمات الكابشن)
+/caption-fit-frames/

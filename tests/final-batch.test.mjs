@@ -149,12 +149,15 @@ test('7: الكلمة الكبيرة بحد واحد وملء واحد، مفي�
 
 /* ---------- 8) الكابشن والخط الأصفر ---------- */
 test('8: عرض سطر الكابشن 78% من الكادر', () => {
-  assert.match(html, /var words=text\.split\(\/\\s\+\/\),sp=ctx\.measureText\(' '\)\.width,maxW=W\*\.78,/);
+  /* العرض انتقل لـcapWrap/capFit في بند «نص الفيديو من جملة المشهد» (١٥ ديسمبر)، والقيمة زي ما هي */
+  assert.match(html, /function capWrap\(ctx,text,maxW,bidi\)\{/);
+  assert.match(html, /var maxW=W\*\.78,maxH=H\*CAP_MAX_H/);
+  assert.match(html, /function kinetic\([^)]*\)\{[\s\S]{0,400}capFit\(ctx,W,H,text,size,bidi\)/);
 });
 
 test('8: عرض الخط الأصفر من حدود الحبر الفعلية لآخر سطر', () => {
   assert.match(html, /inkW=mt\.actualBoundingBoxLeft\+mt\.actualBoundingBoxRight/);
-  assert.match(html, /CAP_BOX=\{y:y0\+\(lines\.length-1\)\*lh\+size\*\.72,w:inkW,cx:W\/2,rtl:true\}/);
+  assert.match(html, /CAP_BOX=\{y:y0\+\(lines\.length-1\)\*lh\+sz\*\.72,w:inkW,cx:W\/2,rtl:true\}/);
   assert.match(html, /var w=b\.w,left=b\.cx-w\/2;/);
   assert.doesNotMatch(html, /var w=b\.w\*\.92/);
   assert.match(html, /if\(b\.rtl!==false\)\{ctx\.moveTo\(left\+w,b\.y\);ctx\.lineTo\(left\+w-w\*prog,b\.y\)\}/);
