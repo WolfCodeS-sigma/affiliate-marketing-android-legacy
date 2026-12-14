@@ -558,12 +558,18 @@ details.card>summary::-webkit-details-marker{display:none}
         <div class="stack" style="margin-top:14px">
           <div class="field"><label class="label" for="o-hook">الهوك المختار (مرجع — الفيديو بيبدأ بالمشهد 1 اللي هو الهوك نفسه)</label>
             <input class="input" id="o-hook" type="text" placeholder="اختره من نتيجة التحليل أو اكتبه" autocomplete="off"></div>
+          <p class="hint" style="margin:8px 0 0">لكل مشهد خانتين: <b>النص على الشاشة</b> (الجملة الكاملة اللي بتظهر في الفيديو) و<b>النص المُشكَّل للصوت</b> (اللي بيقراه محرك النطق). الاتنين قابلين للتعديل وأي تعديل بيتحفظ في الحملة على طول، والصوت بيتجهّز من جديد لوحده. لو مليت «نص مخصص للنطق» فوق، هو اللي بيتقرأ بدل خانة الصوت.</p>
           <div class="grid2">
-            <div class="field"><label class="label" for="o-ov1">المشهد 1 · الهوك الفيروسي</label><input class="input" id="o-ov1" type="text" autocomplete="off"></div>
-            <div class="field"><label class="label" for="o-ov2">المشهد 2 · المشكلة اليومية</label><input class="input" id="o-ov2" type="text" autocomplete="off"></div>
-            <div class="field"><label class="label" for="o-ov3">المشهد 3 · الحل وطريقة الاستخدام</label><input class="input" id="o-ov3" type="text" autocomplete="off"></div>
-            <div class="field"><label class="label" for="o-ov4">المشهد 4 · القيمة والفوائد</label><input class="input" id="o-ov4" type="text" autocomplete="off"></div>
-            <div class="field"><label class="label" for="o-ov5">المشهد 5 · CTA والطلب</label><input class="input" id="o-ov5" type="text" autocomplete="off"></div>
+            <div class="field"><label class="label" for="o-ov1">المشهد 1 · النص على الشاشة (الهوك)</label><textarea class="input" id="o-ov1" rows="2"></textarea></div>
+            <div class="field"><label class="label" for="o-tts1">المشهد 1 · النص المُشكَّل للصوت</label><textarea class="input tts-box" id="o-tts1" rows="2"></textarea></div>
+            <div class="field"><label class="label" for="o-ov2">المشهد 2 · النص على الشاشة (المشكلة اليومية)</label><textarea class="input" id="o-ov2" rows="2"></textarea></div>
+            <div class="field"><label class="label" for="o-tts2">المشهد 2 · النص المُشكَّل للصوت</label><textarea class="input tts-box" id="o-tts2" rows="2"></textarea></div>
+            <div class="field"><label class="label" for="o-ov3">المشهد 3 · النص على الشاشة (الحل وطريقة الاستخدام)</label><textarea class="input" id="o-ov3" rows="2"></textarea></div>
+            <div class="field"><label class="label" for="o-tts3">المشهد 3 · النص المُشكَّل للصوت</label><textarea class="input tts-box" id="o-tts3" rows="2"></textarea></div>
+            <div class="field"><label class="label" for="o-ov4">المشهد 4 · النص على الشاشة (القيمة والفوائد)</label><textarea class="input" id="o-ov4" rows="2"></textarea></div>
+            <div class="field"><label class="label" for="o-tts4">المشهد 4 · النص المُشكَّل للصوت</label><textarea class="input tts-box" id="o-tts4" rows="2"></textarea></div>
+            <div class="field"><label class="label" for="o-ov5">المشهد 5 · النص على الشاشة (CTA والطلب)</label><textarea class="input" id="o-ov5" rows="2"></textarea></div>
+            <div class="field"><label class="label" for="o-tts5">المشهد 5 · النص المُشكَّل للصوت</label><textarea class="input tts-box" id="o-tts5" rows="2"></textarea></div>
             <div class="field"><label class="label" for="o-price">السعر (يظهر كبيراً)</label><input class="input" id="o-price" type="text" placeholder="مثال: 1,750 جنيه" autocomplete="off"></div>
           </div>
           <div class="grid2">
@@ -2223,9 +2229,31 @@ function prefillStudio(r){
   /* النص اللي بيتكتب على الشاشة = جملة المشهد الكاملة من التحليل (قرار المستخدم ١٥ ديسمبر ٢٠٢٦)،
      مش الملخص القصير ov. الملخص بيفضل احتياطي للأرشيف القديم اللي مالوش scenes. */
   [0,1,2,3,4].forEach(function(i){$('#o-ov'+(i+1)).value=(r.scenes&&r.scenes[i])||(r.ov&&r.ov[i])||''});
+  /* النسخة المُشكَّلة اللي محرك النطق بيقراها — معروضة في نفس التاب وجاهزة للتعديل (البند أ٤) */
+  [0,1,2,3,4].forEach(function(i){var t=$('#o-tts'+(i+1));if(t)t.value=(r.tts&&r.tts[i])||''});
   $('#o-price').value=r.priceShort||'';
   vEst();
 }
+/* تعديل نص مشهد أو نص الصوت في الاستوديو بيتحفظ في الحملة الحالية على طول: الشاشة في scenes،
+   والصوت في tts (وبيعيد تجهيز الصوت). من غير كده كان التعديل بيضيع مع أول إعادة تحميل. */
+function bindStudioScript(){
+  function keepScenes(){
+    var r=state.last;if(!r)return;
+    r.scenes=[1,2,3,4,5].map(function(n){var el=$('#o-ov'+n);return el?el.value:''});
+    r.script=r.scenes.join('\n');
+    store.set('aff_last',r);syncHistory();
+  }
+  function keepTts(){
+    var r=state.last;if(!r)return;
+    r.tts=[1,2,3,4,5].map(function(n){var el=$('#o-tts'+n);return el?el.value:''});
+    store.set('aff_last',r);syncHistory();scheduleVoice(1200);
+  }
+  [1,2,3,4,5].forEach(function(n){
+    var ov=$('#o-ov'+n);if(ov)ov.addEventListener('input',keepScenes);
+    var tt=$('#o-tts'+n);if(tt)tt.addEventListener('input',keepTts);
+  });
+}
+bindStudioScript();
 /* التنبيه في كل كابشنات التطبيق: نفس ملف الصيغ بتاع المقارنة ونفس قاعدة التنويع
    (جملة من كل مجموعة، وتجنّب آخر الجمل المستخدمة). في المفروشات ممنوع أي سعر،
    فأي جملة فيها رقم أو كلمة سعر بتتشال قبل ما تتضاف. */
