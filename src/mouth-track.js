@@ -30,16 +30,17 @@
     return h/4294967295;
   }
 
-  /* الكابشن اللي على الشاشة في كل لحظة — نفس قاعدة الرسم في MASTER_APP.html (الهوك أول ٣.٢ ث،
-     وبعدها نص المشهد)، عشان الفم يتبع اللي العين شايفاه بالظبط. */
+  /* الكابشن اللي على الشاشة في كل لحظة — نفس قاعدة الرسم في MASTER_APP.html بالحرف:
+     النص هو جملة المشهد الكاملة (mdl.scenes، وmdl.ov احتياطي)، وبيبدأ من أول فريم لأن مفيش
+     هوك منفصل قبل المشهد الأول (بند أ٢، قرار المستخدم ١٥ ديسمبر ٢٠٢٦). من غير كده الفم كان
+     بيتحرك على هوك مش موجود على الشاشة، وأول ٣٫٢ ثانية من المشهد الأول كانت بتتقري من غير فم. */
   function captions(mdl){
-    var out=[],ov=(mdl&&mdl.ov)||[],shots=(mdl&&mdl.shots)||[],hook=(mdl&&(mdl.hook||mdl.firstLine))||'';
-    if(hook&&String(hook).trim())out.push({a:0,b:3.2,text:String(hook)});
+    var out=[],sc=(mdl&&mdl.scenes)||[],ov=(mdl&&mdl.ov)||[],shots=(mdl&&mdl.shots)||[];
     for(var i=0;i<shots.length;i++){
-      var sh=shots[i],tx=ov[i]?String(ov[i]):'';
-      if(!tx.trim())continue;
-      var a=(i===0&&hook)?3.2:Number(sh.start),b=Number(sh.end);
-      if(b>a+0.05)out.push({a:a,b:b,text:tx});
+      var sh=shots[i],sx=(sc[i]!=null&&String(sc[i]).trim())?String(sc[i]):(ov[i]?String(ov[i]):'');
+      if(!sx.trim())continue;
+      var a=Number(sh.start),b=Number(sh.end);
+      if(b>a+0.05)out.push({a:a,b:b,text:sx});
     }
     return out;
   }
