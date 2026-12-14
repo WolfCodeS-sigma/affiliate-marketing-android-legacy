@@ -2209,7 +2209,9 @@ function arrN(a,n){a=Array.isArray(a)?a:[];var o=[];for(var i=0;i<n;i++)o.push(S
 function prefillStudio(r){
   if(!r)return;
   $('#o-hook').value=(r.hooks&&r.hooks[r.hook||0])||'';
-  [0,1,2,3,4].forEach(function(i){$('#o-ov'+(i+1)).value=(r.ov&&r.ov[i])||''});
+  /* النص اللي بيتكتب على الشاشة = جملة المشهد الكاملة من التحليل (قرار المستخدم ١٥ ديسمبر ٢٠٢٦)،
+     مش الملخص القصير ov. الملخص بيفضل احتياطي للأرشيف القديم اللي مالوش scenes. */
+  [0,1,2,3,4].forEach(function(i){$('#o-ov'+(i+1)).value=(r.scenes&&r.scenes[i])||(r.ov&&r.ov[i])||''});
   $('#o-price').value=r.priceShort||'';
   vEst();
 }
@@ -5886,15 +5888,38 @@ function wordIn(style,local,idx){
   if(style==='type'){return {a:clampN(p,0,1),dy:0,sc:1}}
   var b=easeBack(p);return {a:b,dy:0,sc:b}
 }
+/* حدود الكابشن على الشاشة. النص بقى جملة المشهد الكاملة (قرار المستخدم ١٥ ديسمبر ٢٠٢٦)، فالسطر ممكن
+   يطول لخمس سطور. الكابشن بيقيس نفسه بالـmeasureText قبل الرسم ويصغّر الخط لحد ما البلوك يدخل جوه
+   الكادر: سقف ارتفاع ٤٤٪ من طول الكادر، وأرضية ٦٢٪ من الحجم المختار. ولو البلوك كان هيخرج من تحت،
+   مركزه بيتزحزح لفوق. مفيش قص ولا خروج عن الكادر على 9:16 و16:9. */
+var CAP_MAX_H=.44,CAP_MIN_SCALE=.62,CAP_BOTTOM=.96,CAP_TOP=.03;
+function capWrap(ctx,text,maxW,bidi){
+  var sp=ctx.measureText(' ').width,lines=[],cur=[],cw=0;
+  String(text||'').split(/\s+/).forEach(function(w){var m=bidi?bidi.width(ctx,w):ctx.measureText(w).width;if(cur.length&&cw+sp+m>maxW){lines.push({w:cur,wd:cw});cur=[];cw=0}cur.push({t:w,m:m});cw+=(cur.length>1?sp:0)+m});
+  if(cur.length)lines.push({w:cur,wd:cw});
+  return {lines:lines,sp:sp};
+}
+function capFit(ctx,W,H,text,size,bidi){
+  var maxW=W*.78,maxH=H*CAP_MAX_H,floor=Math.max(8,Math.round(size*CAP_MIN_SCALE)),step=Math.max(1,Math.round(size*.02)),s=Math.round(size),fit=null;
+  for(;s>=floor;s-=step){
+    ctx.font='800 '+s+'px '+FONT_TEXT;
+    var wr=capWrap(ctx,text,maxW,bidi),lh=s*1.35;
+    fit={size:s,lines:wr.lines,sp:wr.sp,lh:lh,h:(wr.lines.length-1)*lh+s};
+    if(fit.h<=maxH)break;
+  }
+  return fit;
+}
 function kinetic(ctx,W,H,text,local,y,size,fill,stroke,shake){text=emoSafe(text);
   text=String(text||'').trim();if(!text)return;
-  ctx.save();ctx.font='800 '+size+'px '+FONT_TEXT;ctx.textBaseline='middle';ctx.textAlign='left';
+  ctx.save();ctx.textBaseline='middle';ctx.textAlign='left';
   var mot=textMotion(),bidi=(window.WOLF_BIDI&&WOLF_BIDI.ok())?WOLF_BIDI:null;
   if(!bidi)try{ctx.direction='rtl'}catch(e){}
-  var words=text.split(/\s+/),sp=ctx.measureText(' ').width,maxW=W*.78,lines=[],cur=[],cw=0;
-  words.forEach(function(w){var m=bidi?bidi.width(ctx,w):ctx.measureText(w).width;if(cur.length&&cw+sp+m>maxW){lines.push({w:cur,wd:cw});cur=[];cw=0}cur.push({t:w,m:m});cw+=(cur.length>1?sp:0)+m});
-  if(cur.length)lines.push({w:cur,wd:cw});
-  var lh=size*1.35,y0=y-(lines.length-1)*lh/2,k=0;
+  var fit=capFit(ctx,W,H,text,size,bidi),lines=fit.lines,sp=fit.sp,lh=fit.lh,sz=fit.size;
+  ctx.font='800 '+sz+'px '+FONT_TEXT;
+  /* half = نص ارتفاع البلوك فوق المركز، pad = المسافة من المركز لخط الشد السفلي (أعمق نقطة بتترسم) */
+  var half=(lines.length-1)*lh/2+sz/2,pad=(lines.length-1)*lh/2+sz*.72,yc=Math.min(y,H*CAP_BOTTOM-pad);
+  if(yc<half+H*CAP_TOP)yc=half+H*CAP_TOP;
+  var y0=yc-(lines.length-1)*lh/2,k=0;
   lines.forEach(function(ln,li){
     var right=W/2+ln.wd/2,cy0=y0+li*lh;
     if(bidi){
@@ -5903,9 +5928,9 @@ function kinetic(ctx,W,H,text,local,y,size,fill,stroke,shake){text=emoSafe(text)
       L.items.forEach(function(it){
         var wm=wordIn(mot,local,it.wi),a=wm.a;
         if(a>0){
-          ctx.save();var cx=left+it.x+it.w/2,cy=cy0+wm.dy*size+(shake?Math.sin(local*40+it.wi+1)*2:0),sx=left+it.x-cx;
+          ctx.save();var cx=left+it.x+it.w/2,cy=cy0+wm.dy*sz+(shake?Math.sin(local*40+it.wi+1)*2:0),sx=left+it.x-cx;
           ctx.translate(cx,cy);ctx.scale(wm.sc,wm.sc);ctx.globalAlpha=clampN(a,0,1);
-          ctx.lineJoin='round';ctx.lineWidth=size*.2;ctx.strokeStyle=stroke;
+          ctx.lineJoin='round';ctx.lineWidth=sz*.2;ctx.strokeStyle=stroke;
           it.segs.forEach(function(sg){ctx.direction=sg.rtl?'rtl':'ltr';ctx.strokeText(sg.t,sx,0);sx+=sg.w});
           ctx.fillStyle=fill;sx=left+it.x-cx;
           it.segs.forEach(function(sg){ctx.direction=sg.rtl?'rtl':'ltr';ctx.fillText(sg.t,sx,0);sx+=sg.w});
@@ -5918,9 +5943,9 @@ function kinetic(ctx,W,H,text,local,y,size,fill,stroke,shake){text=emoSafe(text)
       ln.w.forEach(function(w){
         var wm=wordIn(mot,local,k),a=wm.a;k++;
         if(a>0){
-          ctx.save();var cx=x-w.m/2,cy=cy0+wm.dy*size+(shake?Math.sin(local*40+k)*2:0);
+          ctx.save();var cx=x-w.m/2,cy=cy0+wm.dy*sz+(shake?Math.sin(local*40+k)*2:0);
           ctx.translate(cx,cy);ctx.scale(wm.sc,wm.sc);ctx.globalAlpha=clampN(a,0,1);
-          ctx.lineJoin='round';ctx.lineWidth=size*.2;ctx.strokeStyle=stroke;ctx.strokeText(w.t,-w.m/2,0);ctx.fillStyle=fill;ctx.fillText(w.t,-w.m/2,0);ctx.restore();
+          ctx.lineJoin='round';ctx.lineWidth=sz*.2;ctx.strokeStyle=stroke;ctx.strokeText(w.t,-w.m/2,0);ctx.fillStyle=fill;ctx.fillText(w.t,-w.m/2,0);ctx.restore();
         }
         x-=w.m+sp;
       });
@@ -5931,13 +5956,13 @@ function kinetic(ctx,W,H,text,local,y,size,fill,stroke,shake){text=emoSafe(text)
   try{
     var lastTxt=lastLine?lastLine.w.map(function(w){return w.t}).join(' '):'';
     if(lastTxt){
-      ctx.save();ctx.font='800 '+size+'px '+FONT_TEXT;try{ctx.direction='rtl'}catch(e){}
+      ctx.save();ctx.font='800 '+sz+'px '+FONT_TEXT;try{ctx.direction='rtl'}catch(e){}
       var mt=ctx.measureText(lastTxt);
       if(mt&&isFinite(mt.actualBoundingBoxLeft)&&isFinite(mt.actualBoundingBoxRight))inkW=mt.actualBoundingBoxLeft+mt.actualBoundingBoxRight;
       ctx.restore();
     }
   }catch(e){}
-  CAP_BOX={y:y0+(lines.length-1)*lh+size*.72,w:inkW,cx:W/2,rtl:true};
+  CAP_BOX={y:y0+(lines.length-1)*lh+sz*.72,w:inkW,cx:W/2,rtl:true};
   ctx.restore();
 }
 var CAP_BOX=null;
