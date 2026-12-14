@@ -2441,6 +2441,12 @@ function visionImage(){
   }catch(e){logEvent('error',(e&&e.message)||e,'vision-image')}
   return null;
 }
+/* سطور التنبيه من notices.json: ممنوعة تماماً في المفروشات (قرار المستخدم ١٥ ديسمبر ٢٠٢٦).
+   الدالة دي هي البوابة الوحيدة، فمفيش مسار تاني بيقدر يلزق تنبيه في كابشن مفروشات. */
+function noticesForRun(mode,noPrice){
+  if(mode==='single'&&effPtype(mode)==='furniture')return Promise.resolve([]);
+  return appNoticeLines(noPrice).catch(function(e){logEvent('error',(e&&e.message)||e,'compare-notices');return []});
+}
 function analyze(){
   if(state.busy)return;
   /* في وضع المقارنة المستخدم هو اللي بيختار العرض، والمحتوى كله بيتبني على اختياره. */
@@ -2457,7 +2463,7 @@ function analyze(){
   if(!product){toast('اكتب اسم المنتج أو وصفه','err');$('#in-product').focus();return}
   /* نفس حساب منع السعر، مرفوع قبل التوليد عشان سطور التنبيه تتحدد الأول: طولها داخل في عدّ الكلمات */
   var pcfg={noPrice:(mode==='single'&&(effPtype(mode)==='furniture'||effDplat(mode)==='amazon'||effDplat(mode)==='noon'))||(mode!=='single'&&String((((pickedOffer||{}).offer)||{}).store||'unknown')==='amazon')};
-  var noticesP=appNoticeLines(pcfg.noPrice).catch(function(e){logEvent('error',(e&&e.message)||e,'compare-notices');return []});
+  var noticesP=noticesForRun(mode,pcfg.noPrice);
   state.busy=true;GEM_OP.deadline=performance.now()+GEM_OP_BUDGET_MS;var b=$('#btn-analyze');b.disabled=true;b.querySelector('.ico').innerHTML='<span class="spin"></span>';
   $('#btn-analyze-t').textContent=mode==='single'?'جارٍ تحليل المنتج الفردي سيكولوجياً...':'جارٍ تحليل دوافع الشراء ومقارنة العروض...';
   gem(s,buyerPrompt(product,offers,pickedOffer),BUYER_SCHEMA,{image:visionImage()}).then(function(buyer){
