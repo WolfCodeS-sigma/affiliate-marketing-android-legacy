@@ -1441,7 +1441,7 @@ function shotWordAllowed(w){
   for(var i=0;i<parts.length;i++){if(SHOT_WORD_BLOCK_KEYS[parts[i].replace(/^ال/,'')])return false}
   return !!shotWordNorm(w);
 }
-var STR_KEYS=['price_short','scene1','scene2','scene3','scene4','scene5','tts1','tts2','tts3','tts4','tts5','ov1','ov2','ov3','ov4','ov5','fb_caption','fb_pinned','tt_caption','tt_pinned','ig_caption','ig_keyword','ig_pinned','yt_title','yt_description','yt_pinned','product_name','product_desc','visual_product_desc','post_time','marketing_angle'];
+var STR_KEYS=['price_short','fb_reply','scene1','scene2','scene3','scene4','scene5','tts1','tts2','tts3','tts4','tts5','ov1','ov2','ov3','ov4','ov5','fb_caption','fb_pinned','tt_caption','tt_pinned','ig_caption','ig_keyword','ig_pinned','yt_title','yt_description','yt_pinned','product_name','product_desc','visual_product_desc','post_time','marketing_angle'];
 var SCHEMA=(function(){
   var p={reason:str(),price_summary:str()};
   STR_KEYS.forEach(function(k){p[k]=str()});
@@ -1796,7 +1796,13 @@ function buildPrompt(product,offers,s,aff,buyer,mode,ptp,rate,targetSecs,picked,
   '- post_time: موعد النشر المقترح للريل: اليوم والساعة المناسبة لجمهور مصر من 25 إلى 44 سنة، مع ترتيب مختصر لنشر الريل والقصص المرتبطة به في اليوم نفسه. هذا اقتراح تقديري وليس مبنياً على بيانات.\n'+
   '- yt_title: عنوان شورتس واضح وجذاب ومتوافق مع البحث، أقل من 70 حرفاً.\n'+
   '- yt_description: وصف يوتيوب تفصيلي (من 350 إلى 400 كلمة) يتضمن {{LINK}}، وكلمات بحث مناسبة، ومضمونه نفس مضمون التعليق الصوتي بشرح أوسع، وينتهي بـ«التفاصيل في التعليقات» ثم نفس الـ5 هاشتاجات الثابتة بالضبط (لا هاشتاجات أخرى).\n'+
-  '- fb_pinned: تعليق فيسبوك يحتوي تفاصيل المنتج الأساسية ويتضمن {{LINK}} علناً، بلا طلب من أحد أن يكتب شيئاً ولا استعجال كاذب. ممنوع فيه «التفاصيل في التعليقات» أو أي إحالة للتعليقات، وبدلها جملة صريحة تطلب من القارئ يفتح الردود (Replies) على التعليق ويقول إن التفاصيل والرابط موجودين هناك.\n'+
+  /* التعليق المثبت والرد على التعليق حاجتين منفصلين (قرار المستخدم ١٥ ديسمبر ٢٠٢٦).
+     في الأفلييت: المثبت يوجّه لفتح الردود، والرد فيه 3 كلمات تحفيزية + الرابط بس.
+     في المفروشات: مفيش رد خالص، والمثبت يوجّه للرسائل الخاصة أو الواتساب وطلب الكتالوج. */
+  (isFurn
+    ? '- fb_pinned: تعليق مثبت فيه تفاصيل المنتج الأساسية، ويوجّه العميل للتواصل عبر رسائل الصفحة أو الواتساب المربوط بالصفحة وطلب الكتالوج الكامل والسعر في الخاص. ممنوع فيه أي إشارة لفتح «الردود» أو «Replies»، وممنوع «التفاصيل في التعليقات»، وممنوع أي رابط أو رقم سعر.\n'
+    : '- fb_pinned: تعليق فيسبوك يحتوي تفاصيل المنتج الأساسية ويتضمن {{LINK}} علناً، بلا طلب من أحد أن يكتب شيئاً ولا استعجال كاذب. ممنوع فيه «التفاصيل في التعليقات» أو أي إحالة للتعليقات، وبدلها جملة صريحة تطلب من القارئ يفتح الردود (Replies) على التعليق ويقول إن التفاصيل والرابط موجودين هناك.\n'+
+      '- fb_reply: الرد على التعليق (Reply) الجاهز لوضع الرابط: 3 كلمات تحفيزية قصيرة بس (مثال: «الرابط في الرد» أو «اطلبه من هنا») + {{LINK}}، من غير أي شرح ولا تكرار للكابشن ولا رقم سعر.\n')+
   '- tt_pinned: '+(isCode?'التعليق يحتوي كود الخصم {{LINK}} مع التوجيه للبايو.':'التعليق يلخّص التفاصيل ويوجه للرابط في البايو ولا يضع رابطاً مباشراً.')+'\n'+
   '- ig_pinned: تعليق مثبت يلخّص التفاصيل ويوجّه للرابط في البايو، بلا رابط مباشر، وبلا طلب كتابة كلمة؛ واكتب في ig_keyword كلمة واحدة مرتبطة بالمنتج فقط (حقل تقني ولا تضعها في الكابشن).\n'+
   '- yt_pinned: يوجه إلى الرابط في وصف الفيديو، بلا رابط مباشر.\n'+
@@ -2495,6 +2501,9 @@ function analyze(){
       function fillNo(text){var value=String(text||'').split('{{LINK}}').join(linkIsUrl?'':link).replace(/[ \t]+\n/g,'\n').trim();return keepOnlyManualLink(value)}
       var pin={fb:fill(r.fb_pinned),tt:fillNo(r.tt_pinned),ig:fillNo(r.ig_pinned),yt:fillNo(r.yt_pinned)};
       if(link&&pin.fb.indexOf(link)<0)pin.fb+='\n'+link;
+      /* الرد على التعليق: في الأفلييت 3 كلمات تحفيزية + الرابط بس، وفي المفروشات مفيش رد خالص */
+      var pinReply=String(r.fb_reply||'').trim()?fill(r.fb_reply):'';
+      if(link&&pinReply&&pinReply.indexOf(link)<0)pinReply+='\n'+link;
       var code=aff&&!isUrl?aff:(!aff&&mode!=='single'&&plat==='noon'&&noon.length?noon[0]:'');
       if(code&&pin.tt.indexOf(code)<0)pin.tt+='\nكود الخصم: '+code;
       var ytDesc=fill(r.yt_description);
@@ -2527,7 +2536,7 @@ function analyze(){
         reason:mode==='single'?String(r.reason||'').trim():((function(){var pk=cmpPickedRow();return pk?window.WOLF_COMPARE.reasonLine(Object.assign({},CMP.last,{row:pk}),pk.offer.storeName):''})()),price:(mode!=='single'&&pickedOffer&&(pickedOffer.offer||{}).price!=null?String(pickedOffer.offer.price)+' جنيه':(r.price_summary||'')),priceShort:(mode!=='single'&&pickedOffer&&(pickedOffer.offer||{}).price!=null?String(pickedOffer.offer.price)+' جنيه':String(r.price_short||'').trim()),buyer:buyer,
         keywords:arrN(r.keywords,5).filter(Boolean),hooks:arrN(r.hooks,3),hook:0,imgPrompts:arrN(r.image_prompts,3).filter(Boolean),shotWords:arrN(r.shot_words,5).map(function(x){var w=String(x==null?'':x).trim();return shotWordAllowed(w)?w:''}),imgLines:arrN(r.image_lines,3).map(function(x){var n=Number(String(x).replace(/[^0-9]/g,''));return (n>=0&&n<=4)?n:null}),
         fb:caps[0],tt:caps[1],ig:caps[2],ytTitle:String(r.yt_title||'').trim(),ytDesc:caps[3],keyword:String(r.ig_keyword||'الرابط').trim(),offers:offers,noPrice:!!pcfg.noPrice,ptp:effPtype(mode),dp:effDplat(mode),productName:String(r.product_name||'').trim(),productDesc:P(r.product_desc,0),visualProductDesc:String(r.visual_product_desc||'').trim(),angle:String(r.marketing_angle||'').trim(),postTime:String(r.post_time||'').trim(),
-        pin:pin,scenes:scenes,tts:tts,ov:ovAll,script:scenes.join('\n'),
+        pin:pin,pinReply:pinReply,scenes:scenes,tts:tts,ov:ovAll,script:scenes.join('\n'),
         replies:replies
       };
       state.last=rec;store.set('aff_last',rec);
@@ -2703,13 +2712,19 @@ function ta(id,f,v,cls,mul){return '<textarea id="'+id+'" data-f="'+f+'" class="
 function card(id,title,ic,val,hint,field,mul){
   return '<section class="card"><div class="card-h"><h3>'+icon(ic)+'<span>'+title+'</span></h3><button class="btn sm" type="button" data-copy-for="'+id+'">'+icon('copy')+' نسخ سريع</button></div>'+ta(id,field,val,null,mul)+(hint?'<p class="hint">'+hint+'</p>':'')+'</section>';
 }
+/* الرد على التعليق (Reply) كارت لوحده، منفصل عن التعليق المثبت. في المفروشات ما بيتعرضش خالص. */
+function replyCard(id,val,field,hint){
+  return '<section class="card"><div class="card-h"><h3>'+icon('msg')+'<span>الرد على التعليق (Reply)</span></h3><span class="chip warm">3 كلمات + الرابط</span></div>'+ta(id,field,val)+
+  '<button class="btn" type="button" data-copy-for="'+id+'">'+icon('copy')+' نسخ الرد</button><p class="hint">'+hint+'</p></section>';
+}
 function pinCard(id,val,field,hint){
   return '<section class="card pin"><div class="card-h"><h3>'+icon('pin')+'<span>أول تعليق مثبت بعد النشر مباشرة</span></h3><span class="chip warm">ثبّته فوراً</span></div>'+ta(id,field,val)+
   '<button class="btn warm big" type="button" data-copy-for="'+id+'" data-pinned="1">'+icon('copy')+' نسخ أول تعليق</button><p class="hint">'+hint+'</p></section>';
 }
 function platPanel(r){
   var p=pins(r),k=state.ptab;
-  if(k==='fb')return card('o-fb','كابشن فيسبوك ريلز (تفاعلي)','msg',r.fb||'','<span id="wc-fb">'+capWcText(r.fb)+'</span>','fb')+pinCard('o-pin',p.fb,'pin.fb','رابط الأفلييت المباشر يعمل في تعليقات فيسبوك. الصق التعليق وثبّته فور النشر.');
+  if(k==='fb')return card('o-fb','كابشن فيسبوك ريلز (تفاعلي)','msg',r.fb||'','<span id="wc-fb">'+capWcText(r.fb)+'</span>','fb')+pinCard('o-pin',p.fb,'pin.fb','رابط الأفلييت المباشر يعمل في تعليقات فيسبوك. الصق التعليق وثبّته فور النشر.')+
+    (r.ptp==='furniture'?'':replyCard('o-pin-reply',r.pinReply||'','pinReply','ده الرد اللي بيتكتب تحت التعليق المثبت: 3 كلمات تحفيزية + رابط الأفلييت بس، من غير شرح.'));
   if(k==='tt')return card('o-tt','كابشن تيك توك','msg',r.tt||'','<span id="wc-tt">'+capWcText(r.tt)+'</span>','tt')+pinCard('o-pin',p.tt,'pin.tt','الروابط لا تعمل في تعليقات تيك توك. ضع رابطك في البايو (Link in Bio) أو انسخ كود الخصم مباشرة.');
   if(k==='ig')return card('o-ig','كابشن إنستغرام ريلز','msg',r.ig||'','<span id="wc-ig">'+capWcText(r.ig)+'</span>','ig')+pinCard('o-pin',p.ig,'pin.ig','اضبط في Manychat الكلمة المفتاحية <span class="chip warm">'+esc(r.keyword||'الرابط')+'</span> برسالة خاصة فيها رابطك، ثم ثبّت هذا التعليق.');
   return card('o-yt','عنوان الشورتس (SEO)','msg',r.ytTitle||'','','ytTitle')+card('o-ytd','وصف الفيديو','msg',r.ytDesc||'','الرابط داخل الوصف. انسخه في خانة الوصف عند الرفع. <span id="wc-ytd">'+capWcText(r.ytDesc)+'</span>','ytDesc')+pinCard('o-pin',p.yt,'pin.yt','وجّه المشاهد للرابط في وصف الفيديو، وثبّت التعليق بعد النشر.');
@@ -7494,6 +7509,7 @@ function floatCards(r,k){
     out+=card('fl-cap',CAP_LABELS[k],'msg',r[k]||'','<span id="fl-wc"></span>',k,2);
   }
   out+=pinCard('fl-pin',p[k]||'','pin.'+k,PIN_HINTS[k]||'');
+  if(k==='fb'&&r.ptp!=='furniture')out+=replyCard('fl-reply',r.pinReply||'','pinReply','ده الرد اللي بيتكتب تحت التعليق المثبت: 3 كلمات تحفيزية + رابط الأفلييت بس، من غير شرح.');
   out+=floatReplies(r);
   return out;
 }
