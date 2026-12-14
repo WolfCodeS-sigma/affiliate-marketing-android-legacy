@@ -2374,10 +2374,28 @@ function noticeSuffix(lines){return (lines&&lines.length)?('\n\n'+lines.join('\n
    الحد الأقصى يتحسب على النص اللي بيتنشر فعلاً. */
 var CAP_EMOJI_MAX=10,PIN_EMOJI_MAX=3;
 function capEmojiBudget(lines,max){var used=countEmoji(noticeSuffix(lines));return Math.max(0,(max==null?CAP_EMOJI_MAX:max)-used)}
+/* الهاشتاجات لازم تفضل آخر سطر في الكابشن دايماً، وسطور التنبيه بتتحط قبلها مباشرة
+   (قرار المستخدم ١٥ ديسمبر ٢٠٢٦). الكابشن اللي مالوش هاشتاجات في آخره زي ما هو: التنبيه بيتضاف في الآخر. */
+function splitTrailingTags(t){
+  var lines=String(t==null?'':t).replace(/\s+$/,'').split('\n'),i=lines.length-1;
+  while(i>=0){
+    var s=lines[i].trim();
+    if(!s||/^#\S+(\s+#\S+)*$/.test(s)){i--;continue}
+    break;
+  }
+  var cut=i+1;
+  /* كل النص هاشتاجات: مفيش جسم نلزق فيه التنبيه */
+  if(cut>=lines.length)return {body:lines.join('\n').trim(),tags:''};
+  return {body:lines.slice(0,cut).join('\n').replace(/\s+$/,''),tags:lines.slice(cut).join('\n').trim()};
+}
 function addAppNotices(caps,lines){
   if(!lines||!lines.length)return caps;
-  var suffix=noticeSuffix(lines);
-  return caps.map(function(c){return String(c==null?'':c)+suffix});
+  var suffix=noticeSuffix(lines).replace(/^\n+/,'');
+  return caps.map(function(c){
+    var parts=splitTrailingTags(c);
+    if(!parts.tags)return String(c==null?'':c)+'\n\n'+suffix;
+    return parts.body+'\n\n'+suffix+'\n\n'+parts.tags;
+  });
 }
 /* العرض اللي المستخدم اختاره من جدول المقارنة (أو الفايز لو لسه مختارش) */
 /* نص خانة التفاصيل الحالي، وهو المرجع الوحيد لصلاحية أي نتيجة مقارنة. */
