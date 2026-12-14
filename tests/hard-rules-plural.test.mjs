@@ -19,8 +19,10 @@ test('القاعدة بتتطبق على كل المخرجات وفي الأفل
 });
 
 test('HARD_RULES بيدخل البرومبت في الوضعين', () => {
-  assert.match(html, /\+\s*HARD_RULES\s*\+/);
+  /* البرومبت بينادي hardRules(tagN): نفس HARD_RULES للأفلييت، ونسخة بثلاثة هاشتاجات للمفروشات */
+  assert.match(html, /\+hardRules\(tagN\)\+/);
   assert.match(html, /function insBlock\(ptp\)/);
+  assert.match(html, /function hardRules\(tagN\)\{/);
 });
 
 test('البنود القديمة زي ما هي (مفيش بند اتشال)', () => {

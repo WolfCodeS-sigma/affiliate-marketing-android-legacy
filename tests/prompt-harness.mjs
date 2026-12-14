@@ -37,15 +37,16 @@ const SRC = [
   grabVar('TPL_SLOTS'), grabVar('TPL_PLAT'), grabVar('PTYPES'), grabVar('HARD_RULES'),
   html.match(/var EMO_SET=[^\n]*\n/)[0],
   html.match(/var WPS_SPEECH=[^\n]*\n/)[0],
+  html.match(/var HASH_TAGS_AFF=[^\n]*\n/)[0],
   'function resOverlay(){return ""}',
   'function pickedText(){return ""}',
   'var __dp="own";',
   'function effDplat(mode){return __dp}',
   'var store={get:function(){return 0},set:function(){return true}};',
-  grab('insBlock'), grab('tplBlock'), grab('buildPrompt'),
+  grab('insBlock'), grab('tplBlock'), grab('hardRules'), grab('buildPrompt'),
 ].join('\n');
 
-const factory = new Function(SRC + '\nreturn {buildPrompt:buildPrompt,setDp:function(d){__dp=d},INS_GENERAL:INS_GENERAL,INS_FURNITURE:INS_FURNITURE,INS_AFFILIATE:INS_AFFILIATE,HARD_RULES:HARD_RULES,TPL_PLAT:TPL_PLAT};');
+const factory = new Function(SRC + '\nreturn {buildPrompt:buildPrompt,setDp:function(d){__dp=d},INS_GENERAL:INS_GENERAL,INS_FURNITURE:INS_FURNITURE,INS_AFFILIATE:INS_AFFILIATE,HARD_RULES:HARD_RULES,TPL_PLAT:TPL_PLAT,hardRules:hardRules,HASH_TAGS_AFF:HASH_TAGS_AFF,HASH_TAGS_FURN:HASH_TAGS_FURN};');
 export const api = factory();
 
 export function buildPromptFor(ptp, opt) {
