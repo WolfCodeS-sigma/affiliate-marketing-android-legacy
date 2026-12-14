@@ -42,6 +42,6 @@ test('المخرج الجديد في السكيما والحملة', () => {
 test('كارت الرد منفصل عن كارت التعليق المثبت، وأفلييت بس', () => {
   assert.match(html, /function replyCard\(id,val,field,hint\)\{/);
   assert.match(html, /function pinCard\(id,val,field,hint\)\{/);
-  assert.match(html, /\(r\.ptp==='furniture'\?'':replyCard\('o-pin-reply',r\.pinReply\|\|'','pinReply'/);
+  /* كارت الرد في تاب النشر (بند ٢٠٧)، ونسخة تاب التحليل اتشالت في بند ٢١١ مع تنظيم التبويبات */
   assert.match(html, /if\(k==='fb'&&r\.ptp!=='furniture'\)out\+=replyCard\('fl-reply',r\.pinReply\|\|'','pinReply'/);
 });

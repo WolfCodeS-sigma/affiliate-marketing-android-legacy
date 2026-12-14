@@ -774,6 +774,7 @@ details.card>summary::-webkit-details-marker{display:none}
           <button type="button" data-cap="yt" aria-pressed="false">يوتيوب شورتس</button>
         </div>
         <div id="fl-cards" class="stack"></div>
+        <div id="pub-extra" class="stack"></div>
         <p class="remind"><strong>تذكير:</strong> فور نشر الفيديو الصق أول تعليق وثبّته قبل أي شيء آخر، فهو ما يحوّل المشاهدة إلى بيع.</p>
       </div>
       <div class="grid2">
@@ -2747,14 +2748,6 @@ function pinCard(id,val,field,hint){
   return '<section class="card pin"><div class="card-h"><h3>'+icon('pin')+'<span>أول تعليق مثبت بعد النشر مباشرة</span></h3><span class="chip warm">ثبّته فوراً</span></div>'+ta(id,field,val)+
   '<button class="btn warm big" type="button" data-copy-for="'+id+'" data-pinned="1">'+icon('copy')+' نسخ أول تعليق</button><p class="hint">'+hint+'</p></section>';
 }
-function platPanel(r){
-  var p=pins(r),k=state.ptab;
-  if(k==='fb')return card('o-fb','كابشن فيسبوك ريلز (تفاعلي)','msg',r.fb||'','<span id="wc-fb">'+capWcText(r.fb)+'</span>','fb')+pinCard('o-pin',p.fb,'pin.fb','رابط الأفلييت المباشر يعمل في تعليقات فيسبوك. الصق التعليق وثبّته فور النشر.')+
-    (r.ptp==='furniture'?'':replyCard('o-pin-reply',r.pinReply||'','pinReply','ده الرد اللي بيتكتب تحت التعليق المثبت: 3 كلمات تحفيزية + رابط الأفلييت بس، من غير شرح.'));
-  if(k==='tt')return card('o-tt','كابشن تيك توك','msg',r.tt||'','<span id="wc-tt">'+capWcText(r.tt)+'</span>','tt')+pinCard('o-pin',p.tt,'pin.tt','الروابط لا تعمل في تعليقات تيك توك. ضع رابطك في البايو (Link in Bio) أو انسخ كود الخصم مباشرة.');
-  if(k==='ig')return card('o-ig','كابشن إنستغرام ريلز','msg',r.ig||'','<span id="wc-ig">'+capWcText(r.ig)+'</span>','ig')+pinCard('o-pin',p.ig,'pin.ig','اضبط في Manychat الكلمة المفتاحية <span class="chip warm">'+esc(r.keyword||'الرابط')+'</span> برسالة خاصة فيها رابطك، ثم ثبّت هذا التعليق.');
-  return card('o-yt','عنوان الشورتس (SEO)','msg',r.ytTitle||'','','ytTitle')+card('o-ytd','وصف الفيديو','msg',r.ytDesc||'','الرابط داخل الوصف. انسخه في خانة الوصف عند الرفع. <span id="wc-ytd">'+capWcText(r.ytDesc)+'</span>','ytDesc')+pinCard('o-pin',p.yt,'pin.yt','وجّه المشاهد للرابط في وصف الفيديو، وثبّت التعليق بعد النشر.');
-}
 function capWcText(t){var n=wordCount(t);return 'عدد الكلمات: '+n+(n>=350&&n<=400?' (داخل 350 إلى 400)':' (المطلوب 350 إلى 400)')}
 /* عدّاد مركز النشر: نفس عدّاد كارت التحليل ونفس النص، عشان الرقم اللي المستخدم بيشوفه
    وقت النسخ هو نفس الرقم اللي بيتنشر. في يوتيوب بيعدّ الوصف مش العنوان. */
@@ -2767,11 +2760,6 @@ function updateWc(){
   if(!state.last)return;var r=state.last;
   var flw=document.getElementById('fl-wc');if(flw)flw.textContent=capWcLine(r,capKey);
   [['wc-fb',r.fb],['wc-tt',r.tt],['wc-ig',r.ig],['wc-ytd',r.ytDesc]].forEach(function(x){var e=document.getElementById(x[0]);if(e)e.textContent=capWcText(x[1])});
-}
-function renderPlat(){
-  if(!state.last||!$('#plat-panel'))return;
-  $('#plat-panel').innerHTML=platPanel(state.last);
-  $$('#plat-seg button').forEach(function(b){b.setAttribute('aria-pressed',b.getAttribute('data-ptab')===state.ptab?'true':'false')});
 }
 var POST_SCHEMA={type:'OBJECT',properties:{post_text:{type:'STRING'},post_pinned:{type:'STRING'},post_reply:{type:'STRING'},post_time:{type:'STRING'}},required:['post_text','post_pinned','post_reply','post_time']};
 function postPrompt(r,s){
@@ -3021,12 +3009,6 @@ function metaCards(r){
 function renderResult(r){
   var box=$('#results');box.hidden=false;
   var notes=(r.notes||[]).map(function(n){return '<p class="hint" style="color:var(--danger)">'+esc(n)+'</p>'}).join('');
-  var rep=(r.replies||[]).map(function(x,i){return '<div class="reply"><div style="min-width:0"><div class="q">'+esc(x.question)+'</div><div class="a" id="rp'+i+'">'+esc(x.reply)+'</div></div><button class="btn sm" type="button" data-copy-text="'+i+'">'+icon('copy')+' نسخ</button></div>'}).join('');
-  var sc=r.scenes||[r.script||'','','','',''],tt=r.tts||['','','','',''];
-  var scenes=SC.map(function(t,i){
-    return '<div class="scene"><span class="chip warm" style="align-self:flex-start">'+t+'</span><label class="small-note" for="sc'+i+'">النسخة المعروضة (بالإملاء المصري الطبيعي)</label>'+ta('sc'+i,'s'+(i+1),sc[i]||'')+
-    '<details><summary>نسخة الهندسة الصوتية المُشكَّلة (يقرأها المحرك الأوفلاين)</summary>'+ta('tt'+i,'t'+(i+1),tt[i]||'','tts-box')+'</details></div>';
-  }).join('');
   var buyer=r.buyer||{};function buyerList(k){var a=buyer[k];return Array.isArray(a)&&a.length?'<ul style="margin:6px 0;padding-inline-start:22px">'+a.map(function(x){return '<li>'+esc(x)+'</li>'}).join('')+'</ul>':'<p class="hint">لا توجد تفاصيل موثقة إضافية في المدخلات.</p>'}var buyerHtml=buyer.main_trigger?'<section class="card"><div class="card-h"><h3>'+icon('brain')+'<span>تحليل سيكولوجية الشراء لهذا المنتج</span></h3><span class="chip warm">Buyer Trigger</span></div><p><b>الدافع النفسي الأساسي:</b> '+esc(buyer.main_trigger)+'</p><p><b>لماذا يؤثر في العميل المصري؟</b> '+esc(buyer.trigger_reason)+'</p><p><b>المشكلة اليومية:</b> '+esc(buyer.daily_problem)+'</p><p><b>بدون الحل:</b> '+esc(buyer.pain_without_solution)+'</p><p><b>لحظة اتخاذ قرار الشراء:</b> '+esc(buyer.decision_moment)+'</p><p><b>عامل الإبهار البصري:</b> '+esc(buyer.viral_visual_hook)+'</p><p><b>اللقطة المقترحة:</b> '+esc(buyer.visual_demo)+'</p><p><b>سلسلة الفوائد:</b></p>'+buyerList('benefit_chain')+'<p><b>اعتراضات العميل:</b></p>'+buyerList('objections')+'<p><b>معلومات تحتاج تحققاً قبل الادعاء:</b></p>'+buyerList('evidence_gaps')+'<p><b>حدود الادعاءات التسويقية:</b></p>'+buyerList('claim_guardrails')+'</section>':'';var kw=(r.keywords||[]).map(function(k){return '<button type="button" class="chip" data-kw="'+esc(k)+'" title="نسخ">'+esc(k)+'</button>'}).join('')||'<span class="small-note">لا توجد كلمات</span>';
   var hk=(r.hooks||[]).filter(function(h,i){return h||i<3}).map(function(h,i){
     return '<div class="hook" data-on="'+((r.hook||0)===i?1:0)+'"><input type="radio" name="hk" value="'+i+'" aria-label="استخدام الهوك '+(i+1)+' في الفيديو"'+((r.hook||0)===i?' checked':'')+'>'+
@@ -3040,22 +3022,15 @@ function renderResult(r){
   '<label class="label" for="r-link">رابط الأفلييت / الكود</label><div class="link-box"><input class="input" id="r-link" readonly placeholder="لم يتم إدخال رابط يدوي" value="'+esc(r.link)+'">'+
   '<button class="btn sm primary" type="button" data-copy-for="r-link">'+icon('copy')+' نسخ</button>'+
   (/^https?:\/\//i.test(r.link)?'<a class="btn sm" href="'+esc(r.link)+'" target="_blank" rel="noopener">'+icon('ext')+' فتح</a>':'')+'</div>'+notes+'</section>'+
-  buyerHtml+metaCards(r)+postSection(r)+
+  buyerHtml+metaCards(r)+
   '<div class="step-h" style="margin-bottom:0"><span class="step-n">3</span><h2>أفكار النمو والسيو</h2></div>'+
   '<div class="grid2"><section class="card"><div class="card-h"><h3>'+icon('zap')+'<span>أقوى 5 كلمات بحثية (SEO)</span></h3><button class="btn sm" type="button" id="kw-all">'+icon('copy')+' نسخ الكل</button></div><div class="kw">'+kw+'</div><p class="hint">اضغط على أي كلمة لنسخها.</p></section>'+
   '<section class="card"><div class="card-h"><h3>'+icon('sparkles')+'<span>3 هوكات فيرال مبنية على دافع الشراء</span></h3></div><div class="stack" style="gap:8px">'+hk+'</div><p class="hint">المشهد الأول في الفيديو هو الهوك نفسه، فمفيش هوك منفصل قبله. الهوك المحدد هنا بيبني عليه المشهد الأول.</p></section></div>'+
-  '<div class="step-h" style="margin-bottom:0"><span class="step-n">4</span><h2>سكريبت الإلقاء (5 مشاهد · الطول من الصوت)</h2></div>'+
-  '<section class="card"><div class="vbar" style="margin-bottom:12px"><span class="grow" id="res-voice-t">جارٍ تجهيز الصوت...</span><button class="btn sm" type="button" id="rv-play">'+icon('play')+' تشغيل</button><button class="btn sm" type="button" id="rv-stop">'+icon('stop')+' إيقاف</button><button class="btn sm" type="button" id="copy-script">'+icon('copy')+' نسخ السكريبت</button><button class="btn sm" type="button" id="to-studio">'+icon('film')+' الاستوديو</button></div><div class="stack">'+scenes+'</div></section>'+
-  '<div class="step-h" style="margin-bottom:0"><span class="step-n">5</span><h2>النشر حسب المنصة</h2></div>'+
-  '<div><div class="seg" id="plat-seg" role="group" aria-label="اختيار المنصة">'+PT.map(function(p){return '<button type="button" data-ptab="'+p[0]+'" aria-pressed="'+(state.ptab===p[0])+'">'+p[1]+'</button>'}).join('')+'</div></div>'+
-  '<div class="stack" id="plat-panel"></div>'+
-  '<section class="card"><div class="card-h"><h3>'+icon('msg')+'<span>ردود تلقائية مقترحة</span></h3><button class="btn sm" type="button" id="copy-replies">'+icon('copy')+' نسخ الكل</button></div><div class="stack" style="gap:10px">'+(rep||'<div class="empty">لا توجد ردود</div>')+'</div></section>';
-  renderPlat();updateVoiceUI();
+'</div>';
+  updateVoiceUI();
 }
 document.addEventListener('click',function(e){
   if(!e.target.closest)return;
-  var pb=e.target.closest('[data-ptab]');
-  if(pb){state.ptab=pb.getAttribute('data-ptab');bump('ptab_'+state.ptab);renderPlat();return}
   var kb=e.target.closest('[data-kw]');if(kb){copyText(kb.getAttribute('data-kw'),'تم نسخ الكلمة');return}
   var t=e.target.closest('[data-copy-for],[data-copy-text],#to-studio,#copy-replies,#fl-reps-copy,#copy-script,#kw-all,#rv-play,#rv-stop');if(!t)return;
   if(t.hasAttribute('data-copy-for')){var el=document.getElementById(t.getAttribute('data-copy-for'));var pinned=t.hasAttribute('data-pinned');if(pinned)bump('pin_copy');copyText(el&&('value' in el?el.value:el.textContent),pinned?'تم نسخ أول تعليق. الصقه وثبّته الآن فور نشر الفيديو':undefined)}
@@ -7540,6 +7515,17 @@ function floatCards(r,k){
   out+=floatReplies(r);
   return out;
 }
+/* الردود التلقائية المقترحة كارت مستقل، بيتعرض في تاب النشر تحت كروت المنصات */
+function repliesCard(r){
+  var reps=((r&&r.replies)||[]).filter(function(x){return x&&String(x.reply||'').trim()});
+  var body=reps.map(function(x,i){
+    return '<div class="reply"><div style="min-width:0"><div class="q">'+esc(x.question||'')+'</div><div class="a" id="pub-rp'+i+'">'+esc(x.reply||'')+'</div></div>'+
+      '<button class="btn sm" type="button" data-copy-for="pub-rp'+i+'">'+icon('copy')+' نسخ</button></div>';
+  }).join('');
+  return '<section class="card"><div class="card-h"><h3>'+icon('msg')+'<span>ردود تلقائية مقترحة</span></h3>'+
+    (reps.length?'<button class="btn sm" type="button" id="copy-replies">'+icon('copy')+' نسخ الكل</button>':'')+
+    '</div><div class="stack">'+(body||'<div class="empty">لا توجد ردود</div>')+'</div></section>';
+}
 function renderFloat(){
   var r=state.last,host=$('#fl-cards');
   if(host){
@@ -7550,6 +7536,15 @@ function renderFloat(){
       host.setAttribute('data-sig',sig);
     }
     var wc=$('#fl-wc');if(wc)wc.textContent=capWcLine(r,capKey);
+  }
+  /* تاب النشر هو مكان كل حاجة بتتنشر: منشور فيسبوك والردود التلقائية (قرار المستخدم ١٥ ديسمبر ٢٠٢٦) */
+  var extra=$('#pub-extra');
+  if(extra){
+    var xsig=(r?r.id:'-')+'|'+(r&&r.post?'post':'')+'|'+((r&&r.replies)||[]).length;
+    if(extra.getAttribute('data-sig')!==xsig){
+      extra.innerHTML=r?(postSection(r)+repliesCard(r)):'';
+      extra.setAttribute('data-sig',xsig);
+    }
   }
   $$('#v-cap-seg button').forEach(function(b){b.setAttribute('aria-pressed',b.getAttribute('data-vcap')===capKey?'true':'false')});
   var vc=$('#v-copy-desc-t');if(vc)vc.textContent='نسخ الوصف ('+({fb:'فيسبوك',tt:'تيك توك',ig:'إنستغرام',yt:'يوتيوب'}[capKey]||'')+')';
