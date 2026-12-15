@@ -38,15 +38,17 @@ const SRC = [
   html.match(/var EMO_SET=[^\n]*\n/)[0],
   html.match(/var WPS_SPEECH=[^\n]*\n/)[0],
   html.match(/var HASH_TAGS_AFF=[^\n]*\n/)[0],
+  grabVar('MATERIAL_WORDS'),
   'function resOverlay(){return ""}',
   'function pickedText(){return ""}',
+  grab('materialHits'), grab('materialsIn'), grab('specsText'), grab('materialLine'),
   'var __dp="own";',
   'function effDplat(mode){return __dp}',
   'var store={get:function(){return 0},set:function(){return true}};',
   grab('insBlock'), grab('tplBlock'), grab('hardRules'), grab('buildPrompt'),
 ].join('\n');
 
-const factory = new Function(SRC + '\nreturn {buildPrompt:buildPrompt,setDp:function(d){__dp=d},INS_GENERAL:INS_GENERAL,INS_FURNITURE:INS_FURNITURE,INS_AFFILIATE:INS_AFFILIATE,HARD_RULES:HARD_RULES,TPL_PLAT:TPL_PLAT,hardRules:hardRules,HASH_TAGS_AFF:HASH_TAGS_AFF,HASH_TAGS_FURN:HASH_TAGS_FURN};');
+const factory = new Function(SRC + '\nreturn {buildPrompt:buildPrompt,materialHits:materialHits,materialsIn:materialsIn,specsText:specsText,materialLine:materialLine,setDp:function(d){__dp=d},INS_GENERAL:INS_GENERAL,INS_FURNITURE:INS_FURNITURE,INS_AFFILIATE:INS_AFFILIATE,HARD_RULES:HARD_RULES,TPL_PLAT:TPL_PLAT,hardRules:hardRules,HASH_TAGS_AFF:HASH_TAGS_AFF,HASH_TAGS_FURN:HASH_TAGS_FURN};');
 export const api = factory();
 
 export function buildPromptFor(ptp, opt) {
@@ -55,6 +57,6 @@ export function buildPromptFor(ptp, opt) {
   const s = { key: 'k', noon: opt.noon || '', amz: '', jumia: '', noonTpl: '' };
   return api.buildPrompt(opt.product || 'طقم بطانية قطن 4 قطع', opt.offers || 'خامة قطن، 4 قطع، مقاس 200×220', s,
     opt.aff || '', opt.buyer || { main_trigger: 'التوفير' }, opt.mode || 'single', ptp,
-    opt.rate == null ? 1 : opt.rate, opt.secs == null ? 0 : opt.secs, null, opt.noticeWords == null ? 0 : opt.noticeWords);
+    opt.rate == null ? 1 : opt.rate, opt.secs == null ? 0 : opt.secs, opt.picked || null, opt.noticeWords == null ? 0 : opt.noticeWords);
 }
 export { html };
