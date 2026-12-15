@@ -132,3 +132,16 @@ test('الكلمة الكبيرة بتترسم بعد الشخصية والما�
   assert.ok(bigWord > drawChar, 'الكلمة بعد الشخصية');
   assert.ok(bigWord > drawMascot, 'الكلمة بعد الماسكوت');
 });
+
+test('ثوابت الستيكرز معرّفة قبل أول نداء من الواجهة وقت الإقلاع (ترتيب التعريف)', () => {
+  /* الإقلاع بينادي renderStickerSuggest، وهي بتقرا STICKER_ROLE/STICKER_LABEL.
+     التعريف لازم يكون قبل نداء الإقلاع، وإلا التطبيق يقع عند أول تحميل. */
+  const declRole = html.indexOf('var STICKER_ROLE={');
+  const declLabel = html.indexOf('var STICKER_LABEL={');
+  const initCall = html.indexOf('renderStickerSuggest();\n}', html.indexOf('stickerFurnitureLock(ptype);'));
+  const bootCall = html.indexOf('stickerFurnitureLock(ptype);\nrenderStickerSuggest();');
+  assert.ok(declRole > -1 && declLabel > -1 && bootCall > -1);
+  assert.ok(declRole < bootCall, 'STICKER_ROLE قبل نداء الإقلاع');
+  assert.ok(declLabel < bootCall, 'STICKER_LABEL قبل نداء الإقلاع');
+  assert.ok(initCall > -1, 'في نداء جوه setTplat كمان');
+});

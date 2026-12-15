@@ -2261,6 +2261,24 @@ var PLAT_PACE={
 var CAP_LEN={fb:[120,250],tt:[30,80],ig:[30,80],yt:[30,80]};
 var CAP_LEN_CEIL=400;
 function capLenOf(key){return CAP_LEN[key]||CAP_LEN.fb}
+/* ثوابت الستيكرز بتتعرّف قبل أي استدعاء من الواجهة (renderStickerSuggest بتتنادى وقت الإقلاع)،
+   عشان ما تعتمدش على ترتيب تعريف المتغيرات في الملف. */
+var STICKER_ORDER=['arrow','curve','stars','check','best','fast','excl','lim','ring'];
+var STICKER_PRICE=['excl','lim','ring'];
+var STICKER_ROLE={
+  hook:['stars','arrow'],
+  problem:['arrow','check','curve'],
+  features:['stars','check','best'],
+  quality:['best','check','stars'],
+  benefit:['check','stars','arrow'],
+  price:['ring','excl','lim','best'],
+  cta:['arrow','curve','best'],
+  shipping:['fast','check'],
+  urgency:['lim','excl','stars'],
+  social:['stars','best'],
+  default:['stars','check']
+};
+var STICKER_LABEL={arrow:'أسهم تشير للمنتج',curve:'سهم منحني',stars:'خمس نجوم',check:'علامة صح جوه دايرة',best:'الأكثر مبيعاً',fast:'توصيل سريع',excl:'خصم حصري',lim:'لفترة محدودة',ring:'تحديد حوالين السعر'};
 function platBlock(platform){
   var p=PLAT_LABEL[platform]?platform:'auto';
   return ({
@@ -6345,22 +6363,6 @@ function colorPillY(W,H,cur,imgShape){
    في مدة ٣–٥ ثوانٍ تقريباً، وبيمنع تكدس ٤–٥ شارات مع بعض أو بقاء شارة ١٠–١٤ ثانية.
    مسار المفروشات معزول: مفيش أي عنصر مرتبط بخصم أو سعر مباشر (حصري/لفترة محدودة/تحديد السعر)،
    والأولوية لشارات الثقة والجودة والشحن والكتالوج والتجهيز. */
-var STICKER_ORDER=['arrow','curve','stars','check','best','fast','excl','lim','ring'];
-var STICKER_PRICE=['excl','lim','ring'];
-var STICKER_ROLE={
-  hook:['stars','arrow'],
-  problem:['arrow','check','curve'],
-  features:['stars','check','best'],
-  quality:['best','check','stars'],
-  benefit:['check','stars','arrow'],
-  price:['ring','excl','lim','best'],
-  cta:['arrow','curve','best'],
-  shipping:['fast','check'],
-  urgency:['lim','excl','stars'],
-  social:['stars','best'],
-  default:['stars','check']
-};
-var STICKER_LABEL={arrow:'أسهم تشير للمنتج',curve:'سهم منحني',stars:'خمس نجوم',check:'علامة صح جوه دايرة',best:'الأكثر مبيعاً',fast:'توصيل سريع',excl:'خصم حصري',lim:'لفترة محدودة',ring:'تحديد حوالين السعر'};
 function stickerAllowed(kind,ptp){
   if(STICKER_ORDER.indexOf(kind)<0)return false;
   if(ptp==='furniture'&&STICKER_PRICE.indexOf(kind)>=0)return false;
