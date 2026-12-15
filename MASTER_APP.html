@@ -356,6 +356,15 @@ details.card>summary::-webkit-details-marker{display:none}
           <button type="button" data-dplat="own" aria-pressed="true">صفحتك / واتساب</button>
         </div>
         <p class="hint" id="dplat-hint" hidden></p>
+        <span class="label" style="display:block;margin-top:10px">المنصة المستهدفة</span>
+        <div class="seg" id="tplat" role="group" aria-label="المنصة المستهدفة" style="margin-bottom:6px;width:100%">
+          <button type="button" data-tplat="auto" aria-pressed="true">تلقائي / عام</button>
+          <button type="button" data-tplat="fb" aria-pressed="false">فيسبوك ريلز</button>
+          <button type="button" data-tplat="tt" aria-pressed="false">تيك توك</button>
+          <button type="button" data-tplat="ig" aria-pressed="false">إنستغرام ريلز</button>
+          <button type="button" data-tplat="yt" aria-pressed="false">يوتيوب شورتس</button>
+        </div>
+        <p class="hint" id="tplat-hint"></p>
         <p class="hint" id="analysis-mode-hint">قارن عروض المنتج من المتاجر المختلفة قبل إنشاء المحتوى.</p>
         <div class="stack">
           <div class="field">
@@ -1796,7 +1805,7 @@ function tplBlock(ptp,dp){
 }
 /* أرقام النطق والمدة في مكان واحد: متوسط سرعة الكلام بالكلمة/ثانية، وهامش التقريب على عدد الكلمات، ومدى سرعة الصوت اللي التطبيق بيقبله (نفس مدى السلايدر 0.1–2.0) */
 var WPS_SPEECH=3.1,DUR_TOL=.03,SPEED_MIN=.1,SPEED_MAX=2;
-function buildPrompt(product,offers,s,aff,buyer,mode,ptp,rate,targetSecs,picked,noticeWords){
+function buildPrompt(product,offers,s,aff,buyer,mode,ptp,rate,targetSecs,picked,noticeWords,platform){
   var noon=s.noon.split(/\n+/).map(function(x){return x.trim()}).filter(Boolean);
   var isUrl=/^https?:\/\//i.test(aff||''),isCode=!!aff&&!isUrl,isSingle=mode==='single';
   var noManualLink=!String(aff||'').trim();
@@ -1810,6 +1819,7 @@ function buildPrompt(product,offers,s,aff,buyer,mode,ptp,rate,targetSecs,picked,
   /* المفروشات بتتباع بالتواصل المباشر، فمفيش أي إشارة لرابط أفلييت أو كود خصم في أي نص (قرار المستخدم ١٥ ديسمبر ٢٠٢٦) */
   var linkGuidance=isFurn?'المفروشات بتتباع بالتواصل المباشر: ممنوع أي رابط شراء أو رابط أفلييت أو كود خصم في الكابشنات أو التعليقات أو المشاهد، وممنوع {{LINK}}. وجّه العميل للتواصل عبر رسائل الصفحة أو الواتساب المربوط بالصفحة وطلب الكتالوج الكامل والسعر في الخاص.':noManualLink?(pickedUrl?'المستخدم مختارش رابط في خانة الشراء، والرابط الصح هو رابط العرض المختار المذكور فوق. استخدم {{LINK}} للينك ده بالظبط، وممنوع تخترع أي رابط تاني أو تكتب عنوان موقع في الكابشنات أو التعليقات المثبتة أو الردود.':'لم يُدخل المستخدم رابطاً أو كوداً في خانة رابط الشراء/الأفلييت. ممنوع اختراع أو إنشاء أي رابط بحث أو رابط متجر أو رابط خارجي، وممنوع كتابة {{LINK}} أو وضع عنوان موقع في الكابشنات أو التعليقات المثبتة أو الردود. اكتب التعليقات والردود بمحتواها الطبيعي المعتاد من دون رابط ومن دون استبدالها بعبارة CTA جديدة.'):'استخدم فقط الرابط أو الكود الذي أدخله المستخدم في خانة الرابط. لا تنشئ أي روابط بديلة أو روابط بحث.';
   var typeLine='نوع المنتج المختار من المستخدم: '+({general:'منتج مادي عام',affiliate:'منتج أفلييت من متجر إلكتروني',furniture:'مفروشات',service:'خدمة'}[ptp]||'منتج عام')+'.';
+  var platLine=platBlock(platform);
   /* سرعة النطق اللي المستخدم مختارها في التطبيق: التطبيق بيشغّل الصوت بالسرعة دي، فعدد كلمات
      التعليق الصوتي لازم يتوزن عليها عشان يفضل في حدود 25-30 ثانية. الكابشنات مش منطوقة فمش بتتأثر. */
   var rateN=Number(rate);if(!isFinite(rateN)||rateN<SPEED_MIN||rateN>SPEED_MAX)rateN=1;
@@ -1820,7 +1830,7 @@ function buildPrompt(product,offers,s,aff,buyer,mode,ptp,rate,targetSecs,picked,
     rateLine='مدة الفيديو المستهدفة: '+Math.round(secT)+' ثانية على سرعة نطق '+rateN.toFixed(1)+'× (التطبيق بيشغّل الصوت بالسرعة دي بالظبط). المطلوب تعليق صوتي من '+wLo+' إلى '+wHi+' كلمة في الخمس مشاهد مع بعض (المدة × السرعة × '+WPS+' كلمة في الثانية)، وموزّعة على المشاهد بحسب مدتها. قواعد الـ350 إلى 400 كلمة بتاعة الكابشنات ما بتتغيرش لأنها نص مكتوب مش منطوق.';
   }
   var tagN=isFurn?HASH_TAGS_FURN:HASH_TAGS_AFF;
-  var promptOut=modeGuidance+'\n'+linkGuidance+'\n'+typeLine+'\n'+rateLine+'\n\n'+insBlock(ptp)+tplBlock(ptp,effDplat(mode))+'\n\n'+hardRules(tagN)+'\n\n'+'أنت استراتيجي تسويق فيرال وخبير SEO وكاتب إعلانات باللهجة المصرية. هذه هي المرحلة الإبداعية الثانية، وقد انتهى تحليل Buyer Trigger الخاص بالمنتج. يجب أن تُبنى كل كلمة في الهوك والسكريبت والكابشن والشروح على هذا التحليل تحديداً، ولا تستخدم قوالب عامة أو تكراراً محفوظاً.\n\n'+
+  var promptOut=modeGuidance+'\n'+linkGuidance+'\n'+typeLine+'\n'+platLine+'\n'+rateLine+'\n\n'+insBlock(ptp)+tplBlock(ptp,effDplat(mode))+'\n\n'+hardRules(tagN)+'\n\n'+'أنت استراتيجي تسويق فيرال وخبير SEO وكاتب إعلانات باللهجة المصرية. هذه هي المرحلة الإبداعية الثانية، وقد انتهى تحليل Buyer Trigger الخاص بالمنتج. يجب أن تُبنى كل كلمة في الهوك والسكريبت والكابشن والشروح على هذا التحليل تحديداً، ولا تستخدم قوالب عامة أو تكراراً محفوظاً.\n\n'+
   'المنتج: '+product+'\n\nتفاصيل المنتج والعروض التي أدخلها المستخدم:\n'+(offers||'(لا توجد تفاصيل إضافية؛ لا تخترع مواصفات أو أسعاراً)')+'\n\n'+(pickedLine?pickedLine+'\n\n':'')+(specsLine?specsLine+'\n\n':'')+matLine+'\n\n'+
   'تحليل سيكولوجية الشراء السابق (مرجع إلزامي للمخرجات):\n'+JSON.stringify(buyer||{})+'\n\n'+
   (ptp==='affiliate'?'أكواد خصم نون المتاحة: '+(noon.length?noon.join(' ، '):'لا يوجد')+'\n':'')+
@@ -2212,6 +2222,26 @@ function renderSingleImageStatus(){
 var analysisMode=store.get('aff_analysis_mode','compare')==='single'?'single':'compare';
 var PTYPES={general:'منتجات عامة',affiliate:'منتجات أفلييت',furniture:'مفروشات',service:'خدمة'};
 var DPLATS={amazon:'أمازون',noon:'نون',jumia:'جوميا',own:'صفحتك / واتساب'};
+/* المنصة المستهدفة للنشر: بتضبط إيقاع الستيكرز وطول الكابشن وهوامش الأمان تلقائياً (قرار المستخدم ١٥ ديسمبر ٢٠٢٦). */
+var PLAT_LABEL={auto:'تلقائي / عام',fb:'فيسبوك ريلز',tt:'تيك توك',ig:'إنستغرام ريلز',yt:'يوتيوب شورتس'};
+/* sticker: [أقل مدة ظهور, أطول مدة] بالثواني، gap: أقل فاصل بين عنصرين */
+var PLAT_PACE={
+  auto:{sticker:[3,5],gap:2.5},
+  fb:{sticker:[4,5],gap:3.2},
+  tt:{sticker:[1.5,3],gap:1.6},
+  ig:{sticker:[2.5,4],gap:2.2},
+  yt:{sticker:[2.5,4],gap:2.2}
+};
+function platBlock(platform){
+  var p=PLAT_LABEL[platform]?platform:'auto';
+  return ({
+    auto:'المنصة المستهدفة: تلقائي/عام. اكتب قواعد تخدم كل المنصات: هوك في أول جملة، تفاصيل عملية مفيدة، ومن غير أي افتراض عن شكل منصة معينة.',
+    fb:'المنصة المستهدفة: فيسبوك ريلز. تفاصيل عملية واضحة (المقاسات، الخامة، الشحن، الخدمة) وإيقاع هادي ومقروء؛ الكابشن مفصّل بيشرح ويقنع.',
+    tt:'المنصة المستهدفة: تيك توك. إيقاع أسرع: الهوك في أول ٢–٣ ثوانٍ، جمل قصيرة وحارة، ومن غير شارات ثابتة طويلة أو حشو؛ الكابشن قصير ومركّز.',
+    ig:'المنصة المستهدفة: إنستغرام ريلز. تركيز بصري جمالي ومساحات نظيفة، بعيد عن الحواف المزدحمة وبيانات الحساب السفلية؛ الكابشن قصير ومركّز.',
+    yt:'المنصة المستهدفة: يوتيوب شورتس. إبراز القيمة السريعة أو النتيجة أو المقارنة ببساطة، ومن غير تكدس على الأطراف أو أعلى ١٨٠–٢٨٨ بكسل؛ الكابشن قصير ومركّز.'
+  })[p];
+}
 var dplat=DPLATS[store.get('aff_dplat','own')]?store.get('aff_dplat','own'):'own';
 function effDplat(mode){return mode==='single'?dplat:''}
 var ptype=PTYPES[store.get('aff_ptype','general')]?store.get('aff_ptype','general'):'general';
@@ -2245,17 +2275,33 @@ function setPtype(t){
   /* المفروشات بتتباع بالتواصل المباشر، فخانة الرابط/الكود بتختفي (قرار المستخدم ١٥ ديسمبر ٢٠٢٦) */
   var affField=$('#in-aff-field');if(affField)affField.hidden=ptype==='furniture';
 }
+var tplat=(function(){try{var v=store.get('aff_tplat','auto');return PLAT_LABEL[v]?v:'auto'}catch(e){return 'auto'}})();
+function platformSel(){return PLAT_LABEL[tplat]?tplat:'auto'}
+function setTplat(v){
+  tplat=PLAT_LABEL[v]?v:'auto';store.set('aff_tplat',tplat);
+  $$('#tplat button').forEach(function(b){b.setAttribute('aria-pressed',b.getAttribute('data-tplat')===tplat?'true':'false')});
+  var h=$('#tplat-hint');
+  if(h)h.textContent='المنصة: '+PLAT_LABEL[tplat]+'. '+({
+    auto:'مفيش ضبط خاص بمنصة: هوامش الأمان العادية (٤٠٠ بكسل من تحت) وإيقاع ستيكرز متوسط، والكابشن بطول متوسط.',
+    fb:'تفاصيل عملية وإيقاع هادي؛ هوامش الأمان العادية، وستيكرز من ٤ إلى ٥ ثوانٍ، وكابشن مفصّل.',
+    tt:'إيقاع أسرع: ستيكرز من ١٫٥ إلى ٣ ثوانٍ، وهوامش الأمان في مربع المنصة ١٢٠..٧٨٠ × ٢٨٨..١٢٤٨، وكابشن قصير.',
+    ig:'مساحات نظيفة بعيد عن الحواف وبيانات الحساب السفلية: مربع المنصة الآمن، وستيكرز من ٢٫٥ إلى ٤ ثوانٍ، وكابشن قصير.',
+    yt:'قيمة سريعة بعيد عن الأطراف وأعلى ١٨٠–٢٨٨ بكسل: مربع المنصة الآمن، وستيكرز من ٢٫٥ إلى ٤ ثوانٍ، وكابشن قصير.'
+  }[tplat]||'');
+}
 function setDplat(d){
   dplat=DPLATS[d]?d:'own';store.set('aff_dplat',dplat);
   $$('#dplat button').forEach(function(b){b.setAttribute('aria-pressed',b.getAttribute('data-dplat')===dplat?'true':'false')});
   var h=$('#dplat-hint');if(h)h.textContent='المنصة: '+DPLATS[dplat]+'. '+({amazon:'من غير سعر في النص، وإفصاح العمولة جنب الرابط.',noon:'من غير سعر ولا شحن ولا ضمان في النص.',jumia:'السعر والضمان ومحتويات العلبة مسموحين ومطلوبين لو معروفين.',own:'السعر والعرض والتوصيل مسموحين، والأكشن واتساب.'}[dplat]||'');
 }
 $('#dplat').addEventListener('click',function(event){var b=event.target.closest('[data-dplat]');if(b)setDplat(b.getAttribute('data-dplat'))});
+$('#tplat').addEventListener('click',function(event){var b=event.target.closest('[data-tplat]');if(b)setTplat(b.getAttribute('data-tplat'))});
 $('#ptype').addEventListener('click',function(event){var b=event.target.closest('[data-ptype]');if(b)setPtype(b.getAttribute('data-ptype'))});
 $('#analysis-mode').addEventListener('click',function(event){
   var button=event.target.closest('[data-analysis-mode]');if(button)setAnalysisMode(button.getAttribute('data-analysis-mode'));
 });
 setAnalysisMode(analysisMode);
+setTplat(tplat);
 $('#in-product').addEventListener('input',updateSearch);$('#in-offers').addEventListener('input',updateSearch);
 $('#in-offers').addEventListener('input',function(){try{cmpOnOffersEdit()}catch(e){}});
 
@@ -2534,7 +2580,7 @@ function analyze(){
     $('#btn-analyze-t').textContent='اكتمل تحليل دوافع الشراء؛ جارٍ إنشاء المحتوى...';
     return noticesP.then(function(nlines){
     var padW=wordCount(noticeSuffix(nlines)),padE=capEmojiBudget(nlines);
-    return callGemini(s,buildPrompt(product,offers,s,aff,buyer,mode,effPtype(mode),voiceSpeed(),videoTargetSecs(),pickedOffer,padW)).then(function(r){
+    return callGemini(s,buildPrompt(product,offers,s,aff,buyer,mode,effPtype(mode),voiceSpeed(),videoTargetSecs(),pickedOffer,padW,platformSel())).then(function(r){
       /* وصف المنتج البصري: لو المحتوى ما كتبهوش، بناخد اللي الـbuyer شافه في الصورة المرفوعة */
       if(r&&buyer&&buyer.visual_product_desc&&!String(r.visual_product_desc||'').trim())r.visual_product_desc=String(buyer.visual_product_desc||'').trim();
       var noon=s.noon.split(/\n+/).map(function(x){return x.trim()}).filter(Boolean),
@@ -7311,6 +7357,7 @@ function getModel(voice,m,cfg){
     words:(state.last&&Array.isArray(state.last.shotWords))?state.last.shotWords:[],wordAlts:(state.last&&Array.isArray(state.last.shotWordsAlt))?state.last.shotWordsAlt:[],
     ctaMode:state.last&&state.last.link?'link':'message',emoji:emoPicks,
     character:({wolf3d:'wolf3d',wolfphoto:'wolfphoto',none:'none',cartoon:'cartoon'})[$('#o-character').value]||'none',psound:SND.sel||'none',
+    platform:platformSel(),platPace:PLAT_PACE[platformSel()]||PLAT_PACE.auto,
     imgShape:(($('#o-imgshape')||{}).value)||'card',colors:(($('#o-colors')||{}).value||'').split(/\r?\n/).map(function(x){return String(x).trim()}),
     lib:{best:$('#l-best').checked,fast:$('#l-fast').checked,excl:$('#l-excl').checked,lim:$('#l-lim').checked,arrow:$('#l-arrow').checked,curve:$('#l-curve').checked,curveFlip:$('#l-curve-flip').checked,ring:$('#l-ring').value,stars:$('#l-stars').checked,check:$('#l-check').checked,ul:$('#l-ul').checked,poseAuto:$('#l-poseauto').checked,mshape:$('#l-mshape').value,msize:Number($('#l-msize').value)||100,mascot:$('#l-mascot').checked,mside:$('#l-mside').value,wpLeft:$('#wp-left').checked,wpRight:$('#wp-right').checked,wpSwap:$('#wp-swap').checked,wpFull:$('#wp-full')?$('#wp-full').checked:false,g3:{size:clampN(Number($('#g3-size').value)||100,50,150),x:clampN(Number($('#g3-x').value)||0,-20,20),y:clampN(Number($('#g3-y').value)||0,-15,15),yaw:clampN(Number($('#g3-yaw').value)||0,-35,35),tilt:clampN(Number($('#g3-tilt').value)||0,-8,8)},wpSize:Number($('#wp-size').value)||100,wpTilt:Number($('#wp-tilt').value)||0,wpOff:{lx:clampN(Number($('#wp-lx').value)||0,-20,20),ly:clampN(Number($('#wp-ly').value)||0,-15,15),rx:clampN(Number($('#wp-rx').value)||0,-20,20),ry:clampN(Number($('#wp-ry').value)||0,-15,15)}}};
 }
