@@ -1495,6 +1495,9 @@ var SCHEMA=(function(){
   p.image_lines={type:'ARRAY',items:str()};
   /* shot_words: كلمة مستقلة لكل مشهد، من موضوع كلامه ومختلفة عن نص الجملة، بتظهر كبيرة لوحدها. */
   p.shot_words={type:'ARRAY',items:str()};
+  /* shot_words_alt: بديلين لكل مشهد بالترتيب (بديل١ للمشهد١، بديل٢ للمشهد١، بديل١ للمشهد٢، …)
+     عشان الكلمة الكبيرة تتغطى طول المشهد من غير تكرار نفس الكلمة أكتر من مرتين. */
+  p.shot_words_alt={type:'ARRAY',items:str()};
   p.replies={type:'ARRAY',items:{type:'OBJECT',properties:{question:str(),reply:str()},required:['question','reply']}};
   return {type:'OBJECT',properties:p,required:Object.keys(p)};
 })();
@@ -1831,12 +1834,13 @@ function buildPrompt(product,offers,s,aff,buyer,mode,ptp,rate,targetSecs,picked,
   '- scene2: تعميق المشكلة اليومية، 4 إلى 7 ثوانٍ؛ ابدأ بهوك فيروسي تاني (سؤال مفاجئ أو جملة ناقصة) مهمته يخلق فضول للمشاهد يكمل الفيديو، مش يعيد صياغة المشكلة ولا يلخصها، وبعده اجعل المشاهد يشعر بتفاصيل الألم أو الوقت/المال/المجهود المهدور دون تهويل.\n'+
   '- scene3: الحل الذكي، 5 إلى 7 ثوانٍ؛ قدّم المنتج واشرح عملياً كيف يستخدم وكيف ينهي المشكلة وفق المعلومات المتاحة.\n'+
   '- scene4: القيمة والميزة التنافسية، 5 إلى 8 ثوانٍ؛ اذكر 3 إلى 4 فوائد حقيقية، والخامة أو الجودة فقط إذا كانت موثقة في المدخلات، ولو الخامة موثقة اكتبها بالاسم زي ما هي في المدخلات.\n'+
-  '- scene5: الخاتمة وCTA، 3 إلى 5 ثوانٍ؛ جملة الدعوة «التفاصيل في التعليقات» كاملة زي ما هي، وبعدها جملة منفصلة قصيرة (4 إلى 8 كلمات) هي حلقة الوصل اللي ترجع لأول الفيديو (سؤال الهوك أو نفس الصورة الذهنية اللي بدأ بها) من غير ما تبان خاتمة، عشان الفيديو يتعاد من غير ما المشاهد يحس إنه خلص. ممنوع أن تطلب من المشاهد كتابة كلمة أو رمز معين (مثل «اكتب تم») ولا أي طلب تفاعل غير الإشارة للتفاصيل، ولا تختلق نفاد مخزون.\n'+
+  '- scene5: الخاتمة وCTA، 3 إلى 5 ثوانٍ؛ جملة الدعوة «التفاصيل في التعليقات» كاملة زي ما هي، وبعدها جملة منفصلة قصيرة (4 إلى 8 كلمات) هي حلقة الوصل اللي ترجع لأول الفيديو (نفس الصورة الذهنية أو نفس الموضوع اللي بدأ بها) من غير ما تبان خاتمة، عشان الفيديو يتعاد من غير ما المشاهد يحس إنه خلص. جملة الربط دي **جديدة**: ممنوع إعادة نطق سؤال الهوك أو نسخه أو إعادة صياغته بنفس كلماته، وممنوع تكرار أي جملة من المشهد الأول في آخر الفيديو. جملة الربط تبقى آخر كلام في tts5 بالظبط، من غير أي كلمة أو جملة بعدها، عشان الفيديو يرجع لأوله من غير فجوة صمت. ممنوع أن تطلب من المشاهد كتابة كلمة أو رمز معين (مثل «اكتب تم») ولا أي طلب تفاعل غير الإشارة للتفاصيل، ولا تختلق نفاد مخزون.\n'+
   '- tts1 إلى tts5: النسخة الصوتية المُشكّلة لكل مشهد على حدة، بنفس المعنى والطول تقريباً. شكّل الكلمات العربية بالحركات قدر الإمكان للنطق القاهري؛ القاف همزة في الكلام الدارج عند اللزوم، والجيم المصرية تُكتب گ عند نطقها g، اكتب الأرقام بالحروف، واستخدم الفواصل والنقاط للوقف. لا تدمج المشاهد في حقل واحد.\n'+
   '- ممنوع كتابة أي حروف إنجليزية داخل حقول tts1 إلى tts5؛ اكتب النطق الصوتي لأي اسم براند أو موديل أجنبي بالحروف العربية المشكّلة (مثل: CELEN تُكتب سِيلِين).\n'+
   '- ov1 إلى ov5: شرح توضيحي متزامن مع كل مشهد، واضح وجاذب ويلخص فكرته دون اختصار مخل، عبارة من 4 إلى 8 كلمات تقريباً. ov1 يلخّص الهوك، ov2 الألم، ov3 آلية الحل، ov4 القيمة والفوائد، ov5 الطلب/التعليق.\n'+
   '- image_prompts: ثلاثة أوصاف إنجليزية واقعية مساعدة للقصة: المشكلة، تجربة استخدام المنتج، النتيجة؛ لا نصوص أو شعارات أو علامات تجارية، ولا تُظهر خاصية غير مؤكدة. كل وصف لازم يعكس كلام السطر اللي بيخدمه والكلمة المفتاحية بتاعته، مش وصف عام للمنتج.\n'+
   '- shot_words: خمس كلمات مستقلة، واحدة لكل مشهد، من موضوع كلام المشهد ومختلفة عن نص جمله (مش مقتطفة منه)، من كلمة إلى كلمتين، بالعربية المصرية، بدون إيموجي وبدون علامات ترقيم. الكلمة دي بتظهر كبيرة لوحدها أول كل مشهد. ممنوع تكون من كلمات النظام الداخلية دي: هوك، هوك فيروسي، نتيجة، النتيجة، مشهد، CTA، الخاتمة، الحل، المشكلة.\n'+
+  '- shot_words_alt: عشر كلمات بديلة، بديلين لكل مشهد بالترتيب (بديل١ للمشهد١، بديل٢ للمشهد١، بديل١ للمشهد٢، … حتى المشهد الخامس). كل بديل من كلمة إلى كلمتين، من دور المشهد نفسه، ومختلف عن نص جملته ومختلف عن كلمة shot_words بتاعة نفس المشهد ومش مذكور حرفياً في الشرح التوضيحي. الكلمة الكبيرة بتفضل طول المشهد، والبدائل دي هي اللي بتتبدل بعد الكلمة الأساسية من غير تكرار.\n'+
   '- image_lines: ثلاثة أرقام من 0 إلى 4 بنفس ترتيب image_prompts، كل رقم هو رقم السطر (scene1 = 0 … scene5 = 4) اللي الصورة دي بتخدمه؛ كل صورة تخدم سطراً مختلفاً.\n'+
   'الكابشنات الأربعة (فيسبوك وتيك توك وإنستغرام ووصف يوتيوب) مبنية على نفس مضمون التعليق الصوتي scene1 إلى scene5 بنفس ترتيبه، لكن بشرح أوسع وتفاصيل أكتر. كل جملة فيها مرتبطة بما يظهر ويُقال في الفيديو (المشكلة، تعميقها، الحل وطريقة الاستخدام، 3 إلى 4 فوائد مستندة إلى benefit_chain، اعتراض واحد بصدق) ولا تضف موضوعاً خارج الفيديو ولا نصاً منقولاً من مصدر. ابدأ كل كابشن بنفس سؤال الهوك أو بصيغة قريبة منه، وخاطب الجمهور المحدد في تعليمات النوع. اللهجة مصرية احترافية طبيعية مع تقسيم أسطر سهل القراءة، ولا تكرر النص نفسه حرفياً بين المنصات. ينتهي كل كابشن بعبارة «التفاصيل في التعليقات» بدل أي طلب كتابة كلمة. الهاشتاجات: اختر '+tagN+' هاشتاجات فقط مرة واحدة، مرتبطة بنوع المنتج والسوق المصري والجمهور، واستخدم نفس الـ'+tagN+' حرفياً وبنفس الترتيب في الكابشنات الأربعة في قسم هاشتاجات أخير؛ لا أكثر ولا أقل من '+tagN+'، ولا هاشتاجات إضافية في أي منصة، ولا تدّعِ أنها رائجة دون دليل.\n'+
   (isFurn?'- في كل كابشن مفروشات: أضف فقرة واضحة قبل جملة الختام موجهة لتجار الجملة والبياعين، توضّح إن أسعار الجملة والكتالوج الكامل متاحين عبر الرسائل الخاصة، من غير أي رقم سعر.\n':'')+
@@ -2573,6 +2577,8 @@ function analyze(){
       var ytDesc=fill(r.yt_description);
       if(link&&ytDesc.indexOf(link)<0)ytDesc+='\n'+link;
       var scenes=arrN([r.scene1,r.scene2,r.scene3,r.scene4,r.scene5],5),tts=arrN([r.tts1,r.tts2,r.tts3,r.tts4,r.tts5],5);
+      /* الحلقة: لو الخاتمة بتعيد سؤال البداية، جملة الربط بتتصلح مرة واحدة قبل ما النتيجة تتحفظ */
+      var loopP=fixLoopTail(s,scenes,tts);
       var replies=(r.replies||[]).map(function(x){
         var t=fill(x.reply);
         if(linkIsUrl&&link&&t.indexOf(link)<0)t+='\n'+link;
@@ -2593,14 +2599,15 @@ function analyze(){
         fixCapLength(s,Pcap(fill(r.fb_caption)),offers,bl.notes,'كابشن فيسبوك',{pad:padW,polish:Pcap}),
         fixCapLength(s,Pcap(fillNo(r.tt_caption)),offers,bl.notes,'كابشن تيك توك',{pad:padW,polish:Pcap}),
         fixCapLength(s,Pcap(fillNo(r.ig_caption)),offers,bl.notes,'كابشن إنستغرام',{pad:padW,polish:Pcap}),
-        fixCapLength(s,Pcap(ytDesc),offers,bl.notes,'وصف يوتيوب',{pad:padW,polish:Pcap})
-      ]).then(function(caps){
+        fixCapLength(s,Pcap(ytDesc),offers,bl.notes,'وصف يوتيوب',{pad:padW,polish:Pcap}),
+        loopP
+      ]).then(function(res){var caps=res.slice(0,4);
         return addAppNotices(caps,nlines).map(function(c){return capEmoji(c,CAP_EMOJI_MAX)});
       }).then(function(caps){
       var rec={
         id:'c'+Date.now(),date:new Date().toISOString(),product:product,mode:mode,platform:plat,link:link,notes:bl.notes,
         reason:mode==='single'?String(r.reason||'').trim():((function(){var pk=cmpPickedRow();return pk?window.WOLF_COMPARE.reasonLine(Object.assign({},CMP.last,{row:pk}),pk.offer.storeName):''})()),price:(mode!=='single'&&pickedOffer&&(pickedOffer.offer||{}).price!=null?String(pickedOffer.offer.price)+' جنيه':(r.price_summary||'')),priceShort:(mode!=='single'&&pickedOffer&&(pickedOffer.offer||{}).price!=null?String(pickedOffer.offer.price)+' جنيه':String(r.price_short||'').trim()),buyer:buyer,
-        keywords:arrN(r.keywords,5).filter(Boolean),hooks:arrN(r.hooks,3),hook:0,imgPrompts:arrN(r.image_prompts,3).filter(Boolean),shotWords:arrN(r.shot_words,5).map(function(x){var w=String(x==null?'':x).trim();return shotWordAllowed(w)?w:''}),imgLines:arrN(r.image_lines,3).map(function(x){var n=Number(String(x).replace(/[^0-9]/g,''));return (n>=0&&n<=4)?n:null}),
+        keywords:arrN(r.keywords,5).filter(Boolean),hooks:arrN(r.hooks,3),hook:0,imgPrompts:arrN(r.image_prompts,3).filter(Boolean),shotWords:arrN(r.shot_words,5).map(function(x){var w=String(x==null?'':x).trim();return shotWordAllowed(w)?w:''}),shotWordsAlt:arrN(r.shot_words_alt,10).map(function(x){var w=String(x==null?'':x).trim();return shotWordAllowed(w)?w:''}),imgLines:arrN(r.image_lines,3).map(function(x){var n=Number(String(x).replace(/[^0-9]/g,''));return (n>=0&&n<=4)?n:null}),
         fb:caps[0],tt:caps[1],ig:caps[2],ytTitle:String(r.yt_title||'').trim(),ytDesc:caps[3],keyword:String(r.ig_keyword||'الرابط').trim(),offers:offers,noPrice:!!pcfg.noPrice,ptp:effPtype(mode),dp:effDplat(mode),productName:String(r.product_name||'').trim(),productDesc:P(r.product_desc,0),visualProductDesc:String(r.visual_product_desc||'').trim(),angle:String(r.marketing_angle||'').trim(),postTime:String(r.post_time||'').trim(),
         pin:pin,pinReply:pinReply,scenes:scenes,tts:tts,ov:ovAll,script:scenes.join('\n'),
         replies:replies
@@ -5909,10 +5916,10 @@ var BIG_INK_CACHE={};
 function bigWordTopY(ctx,W,H,M,t){
   var stops=[0].concat(Array.isArray(M.bounds)?M.bounds:[]),sc=0;while(sc<stops.length-1&&t>=stops[sc+1])sc++;
   sc=Math.min(sc,Math.max(0,((M.ov||[]).length-1)));
-  var w=(M.words&&M.words[sc]!=null)?String(M.words[sc]).trim():'';
-  if(w&&!shotWordAllowed(w))w='';
-  var capText=((M.scenes&&M.scenes[sc])||(M.ov||[])[sc]||'');
-  if(w&&capText&&String(capText).indexOf(w)>=0)w='';
+  var bwNext=(stops[sc+1]!=null)?stops[sc+1]:M.total;
+  var bwPlan=bigWordPlan(M.words,M.wordAlts,M.scenes,sc,Math.max(.1,bwNext-stops[sc]));
+  var bwCur=bigWordAt(bwPlan,t-stops[sc]);
+  var w=bwCur?bwCur.w:'';
   if(!w)return null;
   var key=w+'|'+W+'|'+H;
   if(BIG_INK_CACHE[key]!==undefined)return BIG_INK_CACHE[key];
@@ -6156,6 +6163,118 @@ function colorPillY(W,H,cur,imgShape){
   var y=(imgShape==='top')?(H*.025+bh+H*.07):((imgShape==='center')?(H*.5+bh/2+H*.07):H*.60);
   return clampN(y,H*.60,H*.78);
 }
+/* ---------- الكلمة الكبيرة: خطة كلمات لكل مشهد ----------
+   الكلمة بتبدأ مع أول فريم في المشهد (مش في النص التاني)، وبتفضل طول المشهد، وبتتبدل كل ما المشهد يطول.
+   المصدر الأول كلمات الموديل (shot_words + البدائل shot_words_alt)، والاحتياطي كلمات دور المشهد.
+   نفس الكلمة ما تتكررش أكتر من مرتين في المشهد الواحد (قرار المستخدم ١٥ ديسمبر ٢٠٢٦). */
+var ROLE_WORDS={
+  hook:['سؤال','فضول','لحظة'],
+  problem:['وجع يومي','تعب','إرهاق'],
+  features:['فرق حقيقي','سهولة','عملي'],
+  quality:['متانة','ثقة','أصلي'],
+  benefit:['راحة','توفير','قيمة'],
+  price:['السعر','العرض','اطلبه'],
+  cta:['دلوقتي','اطلبه','قرّب'],
+  shipping:['بسرعة','توصيل','جاهز'],
+  urgency:['الحق','قبل ما يخلص','النهارده'],
+  social:['الكل بيطلبه','رأي الناس','مجرّب'],
+  default:['تفاصيل','المنتج']
+};
+var BIGWORD_MAX_REPEAT=2;
+var BIGWORD_WIN_SEC=1.8;
+/* قايمة كلمات المشهد: الأساسية + البديلين، بعد شيل كلمات النظام والكلمات المذكورة حرفياً في جملة المشهد. */
+function bigWordList(words,alts,scenes,sc){
+  var scene=String(((scenes||[])[sc]==null)?'':(scenes||[])[sc]);
+  var raw=[];
+  if(words&&words[sc]!=null)raw.push(String(words[sc]));
+  if(alts){raw.push(String(alts[sc*2]==null?'':alts[sc*2]));raw.push(String(alts[sc*2+1]==null?'':alts[sc*2+1]))}
+  var out=[];
+  raw.forEach(function(w){
+    w=String(w||'').trim();
+    if(!w||!shotWordAllowed(w))return;
+    if(scene&&scene.indexOf(w)>=0)return;
+    if(out.indexOf(w)<0)out.push(w);
+  });
+  if(!out.length){
+    var role=sceneRoleOf(scene,sc,(scenes&&scenes.length)||5);
+    (ROLE_WORDS[role]||ROLE_WORDS.default).forEach(function(w){if(out.indexOf(w)<0&&!(scene&&scene.indexOf(w)>=0))out.push(w)});
+  }
+  return out;
+}
+/* خطة الظهور: كل نافذة ليها كلمة، وكل كلمة بتتكرر مرتين بالكتير، وتغطي المشهد كله من أوله لآخره. */
+function bigWordPlan(words,alts,scenes,sc,dur){
+  var list=bigWordList(words,alts,scenes,sc);
+  dur=Number(dur)||0;
+  if(!list.length||dur<=0)return [];
+  var n=Math.min(6,Math.max(1,Math.round(dur/BIGWORD_WIN_SEC)));
+  if(n>BIGWORD_MAX_REPEAT*list.length)n=BIGWORD_MAX_REPEAT*list.length;
+  var per=dur/n,out=[];
+  for(var k=0;k<n;k++)out.push({w:list[Math.floor(k/BIGWORD_MAX_REPEAT)%list.length],start:k*per,end:(k+1)*per});
+  return out;
+}
+function bigWordAt(plan,sloc){
+  if(!plan||!plan.length)return null;
+  for(var i=0;i<plan.length;i++){if(sloc<plan[i].end||i===plan.length-1)return plan[i]}
+  return plan[plan.length-1];
+}
+/* ظهور/اختفاء قصير جوه نافذة الكلمة نفسها، عشان التبديل ما يبقاش قطع مفاجئ. */
+function bigWordAlpha(win,sloc){
+  if(!win)return 0;
+  var len=Math.max(.001,win.end-win.start),local=sloc-win.start;
+  if(local<0||local>len)return 0;
+  var fin=Math.min(.12,len*.25),fout=Math.min(.18,len*.3);
+  var a=Math.min(1,local/Math.max(.01,fin));
+  a=Math.min(a,Math.max(0,Math.min(1,(len-local)/Math.max(.01,fout))));
+  return clampN(a,0,1);
+}
+/* ---------- نهاية الفيديو: جملة ربط حقيقية للحلقة ----------
+   لو جملة الخاتمة هي سؤال البداية نفسه أو قريبة منه، بنطلب من الموديل يعيد كتابة المشهد الخامس
+   مرة واحدة بس بجملة ربط جديدة (4 إلى 8 كلمات) تكمل نحوياً على أول ثانية. */
+var LOOP_TAIL_DUP=.6;
+function loopNorm(s){
+  return String(s==null?'':s).replace(/[\u064B-\u0652\u0640]/g,'').replace(/[^\u0600-\u06FF0-9a-zA-Z\s]/g,' ').replace(/\s+/g,' ').trim();
+}
+function loopTailOf(text){
+  var a=String(text==null?'':text).split(/[.!؟?\n]+/).map(function(x){return x.trim()}).filter(Boolean);
+  return a.length?a[a.length-1]:'';
+}
+var LOOP_STOP={'في':1,'من':1,'على':1,'عن':1,'اللي':1,'إيه':1,'ايه':1,'هو':1,'هي':1,'ده':1,'دي':1,'مش':1,'ما':1,'لا':1,'بس':1,'مع':1,'كل':1,'إن':1,'ان':1,'أن':1,'يا':1,'فيه':1,'ليه':1,'إزاي':1,'ازاي':1,'امتى':1};
+function loopWords(s){
+  return loopNorm(s).split(' ').filter(function(x){return x.length>2&&!LOOP_STOP[x]});
+}
+/* نسبة تطابق كلمات جملة الخاتمة مع سؤال البداية: 1 = نفس الكلمات. */
+function loopDupRatio(hook,tail){
+  var a=loopWords(hook),b=loopWords(tail);
+  if(!a.length||!b.length)return 0;
+  var hit=0;a.forEach(function(x){if(b.indexOf(x)>=0)hit++});
+  return hit/Math.max(1,Math.min(a.length,b.length));
+}
+function loopFixPrompt(scenes,tts){
+  return 'أنت كاتب إعلانات باللهجة المصرية. عندك فيديو من خمسة مشاهد، وأول مشهد هو سؤال الهوك.\n\n'
+    +'المشهد الأول (سؤال البداية): '+String(scenes[0]||'')+'\n\n'
+    +'المشهد الخامس الحالي: '+String(scenes[4]||'')+'\n\n'
+    +'المشهد الخامس الصوتي الحالي: '+String(tts[4]||'')+'\n\n'
+    +'المشكلة: آخر جملة في المشهد الخامس بتعيد سؤال البداية، فالفيديو بيتقفل على نفسه بتكرار.\n'
+    +'أعد كتابة المشهد الخامس بالكامل بنفس وظيفته: جملة الدعوة «التفاصيل في التعليقات» زي ما هي بالحرف، وبعدها جملة ربط جديدة من 4 إلى 8 كلمات تكمّل نحوياً على أول ثانية في الفيديو (نفس الصورة الذهنية أو نفس الموضوع) من غير ما تعيد سؤال البداية أو تكرر كلماته، ومن غير ما تبان خاتمة.\n'
+    +'ممنوع: إعادة سؤال البداية، تكرار أي جملة من المشهد الأول، طلب كتابة كلمة من المشاهد (زي «اكتب تم»)، اختراع سعر أو خامة أو ضمان، أو أي كلام بعد جملة الربط.\n'
+    +'رجّع JSON فيه scene5 (النص اللي بيتكتب على الشاشة) وtts5 (نفس المعنى مُشكَّل للصوت بالحركات، والأرقام بالحروف، ومفيش حروف إنجليزية).';
+}
+function fixLoopTail(s,scenes,tts){
+  try{
+    if(!scenes||scenes.length<5||!tts)return Promise.resolve(false);
+    var hook=String(scenes[0]||'').trim(),tail=loopTailOf(scenes[4]);
+    if(!hook||!tail)return Promise.resolve(false);
+    if(loopDupRatio(hook,tail)<LOOP_TAIL_DUP)return Promise.resolve(false);
+    var sch={type:'OBJECT',properties:{scene5:str(),tts5:str()},required:['scene5','tts5']};
+    return gem(s,loopFixPrompt(scenes,tts),sch).then(function(r){
+      var sc5=String((r&&r.scene5)||'').trim(),tt5=String((r&&r.tts5)||'').trim();
+      if(!sc5)return false;
+      if(loopDupRatio(hook,loopTailOf(sc5))>=LOOP_TAIL_DUP)return false;
+      scenes[4]=sc5;if(tt5)tts[4]=tt5;
+      return true;
+    },function(){return false});
+  }catch(e){return Promise.resolve(false)}
+}
 function renderFrame(ctx,W,H,t,M,characterRenderer){
   var pst=ptStyle(M.ptp),pal=PALS[(pst&&pst.pal)||M.pal]||PALS.green,u=W/720,B=CG(ctx);
   /* loop dissolve: the first shot is captured once it has settled (full opacity, full scale, no slide), so the last SEAM_T seconds fade into that picture and not into a half-drawn card */
@@ -6294,12 +6413,12 @@ function renderFrame(ctx,W,H,t,M,characterRenderer){
   /* الكلمة الكبيرة لازم تكون كلمة مختلفة عن الجملة بتخدم معناها (قرار المستخدم 5 ديسمبر 1:24 م، وقرار PR 97 الأصلي:
      «كلمة مستقلة لكل مشهد، من موضوع كلامه ومختلفة عن نص الجملة»). فمصدرها الوحيد هو كلمات الموديل (`shot_words`).
      لو النص مكتوب بإيد المستخدم ومفيش كلمة من الموديل، مفيش كلمة كبيرة — مش بنكرر كلمة من الجملة. */
-  var bigWord=(M.words&&M.words[sc]!=null)?String(M.words[sc]).trim():'';
-  /* كلمات النظام الداخلية (هوك/نتيجة/مشهد/CTA/الخاتمة/الحل/المشكلة) ما بتترسمش كبيرة على الشاشة */
-  if(bigWord&&!shotWordAllowed(bigWord))bigWord='';
-  if(bigWord&&capText&&String(capText).indexOf(bigWord)>=0)bigWord='';
-  if(bigWord&&sloc<0.9){
-    var wa=sloc<0.12?(sloc/0.12):(1-Math.max(0,(sloc-0.55)/0.35));
+  /* الكلمة الكبيرة بقت من خطة كلمات المشهد: بتبدأ مع أول فريم (sloc=0) وبتغطي المشهد كله بكلمة أو أكتر،
+     ومفيش كلمة بتتكرر أكتر من مرتين في المشهد. كلمات النظام والمذكورة حرفياً في جملة المشهد بتتشال في bigWordList. */
+  var bwPlan=bigWordPlan(M.words,M.wordAlts,M.scenes,sc,Math.max(.1,sh.end-sh.start));
+  var bwCur=bigWordAt(bwPlan,sloc),bigWord=bwCur?bwCur.w:'';
+  if(bigWord){
+    var wa=bigWordAlpha(bwCur,sloc);
     if(wa>0){
       /* الحجم ثابت من غير تصغير تلقائي ومن غير قص (قرار المستخدم 5 ديسمبر 1:24 م).
          الرقم النهائي لسه مستني قياس من تحليل فيديوهات ذا سول — التحليل المحفوظ (research/45-تحليل-فيديوهات-ذا-سول.md) فيه مدة اللقطات بس، مفيهوش نسبة ارتفاع الكلمة. */
@@ -7078,7 +7197,7 @@ function getModel(voice,m,cfg){
     ov:[$('#o-ov1').value.trim(),$('#o-ov2').value.trim(),$('#o-ov3').value.trim(),$('#o-ov4').value.trim(),$('#o-ov5').value.trim()],
     /* نفس الخمس خانات، بس باسم صريح: دي جمل المشاهد اللي بتتكتب على الشاشة (المشهد الأول = الهوك) */
     scenes:[$('#o-ov1').value.trim(),$('#o-ov2').value.trim(),$('#o-ov3').value.trim(),$('#o-ov4').value.trim(),$('#o-ov5').value.trim()],price:$('#o-price').value.trim(),
-    words:(state.last&&Array.isArray(state.last.shotWords))?state.last.shotWords:[],
+    words:(state.last&&Array.isArray(state.last.shotWords))?state.last.shotWords:[],wordAlts:(state.last&&Array.isArray(state.last.shotWordsAlt))?state.last.shotWordsAlt:[],
     ctaMode:state.last&&state.last.link?'link':'message',emoji:emoPicks,
     character:({wolf3d:'wolf3d',wolfphoto:'wolfphoto',none:'none',cartoon:'cartoon'})[$('#o-character').value]||'none',psound:SND.sel||'none',
     imgShape:(($('#o-imgshape')||{}).value)||'card',colors:(($('#o-colors')||{}).value||'').split(/\r?\n/).map(function(x){return String(x).trim()}),
