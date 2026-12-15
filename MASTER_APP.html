@@ -1452,12 +1452,24 @@ function materialsIn(){
   }
   return out;
 }
+/* سقف طول قيمة المواصفة الواحدة في البرومبت: ٢٠٠ حرف، والقص عند نهاية كلمة نظيفة.
+   ده سقف لعرض القيمة في البرومبت بس — مش قاعدة طول للمواصفة نفسها (قاعدة ٧ ديسمبر اتشالت بقرار المستخدم
+   ومالهاش رجوع)، ومش سقف لطول الوصف الكلي. */
+var SPEC_VALUE_MAX=200;
+function specValueClip(v){
+  var t=String(v==null?'':v).replace(/\s+/g,' ').trim();
+  if(t.length<=SPEC_VALUE_MAX)return t;
+  var cut=t.slice(0,SPEC_VALUE_MAX-1),sp=cut.lastIndexOf(' ');
+  if(sp>SPEC_VALUE_MAX*0.6)cut=cut.slice(0,sp);
+  cut=cut.replace(/[\s،,.;:\-؛]+$/,'').trim();
+  return (cut||t.slice(0,SPEC_VALUE_MAX-1))+'…';
+}
 function specsText(picked){
   if(!picked)return '';
   var o=picked.offer||picked;
   if(!o||o.error)return '';
   var rows=(Array.isArray(o.specs)?o.specs:[]).map(function(x){
-    var n=String((x&&x.name)||'').trim(),v=String((x&&x.value)||'').trim();
+    var n=String((x&&x.name)||'').trim(),v=specValueClip(x&&x.value);
     return (n&&v)?('- '+n+': '+v):'';
   }).filter(Boolean);
   if(!rows.length)return '';
