@@ -2710,7 +2710,7 @@ function analyze(){
       if(link&&ytDesc.indexOf(link)<0)ytDesc+='\n'+link;
       var scenes=arrN([r.scene1,r.scene2,r.scene3,r.scene4,r.scene5],5),tts=arrN([r.tts1,r.tts2,r.tts3,r.tts4,r.tts5],5);
       /* الحلقة: لو الخاتمة بتعيد سؤال البداية، جملة الربط بتتصلح مرة واحدة قبل ما النتيجة تتحفظ */
-      var loopP=fixLoopTail(s,scenes,tts);
+      var loopP=fixLoopTail(s,scenes,tts,r);
       var replies=(r.replies||[]).map(function(x){
         var t=fill(x.reply);
         if(linkIsUrl&&link&&t.indexOf(link)<0)t+='\n'+link;
@@ -6174,6 +6174,34 @@ function captionSegments(text){
   });
   return out;
 }
+/* تقسيم بيراعي العرض الحقيقي للخط: كل جزء لازم يتقاس سطر واحد بالظبط على مقاس النص المختار،
+   فاللي بيتعرض على الشاشة سطر واحد فعلاً مش بلوك متعدد الأسطر. النتيجة بتتخزن لكل نص/مقاس/عرض. */
+var SEG_FIT_CACHE={};
+function captionSegmentsFitted(ctx,text,size,maxW,bidi){
+  var t=String(text==null?'':text).replace(/\s+/g,' ').trim();
+  if(!t)return [];
+  var key=Math.round(size)+'|'+Math.round(maxW)+'|'+t;
+  if(SEG_FIT_CACHE[key])return SEG_FIT_CACHE[key];
+  function fits(arr){try{return capWrap(ctx,arr.join(' '),maxW,bidi).lines.length<=1}catch(e){return true}}
+  var words=t.split(' ').filter(Boolean),out=[],cur=[];
+  words.forEach(function(w){
+    var cand=cur.concat([w]);
+    if(cur.length&&!fits(cand)){out.push(cur.join(' '));cur=[w]}
+    else cur=cand;
+  });
+  if(cur.length)out.push(cur.join(' '));
+  /* جزء من كلمة واحدة بيلزق باللي قبله لو النتيجة تفضل سطر واحد */
+  var merged=[];
+  out.forEach(function(seg){
+    if(merged.length&&seg.split(' ').filter(Boolean).length<2){
+      var joined=merged[merged.length-1]+' '+seg;
+      if(fits(joined.split(' '))){merged[merged.length-1]=joined;return}
+    }
+    merged.push(seg);
+  });
+  SEG_FIT_CACHE[key]=merged;
+  return merged;
+}
 function captionWindows(segs,dur){
   dur=Number(dur)||0;
   if(!segs||!segs.length||dur<=0)return [];
@@ -6187,12 +6215,27 @@ function captionWindows(segs,dur){
   out[out.length-1].end=dur;
   return out;
 }
-/* بدايات السطور على المسار الزمني للفيديو (لصوت الكتابة): كل سطر بيبدأ في وقته جوه مشهده. */
+/* بدايات السطور على المسار الزمني للفيديو (لصوت الكتابة): نفس تقسيم العرض اللي بيتعرض بيه النص،
+   فالنقرة بتقع على أول كل سطر فعلي. من غير DOM (اختبارات) بيرجع للتقسيم بعدد الكلمات. */
 function captionCues(bounds,scenes,total){
-  var stops=[0].concat(Array.isArray(bounds)?bounds:[]),out=[];
+  var stops=[0].concat(Array.isArray(bounds)?bounds:[]),out=[],ctx=null,size=0,maxW=0,bidi=null;
+  if(typeof document!=='undefined'&&document.createElement){
+    try{
+      var dsz=(typeof dims==='function')?dims($('#o-ratio').value):[1080,1920];
+      var W=dsz[0];
+      size=W*CAPTION.size;
+      /* نفس عرض الرسم بالظبط: عرض المربع الآمن في وضع المنصة، و78% في العادي */
+      var box=(typeof safeArea==='function')?safeArea(W,dsz[1],(typeof platformSel==='function'?platformSel():'auto')):null;
+      maxW=box?Math.min(W*.78,box.right-box.left):W*.78;
+      var cv=document.createElement('canvas');ctx=cv.getContext('2d');
+      ctx.font='800 '+Math.round(size)+'px '+FONT_TEXT;
+      bidi=(window.WOLF_BIDI&&WOLF_BIDI.ok())?WOLF_BIDI:null;
+    }catch(e){ctx=null}
+  }
   for(var i=0;i<stops.length;i++){
     var st=stops[i],en=(stops[i+1]!=null)?stops[i+1]:total;
-    var wins=captionWindows(captionSegments((scenes||[])[i]||''),Math.max(.1,en-st));
+    var segs=ctx?captionSegmentsFitted(ctx,(scenes||[])[i]||'',size,maxW,bidi):captionSegments((scenes||[])[i]||'');
+    var wins=captionWindows(segs,Math.max(.1,en-st));
     wins.forEach(function(w){out.push(st+w.start)});
   }
   return out;
@@ -6215,6 +6258,17 @@ function safeArea(W,H,platform){
 }
 /* حدود النص للفريم الحالي — بيقراها capFit وkinetic بدل الثوابت العامة لما تكون متظبطة. */
 var CAP_SAFE=null;
+/* مواضع الستيكرز: نفس النسب القديمة بالحرف، وبتتقص على المربع الآمن في وضع المنصة بس
+   (الوضع العادي بيفضل زي ما هو). padX/padY = نص مقاس العنصر عشان ما يخرجش نصه بره المربع. */
+function stkAnchor(W,H,box,fx,fy,padX,padY){
+  var x=W*fx,y=H*fy;
+  if(box&&box.platform){
+    var l=box.left+(padX||0),r=Math.max(l,box.right-(padX||0));
+    var t=box.top+(padY||0),b=Math.max(t,box.bottom-(padY||0));
+    x=clampN(x,l,r);y=clampN(y,t,b);
+  }
+  return {x:x,y:y};
+}
 function textMotion(){try{var m=store.get('aff_textmotion','pop');return TEXT_MOTION[m]?m:'pop'}catch(e){return 'pop'}}
 function wordIn(style,local,idx){
   var p=(local-idx*.11)/.3;
@@ -6501,20 +6555,26 @@ function loopFixPrompt(scenes,tts){
     +'المشكلة: آخر جملة في المشهد الخامس بتعيد سؤال البداية، فالفيديو بيتقفل على نفسه بتكرار.\n'
     +'أعد كتابة المشهد الخامس بالكامل بنفس وظيفته: جملة الدعوة «التفاصيل في التعليقات» زي ما هي بالحرف، وبعدها جملة ربط جديدة من 4 إلى 8 كلمات تكمّل نحوياً على أول ثانية في الفيديو (نفس الصورة الذهنية أو نفس الموضوع) من غير ما تعيد سؤال البداية أو تكرر كلماته، ومن غير ما تبان خاتمة.\n'
     +'ممنوع: إعادة سؤال البداية، تكرار أي جملة من المشهد الأول، طلب كتابة كلمة من المشاهد (زي «اكتب تم»)، اختراع سعر أو خامة أو ضمان، أو أي كلام بعد جملة الربط.\n'
-    +'رجّع JSON فيه scene5 (النص اللي بيتكتب على الشاشة) وtts5 (نفس المعنى مُشكَّل للصوت بالحركات، والأرقام بالحروف، ومفيش حروف إنجليزية).';
+    +'ورجّع كمان word5: الكلمة الكبيرة اللي بتظهر في منتصف الشاشة في المشهد الخامس — من كلمة إلى كلمتين، من معنى المشهد الجديد، ومختلفة عن نص جملته (مش مقتطفة منها)، ومش من كلمات النظام دي: هوك، نتيجة، مشهد، CTA، الخاتمة، الحل، المشكلة، ومش مكررة كلمة المشهد الأول.\n'
+    +'رجّع JSON فيه scene5 (النص اللي بيتكتب على الشاشة) وtts5 (نفس المعنى مُشكَّل للصوت بالحركات، والأرقام بالحروف، ومفيش حروف إنجليزية) وword5 (الكلمة الكبيرة للمشهد الخامس).';
 }
-function fixLoopTail(s,scenes,tts){
+function fixLoopTail(s,scenes,tts,raw){
   try{
     if(!scenes||scenes.length<5||!tts)return Promise.resolve(false);
     var hook=String(scenes[0]||'').trim(),tail=loopTailOf(scenes[4]);
     if(!hook||!tail)return Promise.resolve(false);
     if(loopDupRatio(hook,tail)<LOOP_TAIL_DUP)return Promise.resolve(false);
-    var sch={type:'OBJECT',properties:{scene5:str(),tts5:str()},required:['scene5','tts5']};
-    return gem(s,loopFixPrompt(scenes,tts),sch).then(function(r){
-      var sc5=String((r&&r.scene5)||'').trim(),tt5=String((r&&r.tts5)||'').trim();
+    var sch={type:'OBJECT',properties:{scene5:str(),tts5:str(),word5:str()},required:['scene5','tts5','word5']};
+    return gem(s,loopFixPrompt(scenes,tts),sch).then(function(res){
+      var sc5=String((res&&res.scene5)||'').trim(),tt5=String((res&&res.tts5)||'').trim(),w5=String((res&&res.word5)||'').trim();
       if(!sc5)return false;
       if(loopDupRatio(hook,loopTailOf(sc5))>=LOOP_TAIL_DUP)return false;
       scenes[4]=sc5;if(tt5)tts[4]=tt5;
+      /* الكلمة الكبيرة للمشهد الخامس بتتحدّث مع النص الجديد: مش مسموحة كلمة نظام، ومش كلمة مذكورة في الجملة */
+      if(w5&&shotWordAllowed(w5)&&sc5.indexOf(w5)<0&&raw){
+        if(!Array.isArray(raw.shot_words))raw.shot_words=[];
+        raw.shot_words[4]=w5;
+      }
       return true;
     },function(){return false});
   }catch(e){return Promise.resolve(false)}
@@ -6544,41 +6604,54 @@ function renderFrame(ctx,W,H,t,M,characterRenderer){
   var lb=M.lib;
   /* مواضع الشارات على اليمين: شارة السعر فوق، وتحتها «أفضل سعر» وبعدها «حصري» — كل واحدة تحت اللي قبلها
      بمسافة ثابتة بالبكسل (مش بنسبة من الطول)، فالشارات ما تتقاطعش على أي نسبة أبعاد. */
+  /* المنطقة الآمنة بتاعة الفريم: المربع الموحّد في وضع المنصة، والهامش العادي في الوضع التلقائي/العام.
+     الستيكرز وشارة السعر بيتقصّوا عليها بنفس دالة stkAnchor (الوضع العادي ما اتغيرش). */
+  var stkBox=safeArea(W,H,M.platform);
+  var P_ARROW=stkAnchor(W,H,stkBox,.5,.14,40*u,40*u),
+      P_CURVE=stkAnchor(W,H,stkBox,.5,.17,50*u,40*u),
+      P_STARS=stkAnchor(W,H,stkBox,.5,.085,35*u,30*u),
+      P_CHECK=stkAnchor(W,H,stkBox,.18,.10,34*u,34*u),
+      P_FAST=stkAnchor(W,H,stkBox,.27,.29,60*u,40*u),
+      P_LIM=stkAnchor(W,H,stkBox,.3,.25,60*u,40*u);
   var yPrice=H*.15,yBest=yPrice+70*u,yExcl=yPrice+150*u;
+  var P_BEST=stkAnchor(W,H,stkBox,.74,yBest/H,60*u,35*u),
+      P_EXCL=stkAnchor(W,H,stkBox,.7,yExcl/H,60*u,35*u),
+      P_PRICE=stkAnchor(W,H,stkBox,.80,yPrice/H,90*u,34*u);
+  yBest=P_BEST.y;yExcl=P_EXCL.y;yPrice=P_PRICE.y;
   /* «ثابت محدود» = التوقيت القديم بعناصر كتير مع بعض. «متناغم مع المشهد/الكلام» (الافتراضي) = عنصر واحد
      لكل مشهد من stickerPlan، بيظهر ويختفي في ٣–٥ ثوانٍ تقريباً، فمفيش تكدس ولا شارة قعدة ١٤ ثانية. */
   var fixedMode=lb.mode==='fixed';
   var stkPlan=fixedMode?null:stickerPlan(M),stkCur=fixedMode?null:stickerAt(stkPlan,t);
   if(fixedMode){
-    if(lb.arrow){var a=pop(b1+.2,b2-.1);if(a>0)drawArrow(B,W*.5,H*.14,a*u*.9,t,0)}
-    if(lb.curve){var ac=pop(b1+.35,b2-.1);if(ac>0)drawCurveArrow(ctx,W*.5,H*.17,u*1.15,clampN((t-b1-.35)/.7,0,1),!!lb.curveFlip)}
-    if(lb.stars){var ast=pop(b1+.5,b2-.1);if(ast>0)drawStars(ctx,W*.5,H*.085,25*u*ast,t,b1+.5)}
-    if(lb.check){var ach=pop(b1+.6,b2-.1);if(ach>0)drawCheckCircle(ctx,W*.18,H*.10,34*u*ach,clampN((t-b1-.6)/.6,0,1))}
-    if(lb.best){var a1=pop(b1+.4,b2-.1);if(a1>0)drawBadge(B,'best',W*.74,yBest,a1*u*1.05,t,7)}
-    if(lb.fast){var a2=pop(b1+.9,b2-.1);if(a2>0)drawBadge(B,'fast',W*.27,H*.29,a2*u*1.0,t,-6)}
-    if(lb.excl){var a3=pop(b2+.3,M.total+1);if(a3>0)drawBadge(B,'excl',W*.7,yExcl,a3*u*1.1,t,6)}
-    if(lb.lim){var a4=pop(b2+.7,M.total+1);if(a4>0)drawBadge(B,'lim',W*.3,H*.25,a4*u*1.05,t,-6)}
+    if(lb.arrow){var a=pop(b1+.2,b2-.1);if(a>0)drawArrow(B,P_ARROW.x,P_ARROW.y,a*u*.9,t,0)}
+    if(lb.curve){var ac=pop(b1+.35,b2-.1);if(ac>0)drawCurveArrow(ctx,P_CURVE.x,P_CURVE.y,u*1.15,clampN((t-b1-.35)/.7,0,1),!!lb.curveFlip)}
+    if(lb.stars){var ast=pop(b1+.5,b2-.1);if(ast>0)drawStars(ctx,P_STARS.x,P_STARS.y,25*u*ast,t,b1+.5)}
+    if(lb.check){var ach=pop(b1+.6,b2-.1);if(ach>0)drawCheckCircle(ctx,P_CHECK.x,P_CHECK.y,34*u*ach,clampN((t-b1-.6)/.6,0,1))}
+    if(lb.best){var a1=pop(b1+.4,b2-.1);if(a1>0)drawBadge(B,'best',P_BEST.x,yBest,a1*u*1.05,t,7)}
+    if(lb.fast){var a2=pop(b1+.9,b2-.1);if(a2>0)drawBadge(B,'fast',P_FAST.x,P_FAST.y,a2*u*1.0,t,-6)}
+    if(lb.excl){var a3=pop(b2+.3,M.total+1);if(a3>0)drawBadge(B,'excl',P_EXCL.x,yExcl,a3*u*1.1,t,6)}
+    if(lb.lim){var a4=pop(b2+.7,M.total+1);if(a4>0)drawBadge(B,'lim',P_LIM.x,P_LIM.y,a4*u*1.05,t,-6)}
   }else if(stkCur){
     var sa=easeBack(clampN((t-stkCur.start)/.3,0,1))*clampN((stkCur.end-t)/.2,0,1),kd=stkCur.kind;
     if(sa>0){
-      if(kd==='arrow')drawArrow(B,W*.5,H*.14,sa*u*.9,t,0);
-      else if(kd==='curve')drawCurveArrow(ctx,W*.5,H*.17,u*1.15,clampN((t-stkCur.start)/.7,0,1),!!lb.curveFlip);
-      else if(kd==='stars')drawStars(ctx,W*.5,H*.085,25*u*sa,t,stkCur.start);
-      else if(kd==='check')drawCheckCircle(ctx,W*.18,H*.10,34*u*sa,clampN((t-stkCur.start)/.6,0,1));
-      else if(kd==='best')drawBadge(B,'best',W*.74,yBest,sa*u*1.05,t,7);
-      else if(kd==='fast')drawBadge(B,'fast',W*.27,H*.29,sa*u*1.0,t,-6);
-      else if(kd==='excl')drawBadge(B,'excl',W*.7,yExcl,sa*u*1.1,t,6);
-      else if(kd==='lim')drawBadge(B,'lim',W*.3,H*.25,sa*u*1.05,t,-6);
+      if(kd==='arrow')drawArrow(B,P_ARROW.x,P_ARROW.y,sa*u*.9,t,0);
+      else if(kd==='curve')drawCurveArrow(ctx,P_CURVE.x,P_CURVE.y,u*1.15,clampN((t-stkCur.start)/.7,0,1),!!lb.curveFlip);
+      else if(kd==='stars')drawStars(ctx,P_STARS.x,P_STARS.y,25*u*sa,t,stkCur.start);
+      else if(kd==='check')drawCheckCircle(ctx,P_CHECK.x,P_CHECK.y,34*u*sa,clampN((t-stkCur.start)/.6,0,1));
+      else if(kd==='best')drawBadge(B,'best',P_BEST.x,yBest,sa*u*1.05,t,7);
+      else if(kd==='fast')drawBadge(B,'fast',P_FAST.x,P_FAST.y,sa*u*1.0,t,-6);
+      else if(kd==='excl')drawBadge(B,'excl',P_EXCL.x,yExcl,sa*u*1.1,t,6);
+      else if(kd==='lim')drawBadge(B,'lim',P_LIM.x,P_LIM.y,sa*u*1.05,t,-6);
     }
   }
-  if(M.price&&t>=b2){var ps=easeBack((t-b2-.2)/.4)*(1+.04*Math.sin(t*6));if(ps>0)pill(ctx,W,H,M.price,W*.80,yPrice,34*u*.88,pal[2],'#2b1b00',ps)}
+  if(M.price&&t>=b2){var ps=easeBack((t-b2-.2)/.4)*(1+.04*Math.sin(t*6));if(ps>0)pill(ctx,W,H,M.price,P_PRICE.x,yPrice,34*u*.88,pal[2],'#2b1b00',ps)}
   /* تحديد حوالين السعر: بيبدأ بعد ما الشارة تستقر، وبيترسم في نص ثانية.
      في الوضع المتناغم بيظهر بس في اللحظة اللي هو فيها الستيكر النشط. */
   var ringOn=fixedMode?(lb.ring&&lb.ring!=='none'):!!(stkCur&&stkCur.kind==='ring');
   if(ringOn&&M.price&&t>=b2){
     var rs=34*u*.88,rv=fixedMode?clampN((t-b2-.55)/.55,0,1):clampN((t-stkCur.start)/.55,0,1);
     if(rv>0){
-      var pw,rcx=W*.80,rrs=rs;
+      var pw,rcx=P_PRICE.x,rrs=rs;
       if(PILL_LAST&&PILL_LAST.w>0){pw=PILL_LAST.w;rcx=PILL_LAST.cx;rrs=PILL_LAST.size}
       else{ctx.save();ctx.font='800 '+rs+'px '+FONT;pw=ctx.measureText(emoSafe(M.price)).width+rs*1.4;ctx.restore()}
       drawRing(ctx,rcx,yPrice,pw/2+15*u,rrs*.9+11*u,rv,lb.ring&&lb.ring!=='none'?lb.ring:'circle');
@@ -6664,11 +6737,17 @@ function renderFrame(ctx,W,H,t,M,characterRenderer){
      فالفيديو بيبدأ بجملة المشهد الأول مباشرة ومن غير سؤالين هوك ورا بعض. النص من M.scenes (جملة كاملة). */
   var ov=(M.scenes&&M.scenes[sc]!=null)?M.scenes[sc]:(M.ov[sc]||''),capText=ov,capLocal=sl;
   /* سطر واحد في المرة: النص بيتقسم لجمل قصيرة وكل جملة بتظهر لوحدها بمدة نسبية لعدد كلماتها */
-  var capWins=captionWindows(captionSegments(capText),Math.max(.1,sh.end-sh.start));
+  CAP_SAFE=safeArea(W,H,M.platform);
+  /* كل جزء لازم يدخل سطر واحد بالظبط على مقاس النص المختار (مقاس المنطقة الآمنة)، فاللي بيتعرض
+     على الشاشة سطر واحد فعلاً، وبعدين يختفي ويظهر اللي بعده. */
+  var capSize=W*CAPTION.size*(pst?pst.size:1);
+  var capMaxW=(CAP_SAFE?Math.min(W*.78,CAP_SAFE.right-CAP_SAFE.left):W*.78);
+  var capBidi=(window.WOLF_BIDI&&WOLF_BIDI.ok())?WOLF_BIDI:null;
+  var capSegs=(function(){ctx.save();ctx.font='800 '+Math.round(capSize)+'px '+FONT_TEXT;var r=captionSegmentsFitted(ctx,capText,capSize,capMaxW,capBidi);ctx.restore();return r})();
+  var capWins=captionWindows(capSegs,Math.max(.1,sh.end-sh.start));
   var capI=captionIndexAt(capWins,sloc),capSeg=capWins.length?capWins[capI].text:capText;
   var capSegLocal=capWins.length?Math.max(0,sloc-capWins[capI].start):capLocal;
-  CAP_SAFE=safeArea(W,H,M.platform);
-  if(capSeg)(window.kinetic||kinetic)(ctx,W,H,capSeg,capSegLocal,H*CAPTION.y,W*CAPTION.size*(pst?pst.size:1),CAPTION.fill,CAPTION.stroke,false);
+  if(capSeg)(window.kinetic||kinetic)(ctx,W,H,capSeg,capSegLocal,H*CAPTION.y,capSize,CAPTION.fill,CAPTION.stroke,false);
   CAP_SAFE=null;
   if(lb.ul&&capText)drawUnderline(ctx,CAP_BOX,clampN((capLocal-.9)/.5,0,1));
   /* إيموجي المكتبة: واحد بالكتير في المشهد، فوق الكابشن على اليمين. */

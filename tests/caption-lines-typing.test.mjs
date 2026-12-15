@@ -99,12 +99,35 @@ test('وضع المنصة: المربع الموحّد x 120..780 و y 288..1248
 });
 
 test('الرسم بيرسم سطر واحد بس في المرة الواحدة', () => {
-  assert.match(html, /var capWins=captionWindows\(captionSegments\(capText\),Math\.max\(\.1,sh\.end-sh\.start\)\);/);
+  /* التقسيم بقى بيراعي عرض السطر الحقيقي: كل جزء لازم يتقاس سطر واحد على مقاس النص */
+  assert.match(html, /var capSegs=\(function\(\)\{ctx\.save\(\);ctx\.font='800 '\+Math\.round\(capSize\)\+'px '\+FONT_TEXT;var r=captionSegmentsFitted\(ctx,capText,capSize,capMaxW,capBidi\);ctx\.restore\(\);return r\}\)\(\);/);
+  assert.match(html, /var capWins=captionWindows\(capSegs,Math\.max\(\.1,sh\.end-sh\.start\)\);/);
   assert.match(html, /var capI=captionIndexAt\(capWins,sloc\),capSeg=capWins\.length\?capWins\[capI\]\.text:capText;/);
   assert.match(html, /\(window\.kinetic\|\|kinetic\)\(ctx,W,H,capSeg,capSegLocal,/);
   /* النص بيتظبط على المنطقة الآمنة قبل الرسم وبيرجع زي ما كان بعده */
   assert.match(html, /CAP_SAFE=safeArea\(W,H,M\.platform\);/);
   assert.match(html, /CAP_SAFE=null;/);
+});
+
+test('كل سطر معروض بيتقاس سطر واحد على مقاس النص', () => {
+  /* capWrap الحقيقي من الملف + تقسيم بالعرض: أي جزء لازم يرجع سطر واحد */
+  const capWrap = grab('capWrap');
+  const fit = grab('captionSegmentsFitted');
+  const api2 = new Function('var SEG_FIT_CACHE={};' + capWrap + '\n' + fit + '\nreturn captionSegmentsFitted;')();
+  const ctx = {
+    fontSize: 49,
+    set font(v) { const m = / (\d+)px/.exec(v); if (m) this.fontSize = Number(m[1]); },
+    get font() { return '800 ' + this.fontSize + 'px Cairo'; },
+    measureText(t) { return { width: String(t).length * this.fontSize * 0.5 }; },
+  };
+  const text = 'عمركم حسيتوا إن غسيل البطاطين في الشتا بياخد أسبوع كامل ومفيش مكان تنشفوا فيه؟';
+  const wrap = new Function(capWrap + '\nreturn capWrap;')();
+  const segs = api2(ctx, text, 49, 560, null);
+  assert.ok(segs.length > 1, 'النص الطويل اتقسم');
+  segs.forEach((seg) => {
+    const lines = wrap(ctx, seg, 560, null).lines;
+    assert.equal(lines.length, 1, 'السطر «' + seg + '» بيتقسم ' + lines.length + ' سطر');
+  });
 });
 
 test('صوت الكتابة: إعداد بسقف ٣٥٪ ونسبة افتراضية ٢٥٪', () => {
