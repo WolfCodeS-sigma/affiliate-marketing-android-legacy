@@ -16,7 +16,22 @@ function grab(name) {
   throw new Error('unbalanced ' + name);
 }
 
-const api = new Function(grab('wordCount') + '\n' + grab('capWcText') + '\n' + grab('capWcLine') + '\nreturn {capWcLine:capWcLine,capWcText:capWcText};')();
+function grabVar(name) {
+  const head = 'var ' + name + '=';
+  const i = html.indexOf(head);
+  assert.ok(i > -1, 'missing var ' + name);
+  let j = i + head.length;
+  while (j < html.length && html[j] !== '[' && html[j] !== '{') j++;
+  const open = html[j], close = open === '[' ? ']' : '}';
+  let d = 0;
+  for (let k = j; k < html.length; k++) {
+    if (html[k] === open) d++;
+    else if (html[k] === close) { d--; if (!d) return html.slice(i, html.indexOf(';', k) + 1); }
+  }
+  throw new Error('unbalanced var ' + name);
+}
+
+const api = new Function(grabVar('CAP_LEN') + '\n' + grab('capLenOf') + '\n' + grab('wordCount') + '\n' + grab('capWcText') + '\n' + grab('capWcLine') + '\nreturn {capWcLine:capWcLine,capWcText:capWcText};')();
 
 function words(n) { return Array.from({ length: n }, (_, i) => 'كلمة' + i).join(' '); }
 
@@ -28,19 +43,21 @@ test('مركز النشر فيه عدّاد كلمات جوه كارت الكا�
 });
 
 test('العدّاد بيعرض نفس نص عدّاد التحليل', () => {
-  const r = { fb: words(372) };
-  assert.equal(api.capWcLine(r, 'fb'), api.capWcText(r.fb));
-  assert.match(api.capWcLine(r, 'fb'), /عدد الكلمات: 372 \(داخل 350 إلى 400\)/);
+  const r = { fb: words(200) };
+  assert.equal(api.capWcLine(r, 'fb'), api.capWcText(r.fb, 'fb'));
+  assert.match(api.capWcLine(r, 'fb'), /عدد الكلمات: 200 \(داخل 120 إلى 250\)/);
 });
 
-test('برّه النطاق: نفس الصياغة', () => {
+test('برّه النطاق: نفس الصياغة، والنطاق حسب المنصة', () => {
   const r = { ig: words(300) };
-  assert.match(api.capWcLine(r, 'ig'), /عدد الكلمات: 300 \(المطلوب 350 إلى 400\)/);
+  assert.match(api.capWcLine(r, 'ig'), /عدد الكلمات: 300 \(المطلوب 30 إلى 80\)/);
+  const f = { fb: words(60) };
+  assert.match(api.capWcLine(f, 'fb'), /عدد الكلمات: 60 \(المطلوب 120 إلى 250\)/);
 });
 
 test('يوتيوب بيعدّ الوصف مش العنوان', () => {
-  const r = { ytTitle: 'عنوان قصير', ytDesc: words(380) };
-  assert.match(api.capWcLine(r, 'yt'), /عدد الكلمات: 380/);
+  const r = { ytTitle: 'عنوان قصير', ytDesc: words(60) };
+  assert.match(api.capWcLine(r, 'yt'), /عدد الكلمات: 60 \(داخل 30 إلى 80\)/);
 });
 
 test('مفيش كابشن = عدّاد فاضي', () => {
