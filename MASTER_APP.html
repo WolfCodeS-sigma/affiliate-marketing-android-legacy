@@ -6381,16 +6381,20 @@ function drawUnderline(ctx,b,prog){
   ctx.restore();
 }
 var PILL_LAST=null;
-function pill(ctx,W,H,text,x,y,size,bg,fg,s){text=emoSafe(text);
+function pill(ctx,W,H,text,x,y,size,bg,fg,s,box){text=emoSafe(text);
   ctx.save();ctx.font='800 '+size+'px '+FONT;
   /* سقف عرض المربع 76% من الكادر: لو النص أوسع بنصغّر الخط لحد ما يدخل، وبعدين بنزحزح المركز
      عشان الحواف تفضل جوه هامش 4% من اليمين والشمال. */
-  var maxPillW=W*.76,guard=0;
-  while(ctx.measureText(text).width+size*1.4>maxPillW&&size>10&&guard++<300){size-=1;ctx.font='800 '+size+'px '+FONT}
+  /* في وضع المنصة المربع الآمن هو الحد: لو السعر طويل بنصغّر الخط لحد ما يدخل جواه،
+     وبعد كده بنزحزح المركز بين حدين المربع نفسه. غير كده نفس القاعدة القديمة (٧٦٪ و٤٪). */
+  var pl=box&&box.platform?box.left+8:W*.04, pr=box&&box.platform?box.right-8:W-W*.04;
+  var maxPillW=Math.max(120,pr-pl),guard=0;
+  while(ctx.measureText(text).width+size*1.4+size*.12>maxPillW&&size>10&&guard++<300){size-=1;ctx.font='800 '+size+'px '+FONT}
   var w=ctx.measureText(text).width+size*1.4,h=size*1.8;
-  var sc=Math.abs(Number(s)||1),half=(w/2)*sc,edge=W*.04,cx=x;
-  if(cx-half<edge)cx=edge+half;
-  if(cx+half>W-edge)cx=W-edge-half;
+  /* الحد الخارجي للبرشام = نص العرض + نص سماكة الحد */
+  var sc=Math.abs(Number(s)||1),half=(w/2+size*.06)*sc,cx=x;
+  if(cx-half<pl)cx=pl+half;
+  if(cx+half>pr)cx=pr-half;
   PILL_LAST={w:w*sc,size:size,cx:cx};
   ctx.translate(cx,y);ctx.scale(s,s);
   ctx.fillStyle=bg;ctx.strokeStyle='#fff';ctx.lineWidth=size*.12;ctx.beginPath();var r=h/2;ctx.moveTo(-w/2+r,-h/2);ctx.arcTo(w/2,-h/2,w/2,h/2,r);ctx.arcTo(w/2,h/2,-w/2,h/2,r);ctx.arcTo(-w/2,h/2,-w/2,-h/2,r);ctx.arcTo(-w/2,-h/2,w/2,-h/2,r);ctx.closePath();ctx.fill();ctx.stroke();
@@ -6452,7 +6456,11 @@ function stickerPlan(M){
       for(var k=0;k<pool.length;k++){if(pool[k]!==prev){pick=pool[k];break}}
       if(!pick)pick=pool[0]||'';
     }else{
-      var chosen=STICKER_ORDER.filter(function(k){return !!lb[k]&&stickerAllowed(k,ptp)});
+      var chosen=STICKER_ORDER.filter(function(k){
+        /* «تحديد السعر» بيتفعّل بس لما المستخدم يختار شكل (دايرة/مستطيل)، مش لما تكون «مفيش» */
+        if(k==='ring')return !!lb.ring&&lb.ring!=='none'&&stickerAllowed(k,ptp);
+        return !!lb[k]&&stickerAllowed(k,ptp);
+      });
       if(!chosen.length)return out;
       pick=chosen[i%chosen.length];
     }
@@ -6619,16 +6627,19 @@ function renderFrame(ctx,W,H,t,M,characterRenderer){
   /* المنطقة الآمنة بتاعة الفريم: المربع الموحّد في وضع المنصة، والهامش العادي في الوضع التلقائي/العام.
      الستيكرز وشارة السعر بيتقصّوا عليها بنفس دالة stkAnchor (الوضع العادي ما اتغيرش). */
   var stkBox=safeArea(W,H,M.platform);
-  var P_ARROW=stkAnchor(W,H,stkBox,.5,.14,40*u,40*u),
-      P_CURVE=stkAnchor(W,H,stkBox,.5,.17,50*u,40*u),
-      P_STARS=stkAnchor(W,H,stkBox,.5,.085,35*u,30*u),
-      P_CHECK=stkAnchor(W,H,stkBox,.18,.10,34*u,34*u),
-      P_FAST=stkAnchor(W,H,stkBox,.27,.29,60*u,40*u),
-      P_LIM=stkAnchor(W,H,stkBox,.3,.25,60*u,40*u);
+  /* نص مقاس كل عنصر بالبكسل (مقاس على فريم 1080×1920) عشان القص يبقى على حدوده الفعلية مش على مركزه:
+     الأسهم والنجوم والشارات بتمتد بره نقطة الارتكاز، فالبادينج لازم يساوي أوسع امتداد ليها. */
+  var STK_PAD={arrow:[40,70],curve:[115,90],stars:[165,50],check:[45,55],badge:[110,60],price:[110,60]};
+  var P_ARROW=stkAnchor(W,H,stkBox,.5,.14,STK_PAD.arrow[0]*u,STK_PAD.arrow[1]*u),
+      P_CURVE=stkAnchor(W,H,stkBox,.5,.17,STK_PAD.curve[0]*u,STK_PAD.curve[1]*u),
+      P_STARS=stkAnchor(W,H,stkBox,.5,.085,STK_PAD.stars[0]*u,STK_PAD.stars[1]*u),
+      P_CHECK=stkAnchor(W,H,stkBox,.18,.10,STK_PAD.check[0]*u,STK_PAD.check[1]*u),
+      P_FAST=stkAnchor(W,H,stkBox,.27,.29,STK_PAD.badge[0]*u,STK_PAD.badge[1]*u),
+      P_LIM=stkAnchor(W,H,stkBox,.3,.25,STK_PAD.badge[0]*u,STK_PAD.badge[1]*u);
   var yPrice=H*.15,yBest=yPrice+70*u,yExcl=yPrice+150*u;
-  var P_BEST=stkAnchor(W,H,stkBox,.74,yBest/H,60*u,35*u),
-      P_EXCL=stkAnchor(W,H,stkBox,.7,yExcl/H,60*u,35*u),
-      P_PRICE=stkAnchor(W,H,stkBox,.80,yPrice/H,90*u,34*u);
+  var P_BEST=stkAnchor(W,H,stkBox,.74,yBest/H,STK_PAD.badge[0]*u,STK_PAD.badge[1]*u),
+      P_EXCL=stkAnchor(W,H,stkBox,.7,yExcl/H,STK_PAD.badge[0]*u,STK_PAD.badge[1]*u),
+      P_PRICE=stkAnchor(W,H,stkBox,.80,yPrice/H,STK_PAD.price[0]*u,STK_PAD.price[1]*u);
   yBest=P_BEST.y;yExcl=P_EXCL.y;yPrice=P_PRICE.y;
   /* «ثابت محدود» = التوقيت القديم بعناصر كتير مع بعض. «متناغم مع المشهد/الكلام» (الافتراضي) = عنصر واحد
      لكل مشهد من stickerPlan، بيظهر ويختفي في ٣–٥ ثوانٍ تقريباً، فمفيش تكدس ولا شارة قعدة ١٤ ثانية. */
@@ -6656,17 +6667,24 @@ function renderFrame(ctx,W,H,t,M,characterRenderer){
       else if(kd==='lim')drawBadge(B,'lim',P_LIM.x,P_LIM.y,sa*u*1.05,t,-6);
     }
   }
-  if(M.price&&t>=b2){var ps=easeBack((t-b2-.2)/.4)*(1+.04*Math.sin(t*6));if(ps>0)pill(ctx,W,H,M.price,P_PRICE.x,yPrice,34*u*.88,pal[2],'#2b1b00',ps)}
+  if(M.price&&t>=b2){var ps=easeBack((t-b2-.2)/.4)*(1+.04*Math.sin(t*6));if(ps>0)pill(ctx,W,H,M.price,P_PRICE.x,yPrice,34*u*.88,pal[2],'#2b1b00',ps,stkBox)}
   /* تحديد حوالين السعر: بيبدأ بعد ما الشارة تستقر، وبيترسم في نص ثانية.
      في الوضع المتناغم بيظهر بس في اللحظة اللي هو فيها الستيكر النشط. */
-  var ringOn=fixedMode?(lb.ring&&lb.ring!=='none'):!!(stkCur&&stkCur.kind==='ring');
+  var ringShape=(lb.ring&&lb.ring!=='none')?lb.ring:null;
+  var ringOn=!!ringShape&&(fixedMode?true:!!(stkCur&&stkCur.kind==='ring'));
   if(ringOn&&M.price&&t>=b2){
     var rs=34*u*.88,rv=fixedMode?clampN((t-b2-.55)/.55,0,1):clampN((t-stkCur.start)/.55,0,1);
     if(rv>0){
       var pw,rcx=P_PRICE.x,rrs=rs;
       if(PILL_LAST&&PILL_LAST.w>0){pw=PILL_LAST.w;rcx=PILL_LAST.cx;rrs=PILL_LAST.size}
       else{ctx.save();ctx.font='800 '+rs+'px '+FONT;pw=ctx.measureText(emoSafe(M.price)).width+rs*1.4;ctx.restore()}
-      drawRing(ctx,rcx,yPrice,pw/2+15*u,rrs*.9+11*u,rv,lb.ring&&lb.ring!=='none'?lb.ring:'circle');
+      var rrx=pw/2+15*u,rry=rrs*.9+11*u;
+      if(stkBox&&stkBox.platform){
+        var m8=8*u;
+        rrx=Math.min(rrx,Math.max(24*u,stkBox.right-rcx-m8),Math.max(24*u,rcx-stkBox.left-m8));
+        rry=Math.min(rry,Math.max(24*u,stkBox.bottom-yPrice-m8),Math.max(24*u,yPrice-stkBox.top-m8));
+      }
+      drawRing(ctx,rcx,yPrice,rrx,rry,rv,ringShape);
     }
   }/* الشارة في المنطقة الآمنة أعلى اليمين، بعيد عن نص الدعوة (نفس القيم اللي كان اللف في runtime-enhancements بيحاول يفرضها) */
   /* الشخصية والستيكر عنصرين مستقلين: الستيكر بيترسم لما يكون مفعّل مهما كانت الشخصية المختارة.
