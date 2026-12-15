@@ -39,18 +39,19 @@ const SRC = [
   html.match(/var WPS_SPEECH=[^\n]*\n/)[0],
   html.match(/var HASH_TAGS_AFF=[^\n]*\n/)[0],
   grabVar('MATERIAL_WORDS'), grabVar('PLAT_LABEL'), grabVar('PLAT_PACE'), grabVar('CAP_LEN'),
+  html.match(/var SPEC_VALUE_MAX=[^\n]*\n/)[0],
   html.match(/var CAP_LEN_CEIL=[^\n]*\n/)[0],
   grab('capLenOf'),
   'function resOverlay(){return ""}',
   'function pickedText(){return ""}',
-  grab('materialHits'), grab('materialsIn'), grab('specsText'), grab('materialLine'),
+  grab('materialHits'), grab('materialsIn'), grab('specValueClip'), grab('specsText'), grab('materialLine'),
   'var __dp="own";',
   'function effDplat(mode){return __dp}',
   'var store={get:function(){return 0},set:function(){return true}};',
   grab('insBlock'), grab('tplBlock'), grab('hardRules'), grab('platBlock'), grab('buildPrompt'),
 ].join('\n');
 
-const factory = new Function(SRC + '\nreturn {buildPrompt:buildPrompt,capLenOf:capLenOf,CAP_LEN:CAP_LEN,materialHits:materialHits,materialsIn:materialsIn,specsText:specsText,materialLine:materialLine,setDp:function(d){__dp=d},INS_GENERAL:INS_GENERAL,INS_FURNITURE:INS_FURNITURE,INS_AFFILIATE:INS_AFFILIATE,HARD_RULES:HARD_RULES,TPL_PLAT:TPL_PLAT,hardRules:hardRules,HASH_TAGS_AFF:HASH_TAGS_AFF,HASH_TAGS_FURN:HASH_TAGS_FURN};');
+const factory = new Function(SRC + '\nreturn {buildPrompt:buildPrompt,specValueClip:specValueClip,SPEC_VALUE_MAX:SPEC_VALUE_MAX,capLenOf:capLenOf,CAP_LEN:CAP_LEN,materialHits:materialHits,materialsIn:materialsIn,specsText:specsText,materialLine:materialLine,setDp:function(d){__dp=d},INS_GENERAL:INS_GENERAL,INS_FURNITURE:INS_FURNITURE,INS_AFFILIATE:INS_AFFILIATE,HARD_RULES:HARD_RULES,TPL_PLAT:TPL_PLAT,hardRules:hardRules,HASH_TAGS_AFF:HASH_TAGS_AFF,HASH_TAGS_FURN:HASH_TAGS_FURN};');
 export const api = factory();
 
 export function buildPromptFor(ptp, opt) {
