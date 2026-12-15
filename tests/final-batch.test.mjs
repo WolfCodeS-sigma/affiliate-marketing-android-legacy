@@ -130,7 +130,8 @@ test('6: المربع بيفضل جوه الكادر مهما طال النص', 
 
 test('6: الحلقة اللي بترسم السعر بتاخد نفس مقاس المربع المرسوم', () => {
   assert.match(html, /if\(PILL_LAST&&PILL_LAST\.w>0\)\{pw=PILL_LAST\.w;rcx=PILL_LAST\.cx;rrs=PILL_LAST\.size\}/);
-  assert.match(html, /drawRing\(ctx,rcx,yPrice,pw\/2\+15\*u,rrs\*\.9\+11\*u,rv,lb\.ring\)/);
+  /* نفس المقاس، والوضع الافتراضي (المتناغم) بيرسم نفس الحلقة لما تكون هي الستيكر النشط */
+  assert.match(html, /drawRing\(ctx,rcx,yPrice,pw\/2\+15\*u,rrs\*\.9\+11\*u,rv,lb\.ring&&lb\.ring!=='none'\?lb\.ring:'circle'\)/);
   assert.match(html, /عبارة قصيرة جداً من كلمتين إلى ثلاث كلمات بحد أقصى تدعو للسؤال عن السعر/);
 });
 

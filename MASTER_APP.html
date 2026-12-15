@@ -609,6 +609,19 @@ details.card>summary::-webkit-details-marker{display:none}
         <details style="margin-top:14px" id="lib-det" open>
           <summary class="label" style="cursor:pointer;color:var(--accent)">مكتبة التسويق (شارات وأسهم وشخصية كرتونية)</summary>
           <div class="lib" id="lib" style="margin-top:10px">
+<div class="lib-item" style="flex-wrap:wrap;gap:8px;justify-content:flex-start">
+            <label><input type="checkbox" id="l-auto" checked> اختيار تلقائي للستيكر حسب المشهد والمنصة (افتراضي)</label>
+            <label for="l-mode" class="small-note">طريقة العرض</label>
+            <select class="input sel-sm" id="l-mode" aria-label="طريقة عرض الستيكر">
+              <option value="harmony" selected>متناغم مع المشهد/الكلام (افتراضي)</option>
+              <option value="fixed">ثابت محدود بترتيب الطبقات</option>
+            </select>
+          </div>
+<div class="lib-item" style="flex-direction:column;align-items:stretch;gap:8px;padding:10px">
+            <span class="small-note" style="font-weight:700;color:var(--accent)">مقترح لهذا المنتج والمنصة</span>
+            <div id="lib-suggest" style="display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-start"></div>
+            <span class="small-note" id="lib-suggest-note"></span>
+          </div>
 <div class="lib-row lib-row5">
             <div class="lib-item"><div class="lp" data-lp="best"></div><label><input type="checkbox" id="l-best"> الأكثر مبيعاً (م2)</label></div>
             <div class="lib-item"><div class="lp" data-lp="fast"></div><label><input type="checkbox" id="l-fast"> توصيل سريع (م2)</label></div>
@@ -620,7 +633,7 @@ details.card>summary::-webkit-details-marker{display:none}
             <div class="lib-item"><div class="lp" id="lp-stars"></div><label><input type="checkbox" id="l-stars"> خمس نجوم تقييم تظهر ورا بعض (م3)</label></div>
             <div class="lib-item"><div class="lp" id="lp-check"></div><label><input type="checkbox" id="l-check"> علامة صح جوه دايرة (م4)</label></div>
             <div class="lib-item"><div class="lp" id="lp-ul"></div><label><input type="checkbox" id="l-ul"> خط سفلي تحت الكلمات المهمة (م5)</label></div>
-            <div class="lib-item"><label><input type="checkbox" id="l-poseauto"> وضع الشخصية حسب دور المشهد (تلقائي)</label><label style="margin-inline-start:8px">حجم الشخصية: <select id="l-msize" class="input" style="width:auto;display:inline-block;padding:4px 8px"><option value="100">كامل (افتراضي)</option><option value="75">٠.٧٥</option><option value="55">٠.٥٥</option><option value="40">٠.٤٠</option></select></label></div>
+            <div class="lib-item"><label><input type="checkbox" id="l-poseauto" checked> وضع الشخصية حسب دور المشهد (تلقائي)</label><label style="margin-inline-start:8px">حجم الشخصية: <select id="l-msize" class="input" style="width:auto;display:inline-block;padding:4px 8px"><option value="100">كامل (افتراضي)</option><option value="75">٠.٧٥</option><option value="55">٠.٥٥</option><option value="40">٠.٤٠</option></select></label></div>
 </div>
 <div class="lib-row lib-row3">
             <div class="lib-item"><div class="lp" data-lp="m0"></div><span class="small-note">متضايق (المشكلة)</span></div>
@@ -2290,6 +2303,8 @@ function setPtype(t){
   var h=$('#ptype-hint');if(h)h.textContent='النوع المختار: '+PTYPES[ptype]+'. التعليمات الخاصة بالنوع ليها الأولوية، والناقص بيتكمل من التعليمات العامة.';
   /* المفروشات بتتباع بالتواصل المباشر، فخانة الرابط/الكود بتختفي (قرار المستخدم ١٥ ديسمبر ٢٠٢٦) */
   var affField=$('#in-aff-field');if(affField)affField.hidden=ptype==='furniture';
+  stickerFurnitureLock(ptype);
+  renderStickerSuggest();
 }
 var tplat=(function(){try{var v=store.get('aff_tplat','auto');return PLAT_LABEL[v]?v:'auto'}catch(e){return 'auto'}})();
 function platformSel(){return PLAT_LABEL[tplat]?tplat:'auto'}
@@ -2304,6 +2319,39 @@ function setTplat(v){
     ig:'مساحات نظيفة بعيد عن الحواف وبيانات الحساب السفلية: مربع المنصة الآمن، وستيكرز من ٢٫٥ إلى ٤ ثوانٍ، وكابشن قصير.',
     yt:'قيمة سريعة بعيد عن الأطراف وأعلى ١٨٠–٢٨٨ بكسل: مربع المنصة الآمن، وستيكرز من ٢٫٥ إلى ٤ ثوانٍ، وكابشن قصير.'
   }[tplat]||'');
+  renderStickerSuggest();
+}
+/* «مقترح لهذا المنتج والمنصة»: أعلى المكتبة، بيعرض العناصر المناسبة للنوع والمنصة الحاليين.
+   الضغط على أي اقتراح بيحوّل للوضع اليدوي ويختار العنصر، والمكتبة الكاملة تفضل متاحة. */
+function renderStickerSuggest(){
+  var box=$('#lib-suggest');if(!box)return;
+  var ptp=effPtype('single'),plat=platformSel(),roles=[];
+  ['hook','problem','features','quality','benefit','price','cta','shipping'].forEach(function(r){roles=roles.concat(STICKER_ROLE[r]||[])});
+  var pool=stickerPool(ptp,roles);
+  box.innerHTML='';
+  pool.forEach(function(k){
+    var b=document.createElement('button');b.type='button';b.className='btn sm';b.textContent=STICKER_LABEL[k]||k;
+    b.addEventListener('click',function(){
+      var auto=$('#l-auto');if(auto)auto.checked=false;
+      var map={arrow:'#l-arrow',curve:'#l-curve',stars:'#l-stars',check:'#l-check',best:'#l-best',fast:'#l-fast',excl:'#l-excl',lim:'#l-lim'};
+      if(k==='ring'){var r=$('#l-ring');if(r&&!r.disabled)r.value='circle'}
+      else{var el=$(map[k]);if(el&&!el.disabled)el.checked=true}
+      toast('اتضاف «'+(STICKER_LABEL[k]||k)+'» للمكتبة المختارة','ok');
+    });
+    box.appendChild(b);
+  });
+  var note=$('#lib-suggest-note');
+  if(note)note.textContent='النوع: '+PTYPES[ptp]+' · المنصة: '+PLAT_LABEL[plat]+(ptp==='furniture'?' — مسار المفروشات معزول: مفيش خصم ولا سعر مباشر في الستيكرز، والأولوية لشارات الثقة والجودة والشحن والكتالوج والتجهيز.':'');
+}
+/* عزل مسار المفروشات: خصم حصري ولفترة محدودة وتحديد السعر بيتقفلوا ويتشالوا من الاختيار. */
+function stickerFurnitureLock(ptp){
+  var furn=ptp==='furniture';
+  ['#l-excl','#l-lim'].forEach(function(sel){
+    var el=$(sel);if(!el)return;
+    el.disabled=furn;if(furn)el.checked=false;
+  });
+  var ring=$('#l-ring');
+  if(ring){ring.disabled=furn;if(furn)ring.value='none'}
 }
 function setDplat(d){
   dplat=DPLATS[d]?d:'own';store.set('aff_dplat',dplat);
@@ -2318,6 +2366,8 @@ $('#analysis-mode').addEventListener('click',function(event){
 });
 setAnalysisMode(analysisMode);
 setTplat(tplat);
+stickerFurnitureLock(ptype);
+renderStickerSuggest();
 $('#in-product').addEventListener('input',updateSearch);$('#in-offers').addEventListener('input',updateSearch);
 $('#in-offers').addEventListener('input',function(){try{cmpOnOffersEdit()}catch(e){}});
 
@@ -6290,6 +6340,71 @@ function colorPillY(W,H,cur,imgShape){
   var y=(imgShape==='top')?(H*.025+bh+H*.07):((imgShape==='center')?(H*.5+bh/2+H*.07):H*.60);
   return clampN(y,H*.60,H*.78);
 }
+/* ---------- الستيكرز: خطة عنصر واحد لكل مشهد ----------
+   الوضع التلقائي (افتراضي): عنصر بصري واحد مناسب لدور المشهد والمنصة ونوع المنتج، بيظهر ويختفي
+   في مدة ٣–٥ ثوانٍ تقريباً، وبيمنع تكدس ٤–٥ شارات مع بعض أو بقاء شارة ١٠–١٤ ثانية.
+   مسار المفروشات معزول: مفيش أي عنصر مرتبط بخصم أو سعر مباشر (حصري/لفترة محدودة/تحديد السعر)،
+   والأولوية لشارات الثقة والجودة والشحن والكتالوج والتجهيز. */
+var STICKER_ORDER=['arrow','curve','stars','check','best','fast','excl','lim','ring'];
+var STICKER_PRICE=['excl','lim','ring'];
+var STICKER_ROLE={
+  hook:['stars','arrow'],
+  problem:['arrow','check','curve'],
+  features:['stars','check','best'],
+  quality:['best','check','stars'],
+  benefit:['check','stars','arrow'],
+  price:['ring','excl','lim','best'],
+  cta:['arrow','curve','best'],
+  shipping:['fast','check'],
+  urgency:['lim','excl','stars'],
+  social:['stars','best'],
+  default:['stars','check']
+};
+var STICKER_LABEL={arrow:'أسهم تشير للمنتج',curve:'سهم منحني',stars:'خمس نجوم',check:'علامة صح جوه دايرة',best:'الأكثر مبيعاً',fast:'توصيل سريع',excl:'خصم حصري',lim:'لفترة محدودة',ring:'تحديد حوالين السعر'};
+function stickerAllowed(kind,ptp){
+  if(STICKER_ORDER.indexOf(kind)<0)return false;
+  if(ptp==='furniture'&&STICKER_PRICE.indexOf(kind)>=0)return false;
+  return true;
+}
+function stickerPool(ptp,roles){
+  var out=[];
+  (roles||[]).forEach(function(k){if(stickerAllowed(k,ptp)&&out.indexOf(k)<0)out.push(k)});
+  return out;
+}
+/* خطة الستيكرز: عنصر واحد في المرة، جوه المشهد، بمدة من PLAT_PACE وبفاصل بين العناصر. */
+function stickerPlan(M){
+  var lb=M.lib||{},ptp=M.ptp||'general',total=Number(M.total)||0;
+  var pace=(M.platPace&&M.platPace.sticker)||[3,5],gap=(M.platPace&&M.platPace.gap)||2.5;
+  var stops=[0].concat(Array.isArray(M.bounds)?M.bounds:[]),scenes=M.scenes||M.ov||[],out=[],prev='';
+  for(var i=0;i<stops.length;i++){
+    var st=stops[i],en=(stops[i+1]!=null)?stops[i+1]:total,dur=Math.max(.1,en-st);
+    var role=sceneRoleOf(scenes[i]||'',i,stops.length),pick='';
+    if(lb.auto){
+      var pool=stickerPool(ptp,STICKER_ROLE[role]||STICKER_ROLE.default);
+      for(var k=0;k<pool.length;k++){if(pool[k]!==prev){pick=pool[k];break}}
+      if(!pick)pick=pool[0]||'';
+    }else{
+      var chosen=STICKER_ORDER.filter(function(k){return !!lb[k]&&stickerAllowed(k,ptp)});
+      if(!chosen.length)return out;
+      pick=chosen[i%chosen.length];
+    }
+    if(!pick)continue;
+    prev=pick;
+    /* عنصر واحد لكل مشهد، جوه حدود مشهده، فمفيش أي احتمال تكدس بين عنصرين */
+    var want=clampN(dur*.45,pace[0],pace[1]);
+    var len=Math.min(dur,Math.max(1.2,want));
+    var start=st+Math.min(.25,Math.max(0,dur*.05));
+    if(start+len>en)start=Math.max(st,en-len);
+    if(start+len>en||len<1.2)continue;
+    out.push({kind:pick,scene:i,role:role,start:start,end:start+len});
+  }
+  return out;
+}
+function stickerAt(plan,t){
+  if(!plan)return null;
+  for(var i=0;i<plan.length;i++){var x=plan[i];if(t>=x.start&&t<x.end)return x}
+  return null;
+}
 /* ---------- الكلمة الكبيرة: خطة كلمات لكل مشهد ----------
    الكلمة بتبدأ مع أول فريم في المشهد (مش في النص التاني)، وبتفضل طول المشهد، وبتتبدل كل ما المشهد يطول.
    المصدر الأول كلمات الموديل (shot_words + البدائل shot_words_alt)، والاحتياطي كلمات دور المشهد.
@@ -6425,26 +6540,46 @@ function renderFrame(ctx,W,H,t,M,characterRenderer){
   /* شارات وأسهم */
   function pop(at,out){var l=t-at;if(l<0||t>out)return 0;return easeBack(l/.35)*clampN((out-t)/.25,0,1)}
   var lb=M.lib;
-  if(lb.arrow){var a=pop(b1+.2,b2-.1);if(a>0)drawArrow(B,W*.5,H*.14,a*u*.9,t,0)}
-  if(lb.curve){var ac=pop(b1+.35,b2-.1);if(ac>0)drawCurveArrow(ctx,W*.5,H*.17,u*1.15,clampN((t-b1-.35)/.7,0,1),!!lb.curveFlip)}
-  if(lb.stars){var ast=pop(b1+.5,b2-.1);if(ast>0)drawStars(ctx,W*.5,H*.085,25*u*ast,t,b1+.5)}
-  if(lb.check){var ach=pop(b1+.6,b2-.1);if(ach>0)drawCheckCircle(ctx,W*.18,H*.10,34*u*ach,clampN((t-b1-.6)/.6,0,1))}
   /* مواضع الشارات على اليمين: شارة السعر فوق، وتحتها «أفضل سعر» وبعدها «حصري» — كل واحدة تحت اللي قبلها
      بمسافة ثابتة بالبكسل (مش بنسبة من الطول)، فالشارات ما تتقاطعش على أي نسبة أبعاد. */
   var yPrice=H*.15,yBest=yPrice+70*u,yExcl=yPrice+150*u;
-  if(lb.best){var a1=pop(b1+.4,b2-.1);if(a1>0)drawBadge(B,'best',W*.74,yBest,a1*u*1.05,t,7)}
-  if(lb.fast){var a2=pop(b1+.9,b2-.1);if(a2>0)drawBadge(B,'fast',W*.27,H*.29,a2*u*1.0,t,-6)}
-  if(lb.excl){var a3=pop(b2+.3,M.total+1);if(a3>0)drawBadge(B,'excl',W*.7,yExcl,a3*u*1.1,t,6)}
-  if(lb.lim){var a4=pop(b2+.7,M.total+1);if(a4>0)drawBadge(B,'lim',W*.3,H*.25,a4*u*1.05,t,-6)}
+  /* «ثابت محدود» = التوقيت القديم بعناصر كتير مع بعض. «متناغم مع المشهد/الكلام» (الافتراضي) = عنصر واحد
+     لكل مشهد من stickerPlan، بيظهر ويختفي في ٣–٥ ثوانٍ تقريباً، فمفيش تكدس ولا شارة قعدة ١٤ ثانية. */
+  var fixedMode=lb.mode==='fixed';
+  var stkPlan=fixedMode?null:stickerPlan(M),stkCur=fixedMode?null:stickerAt(stkPlan,t);
+  if(fixedMode){
+    if(lb.arrow){var a=pop(b1+.2,b2-.1);if(a>0)drawArrow(B,W*.5,H*.14,a*u*.9,t,0)}
+    if(lb.curve){var ac=pop(b1+.35,b2-.1);if(ac>0)drawCurveArrow(ctx,W*.5,H*.17,u*1.15,clampN((t-b1-.35)/.7,0,1),!!lb.curveFlip)}
+    if(lb.stars){var ast=pop(b1+.5,b2-.1);if(ast>0)drawStars(ctx,W*.5,H*.085,25*u*ast,t,b1+.5)}
+    if(lb.check){var ach=pop(b1+.6,b2-.1);if(ach>0)drawCheckCircle(ctx,W*.18,H*.10,34*u*ach,clampN((t-b1-.6)/.6,0,1))}
+    if(lb.best){var a1=pop(b1+.4,b2-.1);if(a1>0)drawBadge(B,'best',W*.74,yBest,a1*u*1.05,t,7)}
+    if(lb.fast){var a2=pop(b1+.9,b2-.1);if(a2>0)drawBadge(B,'fast',W*.27,H*.29,a2*u*1.0,t,-6)}
+    if(lb.excl){var a3=pop(b2+.3,M.total+1);if(a3>0)drawBadge(B,'excl',W*.7,yExcl,a3*u*1.1,t,6)}
+    if(lb.lim){var a4=pop(b2+.7,M.total+1);if(a4>0)drawBadge(B,'lim',W*.3,H*.25,a4*u*1.05,t,-6)}
+  }else if(stkCur){
+    var sa=easeBack(clampN((t-stkCur.start)/.3,0,1))*clampN((stkCur.end-t)/.2,0,1),kd=stkCur.kind;
+    if(sa>0){
+      if(kd==='arrow')drawArrow(B,W*.5,H*.14,sa*u*.9,t,0);
+      else if(kd==='curve')drawCurveArrow(ctx,W*.5,H*.17,u*1.15,clampN((t-stkCur.start)/.7,0,1),!!lb.curveFlip);
+      else if(kd==='stars')drawStars(ctx,W*.5,H*.085,25*u*sa,t,stkCur.start);
+      else if(kd==='check')drawCheckCircle(ctx,W*.18,H*.10,34*u*sa,clampN((t-stkCur.start)/.6,0,1));
+      else if(kd==='best')drawBadge(B,'best',W*.74,yBest,sa*u*1.05,t,7);
+      else if(kd==='fast')drawBadge(B,'fast',W*.27,H*.29,sa*u*1.0,t,-6);
+      else if(kd==='excl')drawBadge(B,'excl',W*.7,yExcl,sa*u*1.1,t,6);
+      else if(kd==='lim')drawBadge(B,'lim',W*.3,H*.25,sa*u*1.05,t,-6);
+    }
+  }
   if(M.price&&t>=b2){var ps=easeBack((t-b2-.2)/.4)*(1+.04*Math.sin(t*6));if(ps>0)pill(ctx,W,H,M.price,W*.80,yPrice,34*u*.88,pal[2],'#2b1b00',ps)}
-  /* تحديد حوالين السعر: بيبدأ بعد ما الشارة تستقر، وبيترسم في نص ثانية. */
-  if(lb.ring&&lb.ring!=='none'&&M.price&&t>=b2){
-    var rs=34*u*.88,rv=clampN((t-b2-.55)/.55,0,1);
+  /* تحديد حوالين السعر: بيبدأ بعد ما الشارة تستقر، وبيترسم في نص ثانية.
+     في الوضع المتناغم بيظهر بس في اللحظة اللي هو فيها الستيكر النشط. */
+  var ringOn=fixedMode?(lb.ring&&lb.ring!=='none'):!!(stkCur&&stkCur.kind==='ring');
+  if(ringOn&&M.price&&t>=b2){
+    var rs=34*u*.88,rv=fixedMode?clampN((t-b2-.55)/.55,0,1):clampN((t-stkCur.start)/.55,0,1);
     if(rv>0){
       var pw,rcx=W*.80,rrs=rs;
       if(PILL_LAST&&PILL_LAST.w>0){pw=PILL_LAST.w;rcx=PILL_LAST.cx;rrs=PILL_LAST.size}
       else{ctx.save();ctx.font='800 '+rs+'px '+FONT;pw=ctx.measureText(emoSafe(M.price)).width+rs*1.4;ctx.restore()}
-      drawRing(ctx,rcx,yPrice,pw/2+15*u,rrs*.9+11*u,rv,lb.ring);
+      drawRing(ctx,rcx,yPrice,pw/2+15*u,rrs*.9+11*u,rv,lb.ring&&lb.ring!=='none'?lb.ring:'circle');
     }
   }/* الشارة في المنطقة الآمنة أعلى اليمين، بعيد عن نص الدعوة (نفس القيم اللي كان اللف في runtime-enhancements بيحاول يفرضها) */
   /* الشخصية والستيكر عنصرين مستقلين: الستيكر بيترسم لما يكون مفعّل مهما كانت الشخصية المختارة.
@@ -7375,7 +7510,7 @@ function getModel(voice,m,cfg){
     character:({wolf3d:'wolf3d',wolfphoto:'wolfphoto',none:'none',cartoon:'cartoon'})[$('#o-character').value]||'none',psound:SND.sel||'none',
     platform:platformSel(),platPace:PLAT_PACE[platformSel()]||PLAT_PACE.auto,
     imgShape:(($('#o-imgshape')||{}).value)||'card',colors:(($('#o-colors')||{}).value||'').split(/\r?\n/).map(function(x){return String(x).trim()}),
-    lib:{best:$('#l-best').checked,fast:$('#l-fast').checked,excl:$('#l-excl').checked,lim:$('#l-lim').checked,arrow:$('#l-arrow').checked,curve:$('#l-curve').checked,curveFlip:$('#l-curve-flip').checked,ring:$('#l-ring').value,stars:$('#l-stars').checked,check:$('#l-check').checked,ul:$('#l-ul').checked,poseAuto:$('#l-poseauto').checked,mshape:$('#l-mshape').value,msize:Number($('#l-msize').value)||100,mascot:$('#l-mascot').checked,mside:$('#l-mside').value,wpLeft:$('#wp-left').checked,wpRight:$('#wp-right').checked,wpSwap:$('#wp-swap').checked,wpFull:$('#wp-full')?$('#wp-full').checked:false,g3:{size:clampN(Number($('#g3-size').value)||100,50,150),x:clampN(Number($('#g3-x').value)||0,-20,20),y:clampN(Number($('#g3-y').value)||0,-15,15),yaw:clampN(Number($('#g3-yaw').value)||0,-35,35),tilt:clampN(Number($('#g3-tilt').value)||0,-8,8)},wpSize:Number($('#wp-size').value)||100,wpTilt:Number($('#wp-tilt').value)||0,wpOff:{lx:clampN(Number($('#wp-lx').value)||0,-20,20),ly:clampN(Number($('#wp-ly').value)||0,-15,15),rx:clampN(Number($('#wp-rx').value)||0,-20,20),ry:clampN(Number($('#wp-ry').value)||0,-15,15)}}};
+    lib:{auto:($('#l-auto')?$('#l-auto').checked:true),mode:($('#l-mode')?$('#l-mode').value:'harmony'),best:$('#l-best').checked,fast:$('#l-fast').checked,excl:$('#l-excl').checked,lim:$('#l-lim').checked,arrow:$('#l-arrow').checked,curve:$('#l-curve').checked,curveFlip:$('#l-curve-flip').checked,ring:$('#l-ring').value,stars:$('#l-stars').checked,check:$('#l-check').checked,ul:$('#l-ul').checked,poseAuto:$('#l-poseauto').checked,mshape:$('#l-mshape').value,msize:Number($('#l-msize').value)||100,mascot:$('#l-mascot').checked,mside:$('#l-mside').value,wpLeft:$('#wp-left').checked,wpRight:$('#wp-right').checked,wpSwap:$('#wp-swap').checked,wpFull:$('#wp-full')?$('#wp-full').checked:false,g3:{size:clampN(Number($('#g3-size').value)||100,50,150),x:clampN(Number($('#g3-x').value)||0,-20,20),y:clampN(Number($('#g3-y').value)||0,-15,15),yaw:clampN(Number($('#g3-yaw').value)||0,-35,35),tilt:clampN(Number($('#g3-tilt').value)||0,-8,8)},wpSize:Number($('#wp-size').value)||100,wpTilt:Number($('#wp-tilt').value)||0,wpOff:{lx:clampN(Number($('#wp-lx').value)||0,-20,20),ly:clampN(Number($('#wp-ly').value)||0,-15,15),rx:clampN(Number($('#wp-rx').value)||0,-20,20),ry:clampN(Number($('#wp-ry').value)||0,-15,15)}}};
 }
 function pickMime(){
   var c=['video/mp4;codecs=avc1,mp4a.40.2','video/mp4','video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'];
