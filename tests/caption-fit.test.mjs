@@ -25,6 +25,7 @@ const SRC = [
   grab('clampN'), grab('easeOut'), grab('easeBack'), grab('textMotion'), grab('wordIn'),
   grab('capWrap'), grab('capFit'), grab('kinetic'),
   'var CAP_BOX=null;',
+  'var CAP_SAFE=null;',
 ].join('\n');
 
 function makeCtx() {
