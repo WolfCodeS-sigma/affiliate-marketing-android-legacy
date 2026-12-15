@@ -1,0 +1,123 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+
+const html = fs.readFileSync(new URL('../MASTER_APP.html', import.meta.url), 'utf8');
+
+function grab(name) {
+  const i = html.indexOf('function ' + name + '(');
+  assert.ok(i > -1, 'missing function ' + name);
+  let d = 0;
+  const j = html.indexOf('{', i);
+  for (let k = j; k < html.length; k++) {
+    if (html[k] === '{') d++;
+    else if (html[k] === '}') { d--; if (!d) return html.slice(i, k + 1); }
+  }
+  throw new Error('unbalanced ' + name);
+}
+
+const api = new Function([
+  html.match(/var SEG_MAX_WORDS=[^\n]*\n/)[0],
+  html.match(/var SAFE_PLAT=\{[^\n]*\n/)[0],
+  html.match(/var SAFE_BOTTOM_PX=[^\n]*\n/)[0],
+  'function clampN(x,a,b){return x<a?a:(x>b?b:x)}',
+  grab('captionSegments'), grab('captionWindows'), grab('captionIndexAt'), grab('captionCues'), grab('safeArea'),
+].join('\n') + '\nreturn {captionSegments,captionWindows,captionIndexAt,captionCues,safeArea,SEG_MAX_WORDS};')();
+
+const SCENE = 'عمركم حسيتوا إن غسيل البطاطين بياخد أسبوع كامل ومفيش مكان تنشفوا فيه؟ والبطانية بتفضل ريحتها وحشة لحد ما الشتا تخلص. جرّبوا مرة وهتحسوا بالفرق';
+
+test('النص بيتقسم لجمل، وكل جملة بتتعرض لوحدها', () => {
+  const segs = api.captionSegments(SCENE);
+  assert.ok(segs.length >= 3, 'الثلاث جمل اتقسمت');
+  assert.ok(segs.every((x) => x.trim().length > 0));
+});
+
+test('السطر الواحد ما يعديش ٧ كلمات', () => {
+  const segs = api.captionSegments(SCENE);
+  segs.forEach((x) => assert.ok(x.trim().split(/\s+/).length <= api.SEG_MAX_WORDS, x));
+});
+
+test('جزء من كلمة واحدة بيلزق باللي قبله (مفيش سطر يتيم)', () => {
+  const segs = api.captionSegments('جميل. جداً. البطانية بتدفّي');
+  assert.ok(segs.every((x) => x.trim().split(/\s+/).length >= 2), JSON.stringify(segs));
+});
+
+test('نص فاضي = مفيش سطور', () => {
+  assert.deepEqual(api.captionSegments(''), []);
+  assert.deepEqual(api.captionSegments(null), []);
+});
+
+test('نوافذ السطور بتغطي المشهد كله بالترتيب من غير فجوات', () => {
+  const segs = api.captionSegments(SCENE);
+  const wins = api.captionWindows(segs, 6);
+  assert.equal(wins[0].start, 0);
+  assert.ok(Math.abs(wins[wins.length - 1].end - 6) < 1e-9);
+  for (let i = 1; i < wins.length; i++) assert.ok(Math.abs(wins[i].start - wins[i - 1].end) < 1e-9);
+  /* الجملة الأطول بتاخد وقت أكتر */
+  const long = api.captionWindows(['كلمة واحدة', 'جملة طويلة فيها كلمات كتير أوي عشان تاخد وقت أكبر'], 4);
+  assert.ok(long[1].end - long[1].start > long[0].end - long[0].start);
+});
+
+test('captionIndexAt بتختار السطر الصح في أي لحظة', () => {
+  const wins = api.captionWindows(['أ', 'ب ب', 'ج ج ج'], 3);
+  assert.equal(api.captionIndexAt(wins, 0), 0);
+  assert.equal(api.captionIndexAt(wins, 2.99), 2);
+  assert.equal(api.captionIndexAt(wins, 99), 2);
+  assert.equal(api.captionIndexAt([], 1), 0);
+});
+
+test('بدايات السطور بتتحسب على المسار الزمني (لصوت الكتابة)', () => {
+  const cues = api.captionCues([2, 4], ['سطر أول. سطر تاني', 'سطر تالت', 'سطر رابع'], 6);
+  assert.equal(cues.length, 4);
+  assert.equal(cues[0], 0);
+  assert.ok(cues[1] > 0 && cues[1] < 2, 'السطر التاني جوه المشهد الأول');
+  assert.ok(cues[2] >= 2, 'بداية المشهد التاني');
+  cues.forEach((t) => assert.ok(t >= 0 && t < 6));
+});
+
+test('المنطقة الآمنة العادية: آخر حبر ما ينزلش عن ٤٠٠ بكسل من تحت على 1080×1920', () => {
+  const a = api.safeArea(1080, 1920, 'auto');
+  assert.equal(a.platform, false);
+  assert.equal(a.bottom, 1920 - 400);
+  assert.ok(a.right - a.left >= 1080 * 0.6);
+  const b = api.safeArea(720, 1280, null);
+  assert.ok(b.bottom <= 1280 - 400 * (1280 / 1920) + 1e-6);
+});
+
+test('وضع المنصة: المربع الموحّد x 120..780 و y 288..1248 على 1080×1920', () => {
+  ['fb', 'tt', 'ig', 'yt'].forEach((p) => {
+    const a = api.safeArea(1080, 1920, p);
+    assert.equal(a.platform, true, p);
+    assert.equal(a.left, 120);
+    assert.equal(a.right, 780);
+    assert.equal(a.top, 288);
+    assert.equal(a.bottom, 1248);
+  });
+  const scaled = api.safeArea(720, 1280, 'tt');
+  assert.equal(Math.round(scaled.left), 80);
+  assert.equal(Math.round(scaled.right), 520);
+});
+
+test('الرسم بيرسم سطر واحد بس في المرة الواحدة', () => {
+  assert.match(html, /var capWins=captionWindows\(captionSegments\(capText\),Math\.max\(\.1,sh\.end-sh\.start\)\);/);
+  assert.match(html, /var capI=captionIndexAt\(capWins,sloc\),capSeg=capWins\.length\?capWins\[capI\]\.text:capText;/);
+  assert.match(html, /\(window\.kinetic\|\|kinetic\)\(ctx,W,H,capSeg,capSegLocal,/);
+  /* النص بيتظبط على المنطقة الآمنة قبل الرسم وبيرجع زي ما كان بعده */
+  assert.match(html, /CAP_SAFE=safeArea\(W,H,M\.platform\);/);
+  assert.match(html, /CAP_SAFE=null;/);
+});
+
+test('صوت الكتابة: إعداد بسقف ٣٥٪ ونسبة افتراضية ٢٥٪', () => {
+  assert.match(html, /<input type="range" id="o-keysnd" min="0" max="35" step="5" value="25">/);
+  assert.match(html, /function keyVolFrac\(\)\{[\s\S]*?return clampN\(n,0,35\)\/100;/);
+  assert.match(html, /store\.set\('aff_keysnd',n\)/);
+});
+
+test('صوت الكتابة بيتظبط على نسبة من مستوى التعليق وبسقف ٣٥٪', () => {
+  assert.match(html, /var tv=clampN\(Number\(typeVol\)\|\|0,0,\.35\);/);
+  assert.match(html, /var tlvl=actRms\?actRms\*tv\*1\.4:\.012/);
+  assert.match(html, /SFX\.type=function\(o,dst,t,v\)\{/);
+  /* النقرة على بدايات السطور، مش على كل حرف */
+  assert.match(html, /typeCues\.forEach\(function\(tm\)\{/);
+  assert.match(html, /keyVolFrac\(\),mdl\.captionCues\);/);
+});

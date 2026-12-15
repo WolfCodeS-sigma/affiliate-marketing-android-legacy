@@ -21,7 +21,8 @@ test('نص الفيديو من أول فريم هو جملة المشهد الأ
 });
 
 test('موديل الرسم بياخد جمل المشاهد باسم صريح', () => {
-  assert.match(html, /scenes:\[\$\('#o-ov1'\)\.value\.trim\(\),\$\('#o-ov2'\)/);
+  assert.match(html, /var sceneArr=\[\$\('#o-ov1'\)\.value\.trim\(\),\$\('#o-ov2'\)/);
+  assert.match(html, /scenes:sceneArr/);
 });
 
 test('قاعدة الكلمة الكبيرة بتقيس على نفس النص الجديد', () => {

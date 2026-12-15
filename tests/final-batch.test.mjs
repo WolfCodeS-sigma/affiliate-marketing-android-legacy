@@ -151,7 +151,8 @@ test('7: الكلمة الكبيرة بحد واحد وملء واحد، مفي�
 test('8: عرض سطر الكابشن 78% من الكادر', () => {
   /* العرض انتقل لـcapWrap/capFit في بند «نص الفيديو من جملة المشهد» (١٥ ديسمبر)، والقيمة زي ما هي */
   assert.match(html, /function capWrap\(ctx,text,maxW,bidi\)\{/);
-  assert.match(html, /var maxW=W\*\.78,maxH=H\*CAP_MAX_H/);
+  assert.match(html, /var maxW=\(CAP_SAFE\?Math\.min\(W\*\.78,CAP_SAFE\.right-CAP_SAFE\.left\):W\*\.78\),maxH=H\*CAP_MAX_H/);
+  assert.match(html, /var maxW=\(CAP_SAFE\?Math\.min\(W\*\.78/);
   assert.match(html, /function kinetic\([^)]*\)\{[\s\S]{0,400}capFit\(ctx,W,H,text,size,bidi\)/);
 });
 
