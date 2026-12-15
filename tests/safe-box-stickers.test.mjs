@@ -23,39 +23,68 @@ const api = new Function([
   grab('safeArea'), grab('stkAnchor'),
 ].join('\n') + '\nreturn {safeArea:safeArea,stkAnchor:stkAnchor};')();
 
-/* نفس نسب المواضع المستخدمة في renderFrame */
+/* مسافات الستيكرز من حدود المربع — نفس القيم المستخدمة في renderFrame */
+const padSrc = html.match(/var STK_PAD=\{[^\n]*\n/)[0];
+const STK_PAD = new Function(padSrc + '\nreturn STK_PAD;')();
+
+/* نفس نسب المواضع والمسافات المستخدمة في renderFrame (STK_PAD) */
 const ANCHORS = [
-  ['arrow', .5, .14, 40, 40], ['curve', .5, .17, 50, 40], ['stars', .5, .085, 35, 30],
-  ['check', .18, .10, 34, 34], ['fast', .27, .29, 60, 40], ['lim', .3, .25, 60, 40],
-  ['best', .74, .15 + 70 / 720, 60, 35], ['excl', .7, .15 + 150 / 720, 60, 35], ['price', .80, .15, 90, 34]
+  ['arrow', .5, .14, 'arrow'], ['curve', .5, .17, 'curve'], ['stars', .5, .085, 'stars'],
+  ['check', .18, .10, 'check'], ['fast', .27, .29, 'badge'], ['lim', .3, .25, 'badge'],
+  ['best', .74, .15 + 70 / 720, 'badge'], ['excl', .7, .15 + 150 / 720, 'badge'], ['price', .80, .15, 'price']
 ];
+/* أبعاد الرسم المقيسة فعليًا في المتصفح (بالبكسل على ١٠٨٠×١٩٢٠ مقسومة على u=1.5) حول نقطة الارتكاز */
+const EXTENT = {
+  arrow: [-31, 36, -63, 37], curve: [-113, 110, -73, 85], stars: [-154, 162, -41, 19],
+  check: [-42, 39, -50, 32], best: [-95, 103, -110, -21], fast: [-99, 107, -171, -81],
+  lim: [-99, 99, -48, 27], excl: [-99, 107, -171, -81], price: [-78, 86, -41, 20]
+};
 
 test('في وضع المنصة كل الستيكرز جوه المربع الآمن 120..780 × 288..1248', () => {
   [[1080, 1920], [720, 1280]].forEach(([W, H]) => {
     const box = api.safeArea(W, H, 'tt');
     assert.equal(box.platform, true);
-    ANCHORS.forEach(([name, fx, fy, px, py]) => {
+    ANCHORS.forEach(([name, fx, fy, padKey]) => {
       const u = W / 720;
-      const p = api.stkAnchor(W, H, box, fx, fy, px * u, py * u);
+      const p = api.stkAnchor(W, H, box, fx, fy, STK_PAD[padKey][0] * u, STK_PAD[padKey][1] * u);
       assert.ok(p.x >= box.left - 1e-6 && p.x <= box.right + 1e-6, name + ' x=' + p.x + ' على ' + W + '×' + H);
       assert.ok(p.y >= box.top - 1e-6 && p.y <= box.bottom + 1e-6, name + ' y=' + p.y + ' على ' + W + '×' + H);
     });
   });
 });
 
+test('الرسم نفسه (مش نقطة الارتكاز) جوه المربع الآمن على ١٠٨٠×١٩٢٠', () => {
+  const W = 1080, H = 1920, u = W / 720, box = api.safeArea(W, H, 'tt');
+  ANCHORS.forEach(([name, fx, fy, padKey]) => {
+    const p = api.stkAnchor(W, H, box, fx, fy, STK_PAD[padKey][0] * u, STK_PAD[padKey][1] * u);
+    const [xl, xr, yt, yb] = EXTENT[name];
+    assert.ok(p.x + xl * u >= box.left, name + ' شمال ' + (p.x + xl * u));
+    assert.ok(p.x + xr * u <= box.right, name + ' يمين ' + (p.x + xr * u));
+    assert.ok(p.y + yt * u >= box.top, name + ' فوق ' + (p.y + yt * u));
+    assert.ok(p.y + yb * u <= box.bottom, name + ' تحت ' + (p.y + yb * u));
+  });
+});
+
+test('شارة السعر والحلقة بيتقصّوا على المربع الآمن في وضع المنصة', () => {
+  assert.match(html, /function pill\(ctx,W,H,text,x,y,size,bg,fg,s,box\)\{/);
+  assert.match(html, /var pl=box&&box\.platform\?box\.left\+8:W\*\.04, pr=box&&box\.platform\?box\.right-8:W-W\*\.04;/);
+  assert.match(html, /pill\(ctx,W,H,M\.price,P_PRICE\.x,yPrice,34\*u\*\.88,pal\[2\],'#2b1b00',ps,stkBox\)/);
+  assert.match(html, /rrx=Math\.min\(rrx,Math\.max\(24\*u,stkBox\.right-rcx-m8\),Math\.max\(24\*u,rcx-stkBox\.left-m8\)\);/);
+});
+
 test('نجوم التقييم والسهم كانوا فوق الحد الآمن قبل الإصلاح — بقوا جواه', () => {
   const W = 1080, H = 1920, box = api.safeArea(W, H, 'yt');
   assert.ok(H * .085 < box.top, 'النجوم كانت فوق ٢٨٨ بكسل قبل القص');
   assert.ok(H * .14 < box.top, 'السهم كان فوق ٢٨٨ بكسل قبل القص');
-  assert.equal(api.stkAnchor(W, H, box, .5, .085, 35, 30).y, box.top + 30);
-  assert.equal(api.stkAnchor(W, H, box, .5, .14, 40, 40).y, box.top + 40);
+  assert.equal(api.stkAnchor(W, H, box, .5, .085, STK_PAD.stars[0], STK_PAD.stars[1]).y, box.top + STK_PAD.stars[1]);
+  assert.equal(api.stkAnchor(W, H, box, .5, .14, STK_PAD.arrow[0], STK_PAD.arrow[1]).y, box.top + STK_PAD.arrow[1]);
 });
 
 test('الوضع العادي (تلقائي/عام) ما اتغيرش: نفس النسب القديمة بالحرف', () => {
   const W = 1080, H = 1920, box = api.safeArea(W, H, 'auto');
   assert.equal(box.platform, false);
   ANCHORS.forEach(([name, fx, fy]) => {
-    const p = api.stkAnchor(W, H, box, fx, fy, 40, 40);
+    const p = api.stkAnchor(W, H, box, fx, fy, 400, 400);
     assert.equal(p.x, W * fx, name + ' x');
     assert.equal(p.y, H * fy, name + ' y');
   });
@@ -63,7 +92,8 @@ test('الوضع العادي (تلقائي/عام) ما اتغيرش: نفس ا
 
 test('renderFrame بيقص الستيكرز وشارة السعر على المنطقة الآمنة', () => {
   assert.match(html, /var stkBox=safeArea\(W,H,M\.platform\);/);
-  ANCHORS.forEach(([name]) => {
+  ANCHORS.forEach(([name, fx, fy, padKey]) => {
+    assert.ok(/P_[A-Z]+=stkAnchor\(W,H,stkBox,[^)]*STK_PAD\./.test(html), 'STK_PAD مش مستخدم في ' + name);
     const key = { arrow: 'P_ARROW', curve: 'P_CURVE', stars: 'P_STARS', check: 'P_CHECK', fast: 'P_FAST', lim: 'P_LIM', best: 'P_BEST', excl: 'P_EXCL', price: 'P_PRICE' }[name];
     assert.match(html, new RegExp('(?:var )?' + key + '=stkAnchor\\(W,H,stkBox,'), key);
   });
