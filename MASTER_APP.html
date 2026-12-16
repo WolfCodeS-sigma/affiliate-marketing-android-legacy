@@ -723,7 +723,7 @@ details.card>summary::-webkit-details-marker{display:none}
           <div class="wp-controls">
             <div class="wp-range"><label for="g3-size">الحجم</label><input type="range" id="g3-size" min="50" max="150" step="1" value="100" aria-label="الحجم"><output id="g3-size-v" for="g3-size">100%</output></div>
             <div class="wp-range"><label for="g3-x">الإزاحة أفقي</label><input type="range" id="g3-x" min="-20" max="20" step="1" value="0" aria-label="الإزاحة أفقي"><output id="g3-x-v" for="g3-x">0%</output></div>
-            <div class="wp-range"><label for="g3-y">الإزاحة رأسي</label><input type="range" id="g3-y" min="-15" max="15" step="1" value="0" aria-label="الإزاحة رأسي"><output id="g3-y-v" for="g3-y">0%</output></div>
+            <div class="wp-range"><label for="g3-y">الإزاحة رأسي</label><input type="range" id="g3-y" min="-60" max="60" step="1" value="0" aria-label="الإزاحة رأسي (٪ من ارتفاع الكادر)"><output id="g3-y-v" for="g3-y">0%</output></div>
             <div class="wp-range"><label for="g3-yaw">الدوران</label><input type="range" id="g3-yaw" min="-35" max="35" step="1" value="0" aria-label="الدوران"><output id="g3-yaw-v" for="g3-yaw">0°</output></div>
             <div class="wp-range"><label for="g3-tilt">الميل</label><input type="range" id="g3-tilt" min="-8" max="8" step="1" value="0" aria-label="الميل"><output id="g3-tilt-v" for="g3-tilt">0°</output></div>
           </div>
@@ -736,9 +736,9 @@ details.card>summary::-webkit-details-marker{display:none}
                 <div class="wp-range"><label for="wp-size">الحجم</label><input type="range" id="wp-size" min="10" max="130" step="1" value="100" aria-label="حجم الشخصية"><output id="wp-size-v" for="wp-size">100%</output></div>
                 <div class="wp-range"><label for="wp-tilt">الميلان</label><input type="range" id="wp-tilt" min="-15" max="15" step="1" value="0" aria-label="ميلان الشخصية"><output id="wp-tilt-v" for="wp-tilt">0°</output></div>
                 <div class="wp-range"><label for="wp-lx">إزاحة أفقية · الشخصية الأولى</label><input type="range" id="wp-lx" min="-20" max="20" step="1" value="0" aria-label="إزاحة أفقية للشخصية الأولى"><output id="wp-lx-v" for="wp-lx">0%</output></div>
-                <div class="wp-range"><label for="wp-ly">إزاحة رأسية · الشخصية الأولى</label><input type="range" id="wp-ly" min="-15" max="15" step="1" value="0" aria-label="إزاحة رأسية للشخصية الأولى"><output id="wp-ly-v" for="wp-ly">0%</output></div>
+                <div class="wp-range"><label for="wp-ly">إزاحة رأسية · الشخصية الأولى</label><input type="range" id="wp-ly" min="-60" max="60" step="1" value="0" aria-label="إزاحة رأسية للشخصية الأولى (٪ من ارتفاع الكادر)"><output id="wp-ly-v" for="wp-ly">0%</output></div>
                 <div class="wp-range"><label for="wp-rx">إزاحة أفقية · الشخصية الثانية</label><input type="range" id="wp-rx" min="-20" max="20" step="1" value="0" aria-label="إزاحة أفقية للشخصية الثانية"><output id="wp-rx-v" for="wp-rx">0%</output></div>
-                <div class="wp-range"><label for="wp-ry">إزاحة رأسية · الشخصية الثانية</label><input type="range" id="wp-ry" min="-15" max="15" step="1" value="0" aria-label="إزاحة رأسية للشخصية الثانية"><output id="wp-ry-v" for="wp-ry">0%</output></div>
+                <div class="wp-range"><label for="wp-ry">إزاحة رأسية · الشخصية الثانية</label><input type="range" id="wp-ry" min="-60" max="60" step="1" value="0" aria-label="إزاحة رأسية للشخصية الثانية (٪ من ارتفاع الكادر)"><output id="wp-ry-v" for="wp-ry">0%</output></div>
                 <p class="hint">الإزاحة بتتبع الشخصية نفسها: لما تفعّل «تبديل»، كل شخصية بتاخد إزاحتها معاها لمكانها الجديد.</p>
           </div>
           <div class="row" style="margin-top:8px"><button class="btn sm" id="wp-pv" type="button">معاينة حية</button></div>
@@ -1907,6 +1907,8 @@ function buildPrompt(product,offers,s,aff,buyer,mode,ptp,rate,targetSecs,picked,
   'قاعدة صارمة: لا تذكر خامة أو مقاساً أو قدرة أو جودة أو ضماناً أو سعراً أو خصماً أو نتيجة غير مثبتة في مدخلات المستخدم أو معروفة بشكل موثوق. لا تزعم نفاد الكمية أو عرضاً مؤقتاً بلا دليل. اجعل الفوائد والهوكات والكابشنات خاصة بهذا المنتج وبنتيجة التحليل السيكولوجي.'
   /* سطور التنبيه بتتضاف آلياً بعد الكابشن، فطولها بيتخصم من النطاق اللي الموديل بيكتبه
      عشان الطول النهائي المنشور يبقى 350–400 كلمة (قرار المستخدم ٩ ديسمبر ٢٠٢٦). */
+  /* مفيش رابط من المستخدم: مفيش سطر إفصاح عن العمولة، ومفيش أي كلام عن لينك (قرار المستخدم ١٦ ديسمبر ٢٠٢٦) */
+  if(noManualLink&&!isFurn)promptOut+='\nقاعدة إضافية إلزامية: المستخدم ما أدخلش رابط في خانة رابط الشراء/الأفلييت، فمفيش سعر بيع ولا رابط، وممنوع سطر الإفصاح عن العمولة وممنوع أي كلام عن لينك أو عمولة في التعليق المثبت ولا الرد ولا الردود. التعليق والرد بيتكتبوا محتواهم الطبيعي من غير أي رابط ومن غير أي إشارة لعمولة.\n';
   if(capPad>0){
     promptOut=promptOut.split('من 120 إلى 250 كلمة').join('من '+capLoFb+' إلى '+capHiFb+' كلمة')
       .split('من 30 إلى 80 كلمة').join('من '+capLoSh+' إلى '+capHiSh+' كلمة')
@@ -1930,6 +1932,18 @@ function dropSentences(t,re){return String(t||'').split('\n').map(function(line)
    في التعليقات أصلاً. الجملة اللي فيها العبارة بتتشال من التعليق المثبت بس (قرار المستخدم ٩ ديسمبر ٢٠٢٦). */
 var DETAILS_CTA_RE=/التفاصيل\s+في\s+التعليقات/;
 function stripPinCTA(t){return dropSentences(String(t||''),DETAILS_CTA_RE)}
+/* مفيش رابط من المستخدم = مفيش عمولة = مفيش سطر إفصاح عن العمولة في أي نص منشور (قرار المستخدم ١٦ ديسمبر ٢٠٢٦) */
+var DISCLOSURE_RE=/عمولة|كوميشن|commission/i;
+function stripDisclosure(t){return dropSentences(String(t||''),DISCLOSURE_RE)}
+/* التعليق والرد على التعليق مربعين مستقلين: لو النموذج رجّع نص التعليق نفسه في الرد، الرد بيتبني
+   من جديد من قالب قصير + الرابط، عشان ما يبقوش نسخة واحدة (قرار المستخدم ١٦ ديسمبر ٢٠٢٦). */
+function distinctReply(comment,reply,link){
+  var strip=function(t){return String(t||'').replace(/https?:\/\/\S+/g,'').replace(/\s+/g,' ').trim()};
+  var c=strip(comment),r=strip(reply);
+  if(!r||r===c||(c&&r.indexOf(c)>=0))r='الرابط في الرد';
+  if(link&&r.indexOf(link)<0)r+='\n'+link;
+  return r;
+}
 function capTags(t,max){var n=0;return String(t||'').replace(/#[^\s#]+/g,function(m){n++;return n<=max?m:''}).replace(/[ \t]{2,}/g,' ').replace(/[ \t]+\n/g,'\n')}
 /* بعد التوليد: أي سطر بيبدأ برقم بند أو باسم خانة بيتشال (قرار المستخدم ١٥ ديسمبر ٢٠٢٦).
    الشرط محصور في بداية السطر + اسم خانة من القايمة + نقطتين، فمش بيقطع نص سليم في وسط فقرة:
@@ -2695,7 +2709,11 @@ function analyze(){
         if(hasTrack){var built=buildLink(plat,aff,product,s);if(built&&built.link){link=built.link;bl=built}}
       }
       /* مفيش رابط في خانة الشراء والعرض المختار له لينك: اللينك هو لينك العرض المختار */
-      if(!link&&pickedOffer&&/^https?:\/\//i.test(String((pickedOffer.offer||{}).url||'')))link=String(pickedOffer.offer.url);
+      /* رابط صفحة التحليل (رابط العرض المختار اللي اتقرا) بيتعرض في كارت النتيجة بس، ومش بيتحط
+         في التعليق ولا الرد ولا الردود الجاهزة (قرار المستخدم ١٦ ديسمبر ٢٠٢٦): لو خانة رابط الأفلييت
+         فاضية، المحتوى المنشور بيتولّد من غير أي رابط. */
+      var analysisLink=link;
+      if(!link&&pickedOffer&&/^https?:\/\//i.test(String((pickedOffer.offer||{}).url||'')))analysisLink=String(pickedOffer.offer.url);
       var linkIsUrl=/^https?:\/\//i.test(link);
       function stripExternalLinks(text){
         return String(text||'').replace(/\{\{LINK\}\}/g,'')
@@ -2712,10 +2730,12 @@ function analyze(){
       function fill(text){var value=String(text||'').split('{{LINK}}').join(link);return keepOnlyManualLink(value)}
       function fillNo(text){var value=String(text||'').split('{{LINK}}').join(linkIsUrl?'':link).replace(/[ \t]+\n/g,'\n').trim();return keepOnlyManualLink(value)}
       var pin={fb:fill(r.fb_pinned),tt:fillNo(r.tt_pinned),ig:fillNo(r.ig_pinned),yt:fillNo(r.yt_pinned)};
+      /* مفيش رابط من المستخدم = مفيش سطر إفصاح عن العمولة (مفيش عمولة أصلاً) */
+      if(!link)['fb','tt','ig','yt'].forEach(function(k){pin[k]=stripDisclosure(pin[k])});
       if(link&&pin.fb.indexOf(link)<0)pin.fb+='\n'+link;
-      /* الرد على التعليق: في الأفلييت 3 كلمات تحفيزية + الرابط بس، وفي المفروشات مفيش رد خالص */
-      var pinReply=String(r.fb_reply||'').trim()?fill(r.fb_reply):'';
-      if(link&&pinReply&&pinReply.indexOf(link)<0)pinReply+='\n'+link;
+      /* الرد على التعليق: في الأفلييت 3 كلمات تحفيزية + الرابط بس، وفي المفروشات مفيش رد خالص.
+         ومربع مستقل عن التعليق: لو النموذج رجّع نفس نص التعليق، الرد بيتبني من جديد. */
+      var pinReply=(effPtype(mode)==='furniture')?'':(String(r.fb_reply||'').trim()?distinctReply(pin.fb,fill(r.fb_reply),link):'');
       var code=aff&&!isUrl?aff:(!aff&&mode!=='single'&&plat==='noon'&&noon.length?noon[0]:'');
       if(code&&pin.tt.indexOf(code)<0)pin.tt+='\nكود الخصم: '+code;
       var ytDesc=fill(r.yt_description);
@@ -2726,6 +2746,7 @@ function analyze(){
       var replies=(r.replies||[]).map(function(x){
         var t=fill(x.reply);
         if(linkIsUrl&&link&&t.indexOf(link)<0)t+='\n'+link;
+        if(!link)t=stripDisclosure(t);
         return {question:x.question||'',reply:t};
       });
       /* المفروشات 3 هاشتاجات، والباقي 5 (قرار المستخدم ١٥ ديسمبر ٢٠٢٦) */
@@ -2749,7 +2770,7 @@ function analyze(){
         return addAppNotices(caps,nlines).map(function(c){return capEmoji(c,CAP_EMOJI_MAX)});
       }).then(function(caps){
       var rec={
-        id:'c'+Date.now(),date:new Date().toISOString(),product:product,mode:mode,platform:plat,link:link,notes:bl.notes,
+        id:'c'+Date.now(),date:new Date().toISOString(),product:product,mode:mode,platform:plat,link:analysisLink,notes:bl.notes.concat((!link&&analysisLink)?['مفيش رابط في خانة الشراء: التعليق والرد والردود اتبنوا من غير أي رابط. اللينك اللي فوق هو صفحة العرض اللي اتقرت للتحليل بس، مش رابط نشر.']:[]),
         reason:mode==='single'?String(r.reason||'').trim():((function(){var pk=cmpPickedRow();return pk?window.WOLF_COMPARE.reasonLine(Object.assign({},CMP.last,{row:pk}),pk.offer.storeName):''})()),price:(mode!=='single'&&pickedOffer&&(pickedOffer.offer||{}).price!=null?String(pickedOffer.offer.price)+' جنيه':(r.price_summary||'')),priceShort:(mode!=='single'&&pickedOffer&&(pickedOffer.offer||{}).price!=null?String(pickedOffer.offer.price)+' جنيه':String(r.price_short||'').trim()),buyer:buyer,
         keywords:arrN(r.keywords,5).filter(Boolean),hooks:arrN(r.hooks,3),hook:0,imgPrompts:arrN(r.image_prompts,3).filter(Boolean),shotWords:arrN(r.shot_words,5).map(function(x){var w=String(x==null?'':x).trim();return shotWordAllowed(w)?w:''}),shotWordsAlt:arrN(r.shot_words_alt,10).map(function(x){var w=String(x==null?'':x).trim();return shotWordAllowed(w)?w:''}),imgLines:arrN(r.image_lines,3).map(function(x){var n=Number(String(x).replace(/[^0-9]/g,''));return (n>=0&&n<=4)?n:null}),
         fb:caps[0],tt:caps[1],ig:caps[2],ytTitle:String(r.yt_title||'').trim(),ytDesc:caps[3],keyword:String(r.ig_keyword||'الرابط').trim(),offers:offers,noPrice:!!pcfg.noPrice,ptp:effPtype(mode),dp:effDplat(mode),productName:String(r.product_name||'').trim(),productDesc:P(r.product_desc,0),visualProductDesc:String(r.visual_product_desc||'').trim(),angle:String(r.marketing_angle||'').trim(),postTime:String(r.post_time||'').trim(),
@@ -2929,14 +2950,16 @@ function ta(id,f,v,cls,mul){return '<textarea id="'+id+'" data-f="'+f+'" class="
 function card(id,title,ic,val,hint,field,mul){
   return '<section class="card"><div class="card-h"><h3>'+icon(ic)+'<span>'+title+'</span></h3><button class="btn sm" type="button" data-copy-for="'+id+'">'+icon('copy')+' نسخ سريع</button></div>'+ta(id,field,val,null,mul)+(hint?'<p class="hint">'+hint+'</p>':'')+'</section>';
 }
-/* الرد على التعليق (Reply) كارت لوحده، منفصل عن التعليق المثبت. في المفروشات ما بيتعرضش خالص. */
+/* الرد على التعليق (Reply) مربع لوحده، منفصل تماماً عن التعليق الأول: مربع مستقل وزر نسخ مستقل.
+   في المفروشات ما بيتعرضش خالص (قرار المستخدم ١٦ ديسمبر ٢٠٢٦). */
 function replyCard(id,val,field,hint){
-  return '<section class="card"><div class="card-h"><h3>'+icon('msg')+'<span>الرد على التعليق (Reply)</span></h3><span class="chip warm">3 كلمات + الرابط</span></div>'+ta(id,field,val)+
-  '<button class="btn" type="button" data-copy-for="'+id+'">'+icon('copy')+' نسخ الرد</button><p class="hint">'+hint+'</p></section>';
+  return '<section class="card" data-box="reply" id="'+id+'-box"><div class="card-h"><h3>'+icon('msg')+'<span>الرد على التعليق (Reply)</span></h3><span class="chip warm">3 كلمات + الرابط</span></div>'+ta(id,field,val)+
+  '<button class="btn primary" type="button" data-copy-for="'+id+'" id="'+id+'-copy">'+icon('copy')+' نسخ الرد لوحده</button><p class="hint">'+hint+'</p></section>';
 }
+/* التعليق الأول (المثبت): مربع مستقل تماماً عن الرد، وزر نسخ مستقل (قرار المستخدم ١٦ ديسمبر ٢٠٢٦) */
 function pinCard(id,val,field,hint){
-  return '<section class="card pin"><div class="card-h"><h3>'+icon('pin')+'<span>أول تعليق مثبت بعد النشر مباشرة</span></h3><span class="chip warm">ثبّته فوراً</span></div>'+ta(id,field,val)+
-  '<button class="btn warm big" type="button" data-copy-for="'+id+'" data-pinned="1">'+icon('copy')+' نسخ أول تعليق</button><p class="hint">'+hint+'</p></section>';
+  return '<section class="card pin" data-box="comment" id="'+id+'-box"><div class="card-h"><h3>'+icon('pin')+'<span>التعليق الأول (المثبت) — نسخة مستقلة</span></h3><span class="chip warm">ثبّته فوراً</span></div>'+ta(id,field,val)+
+  '<button class="btn warm big" type="button" data-copy-for="'+id+'" data-pinned="1" id="'+id+'-copy">'+icon('copy')+' نسخ التعليق الأول لوحده</button><p class="hint">'+hint+'</p></section>';
 }
 function capWcText(t,key){var n=wordCount(t),b=capLenOf(key),inRange=n>=b[0]&&n<=b[1];return 'عدد الكلمات: '+n+(inRange?' (داخل '+b[0]+' إلى '+b[1]+')':' (المطلوب '+b[0]+' إلى '+b[1]+')')}
 /* عدّاد مركز النشر: نفس عدّاد كارت التحليل ونفس النص، عشان الرقم اللي المستخدم بيشوفه
@@ -6238,7 +6261,7 @@ function captionCues(bounds,scenes,total){
       size=W*CAPTION.size;
       /* نفس عرض الرسم بالظبط: عرض المربع الآمن في وضع المنصة، و78% في العادي */
       var box=(typeof safeArea==='function')?safeArea(W,dsz[1],(typeof platformSel==='function'?platformSel():'auto')):null;
-      maxW=box?Math.min(W*.78,box.right-box.left):W*.78;
+      maxW=box?Math.min(W*CAP_MAX_W_FRAC,box.right-box.left):W*CAP_MAX_W_FRAC;
       var cv=document.createElement('canvas');ctx=cv.getContext('2d');
       ctx.font='800 '+Math.round(size)+'px '+FONT_TEXT;
       bidi=(window.WOLF_BIDI&&WOLF_BIDI.ok())?WOLF_BIDI:null;
@@ -6262,6 +6285,23 @@ function captionIndexAt(wins,local){
    وضع المنصة/الإعلان: المربع الموحّد x 120..780 و y 288..1248 على نفس الكادر. */
 var SAFE_PLAT={x1:120,x2:780,y1:288,y2:1248};
 var SAFE_BOTTOM_PX=400,SAFE_REF_W=1080,SAFE_REF_H=1920;
+/* الماسكوت (قرار المستخدم ١٦ ديسمبر ٢٠٢٦): عرضه الافتراضي ١٤٫٥٪ من عرض الفيديو = ١٥٧ بكسل على ١٠٨٠
+   (المدى المطلوب ١٤٠–١٧٠)، مش نسبة من ارتفاع الكادر زي قبل كده، فالكادر بيفضل فاضي للمنتج.
+   الصندوق المرسوم ٢٠٠×٢٦٠ وحدة، فالعرض بالبكسل = ٢٠٠ × المقياس. والهامش ٢٤ بكسل على مرجع ١٠٨٠. */
+var MASCOT_BOX_W=200,MASCOT_BOX_H=260,MASCOT_W_FRAC=.145,MASCOT_EDGE_PX=24,MASCOT_EDGE_REF=1080;
+/* الإزاحة الرأسية للشخصية (٣د وΣ.W.C) بقت بتغطي الكادر كله: من أعلى الكادر (y=0) لآخر الحافة السفلية
+   (y = ارتفاع الكادر − نص ارتفاع الشخصية). القيم المفتوحة ±٦٠٪ من الارتفاع بتوصل للحدين على كل
+   أحجام الشخصية لأن الرسم بيتقص على الحدين (قرار المستخدم ١٦ ديسمبر ٢٠٢٦). */
+var CHAR_Y_RANGE=60;
+function charTopY(H,base,offPct,h){
+  var top=H*(base+clampN(Number(offPct)||0,-CHAR_Y_RANGE,CHAR_Y_RANGE)/100)-h/2;
+  return clampN(top,0,Math.max(0,H-h*0.5));
+}
+function charBottomY(H,base,offPct,h){
+  var top=H*(base+clampN(Number(offPct)||0,-CHAR_Y_RANGE,CHAR_Y_RANGE)/100)-h;
+  top=clampN(top,0,Math.max(0,H-h*0.5));
+  return top+h;
+}
 function safeArea(W,H,platform){
   var kx=W/SAFE_REF_W,ky=H/SAFE_REF_H;
   var plat=!!(platform&&platform!=='auto'&&platform!=='general');
@@ -6281,6 +6321,24 @@ function stkAnchor(W,H,box,fx,fy,padX,padY){
   }
   return {x:x,y:y};
 }
+/* ---------- منع تصادم العناصر (قرار المستخدم ١٦ ديسمبر ٢٠٢٦) ----------
+   كل عنصر بصري (السعر، بِيل اللون، الإيموجي، الشخصية، الماسكوت، الستيكر) له مستطيل بحدوده الحقيقية
+   بالبكسل، ومفيش ستيكر بيترسم فوق أي حد منهم. أول مكان بديل فاضي هو اللي بيتاخد، وفي الآخر
+   الستيكر بيتقص على المربع الآمن. */
+function rectOf(x,y,w,h){return {x1:x-w/2,x2:x+w/2,y1:y-h/2,y2:y+h/2}}
+function rectHit(a,b){return !(a.x2<=b.x1||a.x1>=b.x2||a.y2<=b.y1||a.y1>=b.y2)}
+function rectsHit(a,list){for(var i=0;i<(list||[]).length;i++){if(rectHit(a,list[i]))return true}return false}
+/* slots: قايمة مواضع مرشحة [fx,fy] بنسب من الكادر، أول واحد هو المكان الافتراضي للعنصر.
+   padX/padY: نص اتساع رسم العنصر حوالين نقطة الارتكاز، فالقص على المربع الآمن بيتم على حدوده
+   الفعلية (x = clamp(x, safeLeft, safeRight − عرض الستيكر)). */
+function stickerPlace(W,H,box,slots,padX,padY,occupied){
+  var list=(slots&&slots.length)?slots:[[.5,.2]];
+  for(var i=0;i<list.length;i++){
+    var p=stkAnchor(W,H,box,list[i][0],list[i][1],padX,padY);
+    if(!rectsHit(rectOf(p.x,p.y,padX*2,padY*2),occupied))return p;
+  }
+  return stkAnchor(W,H,box,list[0][0],list[0][1],padX,padY);
+}
 function textMotion(){try{var m=store.get('aff_textmotion','pop');return TEXT_MOTION[m]?m:'pop'}catch(e){return 'pop'}}
 function wordIn(style,local,idx){
   var p=(local-idx*.11)/.3;
@@ -6293,6 +6351,9 @@ function wordIn(style,local,idx){
    الكادر: سقف ارتفاع ٤٤٪ من طول الكادر، وأرضية ٦٢٪ من الحجم المختار. ولو البلوك كان هيخرج من تحت،
    مركزه بيتزحزح لفوق. مفيش قص ولا خروج عن الكادر على 9:16 و16:9. */
 var CAP_MAX_H=.44,CAP_MIN_SCALE=.62,CAP_BOTTOM=.96,CAP_TOP=.03;
+/* سطر الشرح في المنطقة الوسطى النظيفة بس (٦٢٪ من عرض الكادر) وبخلفية كبسولة داكنة خفيفة،
+   فما يتقاطعش بصرياً مع الشخصية أو الماسكوت (قرار المستخدم ١٦ ديسمبر ٢٠٢٦). */
+var CAP_MAX_W_FRAC=.62,CAP_PILL_BG='rgba(8,22,18,0.42)';
 function capWrap(ctx,text,maxW,bidi){
   var sp=ctx.measureText(' ').width,lines=[],cur=[],cw=0;
   String(text||'').split(/\s+/).forEach(function(w){var m=bidi?bidi.width(ctx,w):ctx.measureText(w).width;if(cur.length&&cw+sp+m>maxW){lines.push({w:cur,wd:cw});cur=[];cw=0}cur.push({t:w,m:m});cw+=(cur.length>1?sp:0)+m});
@@ -6300,7 +6361,7 @@ function capWrap(ctx,text,maxW,bidi){
   return {lines:lines,sp:sp};
 }
 function capFit(ctx,W,H,text,size,bidi){
-  var maxW=(CAP_SAFE?Math.min(W*.78,CAP_SAFE.right-CAP_SAFE.left):W*.78),maxH=H*CAP_MAX_H,floor=Math.max(8,Math.round(size*CAP_MIN_SCALE)),step=Math.max(1,Math.round(size*.02)),s=Math.round(size),fit=null;
+  var maxW=(CAP_SAFE?Math.min(W*CAP_MAX_W_FRAC,CAP_SAFE.right-CAP_SAFE.left):W*CAP_MAX_W_FRAC),maxH=H*CAP_MAX_H,floor=Math.max(8,Math.round(size*CAP_MIN_SCALE)),step=Math.max(1,Math.round(size*.02)),s=Math.round(size),fit=null;
   for(;s>=floor;s-=step){
     ctx.font='800 '+s+'px '+FONT_TEXT;
     var wr=capWrap(ctx,text,maxW,bidi),lh=s*1.35;
@@ -6321,6 +6382,20 @@ function kinetic(ctx,W,H,text,local,y,size,fill,stroke,shake){text=emoSafe(text)
   var half=(lines.length-1)*lh/2+sz/2,pad=(lines.length-1)*lh/2+sz*.72,yc=Math.min(y,capBot-pad);
   if(yc<half+capTop)yc=half+capTop;
   var y0=yc-(lines.length-1)*lh/2,k=0;
+  /* خلفية كبسولة شبه شفافة خفيفة ورا سطر الشرح: بتحصر النص في المنطقة الوسطى وتمنع تقاطعه
+     بصرياً مع الشخصية أو الماسكوت (قرار المستخدم ١٦ ديسمبر ٢٠٢٦). */
+  (function(){
+    var maxLineW=0;lines.forEach(function(ln){if(ln.wd>maxLineW)maxLineW=ln.wd});
+    if(!maxLineW)return;
+    var pdx=Math.max(14,sz*.42),pdy=Math.max(8,sz*.26);
+    var rx=W/2-maxLineW/2-pdx,ry=y0-pdy,rw=maxLineW+pdx*2,rh=(lines.length-1)*lh+sz+pdy*2;
+    if(CAP_SAFE){
+      if(rx<CAP_SAFE.left){rw-=CAP_SAFE.left-rx;rx=CAP_SAFE.left}
+      if(rx+rw>CAP_SAFE.right)rw=Math.max(0,CAP_SAFE.right-rx);
+    }
+    if(rw<=0||rh<=0)return;
+    ctx.save();ctx.fillStyle=CAP_PILL_BG;roundRectPath(ctx,rx,ry,rw,rh,Math.min(rh/2,sz*.62));ctx.fill();ctx.restore();
+  })();
   lines.forEach(function(ln,li){
     var right=W/2+ln.wd/2,cy0=y0+li*lh;
     if(bidi){
@@ -6444,25 +6519,61 @@ function stickerPool(ptp,roles){
   return out;
 }
 /* خطة الستيكرز: عنصر واحد في المرة، جوه المشهد، بمدة من PLAT_PACE وبفاصل بين العناصر. */
+/* ---------- الستيكرز: ٣ ستيكرز ذكية في الفيديو كله ----------
+   الوضع التلقائي (قرار المستخدم ١٦ ديسمبر ٢٠٢٦): عنصر واحد بالكتير في المشهد، وبحد أقصى ٣ عناصر
+   في الفيديو كله — واحد لميزة، واحد للسعر، واحد للـCTA — كل واحد في مشهده وبيظهر ويختفي في ٣–٥ ثوانٍ.
+   مفيش حشو ستيكرز عشوائية، ومفيش ستيكرين في نفس اللحظة.
+   مسار المفروشات معزول: مفيش أي عنصر مرتبط بخصم أو سعر مباشر (حصري/لفترة محدودة/تحديد السعر). */
+var STICKER_MAX_AUTO=3;
+var STICKER_AUTO_ROLES=['features','price','cta'];
+function stickerAllowed(kind,ptp){
+  if(STICKER_ORDER.indexOf(kind)<0)return false;
+  if(ptp==='furniture'&&STICKER_PRICE.indexOf(kind)>=0)return false;
+  return true;
+}
+function stickerPool(ptp,roles){
+  var out=[];
+  (roles||[]).forEach(function(k){if(stickerAllowed(k,ptp)&&out.indexOf(k)<0)out.push(k)});
+  return out;
+}
+/* خطة الستيكرز: مشهد واحد لكل دور من الأدوار التلاتة، وبحد أقصى ٣ عناصر، بمدة من PLAT_PACE. */
 function stickerPlan(M){
   var lb=M.lib||{},ptp=M.ptp||'general',total=Number(M.total)||0;
-  var pace=(M.platPace&&M.platPace.sticker)||[3,5],gap=(M.platPace&&M.platPace.gap)||2.5;
+  var pace=(M.platPace&&M.platPace.sticker)||[3,5];
   var stops=[0].concat(Array.isArray(M.bounds)?M.bounds:[]),scenes=M.scenes||M.ov||[],out=[],prev='';
-  for(var i=0;i<stops.length;i++){
-    var st=stops[i],en=(stops[i+1]!=null)?stops[i+1]:total,dur=Math.max(.1,en-st);
-    var role=sceneRoleOf(scenes[i]||'',i,stops.length),pick='';
+  var roles=[],i;
+  for(i=0;i<stops.length;i++)roles.push(sceneRoleOf(scenes[i]||'',i,stops.length));
+  var picks=[];
+  if(lb.auto){
+    /* أول مشهد لكل دور من الأدوار التلاتة، وبحد أقصى ٣ مشاهد في الفيديو كله */
+    for(var w=0;w<STICKER_AUTO_ROLES.length&&picks.length<STICKER_MAX_AUTO;w++){
+      for(var j=0;j<roles.length;j++){
+        if(roles[j]!==STICKER_AUTO_ROLES[w])continue;
+        if(picks.some(function(x){return x.scene===j}))continue;
+        picks.push({scene:j,role:roles[j]});
+        break;
+      }
+    }
+    /* مفيش ولا دور من التلاتة: أول ٣ مشاهد بأدوارها، عشان الفيديو ما يفضلش من غير أي عنصر */
+    if(!picks.length){for(var q=0;q<roles.length&&picks.length<STICKER_MAX_AUTO;q++)picks.push({scene:q,role:roles[q]})}
+    picks.sort(function(a,b){return a.scene-b.scene});
+  }else{
+    for(i=0;i<stops.length;i++)picks.push({scene:i,role:roles[i]});
+  }
+  for(var n=0;n<picks.length;n++){
+    var sc2=picks[n].scene,role2=picks[n].role,st=stops[sc2],en=(stops[sc2+1]!=null)?stops[sc2+1]:total,dur=Math.max(.1,en-st),pick='';
     if(lb.auto){
-      var pool=stickerPool(ptp,STICKER_ROLE[role]||STICKER_ROLE.default);
+      var pool=stickerPool(ptp,STICKER_ROLE[role2]||STICKER_ROLE.default);
       for(var k=0;k<pool.length;k++){if(pool[k]!==prev){pick=pool[k];break}}
       if(!pick)pick=pool[0]||'';
     }else{
-      var chosen=STICKER_ORDER.filter(function(k){
+      var chosen=STICKER_ORDER.filter(function(kk){
         /* «تحديد السعر» بيتفعّل بس لما المستخدم يختار شكل (دايرة/مستطيل)، مش لما تكون «مفيش» */
-        if(k==='ring')return !!lb.ring&&lb.ring!=='none'&&stickerAllowed(k,ptp);
-        return !!lb[k]&&stickerAllowed(k,ptp);
+        if(kk==='ring')return !!lb.ring&&lb.ring!=='none'&&stickerAllowed(kk,ptp);
+        return !!lb[kk]&&stickerAllowed(kk,ptp);
       });
-      if(!chosen.length)return out;
-      pick=chosen[i%chosen.length];
+      if(!chosen.length)return [];
+      pick=chosen[sc2%chosen.length];
     }
     if(!pick)continue;
     prev=pick;
@@ -6472,7 +6583,7 @@ function stickerPlan(M){
     var start=st+Math.min(.25,Math.max(0,dur*.05));
     if(start+len>en)start=Math.max(st,en-len);
     if(start+len>en||len<1.2)continue;
-    out.push({kind:pick,scene:i,role:role,start:start,end:start+len});
+    out.push({kind:pick,scene:sc2,role:role2,start:start,end:start+len});
   }
   return out;
 }
@@ -6520,14 +6631,28 @@ function bigWordList(words,alts,scenes,sc){
   return out;
 }
 /* خطة الظهور: كل نافذة ليها كلمة، وكل كلمة بتتكرر مرتين بالكتير، وتغطي المشهد كله من أوله لآخره. */
+/* كلمة واحدة بس في الكادر في أي لحظة (قرار المستخدم ١٦ ديسمبر ٢٠٢٦): الكلمة اللي من كلمتين
+   (زي «زحمة كابلات») بتتقسم لكلمتين مفردتين، الأولى في النصف الأول من المشهد والتانية في النصف التاني،
+   وبينهم فجوة بيختفي فيها النص. مشهد أقصر من ٤ ثواني بياخد الكلمة الأولى بس.
+   مشهد فيه كلمة مفردة واحدة بتفضل ظاهرة المشهد كله، لأن مفيش كلمتين يتعرضوا مع بعض. */
+var BIGWORD_LONG_SEC=4,BIGWORD_GAP=.15;
+function bigWordTokens(words,alts,scenes,sc){
+  var out=[];
+  bigWordList(words,alts,scenes,sc).forEach(function(w){
+    String(w||'').split(/\s+/).forEach(function(t){t=String(t||'').trim();if(t&&out.indexOf(t)<0)out.push(t)});
+  });
+  return out;
+}
 function bigWordPlan(words,alts,scenes,sc,dur){
-  var list=bigWordList(words,alts,scenes,sc);
+  var tokens=bigWordTokens(words,alts,scenes,sc);
   dur=Number(dur)||0;
-  if(!list.length||dur<=0)return [];
-  var n=Math.min(6,Math.max(1,Math.round(dur/BIGWORD_WIN_SEC)));
-  if(n>BIGWORD_MAX_REPEAT*list.length)n=BIGWORD_MAX_REPEAT*list.length;
-  var per=dur/n,out=[];
-  for(var k=0;k<n;k++)out.push({w:list[Math.floor(k/BIGWORD_MAX_REPEAT)%list.length],start:k*per,end:(k+1)*per});
+  if(!tokens.length||dur<=0)return [];
+  var n=Math.min(tokens.length,dur>=BIGWORD_LONG_SEC?2:1),per=dur/n,out=[],gap=per*BIGWORD_GAP;
+  for(var k=0;k<n;k++){
+    /* الكلمة الأولى من أول فريم بالظبط (قرار ١٥ ديسمبر)، وبتختفي عند نص المشهد، وبعد فجوة
+       بتظهر الكلمة التانية لحد آخر المشهد. كلمة واحدة بس على الشاشة في أي لحظة. */
+    out.push({w:tokens[k],start:k===0?0:k*per+gap,end:(k+1)*per});
+  }
   return out;
 }
 function bigWordAt(plan,sloc){
@@ -6630,44 +6755,25 @@ function renderFrame(ctx,W,H,t,M,characterRenderer){
   /* نص مقاس كل عنصر بالبكسل (مقاس على فريم 1080×1920) عشان القص يبقى على حدوده الفعلية مش على مركزه:
      الأسهم والنجوم والشارات بتمتد بره نقطة الارتكاز، فالبادينج لازم يساوي أوسع امتداد ليها. */
   var STK_PAD={arrow:[40,70],curve:[115,90],stars:[165,50],check:[45,55],badge:[110,60],price:[110,60]};
-  var P_ARROW=stkAnchor(W,H,stkBox,.5,.14,STK_PAD.arrow[0]*u,STK_PAD.arrow[1]*u),
-      P_CURVE=stkAnchor(W,H,stkBox,.5,.17,STK_PAD.curve[0]*u,STK_PAD.curve[1]*u),
-      P_STARS=stkAnchor(W,H,stkBox,.5,.085,STK_PAD.stars[0]*u,STK_PAD.stars[1]*u),
-      P_CHECK=stkAnchor(W,H,stkBox,.18,.10,STK_PAD.check[0]*u,STK_PAD.check[1]*u),
-      P_FAST=stkAnchor(W,H,stkBox,.27,.29,STK_PAD.badge[0]*u,STK_PAD.badge[1]*u),
-      P_LIM=stkAnchor(W,H,stkBox,.3,.25,STK_PAD.badge[0]*u,STK_PAD.badge[1]*u);
-  var yPrice=H*.15,yBest=yPrice+70*u,yExcl=yPrice+150*u;
-  var P_BEST=stkAnchor(W,H,stkBox,.74,yBest/H,STK_PAD.badge[0]*u,STK_PAD.badge[1]*u),
-      P_EXCL=stkAnchor(W,H,stkBox,.7,yExcl/H,STK_PAD.badge[0]*u,STK_PAD.badge[1]*u),
-      P_PRICE=stkAnchor(W,H,stkBox,.80,yPrice/H,STK_PAD.price[0]*u,STK_PAD.price[1]*u);
-  yBest=P_BEST.y;yExcl=P_EXCL.y;yPrice=P_PRICE.y;
+  /* مواضع الستيكرز: نفس النسب القديمة بالحرف، واللي بيتغيّر بس هو اللي بيتصادم مع عنصر تاني. */
+  var yPrice=H*.15;
+  var P_PRICE=stkAnchor(W,H,stkBox,.80,yPrice/H,STK_PAD.price[0]*u,STK_PAD.price[1]*u);
+  yPrice=P_PRICE.y;
   /* «ثابت محدود» = التوقيت القديم بعناصر كتير مع بعض. «متناغم مع المشهد/الكلام» (الافتراضي) = عنصر واحد
      لكل مشهد من stickerPlan، بيظهر ويختفي في ٣–٥ ثوانٍ تقريباً، فمفيش تكدس ولا شارة قعدة ١٤ ثانية. */
   var fixedMode=lb.mode==='fixed';
   var stkPlan=fixedMode?null:stickerPlan(M),stkCur=fixedMode?null:stickerAt(stkPlan,t);
-  if(fixedMode){
-    if(lb.arrow){var a=pop(b1+.2,b2-.1);if(a>0)drawArrow(B,P_ARROW.x,P_ARROW.y,a*u*.9,t,0)}
-    if(lb.curve){var ac=pop(b1+.35,b2-.1);if(ac>0)drawCurveArrow(ctx,P_CURVE.x,P_CURVE.y,u*1.15,clampN((t-b1-.35)/.7,0,1),!!lb.curveFlip)}
-    if(lb.stars){var ast=pop(b1+.5,b2-.1);if(ast>0)drawStars(ctx,P_STARS.x,P_STARS.y,25*u*ast,t,b1+.5)}
-    if(lb.check){var ach=pop(b1+.6,b2-.1);if(ach>0)drawCheckCircle(ctx,P_CHECK.x,P_CHECK.y,34*u*ach,clampN((t-b1-.6)/.6,0,1))}
-    if(lb.best){var a1=pop(b1+.4,b2-.1);if(a1>0)drawBadge(B,'best',P_BEST.x,yBest,a1*u*1.05,t,7)}
-    if(lb.fast){var a2=pop(b1+.9,b2-.1);if(a2>0)drawBadge(B,'fast',P_FAST.x,P_FAST.y,a2*u*1.0,t,-6)}
-    if(lb.excl){var a3=pop(b2+.3,M.total+1);if(a3>0)drawBadge(B,'excl',P_EXCL.x,yExcl,a3*u*1.1,t,6)}
-    if(lb.lim){var a4=pop(b2+.7,M.total+1);if(a4>0)drawBadge(B,'lim',P_LIM.x,P_LIM.y,a4*u*1.05,t,-6)}
-  }else if(stkCur){
-    var sa=easeBack(clampN((t-stkCur.start)/.3,0,1))*clampN((stkCur.end-t)/.2,0,1),kd=stkCur.kind;
-    if(sa>0){
-      if(kd==='arrow')drawArrow(B,P_ARROW.x,P_ARROW.y,sa*u*.9,t,0);
-      else if(kd==='curve')drawCurveArrow(ctx,P_CURVE.x,P_CURVE.y,u*1.15,clampN((t-stkCur.start)/.7,0,1),!!lb.curveFlip);
-      else if(kd==='stars')drawStars(ctx,P_STARS.x,P_STARS.y,25*u*sa,t,stkCur.start);
-      else if(kd==='check')drawCheckCircle(ctx,P_CHECK.x,P_CHECK.y,34*u*sa,clampN((t-stkCur.start)/.6,0,1));
-      else if(kd==='best')drawBadge(B,'best',P_BEST.x,yBest,sa*u*1.05,t,7);
-      else if(kd==='fast')drawBadge(B,'fast',P_FAST.x,P_FAST.y,sa*u*1.0,t,-6);
-      else if(kd==='excl')drawBadge(B,'excl',P_EXCL.x,yExcl,sa*u*1.1,t,6);
-      else if(kd==='lim')drawBadge(B,'lim',P_LIM.x,P_LIM.y,sa*u*1.05,t,-6);
-    }
+  /* جملة المشهد الحالية: دورها بيحدد وضع الشخصية التلقائي. كانت بتتقرا قبل تعريفها، فكان الوضع
+     ثابت على «ميزة» في كل المشاهد (اتصلح ١٦ ديسمبر ٢٠٢٦). */
+  var ov=(M.scenes&&M.scenes[sc]!=null)?M.scenes[sc]:(M.ov[sc]||'');
+  /* مستطيلات مشغولة: كل عنصر بصري بيسجّل حدوده الحقيقية هنا، والستيكر ما بيترسمش فوق أي حد منهم
+     (منع التصادم — قرار المستخدم ١٦ ديسمبر ٢٠٢٦). السعر بيسجّل الأول لأنه أهم عنصر في الكادر. */
+  var occ=[];
+  if(M.price&&t>=b2){
+    var ps=easeBack((t-b2-.2)/.4)*(1+.04*Math.sin(t*6));
+    if(ps>0)pill(ctx,W,H,M.price,P_PRICE.x,yPrice,34*u*.88,pal[2],'#2b1b00',ps,stkBox);
+    occ.push(rectOf(P_PRICE.x,yPrice,STK_PAD.price[0]*u*2,STK_PAD.price[1]*u*2));
   }
-  if(M.price&&t>=b2){var ps=easeBack((t-b2-.2)/.4)*(1+.04*Math.sin(t*6));if(ps>0)pill(ctx,W,H,M.price,P_PRICE.x,yPrice,34*u*.88,pal[2],'#2b1b00',ps,stkBox)}
   /* تحديد حوالين السعر: بيبدأ بعد ما الشارة تستقر، وبيترسم في نص ثانية.
      في الوضع المتناغم بيظهر بس في اللحظة اللي هو فيها الستيكر النشط. */
   var ringShape=(lb.ring&&lb.ring!=='none')?lb.ring:null;
@@ -6686,11 +6792,18 @@ function renderFrame(ctx,W,H,t,M,characterRenderer){
       }
       drawRing(ctx,rcx,yPrice,rrx,rry,rv,ringShape);
     }
-  }/* الشارة في المنطقة الآمنة أعلى اليمين، بعيد عن نص الدعوة (نفس القيم اللي كان اللف في runtime-enhancements بيحاول يفرضها) */
+  }
+  /* بِيل اسم اللون: مكانه معروف قبل الستيكر، فبيتسجّل في المشغول عشان الستيكر ما يقعدش فوقه.
+     لو البِيل هيتقاطع مع الكلمة الكبيرة، البِيل بس هو اللي بيتزحزح (تحت منطقة الكلمة). فاضي = مفيش بِيل خالص. */
+  var colName=(M.colors&&M.colors[sh.img]!=null)?String(M.colors[sh.img]).trim():'';
+  var colPillSize=Math.round(W*34/720),colPillYv=colName?colorPillY(W,H,cur,M.imgShape):0;
+  if(colName)occ.push(rectOf(W*.78,colPillYv,Math.min(W*.74,colName.length*colPillSize*.62+colPillSize*1.6),colPillSize*1.8));
+  /* إيموجي المكتبة: واحد بالكتير في المشهد، فوق الكابشن على اليمين. */
+  if(M.emoji&&M.emoji[sc])occ.push(rectOf(W*.86,H*.74,52*u*2,52*u*2));
   /* الشخصية والستيكر عنصرين مستقلين: الستيكر بيترسم لما يكون مفعّل مهما كانت الشخصية المختارة.
      لو الشخصية واخدة نفس جهة الستيكر، الستيكر بيتنقل للجهة التانية، ولو الجهتين مشغولين بيرجع
      لنص الكادر بحجم 45% فوق الكلمة الكبيرة (أعلى منطقة فاضية في الكادر). */
-  var right=lb.mside==='right',mx=right?W*.84:W*.16;
+  var right=lb.mside==='right',mx=right?W*.84:W*.16,mascotRect=null;
   var charSides={left:false,right:false};
   if(M.character==='wolfphoto'){
       /* Σ.W.C: up to two characters, one on each side; the pose set follows the side, size and in-plane tilt come from the studio settings */
@@ -6705,7 +6818,10 @@ function renderFrame(ctx,W,H,t,M,characterRenderer){
           wpR.renderAt(t);
           /* الإزاحة بتاعة الشخصية نفسها مش مكان الشاشة: مع «تبديل» بتتبدل معاها */
           var wpSet=(pos==='left')?(lb.wpSwap?'right':'left'):(lb.wpSwap?'left':'right'),wpOff=(lb.wpOff||{})[wpSet==='left'?'lx':'rx']||0,wpOffY=(lb.wpOff||{})[wpSet==='left'?'ly':'ry']||0;
-          window.WolfPhotoCharacter.drawPlaced(ctx,wpR,{x:(lb.wpFull?W*.5:(pos==='right'?W*(.84-wpIn):W*(.16+wpIn))+W*wpOff/100),bottom:H*(.695+(lb.wpFull?0:wpOffY/100)),height:wpHeight,tilt:wpTilt});
+          /* الإزاحة الرأسية بقت بتغطي الكادر كله: من فوق (y=0) لآخر الحافة السفلية (قرار المستخدم ١٦ ديسمبر ٢٠٢٦) */
+          var wpX=(lb.wpFull?W*.5:(pos==='right'?W*(.84-wpIn):W*(.16+wpIn))+W*wpOff/100),wpBottom=lb.wpFull?H*.695:charBottomY(H,.695,wpOffY,wpHeight);
+          window.WolfPhotoCharacter.drawPlaced(ctx,wpR,{x:wpX,bottom:wpBottom,height:wpHeight,tilt:wpTilt});
+          occ.push(rectOf(wpX,wpBottom-wpHeight/2,wpHeight*.75,wpHeight));
         });
       }
     }else if(M.character==='wolf3d'){
@@ -6729,9 +6845,12 @@ function renderFrame(ctx,W,H,t,M,characterRenderer){
       var GLB_BODY_INSET=.274,
           gLo=characterWidth*(.5-GLB_BODY_INSET)+W*.01,gHi=W-characterWidth*(.5-GLB_BODY_INSET)-W*.01;
       mx=(gLo<=gHi)?clampN(mx,gLo,gHi):W/2;
+      /* الإزاحة الرأسية بقت بتغطي الكادر كله: من y=0 لأقصى الأسفل (قرار المستخدم ١٦ ديسمبر ٢٠٢٦) */
+      var g3Top=charTopY(H,.455,g3.y,characterHeight);
       ctx.save();ctx.globalAlpha=1;
-      ctx.drawImage(characterRenderer.canvas,mx-characterWidth/2,H*(.455+g3.y/100)-characterHeight/2,characterWidth,characterHeight);
+      ctx.drawImage(characterRenderer.canvas,mx-characterWidth/2,g3Top,characterWidth,characterHeight);
       ctx.restore();
+      occ.push(rectOf(mx,g3Top+characterHeight/2,characterWidth,characterHeight));
     }
   if(lb.mascot){
     /* جهة الستيكر: جهته المختارة، وإلا الجهة الفاضية. لو الجهتين مشغولين بشخصيتين
@@ -6740,15 +6859,13 @@ function renderFrame(ctx,W,H,t,M,characterRenderer){
     if(charSides[mside]&&!charSides[mside==='left'?'right':'left'])mside=mside==='left'?'right':'left';
     var bothSides=charSides.left&&charSides.right;
     var mscale=bothSides?.45:1;
-    var ms=H*.30/260*(lb.msize||100)/100*mscale;
-    var mY=bothSides?H*.10:H*.455;
-    mx=mside==='right'?W*.84:W*.16;right=mside==='right';
-    /* بِيل اسم اللون بيترسم بعد الستيكر فبيغطيه. لو الستيكر واقف على نفس جهة البِيل،
-       بنزحزحه أفقياً بس (مكانه الرأسي ما بيتغيرش) عشان مركزه يقع على مركز البِيل
-       (قرار المستخدم 9 ديسمبر 3:16 ص: إزاحة أفقية، مش رفع). */
-    var colNameHere=(M.colors&&M.colors[sh.img]!=null)?String(M.colors[sh.img]).trim():'';
-    var pillCentered=!!(!bothSides&&colNameHere&&mside==='right');
-    if(pillCentered)mx=W*.78;
+    /* الحجم الافتراضي: العرض ١٤٫٥٪ من عرض الفيديو (١٥٧ بكسل على ١٠٨٠) — مش نسبة من الطول زي قبل كده،
+       فالماسكوت بقى صغير والكادر فاضي للمنتج (قرار المستخدم ١٦ ديسمبر ٢٠٢٦). */
+    var ms=W*MASCOT_W_FRAC/MASCOT_BOX_W*(lb.msize||100)/100*mscale;
+    var mEdge=MASCOT_EDGE_PX*(W/MASCOT_EDGE_REF),mBodyW=MASCOT_BOX_W*ms;
+    /* النصف السفلي وآخر اليمين بهامش صغير جداً: x = عرض الكادر − عرض الماسكوت − ٢٤ بكسل */
+    var mY=bothSides?H*.10:Math.max(H*.5,stkBox.bottom-MASCOT_BOX_H*ms-mEdge);
+    mx=mside==='right'?(W-mBodyW/2-mEdge):(mBodyW/2+mEdge);right=mside==='right';
     var f=clampN((t-b1+.2)/.4,0,1)+clampN((t-b2+.2)/.4,0,1);
     /* وضع حسب دور المشهد لما الاختيار يتفعّل — بيستخدم نفس دالة sceneRoleOf بتاعة الإيموجي. */
     if(lb.poseAuto){var rr=sceneRoleOf(ov,sc,(M.ov||[]).length);f=ROLE_POSE[rr]!=null?ROLE_POSE[rr]:1}
@@ -6756,22 +6873,64 @@ function renderFrame(ctx,W,H,t,M,characterRenderer){
     else if(lb.mshape!=null&&lb.mshape!=='auto'&&isFinite(Number(lb.mshape)))f=clampN(Number(lb.mshape),0,POSES.length-1);
     var p=poseAt(f);
     /* الشخصية بتتزحزح للداخل بالحد الأدنى اللي يخلي الكف والنجوم جوه الكادر */
-    /* متوسّط على البِيل: الحصار بعرض الجسم (200 وحدة) مش بأقصى امتداد الكف والنجوم،
-       وإلا البِيل ما يقدرش يبقى في نص الستيكر. الكف ممكن تلمس حد الكادر في الحالة دي. */
-    var mHalf=(pillCentered?100:mascotReach(p))*ms,mLo=mHalf+W*.01,mHi=W-mHalf-W*.01;
+    var mHalf=mascotReach(p)*ms,mLo=mHalf+W*.01,mHi=W-mHalf-W*.01;
     mx=(mLo<=mHi)?clampN(mx,mLo,mHi):W/2;
     (window.drawMascot||drawMascot)(B,p,mx,mY,ms,t,right);
+    mascotRect=rectOf(mx,mY+MASCOT_BOX_H*ms/2,Math.max(mBodyW,mHalf*2),MASCOT_BOX_H*ms);
+    occ.push(mascotRect);
+  }
+  /* الستيكر بيترسم بعد الشخصية والماسكوت: مكانه بيتحسب على المستطيلات المشغولة، فأول مكان ما بيتصادمش
+     هو اللي بيتاخد، وكل ستيكر بيتقص على المربع الآمن. */
+  function stkSlotsOf(kind){
+    var fy=function(extra){return (yPrice+extra*u)/H};
+    if(kind==='arrow')return [[.5,.14],[.5,.30],[.5,.07]];
+    if(kind==='curve')return [[.5,.17],[.5,.34],[.5,.09]];
+    if(kind==='stars')return [[.5,.085],[.5,.24],[.5,.06]];
+    if(kind==='check')return [[.18,.10],[.82,.10],[.18,.26]];
+    if(kind==='fast')return [[.27,.29],[.73,.29],[.27,.45]];
+    if(kind==='lim')return [[.3,.25],[.7,.25],[.3,.40]];
+    if(kind==='best')return [[.74,fy(70)],[.26,fy(70)],[.74,fy(150)]];
+    if(kind==='excl')return [[.7,fy(150)],[.3,fy(150)],[.7,fy(260)]];
+    if(kind==='price')return [[.80,.15],[.20,.15]];
+    return [[.5,.2],[.5,.35]];
+  }
+  function stkAt(kind,alpha,prog,t0){
+    if(kind==='ring')return;/* الحلقة بتترسم حوالين السعر، مش ستيكر مستقل */
+    var pad=STK_PAD[kind]||STK_PAD.badge,padX=pad[0]*u,padY=pad[1]*u;
+    var pt=stickerPlace(W,H,stkBox,stkSlotsOf(kind),padX,padY,occ);
+    occ.push(rectOf(pt.x,pt.y,padX*2,padY*2));
+    if(kind==='arrow')drawArrow(B,pt.x,pt.y,alpha*u*.9,t,0);
+    else if(kind==='curve')drawCurveArrow(ctx,pt.x,pt.y,u*1.15,prog,!!lb.curveFlip);
+    else if(kind==='stars')drawStars(ctx,pt.x,pt.y,25*u*alpha,t,t0);
+    else if(kind==='check')drawCheckCircle(ctx,pt.x,pt.y,34*u*alpha,prog);
+    else if(kind==='best')drawBadge(B,'best',pt.x,pt.y,alpha*u*1.05,t,7);
+    else if(kind==='fast')drawBadge(B,'fast',pt.x,pt.y,alpha*u*1.0,t,-6);
+    else if(kind==='excl')drawBadge(B,'excl',pt.x,pt.y,alpha*u*1.1,t,6);
+    else if(kind==='lim')drawBadge(B,'lim',pt.x,pt.y,alpha*u*1.05,t,-6);
+  }
+  if(fixedMode){
+    if(lb.arrow){var a=pop(b1+.2,b2-.1);if(a>0)stkAt('arrow',a,0,b1+.2)}
+    if(lb.curve){var ac=pop(b1+.35,b2-.1);if(ac>0)stkAt('curve',ac,clampN((t-b1-.35)/.7,0,1),b1+.35)}
+    if(lb.stars){var ast=pop(b1+.5,b2-.1);if(ast>0)stkAt('stars',ast,0,b1+.5)}
+    if(lb.check){var ach=pop(b1+.6,b2-.1);if(ach>0)stkAt('check',ach,clampN((t-b1-.6)/.6,0,1),b1+.6)}
+    if(lb.best){var a1=pop(b1+.4,b2-.1);if(a1>0)stkAt('best',a1,0,0)}
+    if(lb.fast){var a2=pop(b1+.9,b2-.1);if(a2>0)stkAt('fast',a2,0,0)}
+    if(lb.excl){var a3=pop(b2+.3,M.total+1);if(a3>0)stkAt('excl',a3,0,0)}
+    if(lb.lim){var a4=pop(b2+.7,M.total+1);if(a4>0)stkAt('lim',a4,0,0)}
+  }else if(stkCur){
+    var sa=easeBack(clampN((t-stkCur.start)/.3,0,1))*clampN((stkCur.end-t)/.2,0,1);
+    if(sa>0)stkAt(stkCur.kind,sa,clampN((t-stkCur.start)/.7,0,1),stkCur.start);
   }
   /* كتلة النص الواحدة: نفس الستايل ونفس المكان للهوك وأول جملة ونص كل مشهد */
   /* مفيش هوك منفصل في أول ٣٫٢ ثانية: المشهد الأول هو الهوك الفيروسي أصلاً (قرار المستخدم ١٥ ديسمبر ٢٠٢٦)،
      فالفيديو بيبدأ بجملة المشهد الأول مباشرة ومن غير سؤالين هوك ورا بعض. النص من M.scenes (جملة كاملة). */
-  var ov=(M.scenes&&M.scenes[sc]!=null)?M.scenes[sc]:(M.ov[sc]||''),capText=ov,capLocal=sl;
+  var capText=ov,capLocal=sl;
   /* سطر واحد في المرة: النص بيتقسم لجمل قصيرة وكل جملة بتظهر لوحدها بمدة نسبية لعدد كلماتها */
   CAP_SAFE=safeArea(W,H,M.platform);
   /* كل جزء لازم يدخل سطر واحد بالظبط على مقاس النص المختار (مقاس المنطقة الآمنة)، فاللي بيتعرض
      على الشاشة سطر واحد فعلاً، وبعدين يختفي ويظهر اللي بعده. */
   var capSize=W*CAPTION.size*(pst?pst.size:1);
-  var capMaxW=(CAP_SAFE?Math.min(W*.78,CAP_SAFE.right-CAP_SAFE.left):W*.78);
+  var capMaxW=(CAP_SAFE?Math.min(W*CAP_MAX_W_FRAC,CAP_SAFE.right-CAP_SAFE.left):W*CAP_MAX_W_FRAC);
   var capBidi=(window.WOLF_BIDI&&WOLF_BIDI.ok())?WOLF_BIDI:null;
   var capSegs=(function(){ctx.save();ctx.font='800 '+Math.round(capSize)+'px '+FONT_TEXT;var r=captionSegmentsFitted(ctx,capText,capSize,capMaxW,capBidi);ctx.restore();return r})();
   var capWins=captionWindows(capSegs,Math.max(.1,sh.end-sh.start));
@@ -6783,9 +6942,12 @@ function renderFrame(ctx,W,H,t,M,characterRenderer){
   /* إيموجي المكتبة: واحد بالكتير في المشهد، فوق الكابشن على اليمين. */
   if(M.emoji&&M.emoji[sc]){var aem=pop(b1+.75,b2-.05);
     if(aem>0){var emo=M.emoji[sc],emSize=52*u*aem,emImg=EMOJI_IMG[emo];
+      /* الإيموجي بيفضل على اليمين فوق الكابشن، ولو نزل على الماسكوت بيتزحزح شماله (قرار المستخدم ١٦ ديسمبر ٢٠٢٦) */
+      var emoX=W*.86,emoY=H*.74;
+      if(mascotRect&&rectHit(rectOf(emoX,emoY,emSize,emSize),mascotRect))emoX=Math.max(W*.5,mascotRect.x1-emSize/2-W*.02);
       ctx.save();
-      if(emImg){ctx.drawImage(emImg,W*.86-emSize/2,H*.74-emSize/2,emSize,emSize)}
-      else{ctx.textAlign='center';ctx.textBaseline='middle';ctx.font=Math.round(emSize)+'px WolfEmoji,sans-serif';ctx.fillText(emo,W*.86,H*.74)}
+      if(emImg){ctx.drawImage(emImg,emoX-emSize/2,emoY-emSize/2,emSize,emSize)}
+      else{ctx.textAlign='center';ctx.textBaseline='middle';ctx.font=Math.round(emSize)+'px WolfEmoji,sans-serif';ctx.fillText(emo,emoX,emoY)}
       ctx.restore();}}
   /* الكلمة الكبيرة المستقلة: كلمة واحدة، في منتصف الشاشة بالظبط أفقياً ورأسياً على كل نسب الأبعاد (قرار المستخدم 5 ديسمبر 1:23 م).
      تباين كامل وقت الظهور. الحجم ثابت: ١٣٠ بكسل على عرض ١٠٨٠ والحد الأسود ١١.٥ بكسل، ومفيش تصغير تلقائي ومفيش قص. */
@@ -6825,10 +6987,14 @@ function renderFrame(ctx,W,H,t,M,characterRenderer){
   }
   /* بِيل اسم اللون: عنصر مستقل تماماً عن الكلمة الكبيرة — مكانها وحجمها وتوقيتها وإعداداتها ما بيتلمسوش.
      لو البِيل هيتقاطع مع الكلمة الكبيرة، البِيل بس هو اللي بيتزحزح (تحت منطقة الكلمة). فاضي = مفيش بِيل خالص. */
-  var colName=(M.colors&&M.colors[sh.img]!=null)?String(M.colors[sh.img]).trim():'';
   if(colName){
-    var by0=colorPillY(W,H,cur,M.imgShape);
-    pill(ctx,W,H,colName,W*.78,by0,Math.round(W*34/720),'rgba(10,26,22,0.72)','#fff',clampN(sloc/.25,0,1));
+    /* نفس قاعدة «البِيل بس هو اللي بيتزحزح»: لو هينزل على الماسكوت بيتزحزح شماله بدل ما يغطيه */
+    var pillX=W*.78;
+    if(mascotRect){
+      var pillW=Math.min(W*.74,colName.length*colPillSize*.62+colPillSize*1.6);
+      if(rectHit(rectOf(pillX,colPillYv,pillW,colPillSize*1.8),mascotRect))pillX=Math.max(W*.02+pillW/2,mascotRect.x1-pillW/2-W*.01);
+    }
+    pill(ctx,W,H,colName,pillX,colPillYv,colPillSize,'rgba(10,26,22,0.72)','#fff',clampN(sloc/.25,0,1));
   }
   /* شريط تقدم رفيع */
   ctx.fillStyle='rgba(255,255,255,.7)';ctx.fillRect(0,H-6*u,W*clampN(t/M.total,0,1),6*u);
@@ -7434,8 +7600,8 @@ wpSync();
     var full=$('#wp-full')&&$('#wp-full').checked;if(full){h=H*.95;wi=0;tl=0;}
     s.setFace(pvFace(PV.mdl,t));s.renderAt(t);
     ['left','right'].forEach(function(pos){var r=s[pos];if(!r)return;if(full&&pos==='right')return;
-      var sw=$('#wp-swap').checked,setKey=(pos==='left')?(sw?'right':'left'):(sw?'left':'right'),ox=clampN(Number($('#wp-'+(setKey==='left'?'l':'r')+'x').value)||0,-20,20),oy=clampN(Number($('#wp-'+(setKey==='left'?'l':'r')+'y').value)||0,-15,15);
-      window.WolfPhotoCharacter.drawPlaced(g,r,{x:(full?W*.5:(pos==='right'?W*(.84-wi):W*(.16+wi))+W*ox/100),bottom:H*(.695+(full?0:oy/100)),height:h,tilt:tl})});
+      var sw=$('#wp-swap').checked,setKey=(pos==='left')?(sw?'right':'left'):(sw?'left':'right'),ox=clampN(Number($('#wp-'+(setKey==='left'?'l':'r')+'x').value)||0,-20,20),oy=clampN(Number($('#wp-'+(setKey==='left'?'l':'r')+'y').value)||0,-CHAR_Y_RANGE,CHAR_Y_RANGE);
+      window.WolfPhotoCharacter.drawPlaced(g,r,{x:(full?W*.5:(pos==='right'?W*(.84-wi):W*(.16+wi))+W*ox/100),bottom:(full?H*.695:charBottomY(H,.695,oy,h)),height:h,tilt:tl})});
   }
   function pv3D(t){
     var c=$('#g3-scene-cv');if(!c)return;var g=c.getContext('2d'),WH=pvDims(),W=WH[0],H=WH[1];
@@ -7445,14 +7611,14 @@ wpSync();
     var M=PV.mdl,st=pvStage(M,t),sc=st.sc,sl=st.sl,
       gs=clampN(Number($('#g3-size').value)||100,50,150)/100,
       gx=clampN(Number($('#g3-x').value)||0,-20,20),
-      gy=clampN(Number($('#g3-y').value)||0,-15,15),
+      gy=clampN(Number($('#g3-y').value)||0,-CHAR_Y_RANGE,CHAR_Y_RANGE),
       gyaw=clampN(Number($('#g3-yaw').value)||0,-35,35),
       gtl=clampN(Number($('#g3-tilt').value)||0,-8,8),
       right=$('#l-mside').value==='right',f=pvFace(M,t);
     var gl=clampN(sl/.35,0,1)*clampN((1.6-sl)/.35,0,1);gl=gl*gl*(3-2*gl);
     window.WolfGlbStage.frame(r,{t:t,face:{mouth:f.mouth,blink:((t+1.9)%3.7)>3.58?1:0,expr:f.expr||'neutral'},motion:glbMotionAt(M,t,sc),gazeX:.8*gl,gazeY:-.08*gl,mirror:!!right,transform:{size:1,yaw:gyaw*(right?-1:1),tilt:gtl}});
     var ch=H*.48*gs,cw=ch*(2/3),mx=(right?W*.84:W*.16)+W*gx/100*(right?-1:1);
-    g.drawImage(r.canvas,mx-cw/2,H*(.455+gy/100)-ch/2,cw,ch);
+    g.drawImage(r.canvas,mx-cw/2,charTopY(H,.455,gy,ch),cw,ch);
   }
   function pvDraw(t){
     var c=$('#o-character').value;
@@ -7621,7 +7787,7 @@ function getModel(voice,m,cfg){
     character:({wolf3d:'wolf3d',wolfphoto:'wolfphoto',none:'none',cartoon:'cartoon'})[$('#o-character').value]||'none',psound:SND.sel||'none',
     platform:platformSel(),platPace:PLAT_PACE[platformSel()]||PLAT_PACE.auto,
     imgShape:(($('#o-imgshape')||{}).value)||'card',colors:(($('#o-colors')||{}).value||'').split(/\r?\n/).map(function(x){return String(x).trim()}),
-    lib:{auto:($('#l-auto')?$('#l-auto').checked:true),mode:($('#l-mode')?$('#l-mode').value:'harmony'),best:$('#l-best').checked,fast:$('#l-fast').checked,excl:$('#l-excl').checked,lim:$('#l-lim').checked,arrow:$('#l-arrow').checked,curve:$('#l-curve').checked,curveFlip:$('#l-curve-flip').checked,ring:$('#l-ring').value,stars:$('#l-stars').checked,check:$('#l-check').checked,ul:$('#l-ul').checked,poseAuto:$('#l-poseauto').checked,mshape:$('#l-mshape').value,msize:Number($('#l-msize').value)||100,mascot:$('#l-mascot').checked,mside:$('#l-mside').value,wpLeft:$('#wp-left').checked,wpRight:$('#wp-right').checked,wpSwap:$('#wp-swap').checked,wpFull:$('#wp-full')?$('#wp-full').checked:false,g3:{size:clampN(Number($('#g3-size').value)||100,50,150),x:clampN(Number($('#g3-x').value)||0,-20,20),y:clampN(Number($('#g3-y').value)||0,-15,15),yaw:clampN(Number($('#g3-yaw').value)||0,-35,35),tilt:clampN(Number($('#g3-tilt').value)||0,-8,8)},wpSize:Number($('#wp-size').value)||100,wpTilt:Number($('#wp-tilt').value)||0,wpOff:{lx:clampN(Number($('#wp-lx').value)||0,-20,20),ly:clampN(Number($('#wp-ly').value)||0,-15,15),rx:clampN(Number($('#wp-rx').value)||0,-20,20),ry:clampN(Number($('#wp-ry').value)||0,-15,15)}}};
+    lib:{auto:($('#l-auto')?$('#l-auto').checked:true),mode:($('#l-mode')?$('#l-mode').value:'harmony'),best:$('#l-best').checked,fast:$('#l-fast').checked,excl:$('#l-excl').checked,lim:$('#l-lim').checked,arrow:$('#l-arrow').checked,curve:$('#l-curve').checked,curveFlip:$('#l-curve-flip').checked,ring:$('#l-ring').value,stars:$('#l-stars').checked,check:$('#l-check').checked,ul:$('#l-ul').checked,poseAuto:$('#l-poseauto').checked,mshape:$('#l-mshape').value,msize:Number($('#l-msize').value)||100,mascot:$('#l-mascot').checked,mside:$('#l-mside').value,wpLeft:$('#wp-left').checked,wpRight:$('#wp-right').checked,wpSwap:$('#wp-swap').checked,wpFull:$('#wp-full')?$('#wp-full').checked:false,g3:{size:clampN(Number($('#g3-size').value)||100,50,150),x:clampN(Number($('#g3-x').value)||0,-20,20),y:clampN(Number($('#g3-y').value)||0,-CHAR_Y_RANGE,CHAR_Y_RANGE),yaw:clampN(Number($('#g3-yaw').value)||0,-35,35),tilt:clampN(Number($('#g3-tilt').value)||0,-8,8)},wpSize:Number($('#wp-size').value)||100,wpTilt:Number($('#wp-tilt').value)||0,wpOff:{lx:clampN(Number($('#wp-lx').value)||0,-20,20),ly:clampN(Number($('#wp-ly').value)||0,-CHAR_Y_RANGE,CHAR_Y_RANGE),rx:clampN(Number($('#wp-rx').value)||0,-20,20),ry:clampN(Number($('#wp-ry').value)||0,-CHAR_Y_RANGE,CHAR_Y_RANGE)}}};
 }
 function pickMime(){
   var c=['video/mp4;codecs=avc1,mp4a.40.2','video/mp4','video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'];
@@ -8089,7 +8255,7 @@ function floatCards(r,k){
     out+=card('fl-cap',CAP_LABELS[k],'msg',r[k]||'','<span id="fl-wc"></span>',k,2);
   }
   out+=pinCard('fl-pin',p[k]||'','pin.'+k,PIN_HINTS[k]||'');
-  if(k==='fb'&&r.ptp!=='furniture')out+=replyCard('fl-reply',r.pinReply||'','pinReply','ده الرد اللي بيتكتب تحت التعليق المثبت: 3 كلمات تحفيزية + رابط الأفلييت بس، من غير شرح.');
+  if(k==='fb'&&r.ptp!=='furniture')out+=replyCard('fl-reply',r.pinReply||'','pinReply','مربع مستقل عن التعليق الأول: ده الرد اللي بيتكتب تحت التعليق المثبت — 3 كلمات تحفيزية + رابط الأفلييت بس، من غير شرح.');
   out+=floatReplies(r);
   return out;
 }

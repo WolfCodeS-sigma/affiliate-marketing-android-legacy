@@ -10,9 +10,12 @@ test('مفيش هوك منفصل في أول ٣٫٢ ثانية في أي مسا�
 });
 
 test('نص الفيديو من أول فريم هو جملة المشهد الأول، مش الهوك المنفصل', () => {
-  const sel = /var ov=\(M\.scenes[\s\S]*?capText=ov,capLocal=sl;/.exec(html);
-  assert.ok(sel, 'سطر اختيار النص في renderFrame');
-  const cap = new Function('M', 'sc', 'sl', 't', sel[0] + '\nreturn {capText:capText,capLocal:capLocal};');
+  /* تعريف جملة المشهد (ov) اتنقل فوق بلوك الشخصية في بند «وضع الشخصية حسب دور المشهد» (١٦ ديسمبر)،
+     وسطر النص بقى بياخد منه بس. الاختبار بيجمع السطرين من مكانهم الجديد. */
+  const ovLine = /var ov=\(M\.scenes&&M\.scenes\[sc\]!=null\)\?M\.scenes\[sc\]:\(M\.ov\[sc\]\|\|''\);/.exec(html);
+  const sel = /var capText=ov,capLocal=sl;/.exec(html);
+  assert.ok(ovLine && sel, 'سطر اختيار النص في renderFrame');
+  const cap = new Function('M', 'sc', 'sl', 't', ovLine[0] + '\n' + sel[0] + '\nreturn {capText:capText,capLocal:capLocal};');
   const M = { scenes: ['جملة المشهد الأول', 's2', 's3', 's4', 's5'], ov: ['ملخص1', '', '', '', ''], hook: 'الهوك المنفصل' };
   assert.equal(cap(M, 0, 0.4, 0.4).capText, 'جملة المشهد الأول', 'أول فريم = جملة المشهد الأول');
   assert.equal(cap(M, 0, 0.4, 0.4).capLocal, 0.4, 'الأنيميشن بيبدأ من أول الفريم مش بعد ٣٫٢ ثانية');

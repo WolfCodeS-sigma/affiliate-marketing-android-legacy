@@ -35,7 +35,9 @@ test('المفروشات: التعليق المثبت ما بيوجهش للرد
 
 test('المخرج الجديد في السكيما والحملة', () => {
   assert.match(html, /var STR_KEYS=\['price_short','fb_reply',/);
-  assert.match(html, /var pinReply=String\(r\.fb_reply\|\|''\)\.trim\(\)\?fill\(r\.fb_reply\):'';/);
+  /* الرد بقى بيتبني بـdistinctReply عشان ما يبقاش نسخة من نص التعليق (١٦ ديسمبر ٢٠٢٦) */
+  assert.match(html, /var pinReply=\(effPtype\(mode\)==='furniture'\)\?''/);
+  assert.match(html, /distinctReply\(pin\.fb,fill\(r\.fb_reply\),link\)/);
   assert.match(html, /pin:pin,pinReply:pinReply,/);
 });
 

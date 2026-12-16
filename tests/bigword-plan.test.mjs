@@ -24,10 +24,11 @@ const api = new Function([
   html.match(/var ROLE_WORDS=\{[\s\S]*?\n\};\n/)[0],
   html.match(/var BIGWORD_MAX_REPEAT=[^\n]*\n/)[0],
   html.match(/var BIGWORD_WIN_SEC=[^\n]*\n/)[0],
+  html.match(/var BIGWORD_LONG_SEC=[^\n]*\n/)[0],
   'function clampN(x,a,b){return x<a?a:(x>b?b:x)}',
   'function sceneRoleOf(text,i,total){return ["hook","problem","features","benefit","cta"][i]||"features"}',
-  grab('bigWordList'), grab('bigWordPlan'), grab('bigWordAt'), grab('bigWordAlpha'),
-].join('\n') + '\nreturn {bigWordList,bigWordPlan,bigWordAt,bigWordAlpha,BIGWORD_MAX_REPEAT};')();
+  grab('bigWordList'), grab('bigWordTokens'), grab('bigWordPlan'), grab('bigWordAt'), grab('bigWordAlpha'),
+].join('\n') + '\nreturn {bigWordList,bigWordTokens,bigWordPlan,bigWordAt,bigWordAlpha,BIGWORD_MAX_REPEAT};')();
 
 const SCENES = ['إيه اللي بيتعبك في تنضيف البيت كل يوم؟', 'الوقت بيضيع والمجهود بيروح', 'المكنسة دي بتشيل كل حاجة في دقيقة', 'خامة قوية وبتعيش سنين', 'التفاصيل في التعليقات وابدأ من أول ثانية'];
 const WORDS = ['تعب', 'وقت', 'سهولة', 'متانة', 'ابدأ'];
@@ -42,13 +43,43 @@ test('الكلمة الكبيرة بتبدأ من أول الفريم في كل 
   }
 });
 
-test('خطة الكلمات بتغطي المشهد كله من أوله لآخره', () => {
+test('الكلمة الأولى من أول فريم وآخر كلمة بتخلص عند نهاية المشهد', () => {
   [3, 6, 9, 14].forEach((dur) => {
     const plan = api.bigWordPlan(WORDS, ALTS, SCENES, 1, dur);
-    assert.ok(Math.abs(plan[0].start) < 1e-9);
+    assert.ok(Math.abs(plan[0].start) < 1e-9, 'أول نافذة بتبدأ عند صفر');
     assert.ok(Math.abs(plan[plan.length - 1].end - dur) < 1e-9, 'آخر نافذة بتخلص عند نهاية المشهد');
-    for (let i = 1; i < plan.length; i++) assert.ok(Math.abs(plan[i].start - plan[i - 1].end) < 1e-9, 'مفيش فجوة');
   });
+});
+
+test('مفيش كلمتين على الشاشة في نفس اللحظة، وبينهم فجوة بيختفوا فيها', () => {
+  [6, 9, 14].forEach((dur) => {
+    const plan = api.bigWordPlan(WORDS, ALTS, SCENES, 1, dur);
+    assert.equal(plan.length, 2, 'مشهد طويل = كلمتين بس');
+    for (let t = 0; t <= dur; t += 0.05) {
+      const visible = plan.filter((w) => api.bigWordAlpha(w, t) > 0);
+      assert.ok(visible.length <= 1, 'لحظة ' + t.toFixed(2) + ' فيها ' + visible.length + ' كلمة');
+    }
+    assert.ok(plan[1].start > plan[0].end, 'فجوة بين الكلمتين');
+    /* الكلمة الأولى في النصف الأول والتانية في النصف التاني */
+    assert.ok(plan[0].end <= dur / 2 + 1e-9, 'الأولى بتخلص عند نص المشهد');
+    assert.ok(plan[1].start >= dur / 2, 'التانية بتبدأ بعد نص المشهد');
+  });
+});
+
+test('الكلمة اللي من كلمتين بتتقسم لكلمتين مفردتين، مش بتتعرض مع بعض', () => {
+  const twoWord = ['زحمة كابلات', '', '', '', ''];
+  const plan = api.bigWordPlan(twoWord, ['', '', '', '', '', '', '', '', '', ''], SCENES, 0, 5);
+  assert.deepEqual(plan.map((w) => w.w), ['زحمة', 'كابلات']);
+  /* ومفيش نافذة فيها مسافة (كلمتين مع بعض) */
+  plan.forEach((w) => assert.ok(!/\s/.test(w.w), 'كلمة مفردة: ' + w.w));
+});
+
+test('مشهد قصير بكلمة من كلمتين بيعرض الكلمة الأولى بس', () => {
+  const twoWord = ['زحمة كابلات', '', '', '', ''];
+  const plan = api.bigWordPlan(twoWord, [], SCENES, 0, 2.5);
+  assert.deepEqual(plan.map((w) => w.w), ['زحمة']);
+  assert.equal(plan[0].start, 0);
+  assert.equal(plan[0].end, 2.5);
 });
 
 test('نفس الكلمة ما بتتكررش أكتر من مرتين في المشهد', () => {

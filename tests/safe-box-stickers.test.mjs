@@ -92,17 +92,19 @@ test('الوضع العادي (تلقائي/عام) ما اتغيرش: نفس ا
 
 test('renderFrame بيقص الستيكرز وشارة السعر على المنطقة الآمنة', () => {
   assert.match(html, /var stkBox=safeArea\(W,H,M\.platform\);/);
-  ANCHORS.forEach(([name, fx, fy, padKey]) => {
-    assert.ok(/P_[A-Z]+=stkAnchor\(W,H,stkBox,[^)]*STK_PAD\./.test(html), 'STK_PAD مش مستخدم في ' + name);
-    const key = { arrow: 'P_ARROW', curve: 'P_CURVE', stars: 'P_STARS', check: 'P_CHECK', fast: 'P_FAST', lim: 'P_LIM', best: 'P_BEST', excl: 'P_EXCL', price: 'P_PRICE' }[name];
-    assert.match(html, new RegExp('(?:var )?' + key + '=stkAnchor\\(W,H,stkBox,'), key);
-  });
+  /* كل ستيكر بياخد مكانه من stickerPlace اللي بتقص على المربع الآمن بحدود الرسم نفسها */
+  assert.match(html, /function stickerPlace\(W,H,box,slots,padX,padY,occupied\)\{/);
+  assert.match(html, /var pt=stickerPlace\(W,H,stkBox,stkSlotsOf\(kind\),padX,padY,occ\);/);
+  assert.match(html, /var pad=STK_PAD\[kind\]\|\|STK_PAD\.badge,padX=pad\[0\]\*u,padY=pad\[1\]\*u;/);
   /* الرسم نفسه بيستخدم النقطة المقصوصة، وشارة السعر كمان */
-  assert.match(html, /drawArrow\(B,P_ARROW\.x,P_ARROW\.y,/);
-  assert.match(html, /drawStars\(ctx,P_STARS\.x,P_STARS\.y,/);
+  assert.match(html, /drawArrow\(B,pt\.x,pt\.y,/);
+  assert.match(html, /drawStars\(ctx,pt\.x,pt\.y,/);
   assert.match(html, /pill\(ctx,W,H,M\.price,P_PRICE\.x,yPrice,/);
   assert.match(html, /drawRing\(ctx,rcx,yPrice,/);
   assert.match(html, /var pw,rcx=P_PRICE\.x,rrs=rs;/);
+  /* كل نوع له نفس نسبه القديمة كأول مكان مرشح */
+  assert.match(html, /if\(kind==='arrow'\)return \[\[\.5,\.14\],\[\.5,\.30\],\[\.5,\.07\]\];/);
+  assert.match(html, /if\(kind==='price'\)return \[\[\.80,\.15\],\[\.20,\.15\]\];/);
 });
 
 test('الحلقة: إعادة كتابة المشهد الخامس بتحدّث الكلمة الكبيرة معاه', () => {
