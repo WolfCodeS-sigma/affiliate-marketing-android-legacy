@@ -4490,9 +4490,21 @@ function openImageDB(){
 }
 function canvasToImageBlob(canvas){return new Promise(function(resolve,reject){canvas.toBlob(function(blob){if(blob)resolve(blob);else reject(new Error('تعذر ضغط الصورة للتخزين'))},'image/webp',0.86)})}
 function blobToCanvas(blob){return decodeImageToCanvas(blob).then(function(r){return r.canvas})}
+/* ٤) الحفظ المحلي بقى واحد ورا التاني مع نفسح للواجهة بين كل صورة: قبل كده كان Promise.all على كل
+   الصور (مرتين لكل صورة: الأصل + الأصل الأصلي)، فتشفير webp لكل الصور بيبدأ مع بعض ويجمّد الـmain thread. */
+function yieldToUi(){return new Promise(function(r){setTimeout(r,0)})}
 function persistImageSnapshot(snapshot){
-  return Promise.all(snapshot.map(async function(it,index){return {id:it.id||('img-'+index),position:index,role:it.role||'',stage:(it.stage==null?'':it.stage),kw:(it.kw||''),line:(it.line==null?null:Number(it.line)),gen:!!it.gen,enh:!!it.enh,sharp:(it.sharp==null?null:it.sharp),bright:(it.bright==null?null:it.bright),w0:it.w0||0,h0:it.h0||0,fit:it.fit||'product',zoom:(it.zoom||1),cut:!!it.cut,blob:await canvasToImageBlob(it.c),originalBlob:it.orig?await canvasToImageBlob(it.orig):null}}))
-  .then(async function(rows){var db=await openImageDB();return new Promise(function(resolve,reject){var tx=db.transaction(IMAGE_DB_STORE,'readwrite'),os=tx.objectStore(IMAGE_DB_STORE);os.clear();rows.forEach(function(row){os.put(row)});tx.oncomplete=function(){resolve()};tx.onerror=function(){reject(tx.error||new Error('فشل حفظ الصور'))};tx.onabort=function(){reject(tx.error||new Error('تم إلغاء حفظ الصور'))}})});
+  var rows=[];
+  return (async function(){
+    for(var index=0;index<snapshot.length;index++){
+      var it=snapshot[index];
+      var blob=await canvasToImageBlob(it.c);await yieldToUi();
+      var originalBlob=it.orig?await canvasToImageBlob(it.orig):null;
+      rows.push({id:it.id||('img-'+index),position:index,role:it.role||'',stage:(it.stage==null?'':it.stage),kw:(it.kw||''),line:(it.line==null?null:Number(it.line)),gen:!!it.gen,enh:!!it.enh,sharp:(it.sharp==null?null:it.sharp),bright:(it.bright==null?null:it.bright),w0:it.w0||0,h0:it.h0||0,fit:it.fit||'product',zoom:(it.zoom||1),cut:!!it.cut,blob:blob,originalBlob:originalBlob});
+      await yieldToUi();
+    }
+    return rows;
+  })().then(async function(rows){var db=await openImageDB();return new Promise(function(resolve,reject){var tx=db.transaction(IMAGE_DB_STORE,'readwrite'),os=tx.objectStore(IMAGE_DB_STORE);os.clear();rows.forEach(function(row){os.put(row)});tx.oncomplete=function(){resolve()};tx.onerror=function(){reject(tx.error||new Error('فشل حفظ الصور'))};tx.onabort=function(){reject(tx.error||new Error('تم إلغاء حفظ الصور'))}})});
 }
 function scheduleImagePersistence(){
   clearTimeout(imagePersistTimer);var gen=imageGen;imagePersistTimer=setTimeout(function(){var snapshot=IMGS.slice();imagePersistChain=imagePersistChain.then(function(){if(gen!==imageGen)return;return persistImageSnapshot(snapshot)}).catch(function(e){logEvent('error',(e&&e.message)||e,'image-indexeddb');toast('تعذر حفظ الصور محلياً. تحقق من مساحة التخزين.','err')})},450);
@@ -4503,14 +4515,19 @@ async function restoreImages(){
   for(var row of rows){try{var c=await blobToCanvas(row.blob),orig=row.originalBlob?await blobToCanvas(row.originalBlob):null;
     var ni={id:row.id,c:c,orig:orig,role:row.role||'',stage:(row.stage==null?'':row.stage),kw:(row.kw||''),line:(row.line==null?null:Number(row.line)),gen:!!row.gen,hash:row.hash||'',enh:!!row.enh,sharp:(row.sharp==null?null:row.sharp),bright:(row.bright==null?null:row.bright),w0:row.w0||c.width,h0:row.h0||c.height,fit:row.fit==='cover'?'product':(row.fit||'product'),zoom:(row.zoom||1),cut:!!row.cut,th:thumbOf(c)};
     if(ni.sharp==null){var q=qualityOf(c,ni.w0,ni.h0);ni.sharp=q.sharp;ni.bright=q.bright;ni.enh=!!(q.sharp!=null&&Math.max(q.w,q.h)>=ENH_MIN_SIDE&&q.sharp>=SHARP_ENH)}
-    IMGS.push(ni)}catch(e){logEvent('error',e.message||e,'image-restore')}}
+    IMGS.push(ni)}catch(e){logEvent('error',e.message||e,'image-restore')}
+    /* ٤) نفسح للواجهة بعد كل صورة عشان استرجاع حملة فيها صور كتير ما يجمّدش الشاشة */
+    await new Promise(function(r){setTimeout(r,0)})}
   return IMGS.length;
 }
 function clearStoredImages(){
   return openImageDB().then(function(db){return new Promise(function(resolve,reject){var tx=db.transaction(IMAGE_DB_STORE,'readwrite');tx.objectStore(IMAGE_DB_STORE).clear();tx.oncomplete=function(){resolve()};tx.onerror=function(){reject(tx.error||new Error('فشل مسح الصور المحفوظة'))}})}).catch(function(e){logEvent('error',(e&&e.message)||e,'image-db-clear');toast('تعذر مسح الصور المحفوظة من التخزين','err')});
 }
 function mkCanvas(w,h){var c=document.createElement('canvas');c.width=w;c.height=h;return c}
-function thumbOf(c){var s=240/Math.max(c.width,c.height);if(s>1)s=1;var t=mkCanvas(Math.max(1,Math.round(c.width*s)),Math.max(1,Math.round(c.height*s)));t.getContext('2d').drawImage(c,0,0,t.width,t.height);return t.toDataURL('image/png')}
+/* ٤) مصغّرة القائمة: ١٦٠ بكسل وJPEG بدل ٢٤٠ PNG — تشفير PNG المتزامن كان بياخد وقت طويل على الـmain thread
+   لكل صورة عند الرفع وعند استرجاع الحملة (تجمّد الواجهة). المصغّرة للعرض في القائمة بس، مش للرندر. */
+var THUMB_SIDE=160;
+function thumbOf(c){var s=THUMB_SIDE/Math.max(c.width,c.height);if(s>1)s=1;var t=mkCanvas(Math.max(1,Math.round(c.width*s)),Math.max(1,Math.round(c.height*s)));t.getContext('2d').drawImage(c,0,0,t.width,t.height);return t.toDataURL('image/jpeg',.8)}
 var HEIC_RE=/\.(heic|heif)$/i;
 function isHeicFile(f){return /image\/hei[cf]/i.test(String((f&&f.type)||''))||HEIC_RE.test(String((f&&f.name)||''))}
 function loadImgEl(src,label){return new Promise(function(res,rej){var i=new Image();i.onload=function(){res(i)};i.onerror=function(){rej(new Error('تعذر قراءة الصورة'+(label?(' — '+label):'')))};i.src=src})}
