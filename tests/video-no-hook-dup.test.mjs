@@ -31,7 +31,9 @@ test('موديل الرسم بياخد جمل المشاهد باسم صريح',
 test('قاعدة الكلمة الكبيرة بتقيس على نفس النص الجديد', () => {
   /* القياس والرسم بياخدوا نفس خطة الكلمات، والخطة بتاخد جمل المشاهد نفسها (M.scenes) */
   assert.match(html, /var bwPlan=bigWordPlan\(M\.words,M\.wordAlts,M\.scenes,sc/);
-  assert.match(html, /var bwPlan=bigWordPlan\(M\.words,M\.wordAlts,M\.scenes,sc,Math\.max\(\.1,bwNext-stops\[sc\]\)\)/);
+  /* ٣) القياس والرسم الاتنين على حدود المشهد الفعلية من اللقطات (stageSegments) */
+  assert.match(html, /var bwPlan=bigWordPlan\(M\.words,M\.wordAlts,M\.scenes,sc,Math\.max\(\.1,seg\.end-seg\.start\)\)/);
+  assert.match(html, /var segs=stageSegments\(M\),seg=stageAt\(segs,t\),sc=Math\.min\(seg\.stage/);
 });
 
 test('نصوص الواجهة ما بتوعدش بهوك منفصل في أول ٣ ثوانٍ', () => {

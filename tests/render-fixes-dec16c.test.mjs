@@ -147,14 +147,14 @@ test('٤: نوافذ الشرح بتتحسب على مدة المشهد الصو
   assert.ok(last.end - last.start > 0);
   /* ومفيش فجوة بين النوافذ (الصوت مستمر والنص مستمر) */
   for (let i = 1; i < stage.length; i++) assert.ok(Math.abs(stage[i].start - stage[i - 1].end) < 1e-9);
-  assert.match(html, /var stageEnd=\(stops\[sc\+1\]!=null\)\?stops\[sc\+1\]:M\.total,stageDur=Math\.max\(\.1,stageEnd-sT\);/);
+  assert.match(html, /var stageEnd=seg\.end,stageDur=Math\.max\(\.1,stageEnd-sT\);/);
   assert.match(html, /var capWins=captionWindows\(capSegs,stageDur\);/);
 });
 
 test('٤ب: خلفية الكبسولة ما بتترسمش والنص فاضي أو لسه ما ظهرش', () => {
   const k = grab('kinetic');
   assert.match(k, /if\(!String\(text\|\|''\)\.trim\(\)\)return;/);
-  assert.match(k, /if\(!\(wordIn\(mot,local,0\)\.a>0\)\)return;/);
+  assert.match(k, /if\(!\(wordIn\(mot,local,0,wOpt\)\.a>0\)\)return;/);
   /* والمستطيل بيتقفل لما مفيش عرض */
   assert.match(k, /if\(rw<=0\|\|rh<=0\)return;/);
 });
