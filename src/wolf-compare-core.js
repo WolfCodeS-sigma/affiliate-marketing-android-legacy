@@ -1125,3 +1125,52 @@ export function buildCaption(input) {
   if (input.link) lines.push(String(input.link).trim());
   return { text: lines.join('\n'), noticeState: pick.state, noticeLines: pick.lines };
 }
+
+/* ---------- «الفئة الأنسب لكل عرض» (بند ٤، ١٦ ديسمبر ٢٠٢٦) ----------
+   البرومبت في وضع المقارنة بيطلب من الموديل في حقل reason: سطر سبب اختيار العرض المختار،
+   وبعده سطر قصير لكل منتج أو عرض بالمدخلات («الأوفر لميزانية محدودة»، «الأعلى مواصفات للاستخدام الشاق»).
+   قبل كده التطبيق كان بيستبدل reason كله بسطر الدرجة المحسوب، فسطور الفئات كانت بتضيع.
+   الدالة دي بتفصل النص زي ما هو مكتوب من غير أي تأليف: أول سطر = سبب الاختيار، والباقي = سطور الفئات. */
+export const REASON_CATS_MAX = 6; /* أقصى عدد عروض بتتقري في المقارنة (cmpRun بتاخد ٦ روابط) */
+export function splitReason(text) {
+  const raw = String(text == null ? '' : text).replace(/\r\n?/g, '\n').split('\n');
+  const lines = raw.map(function (x) {
+    return String(x || '')
+      .replace(/^[\s\u200e\u200f]*[-–—•*·]+[\s]*/, '')
+      .replace(/^[\s\u200e\u200f]*[0-9\u0660-\u0669]+[\s]*[).\-–][\s]*/, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }).filter(function (x) { return x.length > 0; });
+  if (!lines.length) return { reason: '', cats: [] };
+  return { reason: lines[0], cats: lines.slice(1, REASON_CATS_MAX + 1) };
+}
+
+/* تطبيع اسم المتجر/السطر للمقارنة: من غير تشكيل ولا علامات، و«ة/ه» و«ى/ي» و«أ/ا» متساويين. */
+export function normStoreName(s) {
+  return String(s == null ? '' : s)
+    .replace(/[\u064B-\u0652\u0670\u0640]/g, '')
+    .replace(/[أإآٱ]/g, 'ا')
+    .replace(/[ىئ]/g, 'ي')
+    .replace(/ؤ/g, 'و')
+    .replace(/ة/g, 'ه')
+    .replace(/[^\u0600-\u06FF0-9a-zA-Z ]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .toLowerCase();
+}
+
+/* سطر الفئة الخاص بمتجر معيّن: بيطابق أول كلمة في اسم المتجر كلمة كاملة (مش جزء من كلمة)،
+   فـ«نون» ما تطابقش «قانون»، و«أمازون مصر» بتطابق «أمازون» بس مش «مصر» اللي بتتكرر في سطور كتير.
+   مفيش تطابق = سطر فاضي، والتطبيق ما بيعرضش أي حاجة بدالها. */
+export function catForStore(cats, storeName) {
+  const list = Array.isArray(cats) ? cats : [];
+  const want = normStoreName(storeName);
+  if (!want) return '';
+  const brand = want.split(' ').filter(function (t) { return t.length >= 3; })[0] || '';
+  if (!brand) return '';
+  for (const line of list) {
+    const hay = ' ' + normStoreName(line) + ' ';
+    if (hay.indexOf(' ' + brand + ' ') >= 0) return String(line);
+  }
+  return '';
+}

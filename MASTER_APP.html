@@ -114,6 +114,11 @@ textarea.input{resize:vertical;line-height:1.8}
 
 .winner{border-color:var(--accent);background:linear-gradient(0deg,var(--surface),var(--surface)) padding-box}
 .winner .reason{background:var(--accent-soft);border-radius:10px;padding:12px 14px;margin:10px 0;white-space:pre-wrap}
+/* «الفئة الأنسب لكل عرض»: سطور الموديل زي ما هي، في بلوك لوحده تحت سطر الدرجة */
+.winner .reason-cats{border:1px dashed var(--line);border-radius:10px;padding:10px 14px;margin:0 0 10px}
+.winner .reason-cats b{font-size:.92rem}
+.winner .reason-cats ul{margin:6px 0 0;padding-inline-start:20px}
+.winner .reason-cats li{margin:2px 0;font-size:.92rem}
 .link-box{display:flex;gap:8px;flex-wrap:wrap}
 .link-box input{flex:1 1 240px;direction:ltr;text-align:left;font-size:.85rem}
 
@@ -2582,7 +2587,7 @@ function resetOperation(reason){
        تاني بعد المسح، فكانت الصور ترجع في أول تحميل بعد التصفير. */
     imagePersistChain=imagePersistChain.then(function(){return clearStoredImages()}).catch(function(e){logEvent('error',(e&&e.message)||e,'reset-images')});
     /* حالة المقارنة نفسها (CMP مش على window، فالحماية القديمة ماكانتش بتنفّذ) */
-    try{CMP.last=null;CMP.offers=[];CMP.src='';CMP.busy=false}catch(e){}
+    try{CMP.last=null;CMP.offers=[];CMP.src='';CMP.busy=false;CMP.cats=[]}catch(e){}
     cmpPickIdx=null;
     var out=$('#cmp-out');if(out)out.innerHTML='';
     var cst=$('#cmp-status');if(cst)cst.textContent='';
@@ -2663,7 +2668,7 @@ function cmpFresh(){return !!(CMP.last&&CMP.src&&CMP.src===cmpOffersNow())}
 /* أي تعديل في الخانة بيلغي النتيجة المعروضة، والجدول بيتشال بدل ما يفضل معروض كأنه حالي. */
 function cmpOnOffersEdit(){
   if(!CMP.last||CMP.src===cmpOffersNow())return;
-  CMP.last=null;CMP.offers=[];CMP.src='';cmpPickIdx=null;
+  CMP.last=null;CMP.offers=[];CMP.src='';cmpPickIdx=null;CMP.cats=[];
   var out=$('#cmp-out');if(out)out.innerHTML='<p class="hint" style="margin:8px 0">الأسعار أو الروابط في الخانة اتغيّرت بعد آخر مقارنة، فالنتيجة القديمة اتشالت. اضغط «قارن العروض» تاني.</p>';
   cmpStatus('');
 }
@@ -2804,18 +2809,27 @@ function analyze(){
       ]).then(function(res){var caps=res.slice(0,4);
         return addAppNotices(caps,nlines).map(function(c){return capEmoji(c,CAP_EMOJI_MAX)});
       }).then(function(caps){
+      /* «الفئة الأنسب لكل عرض» (بند ٤، ١٦ ديسمبر ٢٠٢٦): الموديل بيكتب في reason سبب اختيار العرض
+         المختار في سطر، وبعده سطر قصير لكل عرض. السطور دي كانت بتضيع لأن rec.reason بيتبدّل بسطر
+         الدرجة المحسوب، فبنفصلها هنا وبنحفظها في reasonCats عشان تتعرض في الكارت وفي جدول المقارنة. */
+      var reasonRaw=String(r.reason||'').trim();
+      var reasonSplit=(mode!=='single'&&window.WOLF_COMPARE&&window.WOLF_COMPARE.splitReason)?window.WOLF_COMPARE.splitReason(reasonRaw):{reason:'',cats:[]};
       var rec={
         id:'c'+Date.now(),date:new Date().toISOString(),product:product,mode:mode,platform:plat,link:analysisLink,notes:bl.notes.concat((!link&&analysisLink)?['مفيش رابط في خانة الشراء: التعليق والرد والردود اتبنوا من غير أي رابط. اللينك اللي فوق هو صفحة العرض اللي اتقرت للتحليل بس، مش رابط نشر.']:[]),
-        reason:mode==='single'?String(r.reason||'').trim():((function(){var pk=cmpPickedRow();return pk?window.WOLF_COMPARE.reasonLine(Object.assign({},CMP.last,{row:pk}),pk.offer.storeName):''})()),price:(mode!=='single'&&pickedOffer&&(pickedOffer.offer||{}).price!=null?String(pickedOffer.offer.price)+' جنيه':(r.price_summary||'')),priceShort:(mode!=='single'&&pickedOffer&&(pickedOffer.offer||{}).price!=null?String(pickedOffer.offer.price)+' جنيه':String(r.price_short||'').trim()),buyer:buyer,
+        reason:mode==='single'?String(r.reason||'').trim():((function(){var pk=cmpPickedRow();return pk?window.WOLF_COMPARE.reasonLine(Object.assign({},CMP.last,{row:pk}),pk.offer.storeName):''})()),reasonCats:(mode==='single'?[]:reasonSplit.cats),price:(mode!=='single'&&pickedOffer&&(pickedOffer.offer||{}).price!=null?String(pickedOffer.offer.price)+' جنيه':(r.price_summary||'')),priceShort:(mode!=='single'&&pickedOffer&&(pickedOffer.offer||{}).price!=null?String(pickedOffer.offer.price)+' جنيه':String(r.price_short||'').trim()),buyer:buyer,
         keywords:arrN(r.keywords,5).filter(Boolean),hooks:arrN(r.hooks,3),hook:0,imgPrompts:arrN(r.image_prompts,3).filter(Boolean),shotWords:arrN(r.shot_words,5).map(function(x){var w=String(x==null?'':x).trim();return shotWordAllowed(w)?w:''}),shotWordsAlt:arrN(r.shot_words_alt,10).map(function(x){var w=String(x==null?'':x).trim();return shotWordAllowed(w)?w:''}),imgLines:arrN(r.image_lines,3).map(function(x){var n=Number(String(x).replace(/[^0-9]/g,''));return (n>=0&&n<=4)?n:null}),
         fb:caps[0],tt:caps[1],ig:caps[2],ytTitle:String(r.yt_title||'').trim(),ytDesc:caps[3],keyword:String(r.ig_keyword||'الرابط').trim(),offers:offers,noPrice:!!pcfg.noPrice,ptp:effPtype(mode),dp:effDplat(mode),productName:String(r.product_name||'').trim(),productDesc:P(r.product_desc,0),visualProductDesc:String(r.visual_product_desc||'').trim(),angle:String(r.marketing_angle||'').trim(),postTime:String(r.post_time||'').trim(),
         pin:pin,pinReply:pinReply,scenes:scenes,tts:tts,ov:ovAll,script:scenes.join('\n'),
         replies:replies
       };
+      /* جدول المقارنة بيقرا سطور الفئات من CMP.cats، فبيتعرض فيها وبيرجع يتعاد رسمه بعد التحليل */
+      try{CMP.cats=(mode==='single'?[]:reasonSplit.cats.slice())}catch(e){}
       state.last=rec;store.set('aff_last',rec);
       planMarkAnalyzed(rec&&rec.product);
       var h=store.get('aff_history',[]);h.unshift(rec);if(h.length>100){h.length=100;toast('الأرشيف اتملى (100 حملة). أقدم حملة اتشالت. صدّر CSV من الأرشيف لو عايز تحتفظ بكل حاجة','ok')}if(!store.set('aff_history',h))toast('مساحة التخزين ممتلئة: قد لا تُحفظ هذه الحملة في الأرشيف','err');
-      renderResult(rec);prefillStudio(rec);renderFloat();scheduleVoice(300);bump('analyses');
+      renderResult(rec);
+      try{if(mode!=='single'&&CMP.last&&CMP.cats.length)cmpRender(CMP.last)}catch(e){}
+      prefillStudio(rec);renderFloat();scheduleVoice(300);bump('analyses');
       toast(mode==='single'?'تم تحليل المنتج الفردي وتوليد المحتوى. جارٍ تجهيز الصوت':'تم تحليل المنتج والعروض وحفظ الحملة. جارٍ تجهيز الصوت','ok');
       });
     });
@@ -2831,7 +2845,7 @@ $('#btn-analyze').addEventListener('click',analyze);
 /* ---------- مقارنة العروض بالأرقام (قراءة من جهاز المستخدم) ----------
    المحرك نفسه في src/wolf-compare-core.js، والقراءة من الشبكة في src/wolf-compare.js.
    هنا الواجهة بس: تشغيل، جدول أرقام، اختيار عرض، وكابشن من ملف الصيغ المنفصل. */
-var CMP={last:null,notices:null,busy:false,offers:[],src:''};
+var CMP={last:null,notices:null,busy:false,offers:[],src:'',cats:[]};
 function cmpEl(){return $('#cmp-status')}
 function cmpStatus(text){var el=cmpEl();if(el)el.textContent=text||''}
 function cmpUnread(v){return (v==null||v==='')?window.WOLF_COMPARE.UNREAD:String(v)}
@@ -2914,6 +2928,15 @@ function cmpSetType(index,type){
 }
 /* اختيار المستخدم بيتحفظ عشان ما يضيعش مع أي إعادة رسم (تغيير نوع منتج أو إعادة حساب) */
 var cmpPickIdx=null;
+/* سطر «الفئة الأنسب» للعرض ده في جدول المقارنة، من سطور الموديل اللي اتخزنت في CMP.cats.
+   مفيش سطر مطابق = مفيش سطر خالص (مفيش أي نص بديل ولا تخمين). */
+function cmpCatRow(offer){
+  var cats=(CMP&&CMP.cats)||[];
+  if(!cats.length)return '';
+  var line=window.WOLF_COMPARE.catForStore?window.WOLF_COMPARE.catForStore(cats,(offer&&(offer.storeName||offer.store))||''):'';
+  if(!line)return '';
+  return '<div class="hint" style="margin:2px 0 0"><b>الفئة الأنسب:</b> '+esc(line)+'</div>';
+}
 function cmpRender(score){
   var out=$('#cmp-out');if(!out)return;
   var keep=cmpPickIdx;
@@ -2928,7 +2951,7 @@ function cmpRender(score){
     return '<tr'+winStyle+'>'+
       '<td style="padding:6px;text-align:right;vertical-align:top"><label class="check" style="margin:0"><input type="radio" name="cmp-pick" value="'+row.index+'"'+((keep!=null?Number(row.index)===keep:!!row.winner)?' checked':'')+'> <b>'+esc(o.storeName||'')+'</b></label>'+
       '<div class="hint" style="margin:2px 0 0">'+esc(o.title||o.url||'')+'</div>'+
-      cmpTypeRow(row.index,o)+cmpStoreRow(o)+
+      cmpTypeRow(row.index,o)+cmpStoreRow(o)+cmpCatRow(o)+
       (o.error?'<div class="hint" style="margin:2px 0 0;color:var(--danger)">'+esc(o.error)+'</div>':'')+warn+'</td>'+
       '<td style="padding:6px;text-align:center">'+esc(cmpUnread(o.price))+'</td>'+
       '<td style="padding:6px;text-align:center">'+esc(cmpUnread(o.rating))+'</td>'+
@@ -3267,6 +3290,7 @@ function renderResult(r){
   '<section class="card winner"><div class="card-h"><h3>'+icon('check')+'<span>'+(r.mode==='single'?'المنتج المختار':'الصفقة الأفضل')+'</span></h3><span class="chip warm">'+esc(PLAT[r.platform]||r.platform||'متجر تاني')+'</span></div>'+
   '<div class="hint" style="margin:0 0 4px">المنتج: <b>'+esc(r.product||'غير معروف')+'</b></div>'+
   (r.price?'<p class="sub" style="margin:0">'+esc(r.price)+'</p>':'')+'<div class="reason">'+esc(r.reason)+'</div>'+
+  ((r.reasonCats&&r.reasonCats.length)?'<div class="reason-cats"><b>الفئة الأنسب لكل عرض</b><ul>'+r.reasonCats.map(function(x){return '<li>'+esc(x)+'</li>'}).join('')+'</ul></div>':'')+
   '<label class="label" for="r-link">رابط الأفلييت / الكود</label><div class="link-box"><input class="input" id="r-link" readonly placeholder="لم يتم إدخال رابط يدوي" value="'+esc(r.link)+'">'+
   '<button class="btn sm primary" type="button" data-copy-for="r-link">'+icon('copy')+' نسخ</button>'+
   (/^https?:\/\//i.test(r.link)?'<a class="btn sm" href="'+esc(r.link)+'" target="_blank" rel="noopener">'+icon('ext')+' فتح</a>':'')+'</div>'+notes+'</section>'+
