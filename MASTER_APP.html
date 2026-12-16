@@ -8090,9 +8090,15 @@ function collageCanvas(grp){
   });
   return c;
 }
-function collageItems(items){
+/* ٤) الكولاج (شبكة ٢×٢ أو صورتين جنب بعض) ممنوع في وضع العرض اللي بيغطي الكادر:
+   في immersive كان بيترسم ملء الشاشة فبيطلع شبكة ٤ مربعات بتكسر وضع العرض المختار (تقرير المستخدم ١٧ ديسمبر ٢٠٢٦).
+   الوضع المختار بيتحترم في كل المشاهد، والكولاج بيفضل متاح في أوضاع الكارت. */
+var COLLAGE_BLOCKED_SHAPES=['immersive'];
+function collageAllowed(shape){return COLLAGE_BLOCKED_SHAPES.indexOf(String(shape||''))<0}
+function collageItems(items,shape){
   items=items||[];
   var n=items.length;if(n<2)return items;
+  if(!collageAllowed(shape))return items.slice();
   var smallN=items.filter(function(it){return it&&it.c&&it.c.width<COLLAGE_SMALL}).length;
   /* صورة صغيرة واحدة ما تخليش الدفعة كلها ربعة: الربعة لما الدفعة كبيرة أو أغلب الصور صغيرة */
   var per=(n>=COLLAGE_MANY||smallN*2>=n)?4:2;
@@ -8110,7 +8116,7 @@ function getModel(voice,m,cfg){
   cfg=cfg||{};
   var seed=cfg.seed!=null?cfg.seed:((+store.get('aff_tpl',0)||0)+1);if(cfg.seed==null)store.set('aff_tpl',seed);
   var beatsOut=voice&&voice.beats?voice.beats.map(function(b){return {s:b.s+m.lead,e:b.e+m.lead,peak:b.peak+m.lead}}):null;
-  var vItems=collageItems(IMGS);
+  var vItems=collageItems(IMGS,(($('#o-imgshape')||{}).value)||'card');
   var shots=planShots({total:m.total,items:vItems,bounds:m.bounds,beats:beatsOut,opener:cfg.opener,seed:seed,firstMove:cfg.firstMove,lines:scriptLines()});
   var emoPicks=(function(){var out=[],on=false;try{on=store.get('aff_emojilib',0)===1}catch(e){}
     var texts=[$('#o-ov1').value.trim(),$('#o-ov2').value.trim(),$('#o-ov3').value.trim(),$('#o-ov4').value.trim(),$('#o-ov5').value.trim()];
@@ -8461,7 +8467,7 @@ function reviewThenRender(cfg){
   box.hidden=false;box.innerHTML='<p class="hint">جارٍ تجهيز المراجعة…</p>';
   finalVoice().then(function(v){return prepVoice(v,cfg)}).then(function(v){
     var m=vModel(v),beats=v&&v.beats?v.beats.map(function(b){return {s:b.s+m.lead,e:b.e+m.lead,peak:b.peak+m.lead}}):null;
-    var vItems=collageItems(IMGS);
+    var vItems=collageItems(IMGS,(($('#o-imgshape')||{}).value)||'card');
     var shots=planShots({total:m.total,items:vItems,bounds:m.bounds,beats:beats,opener:cfg.opener,seed:1,firstMove:cfg.firstMove,lines:scriptLines()});
     var chk=checkPlan(shots,m.total,vItems.length,vItems),prodAt=shots.edges?shots.edges[1]:null;
     var hook=(($('#o-hook')&&$('#o-hook').value)||cfg.firstLine||'').trim();

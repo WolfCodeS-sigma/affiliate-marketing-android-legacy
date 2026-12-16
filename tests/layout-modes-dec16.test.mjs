@@ -467,3 +467,23 @@ f.onload=function(){var w=f.contentWindow,d=w.document;setTimeout(function(){try
     assert.deepEqual(out.compare, ['split', 'product-blur'], 'comparison counts as affiliate');
   } finally { try { fs.unlinkSync(probe); } catch (e) { /* gone */ } }
 });
+
+/* ٤) الكولاج ممنوع في وضع العرض اللي بيغطي الكادر (immersive) — ١٧ ديسمبر ٢٠٢٦ */
+test('الكولاج ممنوع في immersive ومتاح في باقي الأوضاع', () => {
+  const api = new Function([
+    'var COLLAGE_BLOCKED_SHAPES=["immersive"];',
+    grab('collageAllowed'),
+    'function collageItemsStub(items,shape){if(!collageAllowed(shape))return "blocked";return "collage"}',
+    'return {collageAllowed,collageItemsStub};',
+  ].join('\n'))();
+  assert.equal(api.collageAllowed('immersive'), false);
+  ['split', 'backdrop', 'card', 'center', 'top'].forEach((s) => assert.equal(api.collageAllowed(s), true, s));
+  assert.equal(api.collageAllowed(undefined), true);
+  /* الدالة الحقيقية بترجع الصور زي ما هي بدون كولاج في immersive */
+  const items = [{ id: 'a', c: { width: 800, height: 1000 } }, { id: 'b', c: { width: 800, height: 1000 } }];
+  const real = new Function('var COLLAGE_BLOCKED_SHAPES=["immersive"];' + grab('collageAllowed') + grab('collageItems')
+    + '\nreturn collageItems;')();
+  assert.equal(real(items, 'immersive').length, 2, 'مفيش صورة كولاج مضافة في immersive');
+  assert.match(html, /var vItems=collageItems\(IMGS,\(\(\$\('#o-imgshape'\)\|\|\{\}\)\.value\)\|\|'card'\);/);
+  assert.match(html, /function collageItems\(items,shape\)\{/);
+});
