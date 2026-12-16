@@ -56,17 +56,21 @@ const SCENE = 'عمركم حسيتوا إن غسيل البطاطين في ال�
 test('نص الفيديو بقى جملة المشهد الكاملة من التحليل، مش الملخص ov', () => {
   const els = {};
   const $ = (id) => (els[id] || (els[id] = { value: '' }));
-  const api = new Function('$', 'vEst', grab('prefillStudio') + '\nreturn prefillStudio;')($, () => {});
-  api({ hooks: ['هوك'], hook: 0, scenes: ['جملة المشهد الأول الكاملة', 's2', 's3', 's4', 's5'], ov: ['ملخص1', 'ملخص2', 'ملخص3', 'ملخص4', 'ملخص5'], priceShort: '٢٠٠' });
+  /* ١) الفلتر الجديد بيتنادى جوه prefillStudio، فبنضم دواله للاختبار */
+  const sanit = [grab('latinAllowSet'), grab('hasLatinLetters'), grab('stripForeignWords')].join('\n') + '\nvar LATIN_OK_BASE=["cotton","tex"];';
+  const api = new Function('$', 'vEst', sanit + '\n' + grab('prefillStudio') + '\nreturn prefillStudio;')($, () => {});
+  api({ hooks: ['هوك'], hook: 0, scenes: ['جملة المشهد الأول الكاملة', 'جملة٢', 'جملة٣', 'جملة٤', 'جملة٥'], ov: ['ملخص1', 'ملخص2', 'ملخص3', 'ملخص4', 'ملخص5'], priceShort: '٢٠٠' });
   assert.equal(els['#o-ov1'].value, 'جملة المشهد الأول الكاملة');
-  assert.equal(els['#o-ov2'].value, 's2');
-  assert.equal(els['#o-ov3'].value, 's3');
+  assert.equal(els['#o-ov2'].value, 'جملة٢');
+  assert.equal(els['#o-ov3'].value, 'جملة٣');
 });
 
 test('الأرشيف القديم اللي مالوش scenes بيرجع للملخص ov', () => {
   const els = {};
   const $ = (id) => (els[id] || (els[id] = { value: '' }));
-  const api = new Function('$', 'vEst', grab('prefillStudio') + '\nreturn prefillStudio;')($, () => {});
+  /* ١) الفلتر الجديد بيتنادى جوه prefillStudio، فبنضم دواله للاختبار */
+  const sanit = [grab('latinAllowSet'), grab('hasLatinLetters'), grab('stripForeignWords')].join('\n') + '\nvar LATIN_OK_BASE=["cotton","tex"];';
+  const api = new Function('$', 'vEst', sanit + '\n' + grab('prefillStudio') + '\nreturn prefillStudio;')($, () => {});
   api({ hooks: [], hook: 0, scenes: ['', '', '', '', ''], ov: ['ملخص1', 'ملخص2', 'ملخص3', 'ملخص4', 'ملخص5'] });
   assert.equal(els['#o-ov1'].value, 'ملخص1');
   assert.equal(els['#o-ov5'].value, 'ملخص5');

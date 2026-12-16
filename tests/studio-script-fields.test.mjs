@@ -28,20 +28,23 @@ test('لكل مشهد خانتين في الاستوديو: النص على ال
 test('prefillStudio بيملأ خانة الصوت من الحملة', () => {
   const els = {};
   const $ = (id) => (els[id] || (els[id] = { value: '' }));
-  const api = new Function('$', 'vEst', grab('prefillStudio') + '\nreturn prefillStudio;')($, () => {});
-  api({ hooks: [], hook: 0, scenes: ['s1', 's2', 's3', 's4', 's5'], tts: ['t1', 't2', 't3', 't4', 't5'], priceShort: '' });
+  const sanit = [grab('latinAllowSet'), grab('hasLatinLetters'), grab('stripForeignWords')].join('\n') + '\nvar LATIN_OK_BASE=["cotton","tex"];';
+  const api = new Function('$', 'vEst', sanit + '\n' + grab('prefillStudio') + '\nreturn prefillStudio;')($, () => {});
+  /* ١) نص عربي: الفلتر الجديد بيشيل أي كلمة لاتينية من نص المشاهد */
+  api({ hooks: [], hook: 0, scenes: ['جملة١', 'جملة٢', 'جملة٣', 'جملة٤', 'جملة٥'], tts: ['t1', 't2', 't3', 't4', 't5'], priceShort: '' });
   assert.equal(els['#o-tts1'].value, 't1');
   assert.equal(els['#o-tts5'].value, 't5');
-  assert.equal(els['#o-ov1'].value, 's1');
+  assert.equal(els['#o-ov1'].value, 'جملة١');
 });
 
 test('prefillStudio بيتحمل حملة قديمة من غير tts', () => {
   const els = {};
   const $ = (id) => (els[id] || (els[id] = { value: '' }));
-  const api = new Function('$', 'vEst', grab('prefillStudio') + '\nreturn prefillStudio;')($, () => {});
-  api({ hooks: [], hook: 0, scenes: ['s1'], ov: ['o1'] });
+  const sanit = [grab('latinAllowSet'), grab('hasLatinLetters'), grab('stripForeignWords')].join('\n') + '\nvar LATIN_OK_BASE=["cotton","tex"];';
+  const api = new Function('$', 'vEst', sanit + '\n' + grab('prefillStudio') + '\nreturn prefillStudio;')($, () => {});
+  api({ hooks: [], hook: 0, scenes: ['جملة١'], ov: ['ملخص١'] });
   assert.equal(els['#o-tts1'].value, '');
-  assert.equal(els['#o-ov1'].value, 's1');
+  assert.equal(els['#o-ov1'].value, 'جملة١');
 });
 
 test('تعديل الخانتين بيتحفظ في الحملة الحالية وبينادي تجهيز الصوت', () => {

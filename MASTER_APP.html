@@ -1513,6 +1513,28 @@ var HARD_RULES=[
    المقارنة بعد تجريد التشكيل والتطويل وتوحيد الهمزات والياء والتاء، وكلمة بكلمة: «هوك فيروسي» بتتقفل
    من كلمة «هوك»، و«الحلوى» مش بتتقفل لأن مفتاحها «حلوى» مش «حل». */
 var SHOT_WORD_BLOCK=['هوك','هوك فيروسي','نتيجة','النتيجة','مشهد','CTA','الخاتمة','الحل','المشكلة'];
+/* ١) فلتر الكلمات الأجنبية في النص اللي بيظهر على الشاشة (١٧ ديسمبر ٢٠٢٦):
+   الموديل سرب كلمة ألمانية في الكابشن بدل الكلمة العربية. أي كلمة بحروف لاتينية بتتشال
+   إلا أسماء البراندات المعتمدة (اللي المستخدم كتبها بنفسه في اسم المنتج/التفاصيل، أو قايمة أساسية). */
+var LATIN_OK_BASE=['cotton','tex','gtx','xl','xxl','pro','max','plus','usb','led','4k','hd','hdtv','bluetooth','type','c','mini'];
+function latinAllowSet(extra){
+  var set={};
+  LATIN_OK_BASE.forEach(function(w){set[w]=1});
+  (extra||[]).forEach(function(txt){
+    String(txt==null?'':txt).split(/[^A-Za-z0-9]+/).forEach(function(w){if(/[A-Za-z]/.test(w))set[w.toLowerCase()]=1});
+  });
+  return set;
+}
+function hasLatinLetters(w){return /[A-Za-z]/.test(String(w==null?'':w))}
+function stripForeignWords(text,allow){
+  var set=allow||latinAllowSet();
+  return String(text==null?'':text).split(/\s+/).map(function(w){
+    if(!hasLatinLetters(w))return w;
+    var core=w.replace(/[^A-Za-z0-9]/g,'').toLowerCase();
+    return set[core]?w:'';
+  }).filter(Boolean).join(' ').replace(/\s{2,}/g,' ').trim();
+}
+function stripForeignList(list,allow){return (list||[]).map(function(t){return stripForeignWords(t,allow)})}
 function shotWordNorm(w){return String(w==null?'':w).replace(/[\u064B-\u0652\u0640]/g,'').replace(/[أإآٱ]/g,'ا').replace(/ى/g,'ي').replace(/ة/g,'ه').replace(/\s+/g,' ').trim().toLowerCase()}
 var SHOT_WORD_BLOCK_KEYS=(function(){var o={};SHOT_WORD_BLOCK.forEach(function(w){shotWordNorm(w).split(' ').forEach(function(t){var k=t.replace(/^ال/,'');if(k)o[k]=1})});return o})();
 function shotWordAllowed(w){
@@ -1889,6 +1911,7 @@ function buildPrompt(product,offers,s,aff,buyer,mode,ptp,rate,targetSecs,picked,
   '- scene4: القيمة والميزة التنافسية، 5 إلى 8 ثوانٍ؛ اذكر 3 إلى 4 فوائد حقيقية، والخامة أو الجودة فقط إذا كانت موثقة في المدخلات، ولو الخامة موثقة اكتبها بالاسم زي ما هي في المدخلات.\n'+
   '- scene5: الخاتمة وCTA، 3 إلى 5 ثوانٍ؛ جملة الدعوة «التفاصيل في التعليقات» كاملة زي ما هي، وبعدها جملة منفصلة قصيرة (4 إلى 8 كلمات) هي حلقة الوصل اللي ترجع لأول الفيديو (نفس الصورة الذهنية أو نفس الموضوع اللي بدأ بها) من غير ما تبان خاتمة، عشان الفيديو يتعاد من غير ما المشاهد يحس إنه خلص. جملة الربط دي **جديدة**: ممنوع إعادة نطق سؤال الهوك أو نسخه أو إعادة صياغته بنفس كلماته، وممنوع تكرار أي جملة من المشهد الأول في آخر الفيديو. جملة الربط تبقى آخر كلام في tts5 بالظبط، من غير أي كلمة أو جملة بعدها، عشان الفيديو يرجع لأوله من غير فجوة صمت. جملة الربط دي لازم تكمّل نحوياً أول جملة في المشهد الأول: صياغتها وإيقاعها يخلّوا سؤال الهوك هو التكملة الطبيعية ليها لحظة إعادة التشغيل. مثال إلزامي للشكل المطلوب: لو أول جملة «عمركم حسيتوا إن الفوطة بتنشف؟» تبقى آخر جملة في tts5 حاجة زي «…وعشان كده بنسألكم» — تنتهي بتعبير مفتوح محتاج تكملة (بنقولكم/بنسألكم/وعشان كده/والحكاية إن)، وممنوع تنتهي بنقطة توقف أو جملة كاملة قافلة، وممنوع أي خاتمة توقف نهائية (زي «شكراً للمشاهدة» أو «إلى اللقاء» أو «سلام») أو نقطة توقف طويلة في آخر tts5. ممنوع أن تطلب من المشاهد كتابة كلمة أو رمز معين (مثل «اكتب تم») ولا أي طلب تفاعل غير الإشارة للتفاصيل، ولا تختلق نفاد مخزون.\n'+
   '- tts1 إلى tts5: النسخة الصوتية المُشكّلة لكل مشهد على حدة، بنفس المعنى والطول تقريباً. شكّل الكلمات العربية بالحركات قدر الإمكان للنطق القاهري؛ القاف همزة في الكلام الدارج عند اللزوم، والجيم المصرية تُكتب گ عند نطقها g، اكتب الأرقام بالحروف، واستخدم الفواصل والنقاط للوقف. لا تدمج المشاهد في حقل واحد.\n'+
+  '- ممنوع أي حروف لاتينية أو كلمة أجنبية داخل حقول المشاهد scene1 إلى scene5 (النص اللي بيظهر على الشاشة) وحقول ov1 إلى ov5: عربي فقط، إلا اسم براند كتبه المستخدم بنفسه. أي كلمة أجنبية بتتشال آليًا.\n'+
   '- ممنوع كتابة أي حروف إنجليزية داخل حقول tts1 إلى tts5؛ اكتب النطق الصوتي لأي اسم براند أو موديل أجنبي بالحروف العربية المشكّلة (مثل: CELEN تُكتب سِيلِين).\n'+
   '- ov1 إلى ov5: شرح توضيحي متزامن مع كل مشهد، واضح وجاذب ويلخص فكرته دون اختصار مخل، عبارة من 4 إلى 8 كلمات تقريباً. ov1 يلخّص الهوك، ov2 الألم، ov3 آلية الحل، ov4 القيمة والفوائد، ov5 الطلب/التعليق.\n'+
   '- image_prompts: ثلاثة أوصاف إنجليزية واقعية مساعدة للقصة: المشكلة، تجربة استخدام المنتج، النتيجة؛ لا نصوص أو شعارات أو علامات تجارية، ولا تُظهر خاصية غير مؤكدة. كل وصف لازم يعكس كلام السطر اللي بيخدمه والكلمة المفتاحية بتاعته، مش وصف عام للمنتج.\n'+
@@ -2526,7 +2549,9 @@ function prefillStudio(r){
   $('#o-hook').value=(r.hooks&&r.hooks[r.hook||0])||'';
   /* النص اللي بيتكتب على الشاشة = جملة المشهد الكاملة من التحليل (قرار المستخدم ١٥ ديسمبر ٢٠٢٦)،
      مش الملخص القصير ov. الملخص بيفضل احتياطي للأرشيف القديم اللي مالوش scenes. */
-  [0,1,2,3,4].forEach(function(i){$('#o-ov'+(i+1)).value=(r.scenes&&r.scenes[i])||(r.ov&&r.ov[i])||''});
+  /* ١) حتى الحملات المحفوظة قبل الفلتر: أي كلمة لاتينية غريبة بتتشال وقت التحميل */
+  var latinAllow2=latinAllowSet([r.product,r.offers,String(r.productName||''),String(r.productDesc||'')]);
+  [0,1,2,3,4].forEach(function(i){$('#o-ov'+(i+1)).value=stripForeignWords((r.scenes&&r.scenes[i])||(r.ov&&r.ov[i])||'',latinAllow2)});
   /* النسخة المُشكَّلة اللي محرك النطق بيقراها — معروضة في نفس التاب وجاهزة للتعديل (البند أ٤) */
   [0,1,2,3,4].forEach(function(i){var t=$('#o-tts'+(i+1));if(t)t.value=(r.tts&&r.tts[i])||''});
   $('#o-price').value=r.priceShort||'';
@@ -2796,7 +2821,9 @@ function analyze(){
       if(code&&pin.tt.indexOf(code)<0)pin.tt+='\nكود الخصم: '+code;
       var ytDesc=fill(r.yt_description);
       if(link&&ytDesc.indexOf(link)<0)ytDesc+='\n'+link;
-      var scenes=arrN([r.scene1,r.scene2,r.scene3,r.scene4,r.scene5],5),tts=arrN([r.tts1,r.tts2,r.tts3,r.tts4,r.tts5],5);
+      /* ١) النص اللي بيظهر على الشاشة بيتفلتر من أي كلمة أجنبية قبل ما يتحفظ أو يوصل للفيديو */
+      var latinAllow=latinAllowSet([product,offers,String(r.product_name||''),String(r.product_desc||'')]);
+      var scenes=stripForeignList(arrN([r.scene1,r.scene2,r.scene3,r.scene4,r.scene5],5),latinAllow),tts=arrN([r.tts1,r.tts2,r.tts3,r.tts4,r.tts5],5);
       /* الحلقة: لو الخاتمة بتعيد سؤال البداية، جملة الربط بتتصلح مرة واحدة قبل ما النتيجة تتحفظ */
       var loopP=fixLoopTail(s,scenes,tts,r);
       var replies=(r.replies||[]).map(function(x){
@@ -2816,7 +2843,7 @@ function analyze(){
       ['fb','tt','ig','yt'].forEach(function(k){pin[k]=stripPinCTA(P(pin[k],3))});
       ytDesc=Pcap(ytDesc);
       replies=replies.map(function(x){return {question:x.question,reply:P(x.reply,3)}});
-      var ovAll=arrN([r.ov1,r.ov2,r.ov3,r.ov4,r.ov5],5),ovBudget=3;
+      var ovAll=stripForeignList(arrN([r.ov1,r.ov2,r.ov3,r.ov4,r.ov5],5),latinAllow),ovBudget=3;
       ovAll=ovAll.map(function(t){var c=countEmoji(t),keep=Math.min(1,ovBudget);ovBudget-=Math.min(c,keep);return capEmoji(t,keep)});
       return Promise.all([
         fixCapLength(s,Pcap(fill(r.fb_caption)),offers,bl.notes,'كابشن فيسبوك',{pad:padW,polish:Pcap,min:CAP_LEN.fb[0],max:CAP_LEN.fb[1]}),
@@ -6995,7 +7022,9 @@ function fixLoopTail(s,scenes,tts,raw){
     if(!loopTailBad(tail)&&loopDupRatio(hook,tail)<LOOP_TAIL_DUP)return Promise.resolve(false);
     var sch={type:'OBJECT',properties:{scene5:str(),tts5:str(),word5:str()},required:['scene5','tts5','word5']};
     return gem(s,loopFixPrompt(scenes,tts),sch).then(function(res){
-      var sc5=String((res&&res.scene5)||'').trim(),tt5=String((res&&res.tts5)||'').trim(),w5=String((res&&res.word5)||'').trim();
+      /* ١) مسار تاني بيرجع نص من الموديل (إعادة كتابة المشهد الخامس): بيتفلتر برضه */
+      var allow5=latinAllowSet([String((scenes||[]).join(' '))]);
+      var sc5=stripForeignWords(String((res&&res.scene5)||'').trim(),allow5),tt5=String((res&&res.tts5)||'').trim(),w5=stripForeignWords(String((res&&res.word5)||'').trim(),allow5);
       if(!sc5)return false;
       if(loopDupRatio(hook,loopTailOf(sc5))>=LOOP_TAIL_DUP||loopTailBad(loopTailOf(sc5)))return false;
       scenes[4]=sc5;if(tt5)tts[4]=tt5;
