@@ -6286,11 +6286,9 @@ var INK_EPS=8;
    فالنتيجة مطابقة للبكسل اللي بيتشاف. النتيجة بتتخزن لكل كلمة عشان تتقاس مرة واحدة. */
 var BIG_INK_CACHE={};
 function bigWordTopY(ctx,W,H,M,t){
-  var stops=[0].concat(Array.isArray(M.bounds)?M.bounds:[]),sc=0;while(sc<stops.length-1&&t>=stops[sc+1])sc++;
-  sc=Math.min(sc,Math.max(0,((M.ov||[]).length-1)));
-  var bwNext=(stops[sc+1]!=null)?stops[sc+1]:M.total;
-  var bwPlan=bigWordPlan(M.words,M.wordAlts,M.scenes,sc,Math.max(.1,bwNext-stops[sc]));
-  var bwCur=bigWordAt(bwPlan,t-stops[sc]);
+  var segs=stageSegments(M),seg=stageAt(segs,t),sc=Math.min(seg.stage,Math.max(0,((M.ov||[]).length-1)));
+  var bwPlan=bigWordPlan(M.words,M.wordAlts,M.scenes,sc,Math.max(.1,seg.end-seg.start));
+  var bwCur=bigWordAt(bwPlan,t-seg.start);
   var w=bwCur?bwCur.w:'';
   if(!w)return null;
   var key=w+'|'+W+'|'+H;
@@ -6580,8 +6578,11 @@ function stickerPlace(W,H,box,slots,padX,padY,occupied){
   return stkAnchor(W,H,box,list[0][0],list[0][1],padX,padY);
 }
 function textMotion(){try{var m=store.get('aff_textmotion','pop');return TEXT_MOTION[m]?m:'pop'}catch(e){return 'pop'}}
-function wordIn(style,local,idx){
-  var p=(local-idx*.11)/.3;
+function wordIn(style,local,idx,opt){
+  /* ٣) توقيت ظهور الكلمة بيتحسب على مدة الجزء نفسه (opt.stag/opt.anim) بدل ٠٫١١ ث ثابتة:
+     الجزء القصير كان آخر كلمة فيه لسه بتظهر لما الجزء يتبدّل، فيبان الكابشن بيتلاشى والمعلق لسه بينطق. */
+  var stag=(opt&&opt.stag!=null)?opt.stag:.11,anim=(opt&&opt.anim!=null)?opt.anim:.3;
+  var p=(local-idx*stag)/Math.max(.06,anim);
   if(style==='slide'){var a=clampN(p,0,1);return {a:a,dy:(1-easeOut(a))*1.1,sc:1}}
   if(style==='type'){return {a:clampN(p,0,1),dy:0,sc:1}}
   var b=easeBack(p);return {a:b,dy:0,sc:b}
@@ -6610,12 +6611,18 @@ function capFit(ctx,W,H,text,size,bidi){
   }
   return fit;
 }
-function kinetic(ctx,W,H,text,local,y,size,fill,stroke,shake){text=emoSafe(text);
+function kinetic(ctx,W,H,text,local,y,size,fill,stroke,shake,win){text=emoSafe(text);
   text=String(text||'').trim();if(!text)return;
   ctx.save();ctx.textBaseline='middle';ctx.textAlign='left';
   var mot=textMotion(),bidi=(window.WOLF_BIDI&&WOLF_BIDI.ok())?WOLF_BIDI:null;
   if(!bidi)try{ctx.direction='rtl'}catch(e){}
   var fit=capFit(ctx,W,H,text,size,bidi),lines=fit.lines,sp=fit.sp,lh=fit.lh,sz=fit.size;
+  /* ٣) كل كلمات الجزء بتظهر وتكتمل قبل نهاية نافذته: التباعد والحركة بيتقاسوا على مدة الجزء
+     وعدد كلماته، فمفيش كلمة بتظهر بعد ما الجزء يتبدّل. */
+  var wCount=0;lines.forEach(function(ln){wCount+=ln.w.length});
+  var wWin=Number(win)>0?Number(win):0;
+  var wOpt={stag:wWin?Math.min(.11,wWin*.45/Math.max(1,wCount)):.11,
+            anim:wWin?Math.min(.3,Math.max(.08,wWin*.35)):.3};
   ctx.font='800 '+sz+'px '+FONT_TEXT;
   /* half = نص ارتفاع البلوك فوق المركز، pad = المسافة من المركز لخط الشد السفلي (أعمق نقطة بتترسم) */
   var capTop=CAP_SAFE?CAP_SAFE.top:H*CAP_TOP,capBot=CAP_SAFE?CAP_SAFE.bottom:H*CAP_BOTTOM;
@@ -6628,7 +6635,7 @@ function kinetic(ctx,W,H,text,local,y,size,fill,stroke,shake){text=emoSafe(text)
     /* ٤ب) مستطيل الخلفية الداكن ما بيترسمش خالص لو النص فاضي أو لسه ما ظهرش حرف منه
        (فترات الصمت بين الجمل): شفافيته صفر بدل ما تبان كبسولة فاضية. */
     if(!String(text||'').trim())return;
-    if(!(wordIn(mot,local,0).a>0))return;
+    if(!(wordIn(mot,local,0,wOpt).a>0))return;
     var maxLineW=0;lines.forEach(function(ln){if(ln.wd>maxLineW)maxLineW=ln.wd});
     if(!maxLineW)return;
     var pdx=Math.max(14,sz*.42),pdy=Math.max(8,sz*.26);
@@ -6646,7 +6653,7 @@ function kinetic(ctx,W,H,text,local,y,size,fill,stroke,shake){text=emoSafe(text)
       /* السطر كله بيتحسب بترتيب بصري واحد (عشان الأقواس والأرقام تتقفل صح)، والكلمة بتظهر بترتيبها المنطقي */
       var L=bidi.lineWords(ctx,ln.w.map(function(w){return w.t})),left=right-L.total;
       L.items.forEach(function(it){
-        var wm=wordIn(mot,local,it.wi),a=wm.a;
+        var wm=wordIn(mot,local,it.wi,wOpt),a=wm.a;
         if(a>0){
           ctx.save();var cx=left+it.x+it.w/2,cy=cy0+wm.dy*sz+(shake?Math.sin(local*40+it.wi+1)*2:0),sx=left+it.x-cx;
           ctx.translate(cx,cy);ctx.scale(wm.sc,wm.sc);ctx.globalAlpha=clampN(a,0,1);
@@ -6661,7 +6668,7 @@ function kinetic(ctx,W,H,text,local,y,size,fill,stroke,shake){text=emoSafe(text)
     }else{
       var x=right;
       ln.w.forEach(function(w){
-        var wm=wordIn(mot,local,k),a=wm.a;k++;
+        var wm=wordIn(mot,local,k,wOpt),a=wm.a;k++;
         if(a>0){
           ctx.save();var cx=x-w.m/2,cy=cy0+wm.dy*sz+(shake?Math.sin(local*40+k)*2:0);
           ctx.translate(cx,cy);ctx.scale(wm.sc,wm.sc);ctx.globalAlpha=clampN(a,0,1);
@@ -6917,6 +6924,23 @@ function bigWordAlpha(win,sloc){
   a=Math.min(a,Math.max(0,Math.min(1,(len-local)/Math.max(.01,fout))));
   return clampN(a,0,1);
 }
+/* ٣) حدود المشاهد الفعلية من اللقطات بعد توزيع الوقت (fitStageFloors)، عشان النص على الشاشة
+   والكلمة الكبيرة يتبعوا نفس حدود الصورة اللي بتتغيّر. قبل كده كانوا على M.bounds (توقيت الصوت)
+   واللقطات بتتغيّر في وقت تاني، فالنص كان بيتأخر أو يتقدم عن مشهده. */
+function stageSegments(M){
+  var shots=(M&&M.shots)||[],out=[],cur=null,i;
+  for(i=0;i<shots.length;i++){
+    var s=shots[i];
+    if(!cur||cur.stage!==s.stage){cur={stage:s.stage,start:s.start,end:s.end};out.push(cur)}
+    else cur.end=s.end;
+  }
+  if(!out.length)out.push({stage:0,start:0,end:(M&&M.total)||1});
+  return out;
+}
+function stageAt(segs,t){
+  for(var i=0;i<segs.length;i++)if(t<segs[i].end||i===segs.length-1)return segs[i];
+  return segs[segs.length-1];
+}
 /* الخطوط جاهزة؟ لقطة الحلقة بتتصوّر بعد ما تحمّل، وإلا آخر فريم ما يطابقش أول فريم (قرار المستخدم ١٦ ديسمبر ٢٠٢٦) */
 function fontsLoaded(){
   try{return !document.fonts||document.fonts.status==='loaded'}catch(e){return true}
@@ -7011,7 +7035,10 @@ function renderFrame(ctx,W,H,t,M,characterRenderer){
      فآخر الفيديو كان بيتلاشى على خلفية خضرا بدل ما يقفل على أول فريم. */
   drawCard(ctx,W,H,cur,sh,t,slide?dir*W*.6*(1-e2):0,(si===0?1:clampN(sloc/.06,0,1)),M.imgShape,htTop);
   if(si>0&&sh.cut==='flash'&&sloc<.1){ctx.fillStyle='rgba(255,255,255,'+(.5*(1-sloc/.1))+')';ctx.fillRect(0,0,W,H)}
-  var stops=[0].concat(Array.isArray(M.bounds)?M.bounds:[]),sc=0;while(sc<stops.length-1&&t>=stops[sc+1])sc++;sc=Math.min(sc,Math.max(0,(M.ov||[]).length-1));var sT=stops[sc]||0,sl=t-sT;var b1=stops[1]||M.total*0.2,b2=stops[Math.min(3,stops.length-1)]||stops[stops.length-1]||M.total*0.68;
+  var stops=[0].concat(Array.isArray(M.bounds)?M.bounds:[]);
+  var b1=stops[1]||M.total*0.2,b2=stops[Math.min(3,stops.length-1)]||stops[stops.length-1]||M.total*0.68;
+  /* ٣) المشهد الحالي من حدود اللقطات الفعلية (نفس اللحظة اللي الصورة بتتغيّر فيها)، مش من توقيت الصوت */
+  var segs=stageSegments(M),seg=stageAt(segs,t),sc=Math.min(seg.stage,Math.max(0,(M.ov||[]).length-1)),sT=seg.start,sl=t-sT;
   /* شارات وأسهم */
   function pop(at,out){var l=t-at;if(l<0||t>out)return 0;return easeBack(l/.35)*clampN((out-t)/.25,0,1)}
   var lb=M.lib;
@@ -7207,11 +7234,12 @@ function renderFrame(ctx,W,H,t,M,characterRenderer){
   /* ٤) توزيع الشرح على المشهد الصوتي كله (من حد لحد من bounds)، مش على اللقطة:
      اللقطة جزء من المشهد، فحساب النوافذ على مدة اللقطة كان بيعيد النص من أوله مع كل لقطة
      وبيسيب آخر جزء معلّق على الشاشة (تجمّد الكلمة) رغم إن الصوت مكمّل. */
-  var stageEnd=(stops[sc+1]!=null)?stops[sc+1]:M.total,stageDur=Math.max(.1,stageEnd-sT);
+  var stageEnd=seg.end,stageDur=Math.max(.1,stageEnd-sT);
   var capWins=captionWindows(capSegs,stageDur);
   var capI=captionIndexAt(capWins,sl),capSeg=capWins.length?capWins[capI].text:capText;
   var capSegLocal=capWins.length?Math.max(0,sl-capWins[capI].start):capLocal;
-  if(capSeg)(window.kinetic||kinetic)(ctx,W,H,capSeg,capSegLocal,H*CAPTION.y,capSize,CAPTION.fill,CAPTION.stroke,false);
+  /* ٣) مدة الجزء بتتبعت للرسم، فكل كلماته بتكتمل قبل ما الجزء يتبدّل */
+  if(capSeg)(window.kinetic||kinetic)(ctx,W,H,capSeg,capSegLocal,H*CAPTION.y,capSize,CAPTION.fill,CAPTION.stroke,false,capWins.length?(capWins[capI].end-capWins[capI].start):stageDur);
   CAP_SAFE=null;
   if(lb.ul&&capText)drawUnderline(ctx,CAP_BOX,clampN((capLocal-.9)/.5,0,1));
   /* إيموجي المكتبة: واحد بالكتير في المشهد، فوق الكابشن على اليمين. */
@@ -8094,7 +8122,7 @@ function getModel(voice,m,cfg){
   return {shots:shots,log:shots.log||[],hits:beatsOut?beatsOut.map(function(b){return b.peak}):[],firstLine:cfg.firstLine||'',check:checkPlan(shots,m.total,vItems.length,vItems),seed:seed,items:vItems,total:m.total,bounds:m.bounds,bg:$('#o-bg').value,pal:$('#o-pal').value,ptp:effPtype('single'),hook:$('#o-hook').value.trim(),
     ov:sceneArr,scenes:sceneArr,
     /* بدايات السطور على المسار الزمني: بيستخدمها صوت الكتابة */
-    captionCues:captionCues(m.bounds,sceneArr,m.total),price:$('#o-price').value.trim(),
+    captionCues:captionCues((function(){var sg=stageSegments({shots:shots,total:m.total});return sg.map(function(x){return x.start})})(),(function(){var sg=stageSegments({shots:shots,total:m.total});return sg.map(function(x){return sceneArr[x.stage]})})(),m.total),price:$('#o-price').value.trim(),
     words:(state.last&&Array.isArray(state.last.shotWords))?state.last.shotWords:[],wordAlts:(state.last&&Array.isArray(state.last.shotWordsAlt))?state.last.shotWordsAlt:[],
     ctaMode:state.last&&state.last.link?'link':'message',emoji:emoPicks,
     character:({wolf3d:'wolf3d',wolfphoto:'wolfphoto',none:'none',cartoon:'cartoon'})[$('#o-character').value]||'none',psound:SND.sel||'none',

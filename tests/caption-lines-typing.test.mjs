@@ -102,10 +102,12 @@ test('الرسم بيرسم سطر واحد بس في المرة الواحدة'
   /* التقسيم بقى بيراعي عرض السطر الحقيقي: كل جزء لازم يتقاس سطر واحد على مقاس النص */
   assert.match(html, /var capSegs=\(function\(\)\{ctx\.save\(\);ctx\.font='800 '\+Math\.round\(capSize\)\+'px '\+FONT_TEXT;var r=captionSegmentsFitted\(ctx,capText,capSize,capMaxW,capBidi\);ctx\.restore\(\);return r\}\)\(\);/);
   /* ٤) النوافذ على مدة المشهد الصوتي كله، والفهرس على الزمن جوه المشهد (مش اللقطة) */
-  assert.match(html, /var stageEnd=\(stops\[sc\+1\]!=null\)\?stops\[sc\+1\]:M\.total,stageDur=Math\.max\(\.1,stageEnd-sT\);/);
+  /* ٣) حدود المشهد من اللقطات الفعلية (stageSegments)، مش من توقيت الصوت */
+  assert.match(html, /var segs=stageSegments\(M\),seg=stageAt\(segs,t\),sc=Math\.min\(seg\.stage,Math\.max\(0,\(M\.ov\|\|\[\]\)\.length-1\)\),sT=seg\.start,sl=t-sT;/);
+  assert.match(html, /var stageEnd=seg\.end,stageDur=Math\.max\(\.1,stageEnd-sT\);/);
   assert.match(html, /var capWins=captionWindows\(capSegs,stageDur\);/);
   assert.match(html, /var capI=captionIndexAt\(capWins,sl\),capSeg=capWins\.length\?capWins\[capI\]\.text:capText;/);
-  assert.match(html, /\(window\.kinetic\|\|kinetic\)\(ctx,W,H,capSeg,capSegLocal,/);
+  assert.match(html, /\(window\.kinetic\|\|kinetic\)\(ctx,W,H,capSeg,capSegLocal,H\*CAPTION\.y,capSize,CAPTION\.fill,CAPTION\.stroke,false,capWins\.length\?\(capWins\[capI\]\.end-capWins\[capI\]\.start\):stageDur\);/);
   /* النص بيتظبط على المنطقة الآمنة قبل الرسم وبيرجع زي ما كان بعده */
   assert.match(html, /CAP_SAFE=safeArea\(W,H,M\.platform\);/);
   assert.match(html, /CAP_SAFE=null;/);
