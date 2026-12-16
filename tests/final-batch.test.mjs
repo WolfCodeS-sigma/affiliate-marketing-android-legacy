@@ -151,12 +151,13 @@ test('7: الكلمة الكبيرة بحد واحد وملء واحد، مفي�
 });
 
 /* ---------- 8) الكابشن والخط الأصفر ---------- */
-test('8: عرض سطر الكابشن 78% من الكادر', () => {
-  /* العرض انتقل لـcapWrap/capFit في بند «نص الفيديو من جملة المشهد» (١٥ ديسمبر)، والقيمة زي ما هي */
+test('8: عرض سطر الكابشن 62% من الكادر (المنطقة الوسطى النظيفة)', () => {
+  /* كان 78% من الكادر، وبقى 62% في بند «سطر الشرح في المنطقة الوسطى» (١٦ ديسمبر ٢٠٢٦) */
   assert.match(html, /function capWrap\(ctx,text,maxW,bidi\)\{/);
-  assert.match(html, /var maxW=\(CAP_SAFE\?Math\.min\(W\*\.78,CAP_SAFE\.right-CAP_SAFE\.left\):W\*\.78\),maxH=H\*CAP_MAX_H/);
-  assert.match(html, /var maxW=\(CAP_SAFE\?Math\.min\(W\*\.78/);
+  assert.match(html, /var CAP_MAX_W_FRAC=\.62/);
+  assert.match(html, /var maxW=\(CAP_SAFE\?Math\.min\(W\*CAP_MAX_W_FRAC,CAP_SAFE\.right-CAP_SAFE\.left\):W\*CAP_MAX_W_FRAC\),maxH=H\*CAP_MAX_H/);
   assert.match(html, /function kinetic\([^)]*\)\{[\s\S]{0,400}capFit\(ctx,W,H,text,size,bidi\)/);
+  assert.ok(!/W\*\.78/.test(html.split('function capFit')[1].split('function kinetic')[0]), 'العرض القديم 78% لسه موجود');
 });
 
 test('8: عرض الخط الأصفر من حدود الحبر الفعلية لآخر سطر', () => {

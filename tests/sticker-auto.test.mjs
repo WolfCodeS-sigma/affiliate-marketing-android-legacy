@@ -21,11 +21,13 @@ const api = new Function([
   html.match(/var STICKER_PRICE=[^\n]*\n/)[0],
   html.match(/var STICKER_ROLE=\{[\s\S]*?\n\};\n/)[0],
   html.match(/var STICKER_LABEL=\{[^\n]*\n/)[0],
+  html.match(/var STICKER_MAX_AUTO=[^\n]*\n/)[0],
+  html.match(/var STICKER_AUTO_ROLES=[^\n]*\n/)[0],
   'function clampN(x,a,b){return x<a?a:(x>b?b:x)}',
   'var ROLE_SEQ=["hook","problem","features","quality","cta"];',
-  'function sceneRoleOf(text,i,total){return ROLE_SEQ[i]||"features"}',
+  'function sceneRoleOf(text,i,total){return /^role:/.test(String(text||""))?String(text).slice(5):(ROLE_SEQ[i]||"features")}',
   grab('stickerAllowed'), grab('stickerPool'), grab('stickerPlan'), grab('stickerAt'),
-].join('\n') + '\nreturn {stickerAllowed,stickerPool,stickerPlan,stickerAt,STICKER_ORDER};')();
+].join('\n') + '\nreturn {stickerAllowed,stickerPool,stickerPlan,stickerAt,STICKER_ORDER,STICKER_MAX_AUTO};')();
 
 const scenes = ['s1', 's2', 's3', 's4', 's5'];
 const base = (over) => Object.assign({ scenes, bounds: [2, 4, 6, 8], total: 10, ptp: 'affiliate', platPace: { sticker: [3, 5], gap: 2.5 }, lib: { auto: true, mode: 'harmony' } }, over || {});
@@ -36,10 +38,23 @@ test('الوضع التلقائي افتراضي في الواجهة', () => {
   assert.match(html, /auto:\(\$\('#l-auto'\)\?\$\('#l-auto'\)\.checked:true\),mode:\(\$\('#l-mode'\)\?\$\('#l-mode'\)\.value:'harmony'\)/);
 });
 
-test('التلقائي بيختار عنصر واحد لكل مشهد', () => {
+test('التلقائي بيختار ٣ ستيكرز بالكتير في الفيديو كله', () => {
   const plan = api.stickerPlan(base());
-  assert.equal(plan.length, 5, 'خمس مشاهد = خمس عناصر');
-  plan.forEach((x) => assert.ok(x.kind, 'كل مشهد له عنصر'));
+  assert.ok(plan.length > 0 && plan.length <= 3, 'عدد العناصر: ' + plan.length);
+  assert.ok(plan.length <= api.STICKER_MAX_AUTO, 'سقف الثلاثة');
+  plan.forEach((x) => assert.ok(x.kind, 'كل عنصر له نوع'));
+  /* مفيش مشهدين بياخدوا ستيكر في نفس الوقت */
+  assert.equal(new Set(plan.map((x) => x.scene)).size, plan.length);
+});
+
+test('التلقائي بيربط كل ستيكر بدور مشهده (ميزة / سعر / CTA)', () => {
+  const scenes = ['role:hook', 'role:problem', 'role:features', 'role:price', 'role:cta'];
+  const plan = api.stickerPlan(base({ scenes }));
+  assert.deepEqual(plan.map((x) => x.role), ['features', 'price', 'cta']);
+  const price = plan.find((x) => x.role === 'price');
+  assert.ok(['ring', 'excl', 'lim', 'best'].indexOf(price.kind) >= 0, 'نوع السعر: ' + price.kind);
+  const feat = plan.find((x) => x.role === 'features');
+  assert.ok(['stars', 'check', 'best'].indexOf(feat.kind) >= 0, 'نوع الميزة: ' + feat.kind);
 });
 
 test('مفيش عنصرين شغالين في نفس اللحظة (مفيش تكدس)', () => {
@@ -50,21 +65,22 @@ test('مفيش عنصرين شغالين في نفس اللحظة (مفيش تك
   }
 });
 
-test('مدة العنصر من ٣ إلى ٥ ثوانٍ تقريباً ومش بتعدي المشهد', () => {
+test('مدة العنصر من ٣ إلى ٥ ثوانٍ تقريباً ومش بتعدي مشهده', () => {
   const plan = api.stickerPlan(base());
+  const stops = [0, 2, 4, 6, 8, 10];
   plan.forEach((x) => {
     const d = x.end - x.start;
     assert.ok(d <= 5.0001, 'أقصى مدة ٥ ثواني: ' + d);
     assert.ok(d >= 1.2, 'مدة معقولة: ' + d);
+    assert.ok(x.start >= stops[x.scene] - 1e-9, 'بيبدأ جوه مشهده');
+    assert.ok(x.end <= stops[x.scene + 1] + 1e-9, 'بيخلص جوه مشهده');
   });
-  /* في المشهد الأول (٢ ثانية) العنصر مش بيعدي المشهد */
-  assert.ok(plan[0].end <= 2.0001);
 });
 
 test('إيقاع تيك توك أسرع من فيسبوك', () => {
   const tt = api.stickerPlan(base({ platPace: { sticker: [1.5, 3], gap: 1.6 } }));
   const fb = api.stickerPlan(base({ platPace: { sticker: [4, 5], gap: 3.2 } }));
-  const avg = (p) => p.reduce((a, x) => a + (x.end - x.start), 0) / p.length;
+  const avg = (p) => p.reduce((a, x) => a + (x.end - x.start), 0) / Math.max(1, p.length);
   assert.ok(avg(tt) < avg(fb));
 });
 

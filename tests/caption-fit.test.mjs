@@ -19,11 +19,12 @@ function grab(name) {
 /* emoSafe مستبعد من الهارنس لأنه بيعتمد على خط الإيموجي المحمّل في الصفحة، ومالوش علاقة بمقاس النص */
 const SRC = [
   html.match(/var CAP_MAX_H=[^\n]*\n/)[0],
+  html.match(/var CAP_MAX_W_FRAC=[^\n]*\n/)[0],
   html.match(/var TEXT_MOTION=[^\n]*\n/)[0],
   'var FONT_TEXT="Cairo";',
   'function emoSafe(t){return String(t==null?"":t)}',
   grab('clampN'), grab('easeOut'), grab('easeBack'), grab('textMotion'), grab('wordIn'),
-  grab('capWrap'), grab('capFit'), grab('kinetic'),
+  grab('capWrap'), grab('capFit'), grab('kinetic'), grab('roundRectPath'),
   'var CAP_BOX=null;',
   'var CAP_SAFE=null;',
 ].join('\n');
@@ -36,6 +37,7 @@ function makeCtx() {
     get font() { return '800 ' + this.fontSize + 'px Cairo'; },
     measureText(t) { return { width: String(t).length * this.fontSize * 0.5 }; },
     save() {}, restore() {}, scale() {},
+    beginPath() {}, moveTo() {}, arcTo() {}, closePath() {}, fill() {},
     translate(x, y) { this.lines.push(y); },
     strokeText() {}, fillText() {},
     textBaseline: '', textAlign: '', direction: '', lineJoin: '', lineWidth: 0, strokeStyle: '', fillStyle: '', globalAlpha: 1,

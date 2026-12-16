@@ -427,11 +427,51 @@ function amazonSellerText(html) {
   return null;
 }
 
+/* ---------- عدد التقييمات على أمازون (قرار المستخدم ١٦ ديسمبر ٢٠٢٦) ----------
+   المصدر: #acrCustomerReviewText أو [data-hook="total-review-count"]، وكلاهما جوه #dp-container
+   أو #centerCol حصراً. #sp_detail (منتجات مماثلة) و#similarities_feature_div (مقارنات) بيتشالوا
+   من المنطقة قبل البحث، لأن أعدادهم بتخص منتجات تانية. والاحتياطي النصي: رقم بين قوسين بعد
+   «من 5 نجوم» أو «out of 5 stars». */
+function amazonReviewZone(html) {
+  const source = String(html || '');
+  let start = -1;
+  ['id="dp-container"', 'id="centerCol"'].forEach(function (marker) {
+    const i = source.search(new RegExp(marker, 'i'));
+    if (i >= 0 && (start < 0 || i < start)) start = i;
+  });
+  /* صفحة كاملة: المنطقة بتبدأ من #dp-container أو #centerCol. صفحة مش كاملة (مفيش أي منهم):
+     بنقرا من الصفحة كلها زي الأول، وبرضه بنستبعد بلوكات المنتجات التانية. */
+  let zone = start >= 0 ? source.slice(start) : source;
+  const cut = /id="sp_detail"|id="similarities_feature_div"/i.exec(zone);
+  if (cut) zone = zone.slice(0, cut.index);
+  return zone;
+}
+function reviewDigits(raw) {
+  if (raw == null) return null;
+  const digits = toLatinDigits(String(raw)).replace(/[^0-9]/g, '');
+  return digits ? Number(digits) : null;
+}
+export function amazonReviewsCount(html) {
+  const zone = amazonReviewZone(html);
+  if (!zone) return null;
+  const pick = function (re) {
+    const m = re.exec(zone);
+    return m ? reviewDigits(m[1]) : null;
+  };
+  const direct = pick(/id="acrCustomerReviewText"[^>]*>([\s\S]{0,60}?)</i)
+    || pick(/data-hook="total-review-count"[^>]*>([\s\S]{0,60}?)</i);
+  if (direct != null) return direct;
+  const arabic = pick(/من\s*5\s*نجوم\s*\(?\s*([\d,\u066c\u060c]+)/i);
+  if (arabic != null) return arabic;
+  return pick(/out of 5 stars\s*\(?\s*([\d,]+)/i);
+}
+
 const AMAZON = {
   title: [/<span[^>]+id="title"[^>]*>([\s\S]*?)<\/span>/i, /<title[^>]*>([\s\S]*?)<\/title>/i],
   price: [/class="a-offscreen">\s*([^<]*?[0-9][^<]*?)</i],
   rating: [/([0-9]+(?:[.,][0-9]+)?)\s*من\s*5\s*نجوم/i, /([0-9]+(?:[.,][0-9]+)?)\s*out of 5 stars/i],
-  reviews: [/id="acrCustomerReviewText"[^>]*>([^<]*)</i, /([0-9][0-9,.\u066c]*)\s*(?:تقييم|تقييمات|rating|ratings)/i],
+  /* عدد التقييمات: من مكانه المضمون جوه صفحة المنتج بس (قرار المستخدم ١٦ ديسمبر ٢٠٢٦) */
+  reviews: function (source) { return amazonReviewsCount(source); },
   specRows: function (source) {
     return rowsFromPairs(tableRows(source, 'prodDetSectionEntry', 'prodDetAttrValue').concat(bulletRows(source)));
   },
@@ -723,6 +763,59 @@ export function detectType(html, url, rows) {
   };
 }
 
+/* ---------- روابط أمازون: المختصرة وكود ASIN (قرار المستخدم ١٦ ديسمبر ٢٠٢٦) ----------
+   amzn.to / eg.amzn.to / a.co بيرجّعوا تحويلات لحد صفحة المنتج. بنتبّع التحويلات (لحد ١٠ خطوات في
+   wolf-compare.js)، ونستخرج ASIN من /dp/ أو /gp/product/ أو ?asin=، ونبني منه رابط قراءة نظيف
+   لسحب البيانات بس. الرابط اللي المستخدم أدخله بيفضل زي ما هو للنشر في الرد. */
+const ASIN_PATTERNS = [
+  /\/dp\/([A-Z0-9]{10})(?:[/?#]|$)/i,
+  /\/gp\/product\/([A-Z0-9]{10})(?:[/?#]|$)/i,
+  /\/ASIN\/([A-Z0-9]{10})(?:[/?#]|$)/i,
+  /[?&](?:asin|ASIN)=([A-Z0-9]{10})(?:[&#]|$)/,
+];
+export function amazonAsin(url) {
+  const text = String(url || '');
+  for (const re of ASIN_PATTERNS) {
+    const m = re.exec(text);
+    if (m) return m[1].toUpperCase();
+  }
+  return null;
+}
+export function isAmazonShortUrl(url) {
+  try {
+    const host = new URL(String(url || '')).hostname.toLowerCase().replace(/^www\./, '');
+    /* amzn.to, eg.amzn.to, amzn.eu, a.co — كلها روابط مختصرة بتحوّل لصفحة المنتج */
+    return host === 'a.co' || /(^|\.)amzn\.(to|eu|com\.br)$/.test(host);
+  } catch (e) {
+    return false;
+  }
+}
+/* رابط القراءة النظيف: نفس الدومين اللي التحويل انتهى عليه، و/dp/ASIN بس */
+export function amazonReadUrl(url, asin) {
+  const code = asin || amazonAsin(url);
+  if (!code) return null;
+  let host = 'www.amazon.eg';
+  try {
+    const h = new URL(String(url || '')).hostname.toLowerCase();
+    if (/^([a-z0-9-]+\.)*amazon\.[a-z.]{2,}$/.test(h)) host = h;
+  } catch (e) { /* الدومين الافتراضي */ }
+  return 'https://' + host + '/dp/' + code;
+}
+/* ASIN من الصفحة نفسها: canonical الأول، وبعده data-asin بتاع صفحة المنتج.
+   مفيش بحث حر عن /dp/ في الصفحة كلها، عشان ما نلقطش منتجاً من «منتجات مشابهة». */
+export function amazonAsinFromHtml(html) {
+  const source = String(html || '');
+  const canonical = /<link[^>]+rel=["']canonical["'][^>]*href=["']([^"']+)["']/i.exec(source)
+    || /<link[^>]+href=["']([^"']+)["'][^>]*rel=["']canonical["']/i.exec(source);
+  if (canonical) {
+    const code = amazonAsin(canonical[1]);
+    if (code) return code;
+  }
+  const dp = /id="dp"[^>]*data-asin=["']([A-Z0-9]{10})["']/i.exec(source)
+    || /data-asin=["']([A-Z0-9]{10})["']/i.exec(source);
+  return dp ? dp[1].toUpperCase() : null;
+}
+
 export function storeOf(url) {
   const u = String(url || '').toLowerCase();
   if (/amazon\.|amzn\./.test(u)) return 'amazon';
@@ -747,7 +840,7 @@ export function readOffer(html, url, options) {
   const rulePriceText = rules ? matchFirst(source, rules.price) : null;
   const rulePrice = rulePriceText != null ? parseNumber(rulePriceText) : null;
   const ruleRating = rules ? parseNumber(matchFirst(source, rules.rating)) : null;
-  const ruleReviews = rules ? parseNumber(matchFirst(source, rules.reviews)) : null;
+  const ruleReviews = rules ? (typeof rules.reviews === 'function' ? parseNumber(rules.reviews(source)) : parseNumber(matchFirst(source, rules.reviews))) : null;
   const ruleSpecs = rules && typeof rules.specRows === 'function' ? rules.specRows(source) : [];
 
   const price = ld.price != null ? ld.price : rulePrice;

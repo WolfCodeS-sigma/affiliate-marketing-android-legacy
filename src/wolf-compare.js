@@ -6,6 +6,15 @@ import { Capacitor, CapacitorHttp } from '@capacitor/core';
 import * as core from './wolf-compare-core.js';
 
 const TIMEOUT_MS = 25000;
+/* يوزر إيجنت موبايل حديث: أمازون بترجّع صفحة كاملة للطلب ده بدل صفحة مبسطة أو بلوك (قرار المستخدم ١٦ ديسمبر ٢٠٢٦) */
+const MOBILE_UA = 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36';
+const HEADERS = {
+  'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+  'Accept-Language': 'ar-EG,ar;q=0.9,en;q=0.8',
+  'User-Agent': MOBILE_UA
+};
+/* أقصى عدد تحويلات بنتبّعها للرابط المختصر (amzn.to وخلافه) */
+const MAX_REDIRECTS = 10;
 
 function isNative() {
   try { return !!(Capacitor && Capacitor.isNativePlatform && Capacitor.isNativePlatform()); } catch (e) { return false; }
@@ -20,15 +29,14 @@ async function fetchPage(url) {
         responseType: 'text',
         connectTimeout: TIMEOUT_MS,
         readTimeout: TIMEOUT_MS,
-        headers: {
-          'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
-          'Accept-Language': 'ar-EG,ar;q=0.9,en;q=0.8'
-        }
+        headers: HEADERS
       });
       const text = typeof res.data === 'string' ? res.data : (res.data == null ? '' : JSON.stringify(res.data));
-      return { ok: res.status >= 200 && res.status < 300 && !!text, status: res.status, text: text, ms: Date.now() - started };
+      /* res.url = العنوان النهائي بعد التحويلات، وبيستخدم في تتبّع الروابط المختصرة */
+      const finalUrl = (res && (res.url || (res.headers && res.headers.location))) || url;
+      return { ok: res.status >= 200 && res.status < 300 && !!text, status: res.status, text: text, ms: Date.now() - started, url: String(finalUrl) };
     } catch (e) {
-      return { ok: false, status: 0, text: '', error: (e && e.message) || String(e), ms: Date.now() - started };
+      return { ok: false, status: 0, text: '', error: (e && e.message) || String(e), ms: Date.now() - started, url: url };
     }
   }
   const controller = new AbortController();
@@ -40,13 +48,14 @@ async function fetchPage(url) {
     const res = await fetch(url, {
       signal: controller.signal,
       credentials: 'omit',
-      headers: { 'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8' }
+      redirect: 'follow',
+      headers: HEADERS
     });
     const text = await res.text();
-    return { ok: res.ok && !!text, status: res.status, text: text, ms: Date.now() - started };
+    return { ok: res.ok && !!text, status: res.status, text: text, ms: Date.now() - started, url: String(res.url || url) };
   } catch (e) {
     const message = (e && e.name === 'AbortError') ? 'انتهت المهلة' : ((e && e.message) || String(e));
-    return { ok: false, status: 0, text: '', error: message, ms: Date.now() - started };
+    return { ok: false, status: 0, text: '', error: message, ms: Date.now() - started, url: url };
   } finally {
     clearTimeout(timer);
   }
@@ -66,14 +75,47 @@ function logReadFailure(url, message, status) {
   } catch (e) { /* السجل مش حرج */ }
 }
 
+/* رابط مختصر (amzn.to / eg.amzn.to / a.co): بنتبّع التحويلات خطوة بخطوة لحد ١٠ خطوات، أو لحد ما
+   نلاقي كود ASIN في العنوان أو في الصفحة نفسها. الناتج رابط قراءة نظيف لسحب البيانات بس،
+   والرابط الأصلي اللي المستخدم كتبه بيفضل زي ما هو للنشر في الرد (قرار المستخدم ١٦ ديسمبر ٢٠٢٦). */
+async function resolveShortLink(url) {
+  let current = url;
+  const seen = [];
+  for (let hop = 0; hop < MAX_REDIRECTS; hop++) {
+    const code = core.amazonAsin(current);
+    if (code) return { url: core.amazonReadUrl(current, code) || current, hops: hop };
+    const page = await fetchPage(current);
+    if (page && page.ok && page.text) {
+      const fromPage = core.amazonAsinFromHtml(page.text);
+      if (fromPage) return { url: core.amazonReadUrl(page.url || current, fromPage) || page.url || current, hops: hop + 1, page: page };
+    }
+    const next = (page && page.url) || '';
+    if (!next || next === current || seen.indexOf(next) >= 0) return { url: next || current, hops: hop + 1, page: page };
+    seen.push(next);
+    current = next;
+  }
+  return { url: current, hops: MAX_REDIRECTS };
+}
+
 async function readUrl(url, options) {
-  const page = await fetchPage(url);
+  let page = await fetchPage(url);
+  let readUrlUsed = url;
+  if (core.isAmazonShortUrl(url)) {
+    const resolved = await resolveShortLink(url);
+    if (resolved && resolved.url && resolved.url !== url) {
+      readUrlUsed = resolved.url;
+      if (!(resolved.page && resolved.page.ok && resolved.page.text)) page = await fetchPage(readUrlUsed);
+      else page = resolved.page;
+    }
+  }
   if (!page.ok || !page.text) {
     logReadFailure(url, page.error || ('HTTP ' + page.status), page.status);
-    return { url: url, ok: false, error: page.error || ('HTTP ' + page.status), offer: null, page: page };
+    return { url: url, readUrl: readUrlUsed, ok: false, error: page.error || ('HTTP ' + page.status), offer: null, page: page };
   }
+  /* العرض بيتقرا برابط القراءة النظيف، بس عنوانه اللي بيتحفظ وبيتنشر بيفضل الرابط الأصلي */
   const offer = core.readOffer(page.text, url, options || {});
-  return { url: url, ok: true, offer: offer, page: page };
+  if (offer) offer.readUrl = readUrlUsed;
+  return { url: url, readUrl: readUrlUsed, ok: true, offer: offer, page: page };
 }
 
 async function loadNotices() {
@@ -87,6 +129,8 @@ async function loadNotices() {
 window.WOLF_COMPARE = Object.assign({}, core, {
   fetchPage: fetchPage,
   readUrl: readUrl,
+  resolveShortLink: resolveShortLink,
+  MOBILE_UA: MOBILE_UA,
   loadNotices: loadNotices,
   isNative: isNative
 });

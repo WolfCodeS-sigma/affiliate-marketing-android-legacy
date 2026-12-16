@@ -32,9 +32,11 @@ test('the sticker is drawn whatever the character is set to', () => {
 
 test('the sticker keeps its place when no character takes its side', () => {
   assert.match(renderFrame, /var mscale=bothSides\?\.45:1;/);
-  assert.match(renderFrame, /var mY=bothSides\?H\*\.10:H\*\.455;/);
-  assert.match(renderFrame, /var ms=H\*\.30\/260\*\(lb\.msize\|\|100\)\/100\*mscale;/);
-  assert.match(renderFrame, /mx=mside==='right'\?W\*\.84:W\*\.16;right=mside==='right';/);
+  /* الحجم بقى نسبة من عرض الكادر (١٤٫٥٪ = ١٥٧ بكسل على ١٠٨٠) والنصف السفلي وآخر اليمين (١٦ ديسمبر ٢٠٢٦) */
+  assert.match(renderFrame, /var ms=W\*MASCOT_W_FRAC\/MASCOT_BOX_W\*\(lb\.msize\|\|100\)\/100\*mscale;/);
+  assert.match(renderFrame, /var mEdge=MASCOT_EDGE_PX\*\(W\/MASCOT_EDGE_REF\),mBodyW=MASCOT_BOX_W\*ms;/);
+  assert.match(renderFrame, /var mY=bothSides\?H\*\.10:Math\.max\(H\*\.5,stkBox\.bottom-MASCOT_BOX_H\*ms-mEdge\);/);
+  assert.match(renderFrame, /mx=mside==='right'\?\(W-mBodyW\/2-mEdge\):\(mBodyW\/2\+mEdge\);right=mside==='right';/);
 });
 
 test('a character on the sticker side moves the sticker to the free side', () => {
@@ -82,22 +84,19 @@ test('the renderFrame wrapper forwards the character renderer', () => {
   assert.ok(!/originalRenderFrame\.call\(this,ctx,width,height,time,model\)/.test(runtime), 'the wrapper still drops the sixth argument');
 });
 
-test('the colour pill centres the sticker horizontally on its own side', () => {
+test('the colour pill and the sticker can no longer cover each other', () => {
   /* one calculation for the pill's y, shared by the pill itself */
   assert.match(html, /function colorPillY\(W,H,cur,imgShape\)\{/);
-  assert.match(html, /var by0=colorPillY\(W,H,cur,M\.imgShape\);/);
-  /* horizontal shift only: the sticker's centre lands on the pill's centre, y untouched */
-  assert.match(renderFrame, /var pillCentered=!!\(!bothSides&&colNameHere&&mside==='right'\);/);
-  assert.match(renderFrame, /if\(pillCentered\)mx=W\*\.78;/);
+  assert.match(renderFrame, /var colPillSize=Math\.round\(W\*34\/720\),colPillYv=colName\?colorPillY\(W,H,cur,M\.imgShape\):0;/);
+  /* مستطيل البِيل بيتسجّل في المشغول قبل رسم الستيكر، فالستيكر بيدور على مكان تاني (١٦ ديسمبر ٢٠٢٦) */
+  assert.match(renderFrame, /if\(colName\)occ\.push\(rectOf\(W\*\.78,colPillYv/);
+  assert.ok(!/pillCentered/.test(renderFrame), 'the old pill-centring shift is still in the code');
   assert.ok(!/mY-=/.test(renderFrame), 'the sticker must not be lifted vertically');
-  assert.ok(!/feetY/.test(renderFrame), 'the vertical lift is still in the code');
-  /* the pill is drawn after the sticker, so it covers it */
-  assert.ok(renderFrame.indexOf('(window.drawMascot||drawMascot)(B,p,mx,mY,ms,t,right)') < renderFrame.indexOf('pill(ctx,W,H,colName,W*.78,by0'));
+  assert.ok(renderFrame.indexOf('(window.drawMascot||drawMascot)(B,p,mx,mY,ms,t,right)') < renderFrame.indexOf('pill(ctx,W,H,colName,pillX,colPillYv'));
 });
 
-test('the shift never touches the no-character and the two-character layouts', () => {
-  assert.match(renderFrame, /var mY=bothSides\?H\*\.10:H\*\.455;/);
-  assert.match(renderFrame, /var pillCentered=!!\(!bothSides&&colNameHere&&mside==='right'\);/);
-  /* centred on the pill: the frame clamp uses the body width, not the full arm reach */
-  assert.match(renderFrame, /var mHalf=\(pillCentered\?100:mascotReach\(p\)\)\*ms/);
+test('the mascot stays in the lower half and the two-character layout keeps its top strip', () => {
+  assert.match(renderFrame, /var mY=bothSides\?H\*\.10:Math\.max\(H\*\.5,stkBox\.bottom-MASCOT_BOX_H\*ms-mEdge\);/);
+  /* the frame clamp uses the full arm reach, so no pose pushes the mascot off frame */
+  assert.match(renderFrame, /var mHalf=mascotReach\(p\)\*ms,mLo=mHalf\+W\*\.01,mHi=W-mHalf-W\*\.01;/);
 });
