@@ -1,0 +1,81 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import * as C from '../src/wolf-compare-core.js';
+
+const html = fs.readFileSync(new URL('../MASTER_APP.html', import.meta.url), 'utf8');
+const notices = JSON.parse(fs.readFileSync(new URL('../assets/compare/notices.json', import.meta.url), 'utf8'));
+const tips = notices.groups.tips;
+
+/* ---------- البنك ---------- */
+
+test('مجموعة النصائح موجودة في notices.json: سطر واحد قصير لكل منشور', () => {
+  assert.ok(tips && Array.isArray(tips.lines), 'مجموعة tips');
+  assert.ok(tips.lines.length >= 20, 'بنك كافي للتنويع: ' + tips.lines.length);
+  for (const line of tips.lines) {
+    assert.ok(String(line).trim(), 'سطر فاضي');
+    assert.ok(String(line).length <= 110, 'السطر طويل: ' + line);
+    assert.match(String(line), /\p{Extended_Pictographic}/u, 'كل سطر فيه إيموجي: ' + line);
+    assert.equal(/[0-9٠-٩]/.test(String(line)), false, 'مفيش أرقام (سعر/عدد): ' + line);
+    assert.equal(/البائع/.test(String(line)), false, 'مفيش نسبة مسؤولية للبائع: ' + line);
+  }
+  /* الأسطر الخمسة اللي المستخدم كتبها بنفسه لازم تكون موجودة بالحرف */
+  const asked = [
+    'قارن بين السعر والمواصفات قبل الشراء، الأرخص مش دايماً الأنسب لاستخدامك 💡',
+    'استغل مواسم العروض الرسمية زي الجمعة البيضاء في أمازون والجمعة الصفراء في نون 🏷️',
+    'المواصفة الصح بتبان في الاستخدام اليومي، ركّز على الخامة والضمان مش الشكل بس 🔍',
+    'لو بتشتري أونلاين لأول مرة، ميزة الدفع عند الاستلام بتديك أمان كامل قبل الدفع 🚚',
+  ];
+  for (const line of asked) assert.ok(tips.lines.includes(line), line);
+});
+
+test('الاختيار بيدخل سطر نصيحة واحد مع التحذيرات، ومش بيكرر آخر الجمل', () => {
+  assert.ok(C.NOTICE_GROUPS.includes('tips'), 'tips جوه مجموعات الكابشن');
+  const first = C.pickNotices(notices, {}, {});
+  assert.equal(first.lines.length, 5, 'أربع تحذيرات + نصيحة (noreturn بتدخل بس لما العرض غير قابل للاسترجاع)');
+  assert.ok(tips.lines.includes(first.picked.tips), 'السطر المختار من بنك النصائح');
+  const second = C.pickNotices(notices, first.state, {});
+  assert.notEqual(second.picked.tips, first.picked.tips, 'ما بيتكررش في المنشور اللي بعده');
+});
+
+test('الكابشن بتاع المقارنة بياخد سطر النصيحة (مسار مقارنة العروض)', () => {
+  const offer = { title: 'خلاط', price: 999, store: 'amazon', storeName: 'أمازون', url: 'https://www.amazon.eg/dp/B0TEST' };
+  const cap = C.buildCaption({ offer: offer, notices: notices, previous: {}, link: 'https://www.amazon.eg/dp/B0TEST' });
+  assert.equal(cap.noticeLines.length, 5, 'أربع تحذيرات + نصيحة (مفيش noreturn)');
+  assert.ok(cap.text.includes(cap.noticeLines[4]), 'النصيحة جوه نص الكابشن');
+});
+
+test('سطور النصيحة بتتضاف قبل الهاشتاجات زي باقي التنبيهات', () => {
+  const src = /function noticeSuffix\(lines\)[\s\S]*?\nfunction addAppNotices\(caps,lines\)\{[\s\S]*?\n\}/.exec(html)[0];
+  const api = new Function(src + '\nreturn {addAppNotices:addAppNotices};')();
+  const out = api.addAppNotices(['كابشن\n\n#a #b #c #d #e'], ['⚠️ تحذير', tips.lines[0]])[0];
+  const lines = out.split('\n').filter(Boolean);
+  assert.equal(lines[lines.length - 1], '#a #b #c #d #e');
+  assert.ok(out.indexOf(tips.lines[0]) < out.indexOf('#a #b #c #d #e'));
+  assert.ok(out.indexOf('⚠️ تحذير') < out.indexOf(tips.lines[0]), 'التحذيرات الأول وبعدها النصيحة');
+});
+
+/* ---------- المفروشات: ممنوعة تماماً ---------- */
+
+test('المفروشات: البوابة الوحيدة لسطور التنبيه بترجع فاضي، فمفيش نصيحة ولا تحذير', async () => {
+  const src = /function noticesForRun\(mode,noPrice\)\{[\s\S]*?\n\}/.exec(html)[0];
+  let called = 0;
+  const fn = new Function('effPtype', 'appNoticeLines', 'logEvent', src + '\nreturn noticesForRun;')(
+    () => 'furniture',
+    () => { called++; return Promise.resolve(tips.lines.slice(0, 1)); },
+    () => {},
+  );
+  assert.deepEqual(await fn('single', true), []);
+  assert.equal(called, 0, 'appNoticeLines ما اتناداتش خالص في المفروشات');
+});
+
+test('كل مسار إضافة التنبيه بيمر من noticesForRun (مفيش حقن نصايح من مكان تاني)', () => {
+  assert.equal((html.match(/appNoticeLines\(/g) || []).length, 2, 'تعريف + نداء واحد جوه البوابة');
+  assert.match(html, /var noticesP=noticesForRun\(mode,pcfg\.noPrice\);/);
+  assert.match(html, /return addAppNotices\(caps,nlines\)/);
+});
+
+test('build-web بيتحقق من مجموعة النصائح قبل النسخ', () => {
+  const bw = fs.readFileSync(new URL('../scripts/build-web.mjs', import.meta.url), 'utf8');
+  assert.match(bw, /const noticeGroups=\['unboxing','keepBox','defect','returns','tips'\];/);
+});

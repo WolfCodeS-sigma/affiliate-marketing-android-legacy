@@ -1026,7 +1026,9 @@ export function warningLines(offer) {
 
 /* ---------- الكابشن ---------- */
 
-export const NOTICE_GROUPS = ['unboxing', 'keepBox', 'defect', 'returns'];
+/* مجموعة «tips»: نصائح تسويقية وتجارية قصيرة، سطر واحد لكل منشور — في الأفلييت ومقارنة العروض بس،
+   وممنوعة تماماً في مسار المفروشات (قرار المستخدم ١٦ ديسمبر ٢٠٢٦). */
+export const NOTICE_GROUPS = ['unboxing', 'keepBox', 'defect', 'returns', 'tips'];
 
 /* المجموعة الخامسة: ٢٥٦ جملة كتبها المستخدم لحالة «غير قابل للاسترجاع» في assets/compare/notices.json (نصه حرفي). */
 export const NOTICE_GROUP_NORETURN = 'noreturn';
