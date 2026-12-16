@@ -61,14 +61,14 @@ for(const setName of ['wolf-photo','wolf-photo-right']){
 const noticesPath=path.join(root,'assets','compare','notices.json');
 const noticesRaw=await fs.readFile(noticesPath,'utf8');
 const notices=JSON.parse(noticesRaw);
-const noticeGroups=['unboxing','keepBox','defect','returns'];
+const noticeGroups=['unboxing','keepBox','defect','returns','tips'];
 for(const key of noticeGroups){
   const group=notices.groups&&notices.groups[key];
   if(!group||!Array.isArray(group.lines)||!group.lines.length)throw new Error('assets/compare/notices.json is missing group '+key);
 }
 await fs.mkdir(path.join(root,'www','assets','compare'),{recursive:true});
 await fs.writeFile(path.join(root,'www','assets','compare','notices.json'),noticesRaw,'utf8');
-console.log('notices: '+noticeGroups.map(k=>notices.groups[k].lines.length).join('/')+' lines in 5 groups');
+console.log('notices: '+noticeGroups.map(k=>notices.groups[k].lines.length).join('/')+' lines in '+noticeGroups.length+' groups');
 if (notices.groups.noreturn) console.log('notices noreturn (مجموعة المستخدم): '+(notices.groups.noreturn.lines||[]).length+' lines');
 
 /* Product sound library: CC0 files shipped inside the app (see assets/sfx/LICENSES.md). */

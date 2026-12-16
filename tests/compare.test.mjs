@@ -486,8 +486,8 @@ test('بادج «غير قابل للاسترجاع» موجود: التحذير
   const notices = JSON.parse(fs.readFileSync('assets/compare/notices.json', 'utf8'));
   assert.ok(notices.groups.noreturn.lines.length > 0, 'بنك المجموعة الخامسة مش فاضي');
   const cap = C.buildCaption({ offer: offer, notices: notices, previous: {}, link: 'https://example.com/p' });
-  assert.equal(cap.noticeLines.length, 5, 'خمس مجموعات = خمس سطور');
-  assert.ok(notices.groups.noreturn.lines.includes(cap.noticeLines[4]), 'السطر الخامس من بنك المجموعة الخامسة زي ما هو');
+  assert.equal(cap.noticeLines.length, 6, 'ست مجموعات = ست سطور (مع مجموعة النصائح)');
+  assert.ok(notices.groups.noreturn.lines.includes(cap.noticeLines[5]), 'السطر السادس من بنك المجموعة الخامسة زي ما هو');
 });
 
 test('بادج غايب: المنتج مش متوسّم (مش «قابل للاسترجاع»)، مفيش تحذير ولا سطر زيادة', () => {
@@ -500,7 +500,7 @@ test('بادج غايب: المنتج مش متوسّم (مش «قابل للا�
 
   const notices = JSON.parse(fs.readFileSync('assets/compare/notices.json', 'utf8'));
   const cap = C.buildCaption({ offer: offer, notices: notices, previous: {}, link: 'https://example.com/p' });
-  assert.equal(cap.noticeLines.length, 4, 'المجموعة الخامسة مش بتدخل لما مفيش بادج');
+  assert.equal(cap.noticeLines.length, 5, 'المجموعة الخامسة مش بتدخل لما مفيش بادج (أربع تحذيرات + نصيحة)');
   assert.ok(!notices.groups.noreturn.lines.some(function (l) { return cap.text.includes(l); }));
 });
 

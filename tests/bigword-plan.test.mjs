@@ -132,6 +132,6 @@ test('برومبت الخاتمة بيمنع تكرار سؤال الهوك وي
 });
 
 test('إصلاح الخاتمة بيتشغّل بس لما التكرار يتعدى الحد', () => {
-  assert.match(html, /if\(loopDupRatio\(hook,tail\)<LOOP_TAIL_DUP\)return Promise\.resolve\(false\);/);
+  assert.match(html, /if\(!loopTailBad\(tail\)&&loopDupRatio\(hook,tail\)<LOOP_TAIL_DUP\)return Promise\.resolve\(false\);/);
   assert.match(html, /scenes\[4\]=sc5;if\(tt5\)tts\[4\]=tt5;/);
 });

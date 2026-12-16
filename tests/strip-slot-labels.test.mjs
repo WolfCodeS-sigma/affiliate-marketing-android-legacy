@@ -45,7 +45,7 @@ test('هاشتاج في آخر سطر ما بيتلمسش', () => {
 });
 
 test('الفلتر متطبق على الكابشنات الأربعة وعلى منشور فيسبوك', () => {
-  assert.match(html, /var Pcap=function\(t\)\{return P\(stripSlotLabels\(t\),padE\)\};/);
+  assert.match(html, /var Pcap=function\(t\)\{return ensureCaptionQuestion\(P\(stripSlotLabels\(stripBait\(t\)\),padE\)\)\};/);
   assert.match(html, /polishText\(stripSlotLabels\(String\(t\|\|''\)\)\.split\('\{\{LINK\}\}'\)\.join\(link\)/);
   for (const k of ['fb_caption', 'tt_caption', 'ig_caption']) assert.ok(html.includes(k), k);
   assert.match(html, /fixCapLength\(s,Pcap\(fill\(r\.fb_caption\)\)/);
