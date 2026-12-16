@@ -69,13 +69,13 @@ test('#o-bg: two new options first (product-blur selected), old four kept', () =
   assert.deepEqual(optVals('o-bg'), [['product-blur', true], ['studio-clean', false], ['waves', false], ['bubbles', false], ['rays', false], ['grid', false]]);
 });
 
-test('split: product zone is 92% x 44% from 3% to 47%, centred, ending above H*0.50', () => {
+test('split: product zone is 92% x 41% from 3% to 44%, centred, clear gap above H*0.50', () => {
   const { api } = build();
   const log = draw(api, 'split');
   const tr = log.find((c) => c[0] === 'translate');
-  near(tr[1], W / 2); near(tr[2], H * .03 + H * .44 / 2);
-  assert.equal(api.SPLIT_BOX.w, .92); assert.equal(api.SPLIT_BOX.h, .44); assert.equal(api.SPLIT_BOX.top, .03);
-  const bottom = H * .03 + H * .44; assert.ok(bottom < H * .5); near(bottom, H * .47);
+  near(tr[1], W / 2); near(tr[2], H * .03 + H * .41 / 2);
+  assert.equal(api.SPLIT_BOX.w, .92); assert.equal(api.SPLIT_BOX.h, .41); assert.equal(api.SPLIT_BOX.top, .03);
+  const bottom = H * .03 + H * .41; near(bottom, H * .44); assert.ok(H * .5 - bottom >= H * .05, 'visual gap of at least 5% of H above the big word');
   /* rounded rect with r = W*0.03 and a clip */
   const arcs = log.filter((c) => c[0] === 'arcTo'); assert.equal(arcs.length, 4); near(arcs[0][5], W * .03);
   assert.ok(log.some((c) => c[0] === 'clip'));
@@ -88,12 +88,12 @@ test('split: blurred cover fill (22px, 0.32 dark) first, then the whole image un
   const draws = log.filter((c) => c[0] === 'drawImage');
   assert.equal(draws.length, 2);
   const bg = canvases[0];
-  assert.equal(bg.width, Math.round(W * .92)); assert.equal(bg.height, Math.round(H * .44));
+  assert.equal(bg.width, Math.round(W * .92)); assert.equal(bg.height, Math.round(H * .41));
   assert.ok(bg.log.some((c) => c[0] === 'drawImage' && String(c[c.length - 2]).includes('blur(22px)')), 'blur(22px) used for the fill');
   assert.ok(bg.log.some((c) => c[0] === 'fillRect' && c[c.length - 1] === 'rgba(0,0,0,0.32)'), 'dark layer 0.32');
   const [, img, x, y, w, h] = draws[1];
   assert.equal(img, item.c);
-  const bw = W * .92, bh = H * .44, k = Math.min(bw / 1000, bh / 500);
+  const bw = W * .92, bh = H * .41, k = Math.min(bw / 1000, bh / 500);
   near(w, 1000 * k); near(h, 500 * k); assert.ok(w <= bw + 1e-6 && h <= bh + 1e-6, 'never cropped');
   near(x, -w / 2); near(y, -h / 2);
 });
@@ -182,10 +182,12 @@ test('old shapes card and center are unchanged', () => {
   const bw = W - W * .06; near(m.find((x) => x[0] === 'drawImage')[4], bw);
 });
 
-test('colour pill: split sits at H*0.445; every old shape keeps its old position', () => {
+test('colour pill: split sits at H*0.40, inside the card; every old shape keeps its old position', () => {
   const { api } = build();
   const it = mkItem(1000, 1000);
-  near(api.colorPillY(W, H, it, 'split'), H * .445);
+  near(api.colorPillY(W, H, it, 'split'), H * .40);
+  assert.ok(api.colorPillY(W, H, it, 'split') < H * .03 + H * .41 && api.colorPillY(W, H, it, 'split') > H * .03, 'badge is inside the card');
+  assert.ok(api.colorPillY(W, H, it, 'split') + H * .03 < H * .46, 'and far from the big word');
   near(api.colorPillY(W, H, it, 'card'), H * .60);
   near(api.colorPillY(W, H, it, 'center'), Math.min(Math.max(H * .5 + Math.min((W - W * .06), H * .8) / 2 + H * .07, H * .6), H * .78));
   near(api.colorPillY(W, H, it, 'immersive'), H * .60);
@@ -317,4 +319,151 @@ test('every shape and background is selectable and handled', () => {
   assert.deepEqual(api.BG_KINDS, ['product-blur', 'studio-clean', 'waves', 'bubbles', 'rays', 'grid']);
   assert.deepEqual(optVals('o-imgshape').map((x) => x[0]), api.IMG_SHAPES);
   assert.deepEqual(optVals('o-bg').map((x) => x[0]), api.BG_KINDS);
+});
+
+/* ---- split + wolfphoto/wolf3d: mascot goes to the lower half, 24px edge, top at 0.58H ---- */
+function mascotApi() {
+  const rf = grab('renderFrame');
+  const a = rf.indexOf('var bothSides=charSides.left&&charSides.right;');
+  const b = rf.indexOf("right=mside==='right';", a);
+  const geometry = rf.slice(a, rf.indexOf('\n', b));
+  return new Function([
+    'function clampN(x,a,b){return x<a?a:(x>b?b:x)}',
+    line(/var MASCOT_BOX_W=[^\n]*\n/), line(/var MASCOT_SPLIT_Y=[^\n]*\n/),
+    'function mascotBox(W,H,msize,mside,charSides,stkBottom,imgShape,character){',
+    '  var M={imgShape:imgShape,character:character},mx=0,right=mside==="right",lb={msize:msize},stkBox={bottom:stkBottom};',
+    geometry,
+    '  return {mx:mx,mY:mY,ms:ms,bodyW:mBodyW,edge:mEdge,bottom:mY+MASCOT_BOX_H*ms,right:mx+MASCOT_BOX_W*ms/2};',
+    '}', 'return {mascotBox};',
+  ].join('\n'))();
+}
+const NONE = { left: false, right: false };
+
+test('split + wolfphoto/wolf3d: mascot top is at 0.58H, far right with the 24px edge, below the big word and the card', () => {
+  const { mascotBox } = mascotApi();
+  for (const ch of ['wolfphoto', 'wolf3d']) {
+    for (const [w, h] of [[1080, 1920], [720, 1280], [1080, 1080]]) {
+      const r = mascotBox(w, h, 100, 'right', NONE, h * .9, 'split', ch);
+      near(r.mY, h * .58, 1e-6);
+      near(r.right, w - 24 * (w / 1080), 1e-6);
+      assert.ok(r.mY > h * .5 + h * .034, 'below the word');
+      assert.ok(r.mY > h * .44, 'below the split card');
+      assert.ok(r.bottom <= h, 'inside the frame');
+    }
+  }
+});
+
+test('split + character with both sides occupied: mascot no longer goes to the top strip', () => {
+  const { mascotBox } = mascotApi();
+  const both = { left: true, right: true };
+  const r = mascotBox(1080, 1920, 100, 'right', both, 1920 * .9, 'split', 'wolfphoto');
+  near(r.mY, 1920 * .58); assert.ok(r.mY > 1920 * .44);
+  const old = mascotBox(1080, 1920, 100, 'right', both, 1920 * .9, 'card', 'wolfphoto');
+  near(old.mY, 1920 * .10);
+});
+
+test('every other shape (and split without a wolf character) keeps the old mascot position', () => {
+  const { mascotBox } = mascotApi();
+  for (const shape of ['card', 'center', 'top', 'backdrop', 'immersive']) for (const ch of ['wolfphoto', 'wolf3d', 'none']) {
+    const r = mascotBox(1080, 1920, 100, 'right', NONE, 1920 * .9, shape, ch);
+    near(r.mY, Math.max(1920 * .5, 1920 * .9 - 260 * r.ms - r.edge));
+  }
+  for (const ch of ['none', 'cartoon']) {
+    const r = mascotBox(1080, 1920, 100, 'right', NONE, 1920 * .9, 'split', ch);
+    near(r.mY, Math.max(1920 * .5, 1920 * .9 - 260 * r.ms - r.edge));
+  }
+  const b = mascotBox(1080, 1920, 100, 'right', { left: true, right: true }, 1920 * .9, 'top', 'wolf3d');
+  near(b.mY, 1920 * .10);
+});
+
+/* ---- loop: last frame (t=duration) equals first frame (t=0), 0 pixels, in real Chrome on the real renderFrame ----
+   بيعمل نسخة مؤقتة من MASTER_APP.html بتكشف الدوال الداخلية (الملف الأصلي ما بيتلمسش) ويرندر بنفس مسار التصدير.
+   لو مفيش Chrome على الجهاز الاختبار بيتخطى (CI بتاع GitHub فيه google-chrome). */
+import { spawnSync } from 'node:child_process';
+const CHROME = process.env.CHROME || ['/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser'].find((p) => fs.existsSync(p));
+
+test('loop: first frame (t=0) and last frame (t=duration) are identical to the pixel for every new mode and background', { skip: CHROME ? false : 'no Chrome on this machine' }, () => {
+  const root = new URL('..', import.meta.url).pathname;
+  const appCopy = root + '_loop_app_probe.html', probe = root + '_loop_probe.html';
+  const anchor = 'window.renderFrame=renderFrame;window.pill=pill;\n\n})();';
+  assert.equal(html.split(anchor).length - 1, 1, 'export anchor present once');
+  fs.writeFileSync(appCopy, html.replace(anchor, 'window.renderFrame=renderFrame;window.pill=pill;\nwindow.__dbg={getModel:getModel,vModel:vModel,IMGS:IMGS,renderFrameTimed:renderFrameTimed};\n\n})();'));
+  fs.writeFileSync(probe, `<!doctype html><meta charset="utf-8"><pre id="out">pending</pre><iframe id="f" src="_loop_app_probe.html" style="width:480px;height:900px"></iframe>
+<script>
+var out={errors:[],rows:[]};var f=document.getElementById('f');
+f.onload=function(){var w=f.contentWindow;setTimeout(function(){try{
+ var D=w.__dbg;if(!D)throw new Error('no dbg');
+ function img(a,b){var c=document.createElement('canvas');c.width=600;c.height=800;var g=c.getContext('2d'),gr=g.createLinearGradient(0,0,600,800);gr.addColorStop(0,a);gr.addColorStop(1,b);g.fillStyle=gr;g.fillRect(0,0,600,800);g.fillStyle='rgba(255,255,255,.3)';g.fillRect(80,100,300,300);return c}
+ if(!D.IMGS.length){D.IMGS.push({c:img('#c0392b','#e67e22'),gen:false,fit:'product'});D.IMGS.push({c:img('#16a085','#2c3e50'),gen:false,fit:'product'});D.IMGS.push({c:img('#8e44ad','#2980b9'),gen:false,fit:'product'})}
+ var W=270,H=480;
+ function data(mdl,t){var c=document.createElement('canvas');c.width=W;c.height=H;var x=c.getContext('2d');D.renderFrameTimed(x,W,H,t,mdl,null);return x.getImageData(0,0,W,H).data}
+ function diff(a,b){var n=0;for(var i=0;i<a.length;i+=4){if(a[i]!==b[i]||a[i+1]!==b[i+1]||a[i+2]!==b[i+2]||a[i+3]!==b[i+3])n++}return n}
+ var shapes=['split','backdrop','immersive'],bgs=['product-blur','studio-clean'];
+ shapes.forEach(function(sh){bgs.forEach(function(bg){
+  var m=D.vModel(null),mdl=D.getModel(null,m,{seed:1});mdl.imgShape=sh;mdl.bg=bg;mdl.seamCv=null;
+  var f0=data(mdl,0),f0b=data(mdl,0),end=data(mdl,mdl.total),near=data(mdl,mdl.total-.1),mid=data(mdl,mdl.total/2);
+  out.rows.push({shape:sh,bg:bg,total:mdl.total,seam:!!mdl.seamCv,startTwice:diff(f0,f0b),endVsStart:diff(end,f0),nearVsStart:diff(near,f0),midVsStart:diff(mid,f0)});
+ })});
+}catch(e){out.errors.push(String(e&&e.stack||e))}
+ document.getElementById('out').textContent=JSON.stringify(out)},2500)};
+</script>`);
+  try {
+    const r = spawnSync(CHROME, ['--headless=new', '--disable-gpu', '--no-sandbox', '--allow-file-access-from-files', '--virtual-time-budget=40000', '--dump-dom', 'file://' + probe], { encoding: 'utf8', timeout: 100000, maxBuffer: 64 * 1024 * 1024 });
+    const m = /<pre id="out">([\s\S]*?)<\/pre>/.exec(r.stdout || '');
+    assert.ok(m, 'probe produced output');
+    const out = JSON.parse(m[1].replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&'));
+    assert.deepEqual(out.errors, []);
+    assert.equal(out.rows.length, 6);
+    for (const row of out.rows) {
+      const tag = row.shape + '+' + row.bg;
+      assert.ok(row.seam, tag + ': seam frame captured');
+      assert.equal(row.startTwice, 0, tag + ': rendering t=0 twice is deterministic');
+      assert.equal(row.endVsStart, 0, tag + ': last frame differs from first by 0 pixels');
+      assert.ok(row.nearVsStart > 0 && row.midVsStart > 0, tag + ': the check is not vacuous (frames before the end differ)');
+    }
+  } finally {
+    for (const f of [appCopy, probe]) try { fs.unlinkSync(f); } catch (e) { /* already gone */ }
+  }
+});
+
+/* ---- the real page: boots without a script error and the path buttons drive the two selects ---- */
+test('real page in Chrome: no uncaught error at boot, defaults, path auto-switch and manual choice respected', { skip: CHROME ? false : 'no Chrome on this machine' }, () => {
+  const root = new URL('..', import.meta.url).pathname;
+  const probe = root + '_boot_probe.html';
+  fs.writeFileSync(probe, `<!doctype html><meta charset="utf-8"><pre id="out">pending</pre><iframe id="f" src="MASTER_APP.html" style="width:480px;height:900px"></iframe>
+<script>
+var out={errors:[]};var f=document.getElementById('f');
+f.onload=function(){var w=f.contentWindow,d=w.document;setTimeout(function(){try{
+ function v(id){return d.getElementById(id).value}
+ function click(sel){d.querySelector(sel).click()}
+ function set(id,val){var e=d.getElementById(id);e.value=val;e.dispatchEvent(new w.Event('input',{bubbles:true}));e.dispatchEvent(new w.Event('change',{bubbles:true}))}
+ out.booted=typeof w.renderFrame==='function';
+ out.start=[v('o-imgshape'),v('o-bg')];
+ click('#analysis-mode button[data-analysis-mode="single"]');
+ click('#ptype button[data-ptype="furniture"]');out.furniture=[v('o-imgshape'),v('o-bg')];
+ click('#ptype button[data-ptype="affiliate"]');out.affiliate=[v('o-imgshape'),v('o-bg')];
+ set('o-imgshape','card');set('o-bg','waves');click('#ptype button[data-ptype="affiliate"]');out.manualKept=[v('o-imgshape'),v('o-bg')];
+ click('#ptype button[data-ptype="general"]');out.general=[v('o-imgshape'),v('o-bg')];
+ click('#ptype button[data-ptype="furniture"]');out.furniture2=[v('o-imgshape'),v('o-bg')];
+ set('o-imgshape','backdrop');click('#analysis-mode button[data-analysis-mode="compare"]');out.compare=[v('o-imgshape'),v('o-bg')];
+}catch(e){out.errors.push(String(e&&e.stack||e))}
+ document.getElementById('out').textContent=JSON.stringify(out)},2500)};
+</script>`);
+  try {
+    const r = spawnSync(CHROME, ['--headless=new', '--disable-gpu', '--no-sandbox', '--allow-file-access-from-files', '--virtual-time-budget=30000', '--enable-logging=stderr', '--v=0', '--dump-dom', 'file://' + probe], { encoding: 'utf8', timeout: 100000, maxBuffer: 64 * 1024 * 1024 });
+    const uncaught = (r.stderr || '').split('\n').filter((l) => /CONSOLE.*Uncaught/.test(l));
+    assert.deepEqual(uncaught, [], 'no uncaught script error while the page boots');
+    const m = /<pre id="out">([\s\S]*?)<\/pre>/.exec(r.stdout || '');
+    assert.ok(m, 'probe produced output');
+    const out = JSON.parse(m[1].replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&'));
+    assert.deepEqual(out.errors, []);
+    assert.equal(out.booted, true);
+    assert.deepEqual(out.start, ['split', 'product-blur']);
+    assert.deepEqual(out.furniture, ['immersive', 'studio-clean']);
+    assert.deepEqual(out.affiliate, ['split', 'product-blur']);
+    assert.deepEqual(out.manualKept, ['card', 'waves'], 're-clicking the same path never overrides the manual choice');
+    assert.deepEqual(out.general, ['card', 'waves'], 'general path leaves the selects alone');
+    assert.deepEqual(out.furniture2, ['immersive', 'studio-clean']);
+    assert.deepEqual(out.compare, ['split', 'product-blur'], 'comparison counts as affiliate');
+  } finally { try { fs.unlinkSync(probe); } catch (e) { /* gone */ } }
 });

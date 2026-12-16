@@ -2391,6 +2391,9 @@ function setPtype(t){
 }
 /* التبديل التلقائي لوضع العرض والخلفية عند تغيّر المسار الفعلي بس (المقارنة = أفلييت). تغيير المستخدم اليدوي بعدها بيتحترم:
    مفيش أي إعادة ضبط غير تغيّر المسار نفسه. */
+/* التبديل التلقائي حسب المسار: المقارنة بتعدّي على الأفلييت (effPtype)، والمسارات التانية (عام/خدمة) ما بتتغيّرش */
+var PATH_STYLE={furniture:{shape:'immersive',bg:'studio-clean'},affiliate:{shape:'split',bg:'product-blur'}};
+function styleForPath(path){return PATH_STYLE[path]||null}
 var lastStylePath=null;
 function applyPathStyle(){
   var path=effPtype(analysisMode);
@@ -5714,17 +5717,15 @@ function easeBack(x){x=clampN(x,0,1);var c=1.70158,k=x-1;return 1+(c+1)*k*k*k+c*
 function rnd(i){var x=Math.sin(i*127.1+311.7)*43758.5453;return x-Math.floor(x)}
 /* ===== أوضاع العرض والخلفيات الجديدة (١٦ ديسمبر ٢٠٢٦): كل الأرقام هنا في مكان واحد ===== */
 var BIGWORD_CY=.50;/* الكلمة الكبيرة دايماً في سنتر الشاشة بالظبط في كل الأوضاع */
-var SPLIT_BOX={w:.92,h:.44,top:.03,blur:22,dark:.32};
+var SPLIT_BOX={w:.92,h:.41,top:.03,blur:22,dark:.32};/* الكارت من ٣٪ لـ٤٤٪: فاصل ٦٪ نضيف فوق الكلمة الكبيرة (٥٠٪) — قرار المستخدم ١٦ ديسمبر */
 var BACKDROP_BOX={w:.90,h:.68,cy:.45,blur:28,dark:.45,zoom:1.08};
 var TOP_BOX={w:.94,h:.44,top:.03};/* وضع top: ثابت — مفيش قفز بين اللقطات */
 var IMMERSIVE_SCRIM={topA:.42,topEnd:.22,botStart:.62,botA:.68};
 var PRODUCT_BLUR_BG={blur:26,tint:.48};
-var SPLIT_PILL_Y=.445,SPLIT_PRICE_Y=.075;
+var SPLIT_PILL_Y=.40,SPLIT_PRICE_Y=.075;/* البِيل جوه الكارت كشارة على صورة المنتج */
+var MASCOT_SPLIT_Y=.58;/* الماسكوت في split مع wolfphoto/wolf3d: النصف السفلي تحت الكلمة الكبيرة بمسافة آمنة */
 var IMG_SHAPES=['split','backdrop','immersive','card','center','top'];
 var BG_KINDS=['product-blur','studio-clean','waves','bubbles','rays','grid'];
-/* التبديل التلقائي حسب المسار: المقارنة بتعدّي على الأفلييت (effPtype)، والمسارات التانية (عام/خدمة) ما بتتغيّرش */
-var PATH_STYLE={furniture:{shape:'immersive',bg:'studio-clean'},affiliate:{shape:'split',bg:'product-blur'}};
-function styleForPath(path){return PATH_STYLE[path]||null}
 function blurFilterOk(g){try{if(!('filter' in g))return false;g.save();g.filter='blur(1px)';var ok=(g.filter==='blur(1px)');g.restore();return ok}catch(e){return false}}
 /* صورة مموهة بوضع cover بحجم w×h، جاهزة ومتخزنة لكل (صورة، مقاس، إعداد): التمويه الحقيقي غالي فمش بيتعاد كل فريم.
    لو ctx.filter مش مدعوم: تصغير وتكبير بالتنعيم (نفس فكرة collageBlur). dark/tint بيتخبّوا في نفس الكانفس. */
@@ -7038,6 +7039,9 @@ function renderFrame(ctx,W,H,t,M,characterRenderer){
     var mEdge=MASCOT_EDGE_PX*(W/MASCOT_EDGE_REF),mBodyW=MASCOT_BOX_W*ms;
     /* النصف السفلي وآخر اليمين بهامش صغير جداً: x = عرض الكادر − عرض الماسكوت − ٢٤ بكسل */
     var mY=bothSides?H*.10:Math.max(H*.5,stkBox.bottom-MASCOT_BOX_H*ms-mEdge);
+    /* وضع split بس + شخصية wolfphoto/wolf3d: الماسكوت في النص السفلي (أعلاه عند ٥٨٪ من الارتفاع) وعلى الهامش ٢٤ بكسل، فمايغطيش صورة المنتج
+       اللي فوق (حتى لو الجهتين مشغولين وكان هيروح الشريط العلوي). باقي الأوضاع بتفضل زي ما هي بالحرف. */
+    if(M.imgShape==='split'&&(M.character==='wolfphoto'||M.character==='wolf3d'))mY=Math.min(H*MASCOT_SPLIT_Y,Math.max(H*.5,stkBox.bottom-MASCOT_BOX_H*ms-mEdge));
     mx=mside==='right'?(W-mBodyW/2-mEdge):(mBodyW/2+mEdge);right=mside==='right';
     var f=clampN((t-b1+.2)/.4,0,1)+clampN((t-b2+.2)/.4,0,1);
     /* وضع حسب دور المشهد لما الاختيار يتفعّل — بيستخدم نفس دالة sceneRoleOf بتاعة الإيموجي. */
