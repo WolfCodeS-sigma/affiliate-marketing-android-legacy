@@ -8122,7 +8122,7 @@ function collageCanvas(grp){
 /* ٤) الكولاج (شبكة ٢×٢ أو صورتين جنب بعض) ممنوع في وضع العرض اللي بيغطي الكادر:
    في immersive كان بيترسم ملء الشاشة فبيطلع شبكة ٤ مربعات بتكسر وضع العرض المختار (تقرير المستخدم ١٧ ديسمبر ٢٠٢٦).
    الوضع المختار بيتحترم في كل المشاهد، والكولاج بيفضل متاح في أوضاع الكارت. */
-var COLLAGE_BLOCKED_SHAPES=['immersive'];
+var COLLAGE_BLOCKED_SHAPES=['immersive','split','backdrop'];/* قرار المستخدم ١٧ ديسمبر: كل أنواع الكولاج ممنوعة في الأوضاع اللي بتعرض كادر كامل أو كارت واحد */
 function collageAllowed(shape){return COLLAGE_BLOCKED_SHAPES.indexOf(String(shape||''))<0}
 function collageItems(items,shape){
   items=items||[];
