@@ -48,18 +48,27 @@ public class WolfNativeTtsPlugin extends Plugin {
             }
             scenes.add(scene);
         }
-        getActivity().runOnUiThread(() -> initializeEngine(call, scenes, localeTag, true));
+        // سرعة النطق (speakingRate) بقت بتيجي من التطبيق: ١ = سرعة المحرك الأساسية،
+        // والتطبيق بيصحّحها لما المدة المستهدفة تحتاج كده (قرار المستخدم ١٦ ديسمبر ٢٠٢٦).
+        double rateValue = 1.0;
+        try {
+            Double requested = call.getDouble("rate");
+            if (requested != null) rateValue = requested;
+        } catch (Exception ignored) {}
+        if (!(rateValue > 0) || Double.isNaN(rateValue)) rateValue = 1.0;
+        final float rate = (float) Math.max(0.6, Math.min(1.6, rateValue));
+        getActivity().runOnUiThread(() -> initializeEngine(call, scenes, localeTag, true, rate));
     }
 
     private void initializeEngine(final PluginCall call, final List<String> scenes,
-            final String localeTag, final boolean preferGoogle) {
+            final String localeTag, final boolean preferGoogle, final float rate) {
         final TextToSpeech[] holder = new TextToSpeech[1];
         TextToSpeech.OnInitListener listener = status -> {
             TextToSpeech engine = holder[0];
             if (status != TextToSpeech.SUCCESS) {
                 if (engine != null) engine.shutdown();
                 if (preferGoogle) {
-                    initializeEngine(call, scenes, localeTag, false);
+                    initializeEngine(call, scenes, localeTag, false, rate);
                 } else {
                     call.reject("تعذّر تهيئة محرك تحويل النص إلى كلام في Android");
                 }
@@ -71,7 +80,7 @@ public class WolfNativeTtsPlugin extends Plugin {
             if (selected == null) {
                 engine.shutdown();
                 if (preferGoogle) {
-                    initializeEngine(call, scenes, localeTag, false);
+                    initializeEngine(call, scenes, localeTag, false, rate);
                 } else {
                     if (wantsFemale) {
                     call.reject("NO_FEMALE_ARABIC_VOICE: لم يعثر جهازك على صوت عربي نسائي مثبت. المشكلة في الجهاز مش في التطبيق — ثبّت أصوات Google أو صوت عربي نسائي من إعدادات الصوت في الجهاز.");
@@ -87,12 +96,12 @@ public class WolfNativeTtsPlugin extends Plugin {
                 if (voiceStatus != TextToSpeech.SUCCESS) {
                     throw new IllegalStateException("Android refused the selected male Arabic voice: " + voiceStatus);
                 }
-                engine.setSpeechRate(0.98f);
+                engine.setSpeechRate(0.98f * rate);
                 // Gender is selected from the actual Google Arabic voice ID, not simulated by pitch.
                 engine.setPitch(1.0f);
             } catch (Exception e) {
                 engine.shutdown();
-                if (preferGoogle) initializeEngine(call, scenes, localeTag, false);
+                if (preferGoogle) initializeEngine(call, scenes, localeTag, false, rate);
                 else call.reject("تعذّر إعداد الصوت العربي الرجالي على Android", e);
                 return;
             }
@@ -107,7 +116,7 @@ public class WolfNativeTtsPlugin extends Plugin {
                 ? new TextToSpeech(getContext(),listener,GOOGLE_TTS_PACKAGE)
                 : new TextToSpeech(getContext(),listener);
         } catch (Exception e) {
-            if (preferGoogle) initializeEngine(call,scenes,localeTag,false);
+            if (preferGoogle) initializeEngine(call,scenes,localeTag,false,rate);
             else call.reject("تعذّر تشغيل محرك Android Text-to-Speech",e);
         }
     }

@@ -101,8 +101,10 @@ test('وضع المنصة: المربع الموحّد x 120..780 و y 288..1248
 test('الرسم بيرسم سطر واحد بس في المرة الواحدة', () => {
   /* التقسيم بقى بيراعي عرض السطر الحقيقي: كل جزء لازم يتقاس سطر واحد على مقاس النص */
   assert.match(html, /var capSegs=\(function\(\)\{ctx\.save\(\);ctx\.font='800 '\+Math\.round\(capSize\)\+'px '\+FONT_TEXT;var r=captionSegmentsFitted\(ctx,capText,capSize,capMaxW,capBidi\);ctx\.restore\(\);return r\}\)\(\);/);
-  assert.match(html, /var capWins=captionWindows\(capSegs,Math\.max\(\.1,sh\.end-sh\.start\)\);/);
-  assert.match(html, /var capI=captionIndexAt\(capWins,sloc\),capSeg=capWins\.length\?capWins\[capI\]\.text:capText;/);
+  /* ٤) النوافذ على مدة المشهد الصوتي كله، والفهرس على الزمن جوه المشهد (مش اللقطة) */
+  assert.match(html, /var stageEnd=\(stops\[sc\+1\]!=null\)\?stops\[sc\+1\]:M\.total,stageDur=Math\.max\(\.1,stageEnd-sT\);/);
+  assert.match(html, /var capWins=captionWindows\(capSegs,stageDur\);/);
+  assert.match(html, /var capI=captionIndexAt\(capWins,sl\),capSeg=capWins\.length\?capWins\[capI\]\.text:capText;/);
   assert.match(html, /\(window\.kinetic\|\|kinetic\)\(ctx,W,H,capSeg,capSegLocal,/);
   /* النص بيتظبط على المنطقة الآمنة قبل الرسم وبيرجع زي ما كان بعده */
   assert.match(html, /CAP_SAFE=safeArea\(W,H,M\.platform\);/);
@@ -138,7 +140,8 @@ test('صوت الكتابة: إعداد بسقف ٣٥٪ ونسبة افتراض�
 
 test('صوت الكتابة بيتظبط على نسبة من مستوى التعليق وبسقف ٣٥٪', () => {
   assert.match(html, /var tv=clampN\(Number\(typeVol\)\|\|0,0,\.35\);/);
-  assert.match(html, /var tlvl=actRms\?actRms\*tv\*1\.4:\.012/);
+  /* ٨) المستوى على قمة التعليق الصوتي مش متوسطه، عشان المؤثر يبقى مسموع */
+  assert.match(html, /var tlvl=refPeak\?Math\.min\(\.6,refPeak\*tv\*1\.15\):\.05/);
   assert.match(html, /SFX\.type=function\(o,dst,t,v\)\{/);
   /* النقرة على بدايات السطور، مش على كل حرف */
   assert.match(html, /typeCues\.forEach\(function\(tm\)\{/);
