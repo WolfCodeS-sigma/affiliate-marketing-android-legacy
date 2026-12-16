@@ -1837,7 +1837,9 @@ function tplBlock(ptp,dp){
   return out;
 }
 /* أرقام النطق والمدة في مكان واحد: متوسط سرعة الكلام بالكلمة/ثانية، وهامش التقريب على عدد الكلمات، ومدى سرعة الصوت اللي التطبيق بيقبله (نفس مدى السلايدر 0.1–2.0) */
-var WPS_SPEECH=3.1,DUR_TOL=.03,SPEED_MIN=.1,SPEED_MAX=2;
+var WPS_SPEECH=2.1,DUR_TOL=.03,SPEED_MIN=.1,SPEED_MAX=2;
+/* معدل النطق الحقيقي المقاس على الموبايل (تقرير المستخدم ١٦ ديسمبر ٢٠٢٦): ١٥ ثانية طلعت ٢٥،
+   لأن الحساب القديم كان على ٣٫١ كلمة/ث (سرعة المحرك المحلي) ومحرك Android بينطق ~٢٫١. */
 function buildPrompt(product,offers,s,aff,buyer,mode,ptp,rate,targetSecs,picked,noticeWords,platform){
   var noon=s.noon.split(/\n+/).map(function(x){return x.trim()}).filter(Boolean);
   var isUrl=/^https?:\/\//i.test(aff||''),isCode=!!aff&&!isUrl,isSingle=mode==='single';
@@ -1865,7 +1867,7 @@ function buildPrompt(product,offers,s,aff,buyer,mode,ptp,rate,targetSecs,picked,
   var secT=Number(targetSecs);if(!isFinite(secT)||secT<=0)secT=0;
   var WPS=WPS_SPEECH,wLo=0,wHi=0,rateLine='';
   if(secT>0){
-    var wMid=Math.round(secT*rateN*WPS);wLo=Math.max(1,Math.round(wMid*(1-DUR_TOL)));wHi=Math.max(wLo+1,Math.round(wMid*(1+DUR_TOL)));
+    var wMid=Math.floor(secT*rateN*WPS);/* ١٥ ث × ١ × ٢٫١ = ٣١ → ٣٠–٣٢ كلمة، زي ما المستخدم حسبها بالحرف */wLo=Math.max(1,Math.round(wMid*(1-DUR_TOL)));wHi=Math.max(wLo+1,Math.round(wMid*(1+DUR_TOL)));
     rateLine='مدة الفيديو المستهدفة: '+Math.round(secT)+' ثانية على سرعة نطق '+rateN.toFixed(1)+'× (التطبيق بيشغّل الصوت بالسرعة دي بالظبط). المطلوب تعليق صوتي من '+wLo+' إلى '+wHi+' كلمة في الخمس مشاهد مع بعض (المدة × السرعة × '+WPS+' كلمة في الثانية)، وموزّعة على المشاهد بحسب مدتها. قواعد طول الكابشن حسب المنصة ما بتتغيرش لأنها نص مكتوب مش منطوق.';
   }
   var tagN=isFurn?HASH_TAGS_FURN:HASH_TAGS_AFF;
@@ -1885,7 +1887,7 @@ function buildPrompt(product,offers,s,aff,buyer,mode,ptp,rate,targetSecs,picked,
   '- scene2: تعميق المشكلة اليومية، 4 إلى 7 ثوانٍ؛ ابدأ بهوك فيروسي تاني (سؤال مفاجئ أو جملة ناقصة) مهمته يخلق فضول للمشاهد يكمل الفيديو، مش يعيد صياغة المشكلة ولا يلخصها، وبعده اجعل المشاهد يشعر بتفاصيل الألم أو الوقت/المال/المجهود المهدور دون تهويل.\n'+
   '- scene3: الحل الذكي، 5 إلى 7 ثوانٍ؛ قدّم المنتج واشرح عملياً كيف يستخدم وكيف ينهي المشكلة وفق المعلومات المتاحة.\n'+
   '- scene4: القيمة والميزة التنافسية، 5 إلى 8 ثوانٍ؛ اذكر 3 إلى 4 فوائد حقيقية، والخامة أو الجودة فقط إذا كانت موثقة في المدخلات، ولو الخامة موثقة اكتبها بالاسم زي ما هي في المدخلات.\n'+
-  '- scene5: الخاتمة وCTA، 3 إلى 5 ثوانٍ؛ جملة الدعوة «التفاصيل في التعليقات» كاملة زي ما هي، وبعدها جملة منفصلة قصيرة (4 إلى 8 كلمات) هي حلقة الوصل اللي ترجع لأول الفيديو (نفس الصورة الذهنية أو نفس الموضوع اللي بدأ بها) من غير ما تبان خاتمة، عشان الفيديو يتعاد من غير ما المشاهد يحس إنه خلص. جملة الربط دي **جديدة**: ممنوع إعادة نطق سؤال الهوك أو نسخه أو إعادة صياغته بنفس كلماته، وممنوع تكرار أي جملة من المشهد الأول في آخر الفيديو. جملة الربط تبقى آخر كلام في tts5 بالظبط، من غير أي كلمة أو جملة بعدها، عشان الفيديو يرجع لأوله من غير فجوة صمت. جملة الربط دي لازم تكمّل نحوياً أول جملة في المشهد الأول: صياغتها وإيقاعها يخلّوا سؤال الهوك هو التكملة الطبيعية ليها لحظة إعادة التشغيل، وممنوع أي خاتمة توقف نهائية (زي «شكراً للمشاهدة» أو «إلى اللقاء» أو «سلام») أو نقطة توقف طويلة في آخر tts5. ممنوع أن تطلب من المشاهد كتابة كلمة أو رمز معين (مثل «اكتب تم») ولا أي طلب تفاعل غير الإشارة للتفاصيل، ولا تختلق نفاد مخزون.\n'+
+  '- scene5: الخاتمة وCTA، 3 إلى 5 ثوانٍ؛ جملة الدعوة «التفاصيل في التعليقات» كاملة زي ما هي، وبعدها جملة منفصلة قصيرة (4 إلى 8 كلمات) هي حلقة الوصل اللي ترجع لأول الفيديو (نفس الصورة الذهنية أو نفس الموضوع اللي بدأ بها) من غير ما تبان خاتمة، عشان الفيديو يتعاد من غير ما المشاهد يحس إنه خلص. جملة الربط دي **جديدة**: ممنوع إعادة نطق سؤال الهوك أو نسخه أو إعادة صياغته بنفس كلماته، وممنوع تكرار أي جملة من المشهد الأول في آخر الفيديو. جملة الربط تبقى آخر كلام في tts5 بالظبط، من غير أي كلمة أو جملة بعدها، عشان الفيديو يرجع لأوله من غير فجوة صمت. جملة الربط دي لازم تكمّل نحوياً أول جملة في المشهد الأول: صياغتها وإيقاعها يخلّوا سؤال الهوك هو التكملة الطبيعية ليها لحظة إعادة التشغيل. مثال إلزامي للشكل المطلوب: لو أول جملة «عمركم حسيتوا إن الفوطة بتنشف؟» تبقى آخر جملة في tts5 حاجة زي «…وعشان كده بنسألكم» — تنتهي بتعبير مفتوح محتاج تكملة (بنقولكم/بنسألكم/وعشان كده/والحكاية إن)، وممنوع تنتهي بنقطة توقف أو جملة كاملة قافلة، وممنوع أي خاتمة توقف نهائية (زي «شكراً للمشاهدة» أو «إلى اللقاء» أو «سلام») أو نقطة توقف طويلة في آخر tts5. ممنوع أن تطلب من المشاهد كتابة كلمة أو رمز معين (مثل «اكتب تم») ولا أي طلب تفاعل غير الإشارة للتفاصيل، ولا تختلق نفاد مخزون.\n'+
   '- tts1 إلى tts5: النسخة الصوتية المُشكّلة لكل مشهد على حدة، بنفس المعنى والطول تقريباً. شكّل الكلمات العربية بالحركات قدر الإمكان للنطق القاهري؛ القاف همزة في الكلام الدارج عند اللزوم، والجيم المصرية تُكتب گ عند نطقها g، اكتب الأرقام بالحروف، واستخدم الفواصل والنقاط للوقف. لا تدمج المشاهد في حقل واحد.\n'+
   '- ممنوع كتابة أي حروف إنجليزية داخل حقول tts1 إلى tts5؛ اكتب النطق الصوتي لأي اسم براند أو موديل أجنبي بالحروف العربية المشكّلة (مثل: CELEN تُكتب سِيلِين).\n'+
   '- ov1 إلى ov5: شرح توضيحي متزامن مع كل مشهد، واضح وجاذب ويلخص فكرته دون اختصار مخل، عبارة من 4 إلى 8 كلمات تقريباً. ov1 يلخّص الهوك، ov2 الألم، ov3 آلية الحل، ov4 القيمة والفوائد، ov5 الطلب/التعليق.\n'+
@@ -4146,10 +4148,13 @@ function base64ToArrayBuffer(value){
   return bytes.buffer;
 }
 function voiceGenderSel(){var v=store.get('aff_voice_gender','male');return v==='female'?'female':'male'}
-function nativeTtsScenes(texts){
+function nativeTtsScenes(texts,rate){
   if(!window.WolfNativeTts||typeof window.WolfNativeTts.synthesizeScenes!=='function')return Promise.reject(new Error('إضافة Android Text-to-Speech غير متاحة'));
   var locale=$('#v-native-locale').value||'ar-EG';
-  return window.WolfNativeTts.synthesizeScenes({texts:texts,locale:locale,gender:voiceGenderSel()}).then(function(result){
+  /* ١) سرعة النطق (speakingRate) بقت بتتبعت للمحرك نفسه: التطبيق بيطلب من Android ينطق أسرع أو أبطأ
+     لما المدة المستهدفة تحتاج كده، مش بيعالج الصوت بعدين بس. ١ = سرعة المحرك الأساسية. */
+  var rr=Number(rate);if(!isFinite(rr)||rr<=0)rr=1;rr=Math.max(.6,Math.min(1.6,rr));
+  return window.WolfNativeTts.synthesizeScenes({texts:texts,locale:locale,gender:voiceGenderSel(),rate:rr}).then(function(result){
     var clips=result&&result.clips;
     if(!Array.isArray(clips)||clips.length!==texts.length)throw new Error('محرك Android لم يُرجع المقاطع كاملة');
     return Promise.all(clips.map(function(clip){return clip&&clip.base64?decodeBuf(base64ToArrayBuffer(clip.base64)):Promise.resolve(null)})).then(function(buffers){
@@ -4182,6 +4187,15 @@ function genVoice(){
   return sleep(30).then(function(){
     if(isNativeAndroid()&&window.WolfNativeTts&&typeof window.WolfNativeTts.synthesizeScenes==='function'){
       return nativeTtsScenes(texts).then(function(o){
+        /* ١) لو طول الصوت بعيد عن المدة المستهدفة بأكتر من ثانية، بنعيد التوليد مرة واحدة بسرعة نطق
+           مصحّحة (المدة الفعلية ÷ المستهدفة) ونختار الأقرب. لو الفرق بسيط بنكمّل عادي. */
+        var tgt=targetSecsRequested();
+        if(!(tgt>0)||Math.abs(o.dur-tgt)<=VOICE_TARGET_TOL)return o;
+        var fix=Math.max(.6,Math.min(1.6,Math.round(o.dur/tgt*100)/100));
+        return nativeTtsScenes(texts,fix).then(function(o2){
+          return (Math.abs(o2.dur-tgt)<Math.abs(o.dur-tgt))?o2:o;
+        },function(){return o});
+      }).then(function(o){
         return fxVoice(o.raw,'market').then(function(fx){
           VOICE.engine={raw:o.raw,buf:fx,scenes:o.scenes,dur:fx.duration,wpm:o.wpm,n:texts.length,provider:o.provider,native:true};
         });
@@ -4227,6 +4241,13 @@ function updateVoiceUI(){
 }
 /* مقارنة طول الصوت الناتج بالمدة المستهدفة بعد التوليد: تحذير لو الفرق كبير (أكبر من VOICE_DUR_TOL) */
 var VOICE_DUR_TOL=.25;
+/* ١) المدة المستهدفة اللي المستخدم كتبها في خانة «مدة الفيديو المستهدفة» (صفر = مفيش مدة مطلوبة)،
+   وسماحية المطابقة: ±1 ثانية زي ما المستخدم طلب بالحرف. */
+var VOICE_TARGET_TOL=1;
+function targetSecsRequested(){
+  var el=$('#o-dur'),v=el?Number(el.value):NaN;
+  return (isFinite(v)&&v>0)?v:0;
+}
 function voiceTargetCheck(){
   var el=$('#v-target-check');if(!el)return;
   var v=VOICE[VOICE.src],target=videoTargetSecs();
@@ -4243,6 +4264,13 @@ function finalVoice(){
   var prepared=(f==='none'||!f)?Promise.resolve(v.buf):fxVoice(v.raw||v.buf,f==='robot'?'robot':'ad');
   return prepared.then(function(buffer){
     var timing=voiceAtSpeed(v,buffer,rate);
+    /* ١) مطابقة المدة المستهدفة بدقة ±1 ثانية: تصحيح سرعة النطق (تمديد زمني بيحافظ على الطبقة،
+       مش تغيير playbackRate) على طول الصوت الناتج. ده آخر ضمان بعد تصحيح speakingRate في المحرك. */
+    var tgt=targetSecsRequested();
+    if(tgt>0&&timing.dur>0&&Math.abs(timing.dur-tgt)>VOICE_TARGET_TOL){
+      var want=fitRateForTarget(rate,timing.dur,tgt);
+      timing=voiceAtSpeed(v,buffer,want);
+    }
     return stretchBuffer(buffer,timing.rate).then(function(stretched){
       /* The audio is already stretched with pitch preserved, so playback rate stays 1. */
       timing.buf=stretched;timing.dur=stretched.duration;timing.srcRate=timing.rate;timing.rate=1;return timing;
@@ -5835,6 +5863,50 @@ var PT_STYLE={general:{size:1,pal:null},affiliate:{size:.94,pal:'blue'},furnitur
 function ptStyle(ptp){try{if(store.get('aff_ptstyle',0)!==1)return null}catch(e){return null}return PT_STYLE[ptp]||null}
 function moveEase(u){u=clampN(u,0,1);return .55*u+.45*Math.pow(u,8)}/* steady, then accelerating over the last frames before the cut */
 function isProductItem(it){return !!(it&&(it.cut||it.role==='use'||it.role==='result'))}
+/* صورة مشكلة/استخدام (مولّدة أو معلّمة بمرحلة المشكلة): دي بتتعرّض في المشهد الافتتاحي بس (قرار ١٦ ديسمبر ٢٠٢٦). */
+var HOOK_IMG_MAX=3.0;
+function isHookImage(it){
+  if(!it)return false;
+  if(it.role==='problem'||it.role==='use')return true;
+  /* stage فاضي (صور المستخدم المرفوعة) مش معناه مرحلة المشكلة: Number('') = 0، فالفحص صريح */
+  var st=it.stage;
+  return !(st==null||st==='')&&Number(st)===0;
+}
+function isProductPhoto(it){return !isHookImage(it)}
+/* ٣) صور المشكلة/الاستخدام بتتحصر في المشهد الافتتاحي، وأي مرحلة تانية بتاخد صور منتج بس.
+   بترجّع قايمة صور المنتج المتاحة (prodPool) اللي بيستخدمها fallback المراحل الفاضية. */
+function hookOnlyStages(stages,items,log){
+  var hookIdx=[],prodPool=[],inHook={},s;
+  (items||[]).forEach(function(it,ix){if(isHookImage(it))hookIdx.push(ix);else prodPool.push(ix)});
+  if(hookIdx.length&&stages&&stages[0]){
+    stages[0].forEach(function(ix){inHook[ix]=1});
+    hookIdx.forEach(function(ix){
+      if(inHook[ix])return;
+      stages[0].push(ix);inHook[ix]=1;
+      if(log)log.push('صورة '+(ix+1)+' (مشكلة/استخدام) اتنقلت للمشهد الافتتاحي — مش بتظهر بعد كده');
+    });
+    for(s=1;s<5;s++)stages[s]=stages[s].filter(function(ix){return !isHookImage(items[ix])});
+  }
+  return {hook:hookIdx,products:prodPool};
+}
+/* ٢) ممنوع أي مرحلة فاضية (يعني ممنوع أي إطار بدون صورة منتج): المرحلة الفاضية بتاخد صورة منتج
+   تلقائياً. لو مفيش صور منتج خالص، بترجع زي ما هي والتقرير بيعلّمها فاشلة. */
+function fillEmptyStages(stages,prodPool,log){
+  if(!prodPool||!prodPool.length||!stages)return stages;
+  stages.forEach(function(l,s){
+    if(l.length)return;
+    var pick=prodPool[s%prodPool.length];
+    l.push(pick);
+    if(log)log.push('مرحلة '+STAGES[s]+' كانت فاضية، فخدت صورة منتج تلقائي ('+(pick+1)+') — مفيش إطار بدون صورة');
+  });
+  return stages;
+}
+/* ١) تصحيح سرعة النطق عشان المدة تبقى على المستهدف: المدة الحالية ÷ المستهدفة، في حدود ٠٫١–٢٫٠. */
+function fitRateForTarget(rate,dur,target){
+  var r=Number(rate)||1,d=Number(dur)||0,t=Number(target)||0;
+  if(!(t>0)||!(d>0))return r;
+  return Math.round(clampN(r*(d/t),SPEED_MIN,SPEED_MAX)*100)/100;
+}
 function voiceEnv(buf,hop){
   var d=buf.getChannelData(0),sr=buf.sampleRate,h=Math.max(1,Math.round(sr*hop)),n=Math.floor(d.length/h),r=new Float32Array(n),i,j;
   for(i=0;i<n;i++){var s=0,c=0;for(j=0;j<h;j+=2){var x=d[i*h+j];s+=x*x;c++}r[i]=Math.sqrt(s/Math.max(1,c))}
@@ -6072,6 +6144,13 @@ function planShots(o){
   if(se[0]>PRODUCT_BY){log.push('المنتج ظهر عند '+PRODUCT_BY.toFixed(1)+' ث بدل '+se[0].toFixed(1)+' ث (القاعدة: المنتج يظهر عند 5 ثوانٍ بالكتير)');se[0]=PRODUCT_BY}
   var edges=[0].concat(se).concat([total]);
   var stages=assignStages(items,o.opener,log,o.lines);
+  /* ٣) صور المشكلة/الاستخدام بتتعرّض في المشهد الافتتاحي بس. أي مرحلة تانية بتاخد صور منتج حقيقية.
+     قبل كده كانت بتفضل في مراحلها وتغطي على المنتج معظم الفيديو (تقرير المستخدم ١٦ ديسمبر ٢٠٢٦). */
+  /* ٣ ثم ٢: حصر صور المشكلة/الاستخدام في الافتتاحية، وبعدها fallback صور المنتج للمراحل الفاضية */
+  var prodPool=hookOnlyStages(stages,items,log).products;
+  /* لو مفيش صور منتج خالص (كل الصور مولّدة)، بنستخدم أي صورة متاحة بدل إطار فاضي */
+  if(!prodPool.length)prodPool=(items||[]).map(function(_x,ix){return ix});
+  fillEmptyStages(stages,prodPool,log);
   var filled=stages.map(function(l){return l.length>0});
   /* مفيش استعارة بين المراحل: المرحلة اللي بلا صورة بتتعلّم كفاشلة بدل ما تاخد صورة مرحلة تانية.
      الاستعارة كانت بتخلي نفس الصورة تظهر في سطرين بلافتين مختلفين (المشكلة والنتيجة). */
@@ -6122,7 +6201,12 @@ function planShots(o){
     }
     var Dmin=99,stageCyc=0;
     for(k=0;k<S;k++){
-      var img=seq[k],it=items[img],zr=itemZoom(it),D=viewCount(zr),a=appear[s+':'+img]||0;appear[s+':'+img]=a+1;/* views are counted per stage: a picture never repeats a view inside its stage */
+      var img=seq[k],it=items[img];
+      /* ٣) حتى في المشهد الافتتاحي: صورة المشكلة/الاستخدام في أول ٣ ثوانٍ بس، وبعدها صور المنتج */
+      if(s===0&&isHookImage(it)&&prodPool.length&&ed[k]>=HOOK_IMG_MAX-1e-6){
+        var altP=prodPool[(k+s)%prodPool.length];if(altP!==img){log.push('لقطة '+(k+1)+': صورة المشكلة/الاستخدام محصورة في أول '+HOOK_IMG_MAX+' ث');img=altP;it=items[img]}
+      }
+      var zr=itemZoom(it),D=viewCount(zr),a=appear[s+':'+img]||0;appear[s+':'+img]=a+1;/* views are counted per stage: a picture never repeats a view inside its stage */
       Dmin=Math.min(Dmin,D);stageCyc=Math.max(stageCyc,a+1);
       if(a>=D&&!exhaust.some(function(x){return x.img===img}))exhaust.push({img:img,stage:s,S:S,m:m,D:D});
       var v=VIEWS[a%D],d=ed[k+1]-ed[k];
@@ -6541,6 +6625,10 @@ function kinetic(ctx,W,H,text,local,y,size,fill,stroke,shake){text=emoSafe(text)
   /* خلفية كبسولة شبه شفافة خفيفة ورا سطر الشرح: بتحصر النص في المنطقة الوسطى وتمنع تقاطعه
      بصرياً مع الشخصية أو الماسكوت (قرار المستخدم ١٦ ديسمبر ٢٠٢٦). */
   (function(){
+    /* ٤ب) مستطيل الخلفية الداكن ما بيترسمش خالص لو النص فاضي أو لسه ما ظهرش حرف منه
+       (فترات الصمت بين الجمل): شفافيته صفر بدل ما تبان كبسولة فاضية. */
+    if(!String(text||'').trim())return;
+    if(!(wordIn(mot,local,0).a>0))return;
     var maxLineW=0;lines.forEach(function(ln){if(ln.wd>maxLineW)maxLineW=ln.wd});
     if(!maxLineW)return;
     var pdx=Math.max(14,sz*.42),pdy=Math.max(8,sz*.26);
@@ -6822,8 +6910,10 @@ function bigWordAlpha(win,sloc){
   if(!win)return 0;
   var len=Math.max(.001,win.end-win.start),local=sloc-win.start;
   if(local<0||local>len)return 0;
-  var fin=Math.min(.12,len*.25),fout=Math.min(.18,len*.3);
-  var a=Math.min(1,local/Math.max(.01,fin));
+  /* ٥) أول كلمة في المشهد بتظهر كاملة من أول فريم: مفيش تلاشي دخول على win.start=0،
+     فالكلمة الكبيرة بتبدأ من 0.0 فورًا زي ما المستخدم طلب. */
+  var fin=(win.start<=0)?0:Math.min(.12,len*.25),fout=Math.min(.18,len*.3);
+  var a=fin>0?Math.min(1,local/Math.max(.01,fin)):1;
   a=Math.min(a,Math.max(0,Math.min(1,(len-local)/Math.max(.01,fout))));
   return clampN(a,0,1);
 }
@@ -6869,7 +6959,7 @@ function loopFixPrompt(scenes,tts){
     +'المشهد الخامس الصوتي الحالي: '+String(tts[4]||'')+'\n\n'
     +'المشكلة: آخر جملة في المشهد الخامس بتعيد سؤال البداية، فالفيديو بيتقفل على نفسه بتكرار.\n'
     +'أعد كتابة المشهد الخامس بالكامل بنفس وظيفته: جملة الدعوة «التفاصيل في التعليقات» زي ما هي بالحرف، وبعدها جملة ربط جديدة من 4 إلى 8 كلمات تكمّل نحوياً على أول ثانية في الفيديو (نفس الصورة الذهنية أو نفس الموضوع) من غير ما تعيد سؤال البداية أو تكرر كلماته، ومن غير ما تبان خاتمة.\n'
-    +'ممنوع: إعادة سؤال البداية، تكرار أي جملة من المشهد الأول، طلب كتابة كلمة من المشاهد (زي «اكتب تم»)، اختراع سعر أو خامة أو ضمان، أو أي كلام بعد جملة الربط. وممنوع أي خاتمة توقف نهائية (زي «شكراً للمشاهدة» أو «إلى اللقاء» أو «سلام») — جملة الربط لازم تكمّل نحوياً أول جملة في الفيديو.\n'
+    +'ممنوع: إعادة سؤال البداية، تكرار أي جملة من المشهد الأول، طلب كتابة كلمة من المشاهد (زي «اكتب تم»)، اختراع سعر أو خامة أو ضمان، أو أي كلام بعد جملة الربط. وممنوع أي خاتمة توقف نهائية (زي «شكراً للمشاهدة» أو «إلى اللقاء» أو «سلام») — جملة الربط لازم تكمّل نحوياً أول جملة في الفيديو، وتنتهي بتعبير مفتوح محتاج تكملة (زي «…وعشان كده بنسألكم») مش بجملة قافلة.\n'
     +'ورجّع كمان word5: الكلمة الكبيرة اللي بتظهر في منتصف الشاشة في المشهد الخامس — من كلمة إلى كلمتين، من معنى المشهد الجديد، ومختلفة عن نص جملته (مش مقتطفة منها)، ومش من كلمات النظام دي: هوك، نتيجة، مشهد، CTA، الخاتمة، الحل، المشكلة، ومش مكررة كلمة المشهد الأول.\n'
     +'رجّع JSON فيه scene5 (النص اللي بيتكتب على الشاشة) وtts5 (نفس المعنى مُشكَّل للصوت بالحركات، والأرقام بالحروف، ومفيش حروف إنجليزية) وword5 (الكلمة الكبيرة للمشهد الخامس).';
 }
@@ -6899,7 +6989,8 @@ function renderFrame(ctx,W,H,t,M,characterRenderer){
   /* loop dissolve (قرار المستخدم ١٦ ديسمبر ٢٠٢٦): الفريم الأول بيتصوّر زي ما هو بالظبط (t=0، بنفس حالة
      الشخصية والماسكوت والكارت)، وآخر SEAM_T ثانية بتتلاشى فيه — فآخر فريم = أول فريم بالبكسل، مفيش قفزة. */
   /* اللقطة بتتصوّر بعد ما الخطوط تحمّل: فريم محفوظ بخط بديل مش هيطابق أول فريم منشور، والحلقة تبقى مكسورة */
-  if(!M.seamCv&&!M.seamBusy&&t<.05&&M.shots&&fontsLoaded()){M.seamBusy=true;try{var scv=document.createElement('canvas');scv.width=W;scv.height=H;renderFrame(scv.getContext('2d'),W,H,SEAM_AT,M,(M.character==='wolfphoto'||M.character==='wolf3d')?characterRenderer:null);M.seamCv=scv}catch(e){}M.seamBusy=false}
+  /* ٦) لقطة الحلقة بتتصوّر من الفريم الأول نفسه بعد رسمه (نسخة من الكانفس)، مش برندر متداخل:
+     الرندر المتداخل كان بيرسم نسخة مختلفة شوية في الكلمة الكبيرة، فآخر فريم ما كانش مطابق لأول فريم بالبكسل. */
   ctx.save();
   /* slight handheld drift on the whole frame (scaled 1.02 so edges never show) */
   ctx.translate(W/2,H/2);ctx.rotate(.004*Math.sin(t*1.3)+.002*Math.sin(t*2.9+1));ctx.scale(FRAME_ZOOM,FRAME_ZOOM);ctx.translate(-W/2+W*.004*Math.sin(t*1.9+1)+W*.002*Math.sin(t*3.7),-H/2+H*.003*Math.sin(t*1.5+2));
@@ -6915,7 +7006,10 @@ function renderFrame(ctx,W,H,t,M,characterRenderer){
   var slide=si>0&&sh.cut==='slide'&&sloc<.18,e2=slide?easeOut(sloc/.18):1,dir=si%2?1:-1;
   var htTop=null;/* وضع top بقى ثابت: مبقاش بيتحرك حسب الكلمة الكبيرة (bigWordTopY فاضلة كأداة قياس بس) */
   if(slide){drawCard(ctx,W,H,M.items[shots[si-1].img],shots[si-1],shots[si-1].end,-dir*W*.6*e2,1-e2*.6,M.imgShape,htTop)}
-  drawCard(ctx,W,H,cur,sh,t,slide?dir*W*.6*(1-e2):0,clampN(sloc/.06,0,1),M.imgShape,htTop);
+  /* ٢ و٦) أول لقطة في الفيديو بتترسم كاملة من الفريم الأول (من غير تلاشي من صفر):
+     التلاشي من صفر كان بيسيب أول ٤ ثواني خلفية فاضية، ولقطة الحلقة كانت بتتصوّر فاضية كمان،
+     فآخر الفيديو كان بيتلاشى على خلفية خضرا بدل ما يقفل على أول فريم. */
+  drawCard(ctx,W,H,cur,sh,t,slide?dir*W*.6*(1-e2):0,(si===0?1:clampN(sloc/.06,0,1)),M.imgShape,htTop);
   if(si>0&&sh.cut==='flash'&&sloc<.1){ctx.fillStyle='rgba(255,255,255,'+(.5*(1-sloc/.1))+')';ctx.fillRect(0,0,W,H)}
   var stops=[0].concat(Array.isArray(M.bounds)?M.bounds:[]),sc=0;while(sc<stops.length-1&&t>=stops[sc+1])sc++;sc=Math.min(sc,Math.max(0,(M.ov||[]).length-1));var sT=stops[sc]||0,sl=t-sT;var b1=stops[1]||M.total*0.2,b2=stops[Math.min(3,stops.length-1)]||stops[stops.length-1]||M.total*0.68;
   /* شارات وأسهم */
@@ -7110,9 +7204,13 @@ function renderFrame(ctx,W,H,t,M,characterRenderer){
   var capMaxW=(CAP_SAFE?Math.min(W*CAP_MAX_W_FRAC,CAP_SAFE.right-CAP_SAFE.left):W*CAP_MAX_W_FRAC);
   var capBidi=(window.WOLF_BIDI&&WOLF_BIDI.ok())?WOLF_BIDI:null;
   var capSegs=(function(){ctx.save();ctx.font='800 '+Math.round(capSize)+'px '+FONT_TEXT;var r=captionSegmentsFitted(ctx,capText,capSize,capMaxW,capBidi);ctx.restore();return r})();
-  var capWins=captionWindows(capSegs,Math.max(.1,sh.end-sh.start));
-  var capI=captionIndexAt(capWins,sloc),capSeg=capWins.length?capWins[capI].text:capText;
-  var capSegLocal=capWins.length?Math.max(0,sloc-capWins[capI].start):capLocal;
+  /* ٤) توزيع الشرح على المشهد الصوتي كله (من حد لحد من bounds)، مش على اللقطة:
+     اللقطة جزء من المشهد، فحساب النوافذ على مدة اللقطة كان بيعيد النص من أوله مع كل لقطة
+     وبيسيب آخر جزء معلّق على الشاشة (تجمّد الكلمة) رغم إن الصوت مكمّل. */
+  var stageEnd=(stops[sc+1]!=null)?stops[sc+1]:M.total,stageDur=Math.max(.1,stageEnd-sT);
+  var capWins=captionWindows(capSegs,stageDur);
+  var capI=captionIndexAt(capWins,sl),capSeg=capWins.length?capWins[capI].text:capText;
+  var capSegLocal=capWins.length?Math.max(0,sl-capWins[capI].start):capLocal;
   if(capSeg)(window.kinetic||kinetic)(ctx,W,H,capSeg,capSegLocal,H*CAPTION.y,capSize,CAPTION.fill,CAPTION.stroke,false);
   CAP_SAFE=null;
   if(lb.ul&&capText)drawUnderline(ctx,CAP_BOX,clampN((capLocal-.9)/.5,0,1));
@@ -7133,10 +7231,12 @@ function renderFrame(ctx,W,H,t,M,characterRenderer){
      لو النص مكتوب بإيد المستخدم ومفيش كلمة من الموديل، مفيش كلمة كبيرة — مش بنكرر كلمة من الجملة. */
   /* الكلمة الكبيرة بقت من خطة كلمات المشهد: بتبدأ مع أول فريم (sloc=0) وبتغطي المشهد كله بكلمة أو أكتر،
      ومفيش كلمة بتتكرر أكتر من مرتين في المشهد. كلمات النظام والمذكورة حرفياً في جملة المشهد بتتشال في bigWordList. */
-  var bwPlan=bigWordPlan(M.words,M.wordAlts,M.scenes,sc,Math.max(.1,sh.end-sh.start));
-  var bwCur=bigWordAt(bwPlan,sloc),bigWord=bwCur?bwCur.w:'';
+  /* ٥) خطة الكلمة الكبيرة على مدة المشهد الصوتي كله ومن أول فريم (sl=0)، وتبديلها على حدود
+     المشاهد الصوتية الفعلية (bounds) — مش على اللقطات، عشان ما تتأخرش ولا تتقطع في نص المشهد. */
+  var bwPlan=bigWordPlan(M.words,M.wordAlts,M.scenes,sc,stageDur);
+  var bwCur=bigWordAt(bwPlan,sl),bigWord=bwCur?bwCur.w:'';
   if(bigWord){
-    var wa=bigWordAlpha(bwCur,sloc);
+    var wa=bigWordAlpha(bwCur,sl);
     if(wa>0){
       /* الحجم ثابت من غير تصغير تلقائي ومن غير قص (قرار المستخدم 5 ديسمبر 1:24 م).
          الرقم النهائي لسه مستني قياس من تحليل فيديوهات ذا سول — التحليل المحفوظ (research/45-تحليل-فيديوهات-ذا-سول.md) فيه مدة اللقطات بس، مفيهوش نسبة ارتفاع الكلمة. */
@@ -7178,6 +7278,13 @@ function renderFrame(ctx,W,H,t,M,characterRenderer){
   ctx.restore();
   /* seamless loop: the last SEAM_T seconds dissolve into the settled first shot (eased, drawn on top of the frame, not a new shot) */
   if(M.seamCv&&M.total>SEAM_T*2&&t>M.total-SEAM_T){var sa=loopBlend(t,M.total,SEAM_T);ctx.save();ctx.globalAlpha=sa;ctx.drawImage(M.seamCv,0,0,W,H);ctx.restore()}
+  /* ٦) نسخة الفريم الأول بتتاخد بعد الرسم بالظبط (بكسل ببكسل)، فأول فريم وآخر فريم متطابقين. */
+  /* مفيش شرط تحميل خطوط هنا: اللقطة بقت نسخة من الفريم اللي بيترسم فعلاً، فمطابقتها مضمونة حتى لو الخط اتغيّر بعدين. */
+  if(!M.seamCv&&!M.seamBusy&&t<.05&&M.shots){
+    M.seamBusy=true;
+    try{var scv=document.createElement('canvas');scv.width=W;scv.height=H;scv.getContext('2d').drawImage(ctx.canvas,0,0,W,H);M.seamCv=scv}catch(e){}
+    M.seamBusy=false;
+  }
 }
 
 /* ---------- مؤثرات صوتية نفسية مولّدة بالكامل (5 مؤثرات) + بناء المسار الصوتي ---------- */
@@ -7215,14 +7322,22 @@ var SFX={
 SFX.tick=function(o,dst,t,v){tone(o,dst,'triangle',1500,t,.002,.05,.5*v,900)};
 SFX.thud=function(o,dst,t,v){tone(o,dst,'sine',120,t,.004,.16,.7*v,50)};
 SFX.spark=function(o,dst,t,v){tone(o,dst,'sine',1318.5,t,.004,.2,.35*v);tone(o,dst,'sine',1760,t+.05,.004,.25,.3*v)};
-/* نقرة كتابة: نويز قصير مفلتر + طقة صغيرة، شكلها قريب من كيبورد الموبايل */
+/* ٨) مؤثر ظهور/كتابة السطر (تقرير المستخدم ١٦ ديسمبر ٢٠٢٦: القديم قصير جداً ومشوّه وغير مسموع):
+   بوب سينيّ ناعم ٧٢٠→٣٤٠ هرتز في ٧٠ مللي + طقة نويز ناعمة بعرض فلتر أوسع.
+   v = قمة الصوت المطلوبة بالظبط، والقيمة بتتحسب من قمة التعليق الصوتي في buildSoundtrack. */
 SFX.type=function(o,dst,t,v){
-  var s=o.createBufferSource(),f=o.createBiquadFilter(),g=o.createGain();
-  s.buffer=noiseBuf(o,.04);f.type='bandpass';f.Q.value=1.4;
-  f.frequency.setValueAtTime(2400,t);f.frequency.exponentialRampToValueAtTime(1400,t+.03);
-  g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(Math.max(.0002,v),t+.004);g.gain.exponentialRampToValueAtTime(.0001,t+.035);
-  s.connect(f);f.connect(g);g.connect(dst);s.start(t);s.stop(t+.05);
-  tone(o,dst,'sine',1700,t,.002,.025,Math.max(.0002,v*.5),1200);
+  var pk=Math.max(.0005,Math.min(.9,Number(v)||.0005));
+  var os=o.createOscillator(),g=o.createGain();
+  os.type='sine';os.frequency.setValueAtTime(720,t);os.frequency.exponentialRampToValueAtTime(340,t+.07);
+  g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(pk,t+.004);
+  g.gain.exponentialRampToValueAtTime(pk*.55,t+.02);g.gain.exponentialRampToValueAtTime(.0001,t+.085);
+  os.connect(g);g.connect(dst);os.start(t);os.stop(t+.09);
+  var s=o.createBufferSource(),f=o.createBiquadFilter(),g2=o.createGain();
+  s.buffer=noiseBuf(o,.03);f.type='bandpass';f.Q.value=.9;
+  f.frequency.setValueAtTime(3200,t);f.frequency.exponentialRampToValueAtTime(2200,t+.02);
+  g2.gain.setValueAtTime(.0001,t);g2.gain.exponentialRampToValueAtTime(pk*.8,t+.003);
+  g2.gain.exponentialRampToValueAtTime(.0001,t+.03);
+  s.connect(f);f.connect(g2);g2.connect(dst);s.start(t);s.stop(t+.035);
 };
 var SND_LIB=[
  {id:'e-click',c:'electronics',ar:"كليك زر",k:"click button زر ريموت remote كنترول سماعة هيدفون headphone بلوتوث earbuds إيربودز سبيكر speaker تابلت تلفزيون شاشة tv screen",f:'assets/sfx/e-click.ogg'},
@@ -7523,7 +7638,9 @@ function buildSoundtrack(voice,rate,lead,bounds,total,sfxOn,sfxVol,hits,shots,ps
      (٢٠–٣٠٪ افتراضي، وسقف ٣٥٪)، وبيتقفل خالص لما النسبة تبقى صفر من الإعدادات. */
   var tv=clampN(Number(typeVol)||0,0,.35);
   if(tv>0&&typeCues&&typeCues.length){
-    var tlvl=actRms?actRms*tv*1.4:.012,tb=o.createGain(),seen={};
+    /* ٨) المستوى بقى على قمة التعليق الصوتي مش على متوسطه: ٢٥٪ (الافتراضي) من قمة الكلام ≈ ‎-12dB،
+       مسموع بوضوح ومش بيغطي على المعلّق. */
+    var tlvl=refPeak?Math.min(.6,refPeak*tv*1.15):.05,tb=o.createGain(),seen={};
     tb.gain.value=1;tb.connect(master);
     typeCues.forEach(function(tm){
       tm=Number(tm)||0;
@@ -7540,8 +7657,8 @@ function buildSoundtrack(voice,rate,lead,bounds,total,sfxOn,sfxVol,hits,shots,ps
 /* ---------- إنشاء الفيديو: Canvas + Web Audio + MediaRecorder (أوفلاين) ---------- */
 var V={busy:false,blob:null,ext:'webm',url:'',cancel:false,wolfVideoRenderer:null};
 /* صمت آخر الفيديو (قرار المستخدم ١٦ ديسمبر ٢٠٢٦): ملف الصوت بيتقص على آخر عيّنة مسموعة + هامش صغير،
-   وبعده مدة تكميلية صغيرة، فإجمالي الصمت قبل إعادة التشغيل ما يعديش TAIL_MAX = ٠٫١٥ ثانية. */
-var LEAD=.35,TAIL=.1,VOICE_TAIL_KEEP=.05,TAIL_MAX=.15;
+   ومفيش أي مدة تكميلية بعده، فإجمالي الصمت قبل إعادة التشغيل = ٠٫١ ثانية بالظبط (TAIL_MAX = ٠٫١). */
+var LEAD=.35,TAIL=0,VOICE_TAIL_KEEP=.1,TAIL_MAX=.1;
 /* آخر لحظة فيها صوت حقيقي في البافر (ثانية). العتبة بتتجاهل النفس والضجيج الهادي. */
 function lastLoudAt(buf,thr){
   if(!buf||!buf.getChannelData)return 0;

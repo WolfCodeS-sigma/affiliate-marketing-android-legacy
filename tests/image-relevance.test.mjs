@@ -86,9 +86,11 @@ test('a generated image that duplicates one already in the list is refused and r
 test('a stage with no image is marked failed instead of borrowing a neighbour image', () => {
   assert.ok(!/var src=null,j;/.test(html), 'the neighbour-borrowing loop must be gone');
   assert.ok(!/استُخدمت '\+imgName/.test(html), 'no stage may reuse another stage image');
-  const i = html.indexOf('stages.forEach(function(l,s){');
+  /* ٢/٣) المرحلة الفاضية بقت بتاخد صورة منتج تلقائياً قبل ما تتعلّم فاشلة، فالكتلة دي بتفضل
+     لللي مفيش له صورة منتج خالص (fallback مستحيل). */
+  const i = html.indexOf('missing.push(s);');
   assert.ok(i > -1);
-  const blk = html.slice(i, i + 700);
+  const blk = html.slice(Math.max(0, i - 200), i + 500);
   assert.match(blk, /missing\.push\(s\);/);
   assert.match(blk, /بلا صورة خاصة بيها/);
   assert.match(html, /out\.missingStages=missing;/);

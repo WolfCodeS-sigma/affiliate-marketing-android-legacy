@@ -107,7 +107,9 @@ test('مدة انتقال النهاية للحلقة ٠٫٣٥ ث والتلاش
 
 test('الفريم المحفوظ للحلقة هو الفريم الأول الحقيقي (t=0) مش لقطة بعد ما المشهد استقر', () => {
   assert.match(html, /SEAM_T=LOOP_XFADE,SEAM_AT=0;/);
-  assert.match(html, /renderFrame\(scv\.getContext\('2d'\),W,H,SEAM_AT,M,/);
+  /* ٦) اللقطة بقت نسخة من الكانفس بعد رسم الفريم الأول نفسه (مش رندر متداخل بيرسم نسخة مختلفة شوية) */
+  assert.match(html, /scv\.getContext\('2d'\)\.drawImage\(ctx\.canvas,0,0,W,H\);M\.seamCv=scv/);
+  assert.match(html, /if\(!M\.seamCv&&!M\.seamBusy&&t<\.05&&M\.shots\)\{/);
   assert.equal(/at=Math\.min\(SEAM_AT/.test(html), false, 'مفيش لقطة متأخرة بعد ٠٫٥٥ ث');
 });
 
