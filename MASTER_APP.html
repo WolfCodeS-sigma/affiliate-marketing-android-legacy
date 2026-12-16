@@ -549,8 +549,8 @@ details.card>summary::-webkit-details-marker{display:none}
           <div class="field"><label class="label" for="o-ratio">المقاس</label>
             <select class="input" id="o-ratio"><option value="9:16">طولي 9:16 (تيك توك وريلز وشورتس)</option><option value="1:1">مربع 1:1</option><option value="16:9">عرضي 16:9</option></select></div>
           <div class="field"><label class="label" for="o-imgshape">شكل عرض الصور</label>
-            <select class="input" id="o-imgshape"><option value="card" selected>الكارت الحالي (افتراضي)</option><option value="center">في نص الإطار — عرض كامل وصورة كاملة</option><option value="top">أعلى الإطار — عرض كامل وصورة كاملة</option></select>
-            <p class="hint" style="margin:.3rem 0 0">الشكلين الجديدين بيعرضوا الصورة كاملة من غير قص، بحواف مدورة زي الكارت الحالي. الافتراضي هو الشكل القديم بالحرف.</p></div>
+            <select class="input" id="o-imgshape"><option value="split" selected>تقسيم احترافي: المنتج فوق والتفاعل تحت (افتراضي للأفلييت والمقارنة)</option><option value="backdrop">عرض سينمائي بخلفية مموهة من المنتج</option><option value="immersive">ملء الشاشة السينمائي (افتراضي للمفروشات واللايف ستايل)</option><option value="card">الكارت الكلاسيكي</option><option value="center">في نص الإطار — عرض كامل وصورة كاملة</option><option value="top">أعلى الإطار — عرض كامل وصورة كاملة</option></select>
+            <p class="hint" style="margin:.3rem 0 0">الأوضاع الستة كلها متاحة. اختيار المسار (أفلييت/مقارنة أو مفروشات) بيحط الوضع المناسب تلقائياً، وأي تغيير منك بعدها بيتحترم. الكلمة الكبيرة ثابتة في سنتر الشاشة في كل الأوضاع.</p></div>
           <div class="field"><label class="label" for="o-colors">أسماء الألوان — سطر لكل صورة (اختياري)</label>
             <textarea class="input" id="o-colors" rows="2" placeholder="مثال: أزرق سماوي"></textarea>
             <p class="hint" style="margin:.3rem 0 0">لو مليانة، بيتكتب اسم اللون في بِيل لوحده. فاضي = مفيش بِيل، والشكل ما بيتغيرش.</p></div>
@@ -560,7 +560,7 @@ details.card>summary::-webkit-details-marker{display:none}
           <div class="field"><label class="label" for="o-voice-gender">صوت التعليق</label>
             <select class="input" id="o-voice-gender"><option value="male" selected>راجل</option><option value="female">ست</option></select></div></div>
           <div class="field"><label class="label" for="o-bg">خلفية الموشن جرافيك</label>
-            <select class="input" id="o-bg"><option value="waves">موجات متدرجة</option><option value="bubbles">فقاعات عائمة</option><option value="rays">أشعة متوهجة</option><option value="grid">شبكة نيون</option></select></div>
+            <select class="input" id="o-bg"><option value="product-blur" selected>تمويه صورة المنتج (ديناميكي مع اللقطات)</option><option value="studio-clean">استوديو نظيف متدرج (فخم وهادئ)</option><option value="waves">موجات متدرجة</option><option value="bubbles">فقاعات عائمة</option><option value="rays">أشعة متوهجة</option><option value="grid">شبكة نيون</option></select></div>
           <div class="field"><label class="label" for="o-pal">لوحة الألوان</label>
             <select class="input" id="o-pal"><option value="green">أخضر وذهبي</option><option value="violet">بنفسجي وأصفر</option><option value="blue">أزرق وبرتقالي</option><option value="red">أحمر وأصفر (عروض)</option></select></div>
           <div class="field"><label class="label" for="o-per">مدة الصورة بدون صوت (ثانية)</label>
@@ -2387,6 +2387,22 @@ function setPtype(t){
   var affField=$('#in-aff-field');if(affField)affField.hidden=ptype==='furniture';
   stickerFurnitureLock(ptype);
   renderStickerSuggest();
+  applyPathStyle();
+}
+/* التبديل التلقائي لوضع العرض والخلفية عند تغيّر المسار الفعلي بس (المقارنة = أفلييت). تغيير المستخدم اليدوي بعدها بيتحترم:
+   مفيش أي إعادة ضبط غير تغيّر المسار نفسه. */
+/* التبديل التلقائي حسب المسار: المقارنة بتعدّي على الأفلييت (effPtype)، والمسارات التانية (عام/خدمة) ما بتتغيّرش */
+var PATH_STYLE={furniture:{shape:'immersive',bg:'studio-clean'},affiliate:{shape:'split',bg:'product-blur'}};
+function styleForPath(path){return PATH_STYLE[path]||null}
+var lastStylePath=null;
+function applyPathStyle(){
+  var path=effPtype(analysisMode);
+  if(path===lastStylePath)return;
+  lastStylePath=path;
+  var st=styleForPath(path);if(!st)return;
+  var a=$('#o-imgshape'),b=$('#o-bg');
+  if(a&&a.value!==st.shape){a.value=st.shape;try{a.dispatchEvent(new Event('input'))}catch(e){}}
+  if(b&&b.value!==st.bg){b.value=st.bg;try{b.dispatchEvent(new Event('input'))}catch(e){}}
 }
 var tplat=(function(){try{var v=store.get('aff_tplat','auto');return PLAT_LABEL[v]?v:'auto'}catch(e){return 'auto'}})();
 function platformSel(){return PLAT_LABEL[tplat]?tplat:'auto'}
@@ -5699,10 +5715,53 @@ var PALS={green:['#0a6a56','#052e26','#f5a524'],violet:['#5b2a86','#200838','#ff
 function easeOut(x){x=clampN(x,0,1);return 1-Math.pow(1-x,3)}
 function easeBack(x){x=clampN(x,0,1);var c=1.70158,k=x-1;return 1+(c+1)*k*k*k+c*k*k}
 function rnd(i){var x=Math.sin(i*127.1+311.7)*43758.5453;return x-Math.floor(x)}
-function drawBg(ctx,W,H,t,kind,pal){
+/* ===== أوضاع العرض والخلفيات الجديدة (١٦ ديسمبر ٢٠٢٦): كل الأرقام هنا في مكان واحد ===== */
+var BIGWORD_CY=.50;/* الكلمة الكبيرة دايماً في سنتر الشاشة بالظبط في كل الأوضاع */
+var SPLIT_BOX={w:.92,h:.41,top:.03,blur:22,dark:.32};/* الكارت من ٣٪ لـ٤٤٪: فاصل ٦٪ نضيف فوق الكلمة الكبيرة (٥٠٪) — قرار المستخدم ١٦ ديسمبر */
+var BACKDROP_BOX={w:.90,h:.68,cy:.45,blur:28,dark:.45,zoom:1.08};
+var TOP_BOX={w:.94,h:.44,top:.03};/* وضع top: ثابت — مفيش قفز بين اللقطات */
+var IMMERSIVE_SCRIM={topA:.42,topEnd:.22,botStart:.62,botA:.68};
+var PRODUCT_BLUR_BG={blur:26,tint:.48};
+var SPLIT_PILL_Y=.40,SPLIT_PRICE_Y=.075;/* البِيل جوه الكارت كشارة على صورة المنتج */
+var MASCOT_SPLIT_Y=.58;/* الماسكوت في split مع wolfphoto/wolf3d: النصف السفلي تحت الكلمة الكبيرة بمسافة آمنة */
+var IMG_SHAPES=['split','backdrop','immersive','card','center','top'];
+var BG_KINDS=['product-blur','studio-clean','waves','bubbles','rays','grid'];
+function blurFilterOk(g){try{if(!('filter' in g))return false;g.save();g.filter='blur(1px)';var ok=(g.filter==='blur(1px)');g.restore();return ok}catch(e){return false}}
+/* صورة مموهة بوضع cover بحجم w×h، جاهزة ومتخزنة لكل (صورة، مقاس، إعداد): التمويه الحقيقي غالي فمش بيتعاد كل فريم.
+   لو ctx.filter مش مدعوم: تصغير وتكبير بالتنعيم (نفس فكرة collageBlur). dark/tint بيتخبّوا في نفس الكانفس. */
+var BLUR_STORE=(typeof WeakMap!=='undefined')?new WeakMap():null;
+function blurCover(src,w,h,px,zoom,dark,tint,tintA){
+  w=Math.max(2,Math.round(w));h=Math.max(2,Math.round(h));
+  var key=[w,h,px,zoom,dark,tint||'',tintA||0].join('|'),slot=null;
+  if(BLUR_STORE){slot=BLUR_STORE.get(src);if(!slot){slot={};BLUR_STORE.set(src,slot)}if(slot[key])return slot[key]}
+  var cv=document.createElement('canvas');cv.width=w;cv.height=h;var g=cv.getContext('2d');
+  var iw=src.width||1,ih=src.height||1,k=Math.max(w/iw,h/ih)*(zoom||1),dw=iw*k,dh=ih*k;
+  if(blurFilterOk(g)){
+    /* بنرسم أكبر من الصندوق شوية عشان حواف التمويه ما تطلعش شفافة */
+    var m=px*2;g.filter='blur('+px+'px)';g.drawImage(src,(w-dw)/2-m/2,(h-dh)/2-m/2,dw+m,dh+m);g.filter='none';
+  }else{
+    var sw=Math.max(8,Math.round(w/Math.max(4,px*.8))),sh2=Math.max(8,Math.round(h/Math.max(4,px*.8)));
+    var sm=document.createElement('canvas');sm.width=sw;sm.height=sh2;var sg=sm.getContext('2d');sg.imageSmoothingEnabled=true;
+    sg.drawImage(src,(sw-dw*sw/w)/2,(sh2-dh*sh2/h)/2,dw*sw/w,dh*sh2/h);
+    g.imageSmoothingEnabled=true;g.drawImage(sm,0,0,w,h);
+  }
+  if(tint){g.fillStyle=tint;g.globalAlpha=tintA;g.fillRect(0,0,w,h);g.globalAlpha=1}
+  if(dark>0){g.fillStyle='rgba(0,0,0,'+dark+')';g.fillRect(0,0,w,h)}
+  if(slot)slot[key]=cv;
+  return cv;
+}
+function drawBg(ctx,W,H,t,kind,pal,cur){
   var g=ctx.createLinearGradient(0,0,W*.3,H);g.addColorStop(0,pal[0]);g.addColorStop(1,pal[1]);ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
   var i;
-  if(kind==='waves'){
+  if(kind==='product-blur'){
+    /* صورة اللقطة الحالية مموهة + تلوين خفيف من لوحة الألوان؛ من غير صورة بيفضل التدرج بس */
+    if(cur&&cur.c)ctx.drawImage(blurCover(cur.c,W,H,PRODUCT_BLUR_BG.blur,1,0,pal[1],PRODUCT_BLUR_BG.tint),0,0,W,H);
+  }else if(kind==='studio-clean'){
+    /* إضاءة دائرية ناعمة خلف منطقة المنتج + تدرج رأسي هادي، من غير فقاعات ولا خطوط، وثابت (مفيش t) */
+    var sg=ctx.createRadialGradient(W/2,H*.30,0,W/2,H*.30,Math.max(W,H)*.62);
+    sg.addColorStop(0,'rgba(255,255,255,.26)');sg.addColorStop(.55,'rgba(255,255,255,.07)');sg.addColorStop(1,'rgba(255,255,255,0)');ctx.fillStyle=sg;ctx.fillRect(0,0,W,H);
+    var vg=ctx.createLinearGradient(0,0,0,H);vg.addColorStop(0,'rgba(255,255,255,.06)');vg.addColorStop(.5,'rgba(0,0,0,0)');vg.addColorStop(1,'rgba(0,0,0,.30)');ctx.fillStyle=vg;ctx.fillRect(0,0,W,H);
+  }else if(kind==='waves'){
     for(i=0;i<3;i++){
       ctx.beginPath();ctx.moveTo(0,H);var base=H*(.55+i*.13),amp=H*(.035+i*.01),sp=t*(.8+i*.4)+i*2;
       for(var x=0;x<=W;x+=W/24)ctx.lineTo(x,base+Math.sin(x/W*6.28*(1.2+i*.5)+sp)*amp);
@@ -6183,22 +6242,57 @@ function bigWordTopY(ctx,W,H,M,t){
   BIG_INK_CACHE[key]=ht;
   return ht;
 }
+function rrPath(ctx,bw,bh,r){ctx.beginPath();ctx.moveTo(-bw/2+r,-bh/2);ctx.arcTo(bw/2,-bh/2,bw/2,bh/2,r);ctx.arcTo(bw/2,bh/2,-bw/2,bh/2,r);ctx.arcTo(-bw/2,bh/2,-bw/2,-bh/2,r);ctx.arcTo(-bw/2,-bh/2,bw/2,-bh/2,r);ctx.closePath()}
+/* صورة كاملة بدون قص (contain) في الصندوق الحالي، مع زوم اللقطة وزوم المستخدم؛ المركز عند الأصل */
+function drawContain(ctx,it,st,bw,bh){
+  var c=it.c,iw=c.width,ih=c.height,uz=clampN(Number(it.zoom)||1,.8,1.6),k=Math.min(bw/iw,bh/ih)*st.sc*uz;
+  ctx.save();if(st.mir)ctx.scale(-1,1);ctx.drawImage(c,-iw*k/2,-ih*k/2,iw*k,ih*k);ctx.restore();
+}
 function drawCardFull(ctx,W,H,it,sh,t,xoff,alpha,shape,htTop){
   var c=it.c,iw=c.width,ih=c.height,mg=W*.03,bw=W-mg*2,bh=bw*ih/iw;
+  var r=W*.03,st=shotState(sh,t),z=st.sc,uz=clampN(Number(it.zoom)||1,.8,1.6);
+  if(shape==='immersive'){
+    /* ملء الشاشة: cover كامل الكادر بحركة اللقطة من غير حواف سوداء (الزوم لا ينزل عن ١)، وتدرجان شفافان فوق */
+    ctx.save();ctx.globalAlpha=alpha;ctx.translate(xoff,0);
+    var kk=Math.max(W/iw,H/ih)*Math.max(1,z*uz),vw=Math.min(iw,W/kk),vh=Math.min(ih,H/kk),sx=(iw-vw)*st.fx,sy=(ih-vh)*st.fy;
+    ctx.beginPath();ctx.rect(0,0,W,H);ctx.clip();
+    if(st.mir){ctx.translate(W,0);ctx.scale(-1,1)}
+    ctx.drawImage(c,sx,sy,vw,vh,0,0,W,H);
+    if(st.mir){ctx.scale(-1,1);ctx.translate(-W,0)}
+    var tg=ctx.createLinearGradient(0,0,0,H*IMMERSIVE_SCRIM.topEnd);tg.addColorStop(0,'rgba(0,0,0,'+IMMERSIVE_SCRIM.topA+')');tg.addColorStop(1,'rgba(0,0,0,0)');
+    ctx.fillStyle=tg;ctx.fillRect(0,0,W,H*IMMERSIVE_SCRIM.topEnd);
+    var bg2=ctx.createLinearGradient(0,H*IMMERSIVE_SCRIM.botStart,0,H);bg2.addColorStop(0,'rgba(0,0,0,0)');bg2.addColorStop(1,'rgba(0,0,0,'+IMMERSIVE_SCRIM.botA+')');
+    ctx.fillStyle=bg2;ctx.fillRect(0,H*IMMERSIVE_SCRIM.botStart,W,H-H*IMMERSIVE_SCRIM.botStart);
+    ctx.restore();return;
+  }
+  if(shape==='split'||shape==='top'){
+    /* صندوق ثابت فوق: split = ٩٢٪×٤٤٪ بخلفية مموهة، top = ٩٤٪×٤٤٪ بخلفية سودا. الأعلى ٣٪ والأسفل ٤٧٪ دايماً، فمفيش قفز ومفيش تقاطع مع سنتر الكادر. */
+    var B=(shape==='split')?SPLIT_BOX:TOP_BOX,sbw=W*B.w,sbh=H*B.h,scy=H*B.top+sbh/2;
+    ctx.save();ctx.globalAlpha=alpha;ctx.translate(W/2+xoff,scy);
+    ctx.shadowColor='rgba(0,0,0,.45)';ctx.shadowBlur=W*.04;ctx.shadowOffsetY=H*.012;
+    rrPath(ctx,sbw,sbh,r);ctx.fillStyle='#000';ctx.fill();ctx.shadowColor='transparent';ctx.clip();
+    if(shape==='split'){
+      ctx.drawImage(blurCover(c,sbw,sbh,SPLIT_BOX.blur,1,SPLIT_BOX.dark),-sbw/2,-sbh/2,sbw,sbh);
+      ctx.shadowColor='rgba(0,0,0,.40)';ctx.shadowBlur=W*.03;ctx.shadowOffsetY=H*.008;
+    }
+    drawContain(ctx,it,st,sbw,sbh);
+    ctx.restore();return;
+  }
+  if(shape==='backdrop'){
+    /* بنفس الحجم الكامل للصورة (contain) جوه صندوق ٩٠٪×٦٨٪؛ الكارت بيلزق على حجم الصورة الفعلي بحواف مدورة */
+    var Bx=BACKDROP_BOX,k0=Math.min(W*Bx.w/iw,H*Bx.h/ih),cw=iw*k0,ch=ih*k0;
+    ctx.save();ctx.globalAlpha=alpha;ctx.translate(W/2+xoff,H*Bx.cy);
+    ctx.shadowColor='rgba(0,0,0,.45)';ctx.shadowBlur=W*.04;ctx.shadowOffsetY=H*.012;
+    rrPath(ctx,cw,ch,r);ctx.fillStyle='#000';ctx.fill();ctx.shadowColor='transparent';ctx.clip();
+    drawContain(ctx,it,st,cw,ch);
+    ctx.restore();return;
+  }
   if(bh>H*.8){bh=H*.8;bw=bh*iw/ih}
   var cy=H*.5;
-  if(shape==='top'){
-    /* الافتراضي: ملزوق فوق بهامش 2.5%. لو الكلمة الكبيرة معروفة، الصورة تنزل (أو تفضل مكانها لو مفيش مساحة)
-       بحيث آخرها يبعد عن أول الكلمة بالمسافة TOP_GAP بالظبط. */
-    var top=H*.025;
-    if(htTop!=null)top=Math.max(top,htTop-bh);
-    cy=top+bh/2;
-  }
-  var r=W*.03,st=shotState(sh,t),z=st.sc,uz=clampN(Number(it.zoom)||1,.8,1.6);
   ctx.save();ctx.globalAlpha=alpha;
   ctx.translate(W/2+xoff,cy);
   ctx.shadowColor='rgba(0,0,0,.45)';ctx.shadowBlur=W*.04;ctx.shadowOffsetY=H*.012;
-  ctx.beginPath();ctx.moveTo(-bw/2+r,-bh/2);ctx.arcTo(bw/2,-bh/2,bw/2,bh/2,r);ctx.arcTo(bw/2,bh/2,-bw/2,bh/2,r);ctx.arcTo(-bw/2,bh/2,-bw/2,-bh/2,r);ctx.arcTo(-bw/2,-bh/2,bw/2,-bh/2,r);ctx.closePath();
+  rrPath(ctx,bw,bh,r);
   ctx.fillStyle='#000';ctx.fill();ctx.shadowColor='transparent';ctx.clip();
   var k=Math.min(bw/iw,bh/ih)*z*uz;
   if(st.mir)ctx.scale(-1,1);
@@ -6206,7 +6300,7 @@ function drawCardFull(ctx,W,H,it,sh,t,xoff,alpha,shape,htTop){
   ctx.restore();
 }
 function drawCard(ctx,W,H,it,sh,t,xoff,alpha,shape,htTop){
-  if(shape==='center'||shape==='top')return drawCardFull(ctx,W,H,it,sh,t,xoff,alpha,shape,htTop);
+  if(shape==='center'||shape==='top'||shape==='split'||shape==='backdrop'||shape==='immersive')return drawCardFull(ctx,W,H,it,sh,t,xoff,alpha,shape,htTop);
   var bw=W*IMG_BOX_W,bh=H*IMG_BOX_H,st=shotState(sh,t),z=st.sc,c=it.c,iw=c.width,ih=c.height,uz=clampN(Number(it.zoom)||1,.8,1.6);
   ctx.save();ctx.globalAlpha=alpha;
   ctx.translate(W/2+xoff,H*IMG_BOX_CY);
@@ -6562,7 +6656,8 @@ function wpWarm(){
 function colorPillY(W,H,cur,imgShape){
   var c=(cur&&cur.c)||{width:1,height:1},iw=c.width||1,ih=c.height||1,bw=W-W*.03*2,bh=bw*ih/iw;
   if(bh>H*.8)bh=H*.8;
-  var y=(imgShape==='top')?(H*.025+bh+H*.07):((imgShape==='center')?(H*.5+bh/2+H*.07):H*.60);
+  if(imgShape==='split')return H*SPLIT_PILL_Y;/* أسفل كارت المنتج العلوي (٤٤.٥٪)، خارج نطاق الـclamp القديم عن قصد */
+  var y=(imgShape==='top')?(H*TOP_BOX.top+H*TOP_BOX.h+H*.07):((imgShape==='center')?(H*.5+bh/2+H*.07):H*.60);
   return clampN(y,H*.60,H*.78);
 }
 /* ---------- الستيكرز: خطة عنصر واحد لكل مشهد ----------
@@ -6813,10 +6908,12 @@ function renderFrame(ctx,W,H,t,M,characterRenderer){
   /* parallax: a cut-out subject and its background move at different speeds */
   ctx.save();
   if(cur.cut){ctx.translate(W/2,H/2);ctx.scale(1.06,1.06);ctx.translate(-W/2-shotState(sh,t).dx*W*.45,-H/2)}
-  drawBg(ctx,W,H,t,M.bg,pal);
+  drawBg(ctx,W,H,t,M.bg,pal,cur);
   ctx.restore();
+  /* backdrop: خلفية ملء الكادر من صورة المنتج الحالية، مكبرة ١.٠٨× ومموهة ومعتمة (بتتخزن، مفيش تمويه كل فريم) */
+  if(M.imgShape==='backdrop'&&cur.c){var bdz=BACKDROP_BOX;ctx.drawImage(blurCover(cur.c,W,H,bdz.blur,bdz.zoom,bdz.dark),0,0,W,H)}
   var slide=si>0&&sh.cut==='slide'&&sloc<.18,e2=slide?easeOut(sloc/.18):1,dir=si%2?1:-1;
-  var htTop=(M.imgShape==='top')?bigWordTopY(ctx,W,H,M,t):null;
+  var htTop=null;/* وضع top بقى ثابت: مبقاش بيتحرك حسب الكلمة الكبيرة (bigWordTopY فاضلة كأداة قياس بس) */
   if(slide){drawCard(ctx,W,H,M.items[shots[si-1].img],shots[si-1],shots[si-1].end,-dir*W*.6*e2,1-e2*.6,M.imgShape,htTop)}
   drawCard(ctx,W,H,cur,sh,t,slide?dir*W*.6*(1-e2):0,clampN(sloc/.06,0,1),M.imgShape,htTop);
   if(si>0&&sh.cut==='flash'&&sloc<.1){ctx.fillStyle='rgba(255,255,255,'+(.5*(1-sloc/.1))+')';ctx.fillRect(0,0,W,H)}
@@ -6833,7 +6930,7 @@ function renderFrame(ctx,W,H,t,M,characterRenderer){
      الأسهم والنجوم والشارات بتمتد بره نقطة الارتكاز، فالبادينج لازم يساوي أوسع امتداد ليها. */
   var STK_PAD={arrow:[40,70],curve:[115,90],stars:[165,50],check:[45,55],badge:[110,60],price:[110,60]};
   /* مواضع الستيكرز: نفس النسب القديمة بالحرف، واللي بيتغيّر بس هو اللي بيتصادم مع عنصر تاني. */
-  var yPrice=H*.15;
+  var yPrice=(M.imgShape==='split')?H*SPLIT_PRICE_Y:H*.15;
   var P_PRICE=stkAnchor(W,H,stkBox,.80,yPrice/H,STK_PAD.price[0]*u,STK_PAD.price[1]*u);
   yPrice=P_PRICE.y;
   /* «ثابت محدود» = التوقيت القديم بعناصر كتير مع بعض. «متناغم مع المشهد/الكلام» (الافتراضي) = عنصر واحد
@@ -6942,6 +7039,9 @@ function renderFrame(ctx,W,H,t,M,characterRenderer){
     var mEdge=MASCOT_EDGE_PX*(W/MASCOT_EDGE_REF),mBodyW=MASCOT_BOX_W*ms;
     /* النصف السفلي وآخر اليمين بهامش صغير جداً: x = عرض الكادر − عرض الماسكوت − ٢٤ بكسل */
     var mY=bothSides?H*.10:Math.max(H*.5,stkBox.bottom-MASCOT_BOX_H*ms-mEdge);
+    /* وضع split بس + شخصية wolfphoto/wolf3d: الماسكوت في النص السفلي (أعلاه عند ٥٨٪ من الارتفاع) وعلى الهامش ٢٤ بكسل، فمايغطيش صورة المنتج
+       اللي فوق (حتى لو الجهتين مشغولين وكان هيروح الشريط العلوي). باقي الأوضاع بتفضل زي ما هي بالحرف. */
+    if(M.imgShape==='split'&&(M.character==='wolfphoto'||M.character==='wolf3d'))mY=Math.min(H*MASCOT_SPLIT_Y,Math.max(H*.5,stkBox.bottom-MASCOT_BOX_H*ms-mEdge));
     mx=mside==='right'?(W-mBodyW/2-mEdge):(mBodyW/2+mEdge);right=mside==='right';
     var f=clampN((t-b1+.2)/.4,0,1)+clampN((t-b2+.2)/.4,0,1);
     /* وضع حسب دور المشهد لما الاختيار يتفعّل — بيستخدم نفس دالة sceneRoleOf بتاعة الإيموجي. */
