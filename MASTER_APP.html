@@ -6341,6 +6341,32 @@ function checkPlan(shots,total,n,items){
 }
 
 /* Camera state inside one image at time t: crop-window position (fx,fy), zoom (sc, 1 = window fills the frame at its widest), mirror flag. */
+/* ---------- حركة الصورة الواحدة: Ken Burns (بند ٢٥٩، ١٧ ديسمبر ٢٠٢٦) ----------
+   لما يكون فيه صورة واحدة بس مرفوعة للمنتج، الكادر بيفضل ثابت ١٥ ثانية وده بيخليه ميّت.
+   القاعدة المطلوبة: زوم وانزياح سينمائي مستمر من ١٫٠ لـ١٫١٥ واتجاه الحركة بيتبدل كل ٣ ثوانٍ،
+   مع الحفاظ الكامل على وضع العرض المختار (immersive / split / backdrop / card) — الحركة بتتطبق
+   جوه نفس الصندوق، ومش بتغيّر الوضع نفسه. */
+var KB_ZOOM=1.15,KB_PERIOD=3,KB_PAN=.5;
+function kenBurnsAt(t){
+  var p=Math.max(0,Number(t)||0),cyc=Math.floor(p/KB_PERIOD),u=(p-cyc*KB_PERIOD)/KB_PERIOD;
+  var f=u*u*(3-2*u);/* easeInOut: الحركة تبدأ وتقف بنعومة في كل دورة */
+  /* الزوم: دورة تزوّم من ١ لـ١٫١٥ واللي بعدها ترجع، فالحركة مستمرة من غير قفزة */
+  var sc=(cyc%2===0)?(1+(KB_ZOOM-1)*f):(KB_ZOOM-(KB_ZOOM-1)*f);
+  /* الاتجاه: أربع جهات بالتبادل، كل ٣ ثوانٍ جهة */
+  var dir=cyc%4,pan=KB_PAN*(cyc%2===0?f:1-f),fx=.5,fy=.5;
+  if(dir===0){fx=.5-pan;fy=.5-pan}
+  else if(dir===1){fx=.5+pan;fy=.5-pan}
+  else if(dir===2){fx=.5+pan;fy=.5+pan}
+  else{fx=.5-pan;fy=.5+pan}
+  return {sc:sc,fx:clampN(fx,0,1),fy:clampN(fy,0,1),cycle:cyc,phase:u};
+}
+/* حالة الحركة اللي بتتطبق على اللقطة: مفيش تغيير لو الحركة مش مفعّلة */
+var KB_ON=false,KB_T=0;
+function kbApply(st){
+  if(!KB_ON||!st)return st;
+  var kb=kenBurnsAt(KB_T);
+  return {fx:kb.fx,fy:kb.fy,sc:(Number(st.sc)||1)*kb.sc,dx:st.dx||0,dy:st.dy||0,mir:st.mir};
+}
 function shotState(sh,t){
   var g=sh.segs,i;
   if(!g||!g.length)return {fx:.5,fy:.5,sc:1,dx:0,dy:0,mir:0};
@@ -6411,11 +6437,16 @@ function rrPath(ctx,bw,bh,r){ctx.beginPath();ctx.moveTo(-bw/2+r,-bh/2);ctx.arcTo
 /* صورة كاملة بدون قص (contain) في الصندوق الحالي، مع زوم اللقطة وزوم المستخدم؛ المركز عند الأصل */
 function drawContain(ctx,it,st,bw,bh){
   var c=it.c,iw=c.width,ih=c.height,uz=clampN(Number(it.zoom)||1,.8,1.6),k=Math.min(bw/iw,bh/ih)*st.sc*uz;
-  ctx.save();if(st.mir)ctx.scale(-1,1);ctx.drawImage(c,-iw*k/2,-ih*k/2,iw*k,ih*k);ctx.restore();
+  /* في أوضاع contain الصورة بتملأ الصندوق بالظبط، فأي إزاحة بتكشف فراغ. عشان كده الإزاحة
+     محدودة بالزيادة الفعلية في الحجم (st.sc-1) — يعني بتتحرك جوه الجزء اللي طلع بره الصندوق بس. */
+  var over=Math.max(0,(Number(st.sc)||1)-1),
+      dx=((Number(st.fx)||.5)-.5)*bw*over,
+      dy=((Number(st.fy)||.5)-.5)*bh*over;
+  ctx.save();if(st.mir)ctx.scale(-1,1);ctx.translate(dx,dy);ctx.drawImage(c,-iw*k/2,-ih*k/2,iw*k,ih*k);ctx.restore();
 }
 function drawCardFull(ctx,W,H,it,sh,t,xoff,alpha,shape,htTop){
   var c=it.c,iw=c.width,ih=c.height,mg=W*.03,bw=W-mg*2,bh=bw*ih/iw;
-  var r=W*.03,st=shotState(sh,t),z=st.sc,uz=clampN(Number(it.zoom)||1,.8,1.6);
+  var r=W*.03,st=kbApply(shotState(sh,t)),z=st.sc,uz=clampN(Number(it.zoom)||1,.8,1.6);
   if(shape==='immersive'){
     /* ملء الشاشة: cover كامل الكادر بحركة اللقطة من غير حواف سوداء (الزوم لا ينزل عن ١)، وتدرجان شفافان فوق */
     ctx.save();ctx.globalAlpha=alpha;ctx.translate(xoff,0);
@@ -6466,7 +6497,7 @@ function drawCardFull(ctx,W,H,it,sh,t,xoff,alpha,shape,htTop){
 }
 function drawCard(ctx,W,H,it,sh,t,xoff,alpha,shape,htTop){
   if(shape==='center'||shape==='top'||shape==='split'||shape==='backdrop'||shape==='immersive')return drawCardFull(ctx,W,H,it,sh,t,xoff,alpha,shape,htTop);
-  var bw=W*IMG_BOX_W,bh=H*IMG_BOX_H,st=shotState(sh,t),z=st.sc,c=it.c,iw=c.width,ih=c.height,uz=clampN(Number(it.zoom)||1,.8,1.6);
+  var bw=W*IMG_BOX_W,bh=H*IMG_BOX_H,st=kbApply(shotState(sh,t)),z=st.sc,c=it.c,iw=c.width,ih=c.height,uz=clampN(Number(it.zoom)||1,.8,1.6);
   ctx.save();ctx.globalAlpha=alpha;
   ctx.translate(W/2+xoff,H*IMG_BOX_CY);
   ctx.shadowColor='rgba(0,0,0,.45)';ctx.shadowBlur=W*.04;ctx.shadowOffsetY=H*.012;
@@ -6631,6 +6662,8 @@ function safeArea(W,H,platform){
 }
 /* حدود النص للفريم الحالي — بيقراها capFit وkinetic بدل الثوابت العامة لما تكون متظبطة. */
 var CAP_SAFE=null;
+/* false = المستطيل مخفي في الفترة دي (صمت فعلي في الصوت). null = السلوك العادي */
+var CAP_PILL_ON=null;
 /* مواضع الستيكرز: نفس النسب القديمة بالحرف، وبتتقص على المربع الآمن في وضع المنصة بس
    (الوضع العادي بيفضل زي ما هو). padX/padY = نص مقاس العنصر عشان ما يخرجش نصه بره المربع. */
 function stkAnchor(W,H,box,fx,fy,padX,padY){
@@ -6718,7 +6751,10 @@ function kinetic(ctx,W,H,text,local,y,size,fill,stroke,shake,win){text=emoSafe(t
     /* ٤ب) مستطيل الخلفية الداكن ما بيترسمش خالص لو النص فاضي أو لسه ما ظهرش حرف منه
        (فترات الصمت بين الجمل): شفافيته صفر بدل ما تبان كبسولة فاضية. */
     if(!String(text||'').trim())return;
-    if(!(wordIn(mot,local,0,wOpt).a>0))return;
+    /* فترة صمت جوه المشهد (من صوت الفيديو نفسه): مفيش مستطيل خالص */
+    if(CAP_PILL_ON===false)return;
+    /* الكلمة الأولى لازم تكون ظاهرة فعلاً مش على وشك الظهور: ألّا يبقى المستطيل سابق النص */
+    if(!(wordIn(mot,local,0,wOpt).a>.2))return;
     var maxLineW=0;lines.forEach(function(ln){if(ln.wd>maxLineW)maxLineW=ln.wd});
     if(!maxLineW)return;
     var pdx=Math.max(14,sz*.42),pdy=Math.max(8,sz*.26);
@@ -6788,6 +6824,47 @@ function drawUnderline(ctx,b,prog){
   ctx.strokeStyle=OUTL;ctx.lineWidth=13;ctx.stroke();
   ctx.strokeStyle='#ffd166';ctx.lineWidth=7;ctx.stroke();
   ctx.restore();
+}
+/* ---------- فواصل الصمت داخل المشهد (بند ٢٥٠/٢٥٤، ١٧ ديسمبر ٢٠٢٦) ----------
+   المشكلة: بين جملتين جوه نفس المشهد فيه فجوة صمت ~٠٫٥ ث، ومستطيل خلفية الكابشن كان بيفضل
+   ظاهر فاضي للحظة. الحل الجذري المطلوب: ربط المستطيل بالصوت الفعلي مش بالنص.
+   بنحسب من عيّنات الصوت نفسها (RMS لكل ٢٠ مللي) الفترات اللي الصوت فيها ساكت، وبنسيب
+   أول فترة (قبل بداية الكلام) وآخر فترة (بعد نهايته) عشان الكابشن في الافتتاحية ما يبقاش
+   من غير خلفية. النتيجة بتتخزن في الموديل مرة واحدة، والرسم بيقراها. */
+var SIL_THR=.012,SIL_MIN=.10,SIL_FRAME=.02;
+function silenceGapsOf(chans,sr,opt){
+  opt=opt||{};
+  var thr=opt.thr>0?opt.thr:SIL_THR,minGap=opt.minGap>0?opt.minGap:SIL_MIN,frame=opt.frame>0?opt.frame:SIL_FRAME;
+  if(!chans||!chans.length||!sr)return [];
+  var len=(chans[0]&&chans[0].length)||0;
+  if(!len)return [];
+  var step=Math.max(1,Math.round(sr*frame)),out=[],runStart=-1,firstVoiced=-1,i,c,k,end;
+  for(i=0;i<len;i+=step){
+    var sum=0,n=0;
+    end=Math.min(len,i+step);
+    for(c=0;c<chans.length;c++){var d=chans[c];if(!d)continue;for(k=i;k<end;k++){var v=Number(d[k])||0;sum+=v*v;n++}}
+    var voiced=(n?Math.sqrt(sum/n):0)>=thr;
+    if(voiced){
+      if(runStart>=0){if(firstVoiced>=0)out.push({s:runStart/sr,e:i/sr});runStart=-1}
+      if(firstVoiced<0)firstVoiced=i;
+    }else if(runStart<0)runStart=i;
+  }
+  return out.filter(function(g){return (g.e-g.s)>=minGap-1e-9});
+}
+/* نفس الحساب على AudioBuffer (بعد إضافة مقدمة الصوت lead عشان التوقيت يبقى بتوقيت الفيديو) */
+function voiceSilenceWindows(buf,lead){
+  try{
+    if(!buf||typeof buf.getChannelData!=='function')return [];
+    var n=Math.min(2,Number(buf.numberOfChannels)||1),chans=[],c;
+    for(c=0;c<n;c++)chans.push(buf.getChannelData(c));
+    var off=Number(lead)||0;
+    return silenceGapsOf(chans,Number(buf.sampleRate)||22050,{}).map(function(g){return {s:g.s+off,e:g.e+off}});
+  }catch(e){return []}
+}
+function inSilence(list,t){
+  if(!list||!list.length)return false;
+  for(var i=0;i<list.length;i++){if(t>=list[i].s&&t<=list[i].e)return true}
+  return false;
 }
 var PILL_LAST=null;
 function pill(ctx,W,H,text,x,y,size,bg,fg,s,box){text=emoSafe(text);
@@ -7112,6 +7189,8 @@ function renderFrame(ctx,W,H,t,M,characterRenderer){
   ctx.restore();
   /* backdrop: خلفية ملء الكادر من صورة المنتج الحالية، مكبرة ١.٠٨× ومموهة ومعتمة (بتتخزن، مفيش تمويه كل فريم) */
   if(M.imgShape==='backdrop'&&cur.c){var bdz=BACKDROP_BOX;ctx.drawImage(blurCover(cur.c,W,H,bdz.blur,bdz.zoom,bdz.dark),0,0,W,H)}
+  /* حركة الصورة الواحدة: بتتفعّل من الموديل (M.kb) وبتتطبق جوه رسم الكارت نفسه */
+  KB_ON=!!(M&&M.kb);KB_T=t;
   var slide=si>0&&sh.cut==='slide'&&sloc<.18,e2=slide?easeOut(sloc/.18):1,dir=si%2?1:-1;
   var htTop=null;/* وضع top بقى ثابت: مبقاش بيتحرك حسب الكلمة الكبيرة (bigWordTopY فاضلة كأداة قياس بس) */
   if(slide){drawCard(ctx,W,H,M.items[shots[si-1].img],shots[si-1],shots[si-1].end,-dir*W*.6*e2,1-e2*.6,M.imgShape,htTop)}
@@ -7120,6 +7199,7 @@ function renderFrame(ctx,W,H,t,M,characterRenderer){
      فآخر الفيديو كان بيتلاشى على خلفية خضرا بدل ما يقفل على أول فريم. */
   drawCard(ctx,W,H,cur,sh,t,slide?dir*W*.6*(1-e2):0,(si===0?1:clampN(sloc/.06,0,1)),M.imgShape,htTop);
   if(si>0&&sh.cut==='flash'&&sloc<.1){ctx.fillStyle='rgba(255,255,255,'+(.5*(1-sloc/.1))+')';ctx.fillRect(0,0,W,H)}
+  KB_ON=false;
   var stops=[0].concat(Array.isArray(M.bounds)?M.bounds:[]);
   var b1=stops[1]||M.total*0.2,b2=stops[Math.min(3,stops.length-1)]||stops[stops.length-1]||M.total*0.68;
   /* ٣) المشهد الحالي من حدود اللقطات الفعلية (نفس اللحظة اللي الصورة بتتغيّر فيها)، مش من توقيت الصوت */
@@ -7310,6 +7390,8 @@ function renderFrame(ctx,W,H,t,M,characterRenderer){
   var capText=ov,capLocal=sl;
   /* سطر واحد في المرة: النص بيتقسم لجمل قصيرة وكل جملة بتظهر لوحدها بمدة نسبية لعدد كلماتها */
   CAP_SAFE=safeArea(W,H,M.platform);
+  /* مستطيل الكابشن بيتخفي في أي فجوة صمت جوه المشهد، محسوبة من عيّنات الصوت (بند ٢٥٤) */
+  CAP_PILL_ON=inSilence(M&&M.silences,t)?false:null;
   /* كل جزء لازم يدخل سطر واحد بالظبط على مقاس النص المختار (مقاس المنطقة الآمنة)، فاللي بيتعرض
      على الشاشة سطر واحد فعلاً، وبعدين يختفي ويظهر اللي بعده. */
   var capSize=W*CAPTION.size*(pst?pst.size:1);
@@ -7325,7 +7407,7 @@ function renderFrame(ctx,W,H,t,M,characterRenderer){
   var capSegLocal=capWins.length?Math.max(0,sl-capWins[capI].start):capLocal;
   /* ٣) مدة الجزء بتتبعت للرسم، فكل كلماته بتكتمل قبل ما الجزء يتبدّل */
   if(capSeg)(window.kinetic||kinetic)(ctx,W,H,capSeg,capSegLocal,H*CAPTION.y,capSize,CAPTION.fill,CAPTION.stroke,false,capWins.length?(capWins[capI].end-capWins[capI].start):stageDur);
-  CAP_SAFE=null;
+  CAP_SAFE=null;CAP_PILL_ON=null;
   if(lb.ul&&capText)drawUnderline(ctx,CAP_BOX,clampN((capLocal-.9)/.5,0,1));
   /* إيموجي المكتبة: واحد بالكتير في المشهد، فوق الكابشن على اليمين. */
   if(M.emoji&&M.emoji[sc]){var aem=pop(b1+.75,b2-.05);
@@ -8210,7 +8292,9 @@ function getModel(voice,m,cfg){
     return out})();
   /* نفس الخمس خانات، بس باسم صريح: دي جمل المشاهد اللي بتتكتب على الشاشة (المشهد الأول = الهوك) */
   var sceneArr=[$('#o-ov1').value.trim(),$('#o-ov2').value.trim(),$('#o-ov3').value.trim(),$('#o-ov4').value.trim(),$('#o-ov5').value.trim()];
-  return {shots:shots,log:shots.log||[],hits:beatsOut?beatsOut.map(function(b){return b.peak}):[],firstLine:cfg.firstLine||'',check:checkPlan(shots,m.total,vItems.length,vItems),seed:seed,items:vItems,total:m.total,bounds:m.bounds,bg:$('#o-bg').value,pal:$('#o-pal').value,ptp:effPtype('single'),hook:$('#o-hook').value.trim(),
+  /* فواصل الصمت من عيّنات الصوت الفعلية (بند ٢٥٤): بتستخدمها خلفية الكابشن عشان تختفي في الصمت */
+  var silences=voiceSilenceWindows(voice&&voice.buf,m.lead);
+  return {shots:shots,log:shots.log||[],hits:beatsOut?beatsOut.map(function(b){return b.peak}):[],firstLine:cfg.firstLine||'',silences:silences,check:checkPlan(shots,m.total,vItems.length,vItems),seed:seed,items:vItems,total:m.total,bounds:m.bounds,bg:$('#o-bg').value,pal:$('#o-pal').value,ptp:effPtype('single'),hook:$('#o-hook').value.trim(),
     ov:sceneArr,scenes:sceneArr,
     /* بدايات السطور على المسار الزمني: بيستخدمها صوت الكتابة */
     captionCues:captionCues((function(){var sg=stageSegments({shots:shots,total:m.total});return sg.map(function(x){return x.start})})(),(function(){var sg=stageSegments({shots:shots,total:m.total});return sg.map(function(x){return sceneArr[x.stage]})})(),m.total),price:$('#o-price').value.trim(),
@@ -8218,6 +8302,8 @@ function getModel(voice,m,cfg){
     ctaMode:state.last&&state.last.link?'link':'message',emoji:emoPicks,
     character:({wolf3d:'wolf3d',wolfphoto:'wolfphoto',none:'none',cartoon:'cartoon'})[$('#o-character').value]||'none',psound:SND.sel||'none',
     platform:platformSel(),platPace:PLAT_PACE[platformSel()]||PLAT_PACE.auto,
+    /* صورة واحدة مرفوعة للمنتج = حركة Ken Burns تلقائية (بند ٢٥٩) */
+    kb:(IMGS.length===1),
     imgShape:(($('#o-imgshape')||{}).value)||'card',colors:(($('#o-colors')||{}).value||'').split(/\r?\n/).map(function(x){return String(x).trim()}),
     lib:{auto:($('#l-auto')?$('#l-auto').checked:true),mode:($('#l-mode')?$('#l-mode').value:'harmony'),best:$('#l-best').checked,fast:$('#l-fast').checked,excl:$('#l-excl').checked,lim:$('#l-lim').checked,arrow:$('#l-arrow').checked,curve:$('#l-curve').checked,curveFlip:$('#l-curve-flip').checked,ring:$('#l-ring').value,stars:$('#l-stars').checked,check:$('#l-check').checked,ul:$('#l-ul').checked,poseAuto:$('#l-poseauto').checked,mshape:$('#l-mshape').value,msize:Number($('#l-msize').value)||100,mascot:$('#l-mascot').checked,mside:$('#l-mside').value,wpLeft:$('#wp-left').checked,wpRight:$('#wp-right').checked,wpSwap:$('#wp-swap').checked,wpFull:$('#wp-full')?$('#wp-full').checked:false,g3:{size:clampN(Number($('#g3-size').value)||100,50,150),x:clampN(Number($('#g3-x').value)||0,-20,20),y:clampN(Number($('#g3-y').value)||0,-CHAR_Y_RANGE,CHAR_Y_RANGE),yaw:clampN(Number($('#g3-yaw').value)||0,-35,35),tilt:clampN(Number($('#g3-tilt').value)||0,-8,8)},wpSize:Number($('#wp-size').value)||100,wpTilt:Number($('#wp-tilt').value)||0,wpOff:{lx:clampN(Number($('#wp-lx').value)||0,-20,20),ly:clampN(Number($('#wp-ly').value)||0,-CHAR_Y_RANGE,CHAR_Y_RANGE),rx:clampN(Number($('#wp-rx').value)||0,-20,20),ry:clampN(Number($('#wp-ry').value)||0,-CHAR_Y_RANGE,CHAR_Y_RANGE)}}};
 }

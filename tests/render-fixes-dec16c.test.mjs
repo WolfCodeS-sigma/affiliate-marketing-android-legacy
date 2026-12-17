@@ -154,7 +154,7 @@ test('٤: نوافذ الشرح بتتحسب على مدة المشهد الصو
 test('٤ب: خلفية الكبسولة ما بتترسمش والنص فاضي أو لسه ما ظهرش', () => {
   const k = grab('kinetic');
   assert.match(k, /if\(!String\(text\|\|''\)\.trim\(\)\)return;/);
-  assert.match(k, /if\(!\(wordIn\(mot,local,0,wOpt\)\.a>0\)\)return;/);
+  assert.match(k, /if\(!\(wordIn\(mot,local,0,wOpt\)\.a>\.2\)\)return;/);
   /* والمستطيل بيتقفل لما مفيش عرض */
   assert.match(k, /if\(rw<=0\|\|rh<=0\)return;/);
 });
