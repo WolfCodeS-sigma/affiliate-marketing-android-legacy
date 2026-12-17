@@ -86,8 +86,8 @@ test('3: اللي المستخدم اختارله مرحلة بنفسه بيفض
 });
 
 /* ---------- 4) توليد الصورة ما يعلّقش الزرار ---------- */
-test('4: مهلة 30 ثانية للتوليد وبترجع الزرار لحاله في finally', () => {
-  assert.match(html, /IMG_GEN_TIMEOUT_MS=30000/);
+test('4: مهلة التوليد (٦٠ ثانية بعد دفعة ١٧ ديسمبر) وبترجع الزرار لحاله في finally', () => {
+  assert.match(html, /IMG_GEN_TIMEOUT_MS=60000/);
   assert.match(html, /return imgGenTimeout\(imgGen\(pr,\{product:brief,/);
   assert.match(html, /IMG_GEN_TIMEOUT_MS\)\.then\(function\(blob\)\{/);
   assert.match(html, /\}\)\.finally\(function\(\)\{IMG_BUSY\[id\]=false;if\(btn\)btn\.disabled=false;\}\);/);
