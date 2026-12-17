@@ -48,16 +48,10 @@ const SRC = [
   'var __dp="own";',
   'function effDplat(mode){return __dp}',
   'var store={get:function(){return 0},set:function(){return true}};',
-  /* ملفات الأوضاع وقواميس ١٧ ديسمبر ٢٠٢٦ (بنود ٢٥٨–٢٥٩) */
-  grabVar('MODE_PROFILES'), grabVar('AFF_BASE_TAGS'), grabVar('DIVERSE_HOOK_PATTERNS'),
-  html.match(/var FURN_SEG_NO_INVENT=[^\n]*\n/)[0],
-  html.match(/var modeProfileCompare=[^\n]*\n/)[0],
-  html.match(/var modeProfileFurniture=[^\n]*\n/)[0],
-  grab('currentProfile'), grab('profileGuidance'),
   grab('insBlock'), grab('tplBlock'), grab('hardRules'), grab('platBlock'), grab('buildPrompt'),
 ].join('\n');
 
-const factory = new Function(SRC + '\nreturn {buildPrompt:buildPrompt,specValueClip:specValueClip,SPEC_VALUE_MAX:SPEC_VALUE_MAX,capLenOf:capLenOf,CAP_LEN:CAP_LEN,materialHits:materialHits,materialsIn:materialsIn,specsText:specsText,materialLine:materialLine,setDp:function(d){__dp=d},INS_GENERAL:INS_GENERAL,INS_FURNITURE:INS_FURNITURE,INS_AFFILIATE:INS_AFFILIATE,HARD_RULES:HARD_RULES,TPL_PLAT:TPL_PLAT,hardRules:hardRules,HASH_TAGS_AFF:HASH_TAGS_AFF,HASH_TAGS_FURN:HASH_TAGS_FURN,MODE_PROFILES:MODE_PROFILES,AFF_BASE_TAGS:AFF_BASE_TAGS,DIVERSE_HOOK_PATTERNS:DIVERSE_HOOK_PATTERNS};');
+const factory = new Function(SRC + '\nreturn {buildPrompt:buildPrompt,specValueClip:specValueClip,SPEC_VALUE_MAX:SPEC_VALUE_MAX,capLenOf:capLenOf,CAP_LEN:CAP_LEN,materialHits:materialHits,materialsIn:materialsIn,specsText:specsText,materialLine:materialLine,setDp:function(d){__dp=d},INS_GENERAL:INS_GENERAL,INS_FURNITURE:INS_FURNITURE,INS_AFFILIATE:INS_AFFILIATE,HARD_RULES:HARD_RULES,TPL_PLAT:TPL_PLAT,hardRules:hardRules,HASH_TAGS_AFF:HASH_TAGS_AFF,HASH_TAGS_FURN:HASH_TAGS_FURN};');
 export const api = factory();
 
 export function buildPromptFor(ptp, opt) {
@@ -66,6 +60,6 @@ export function buildPromptFor(ptp, opt) {
   const s = { key: 'k', noon: opt.noon || '', amz: '', jumia: '', noonTpl: '' };
   return api.buildPrompt(opt.product || 'طقم بطانية قطن 4 قطع', opt.offers || 'خامة قطن، 4 قطع، مقاس 200×220', s,
     opt.aff || '', opt.buyer || { main_trigger: 'التوفير' }, opt.mode || 'single', ptp,
-    opt.rate == null ? 1 : opt.rate, opt.secs == null ? 0 : opt.secs, opt.picked || null, opt.noticeWords == null ? 0 : opt.noticeWords, opt.platform || 'auto', opt.profile || null);
+    opt.rate == null ? 1 : opt.rate, opt.secs == null ? 0 : opt.secs, opt.picked || null, opt.noticeWords == null ? 0 : opt.noticeWords, opt.platform || 'auto');
 }
 export { html };

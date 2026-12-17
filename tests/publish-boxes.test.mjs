@@ -62,8 +62,7 @@ test('رابط صفحة التحليل بيتعرض في الكارت بس، م�
   assert.match(html, /if\(!link&&pickedOffer&&\/\^https\?:\\\/\\\/\/i\.test\(String\(\(pickedOffer\.offer\|\|\{\}\)\.url\|\|''\)\)\)analysisLink=String\(pickedOffer\.offer\.url\);/);
   /* الرابط اللي بيتحفظ في الحملة هو analysisLink، واللي بيتنشر هو link (فاضي لو الخانة فاضية) */
   assert.match(html, /link:analysisLink,notes:bl\.notes\.concat/);
-  /* التعليق الأول بلا روابط في مسار الأفلييت (قرار ١٧ ديسمبر ٢٠٢٦) */
-  assert.match(html, /if\(link&&!isAffReply&&pin\.fb\.indexOf\(link\)<0\)pin\.fb\+='\\n'\+link;/);
+  assert.match(html, /if\(link&&pin\.fb\.indexOf\(link\)<0\)pin\.fb\+='\\n'\+link;/);
   assert.match(html, /if\(link&&ytDesc\.indexOf\(link\)<0\)ytDesc\+='\\n'\+link;/);
 });
 

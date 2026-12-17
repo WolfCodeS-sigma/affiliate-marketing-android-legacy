@@ -50,7 +50,7 @@ test('الاختيار بيتحفظ وبيوصل لموديل الرسم', () =>
   assert.match(html, /store\.set\('aff_tplat',tplat\)/);
   assert.match(html, /function platformSel\(\)\{return PLAT_LABEL\[tplat\]\?tplat:'auto'\}/);
   assert.match(html, /platform:platformSel\(\),platPace:PLAT_PACE\[platformSel\(\)\]\|\|PLAT_PACE\.auto,/);
-  assert.match(html, /buildPrompt\(product,offers,s,aff,buyer,mode,effPtype\(mode\),voiceSpeed\(\),videoTargetSecs\(\),pickedOffer,padW,platformSel\(\),prof\)/);
+  assert.match(html, /buildPrompt\(product,offers,s,aff,buyer,mode,effPtype\(mode\),voiceSpeed\(\),videoTargetSecs\(\),pickedOffer,padW,platformSel\(\)\)/);
 });
 
 test('الخانة ظاهرة في وضعي المقارنة والفردي (مش متخفية مع نوع المنتج)', () => {

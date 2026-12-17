@@ -13,19 +13,15 @@ const HEADERS = {
   'Accept-Language': 'ar-EG,ar;q=0.9,en;q=0.8',
   'User-Agent': MOBILE_UA
 };
-/* أقصى عدد تحويلات: ٥ (قرار المستخدم ١٧ ديسمبر ٢٠٢٦). التتبّع نفسه في wolf-compare-core.js
-   عشان يتختبر من غير شبكة. */
-const MAX_REDIRECTS = core.MAX_REDIRECTS;
+/* أقصى عدد تحويلات بنتبّعها للرابط المختصر (amzn.to وخلافه) */
+const MAX_REDIRECTS = 10;
 
 function isNative() {
   try { return !!(Capacitor && Capacitor.isNativePlatform && Capacitor.isNativePlatform()); } catch (e) { return false; }
 }
 
-/* طلب واحد بس، من غير أي تتبّع تحويلات عندنا: بيرجّع الحالة والهيدرز والوجهة زي ما الجهة التانية ردت.
-   في المتصفح العادي بنسيب المتصفح يتبع التحويل (redirect: follow) لأن الوضع اليدوي بيرجّع رد مبهم
-   من غير هيدر Location على أصل تاني. على أندرويد (CapacitorHttp) الرد ممكن يرجع 302 بهيدر Location،
-   والتتبّع بيحصل في readFollowingRedirects. */
-async function getOnce(url) {
+async function fetchPage(url) {
+  const started = Date.now();
   if (isNative()) {
     try {
       const res = await CapacitorHttp.get({
@@ -36,14 +32,11 @@ async function getOnce(url) {
         headers: HEADERS
       });
       const text = typeof res.data === 'string' ? res.data : (res.data == null ? '' : JSON.stringify(res.data));
-      return {
-        status: Number(res && res.status) || 0,
-        text: text,
-        headers: (res && res.headers) || {},
-        url: String((res && res.url) || url)
-      };
+      /* res.url = العنوان النهائي بعد التحويلات، وبيستخدم في تتبّع الروابط المختصرة */
+      const finalUrl = (res && (res.url || (res.headers && res.headers.location))) || url;
+      return { ok: res.status >= 200 && res.status < 300 && !!text, status: res.status, text: text, ms: Date.now() - started, url: String(finalUrl) };
     } catch (e) {
-      return { status: 0, text: '', headers: {}, url: url, error: (e && e.message) || String(e) };
+      return { ok: false, status: 0, text: '', error: (e && e.message) || String(e), ms: Date.now() - started, url: url };
     }
   }
   const controller = new AbortController();
@@ -59,30 +52,13 @@ async function getOnce(url) {
       headers: HEADERS
     });
     const text = await res.text();
-    const headers = {};
-    try { res.headers.forEach(function (v, k) { headers[k] = v; }); } catch (ignoreHeaders) {}
-    return { status: res.status, text: text, headers: headers, url: String(res.url || url) };
+    return { ok: res.ok && !!text, status: res.status, text: text, ms: Date.now() - started, url: String(res.url || url) };
   } catch (e) {
     const message = (e && e.name === 'AbortError') ? 'انتهت المهلة' : ((e && e.message) || String(e));
-    return { status: 0, text: '', headers: {}, url: url, error: message };
+    return { ok: false, status: 0, text: '', error: message, ms: Date.now() - started, url: url };
   } finally {
     clearTimeout(timer);
   }
-}
-
-/* قراءة صفحة المنتج: طلب واحد + تتبّع تحويلات لحد ٥ (link.amazon و amzn.to بيردوا 302). */
-async function fetchPage(url) {
-  const started = Date.now();
-  const r = await core.readFollowingRedirects(getOnce, url, { max: MAX_REDIRECTS });
-  return {
-    ok: !!r.ok,
-    status: r.status,
-    text: r.text || '',
-    ms: Date.now() - started,
-    url: String(r.url || url),
-    hops: r.hops || 0,
-    error: r.ok ? '' : (r.error || ('HTTP ' + r.status))
-  };
 }
 
 /* خطأ القراءة بيتسجل في سجل أخطاء التطبيق نفسه (logEvent في MASTER_APP.html)،
