@@ -1,7 +1,7 @@
 # بنية تطبيق «مسوّق شامل» (WOLF CODE S)
 
 مستند واحد يشرح إزاي التطبيق مبني: الملفات، خط البناء، الجسر بين الويب وأندرويد، ومسار الرندر.
-مكتوب من الكود نفسه (٦ ديسمبر ٢٠٢٦، main)، ومش بيوصف أي حاجة مش موجودة في المستودع.
+مكتوب من الكود نفسه (٦ ديسمبر ٢٠٢٦، main). آخر مراجعة: ١٧ ديسمبر ٢٠٢٦، بعد دفعة بنود ٢٥١–٢٦٠. المستند مش بيوصف أي حاجة مش موجودة في المستودع.
 
 ## نظرة عامة
 
@@ -12,12 +12,14 @@
 
 | الملف | إيه فيه |
 | --- | --- |
-| `MASTER_APP.html` | المصدر الوحيد للتطبيق: HTML + CSS + JavaScript في ملف واحد (حوالي ٦٢٦٠ سطر). أي تعديل في الواجهة أو المنطق بيحصل هنا. |
-| `src/secure-bridge.js` | الجسر: بيسجّل الـPlugins الأصلية على `window` (WolfSecureStore، WolfMediaSaver، WolfNativeTts) وبيعرّف `WolfNativePlatform`. |
+| `MASTER_APP.html` | المصدر الوحيد للتطبيق: HTML + CSS + JavaScript في ملف واحد. أي تعديل في الواجهة أو المنطق بيحصل هنا. |
+| `src/secure-bridge.js` | الجسر: بيسجّل الـPlugins الأصلية الأربعة على `window` (WolfSecureStore، WolfMediaSaver، WolfNativeTts، WolfImageConvert) وبيعرّف `WolfNativePlatform`. |
+| `src/wolf-compare.js` | جسر قراءة صفحات المنتج من جهاز المستخدم: طلب واحد عبر CapacitorHttp على أندرويد، ولفّه بـ`readFollowingRedirects`، وتسليم النص للمحرك النقي. |
+| `src/wolf-compare-core.js` | محرك المقارنة النقي (بدون DOM): تتبّع تحويلات 301/302/303/307/308، استخراج ASIN ومعرّف العرض، قراءة المواصفات والتقييمات، والتقييم المرجّح. |
 | `src/runtime-enhancements.js` | ملف التحسينات: بيبني كـbundle وبيلحق على دوال التطبيق بعد تحميلها. |
 | `src/wolf-bidi.js` | ترتيب النص المختلط (عربي + أرقام + لاتيني) قبل الرسم على الكانفس. |
 | `src/wolf-photo-character.js` | الشخصية الصورية Σ.W.C (مجموعتين صور: شمال ويمين). |
-| `native/android/...` | الـPlugins الأصلية: تخزين الأسرار في Keystore، حفظ الوسائط، والـTTS الأصلي. |
+| `native/android/...` | الـPlugins الأصلية: تخزين الأسرار في Keystore، حفظ الوسائط، الـTTS الأصلي، وفك ترميز الصور (`WolfImageConvertPlugin`: avif/HEIF → PNG لما الويب فيو يرفضها). |
 | `scripts/build-web.mjs` | بناء `www/` من المصدر + فحص إن الأجزاء الأساسية موجودة. |
 | `scripts/prepare-android.mjs` | تجهيز مشروع أندرويد (cap add/sync، نسخ الـPlugins، أيقونات بـsharp). |
 | `assets/` | الشخصيات (GLB ومجموعات صور)، الخطوط، الأصوات CC0، الإيموجي، والمراجع. |
@@ -33,15 +35,16 @@
 2. `npm run prepare:android`: بيجهّز مشروع أندرويد (`cap add android` لو مش موجود)، بينسخ ملفات الـPlugins، وبيولّد الأيقونات.
 3. `npm run android:debug`: `gradlew assembleDebug` بيطلع APK للتجربة.
 
-الـCI (`.github/workflows/build-apk.yml`) بيشغّل جوبين: بناء APK، واختبار محاكي (تثبيت + تشغيل).
+الـCI (`.github/workflows/build-apk.yml`) بيشغّل تلات جوبات: بناء Debug APK (فيه خطوة تشغيل الاختبارات)، بناء Release APK موقّع (بيشتغل على push لـ`main` بس)، واختبار محاكي (تثبيت + تشغيل).
 
 ## الجسر بين الويب وأندرويد
 
-`src/secure-bridge.js` بيسجّل تلات Plugins:
+`src/secure-bridge.js` بيسجّل أربع Plugins:
 
 - `WolfSecureStore`: تخزين وقراءة المفاتيح مشفّرة في Android Keystore. مفيش أي مفتاح مكتوب في الكود، ولا مفاتيح في المستودع.
 - `WolfMediaSaver`: حفظ الفيديو/الصور في معرض الجهاز.
 - `WolfNativeTts`: التعليق الصوتي بمحرك النظام.
+- `WolfImageConvert`: فك ترميز الصور الحديثة (avif/HEIF) على أندرويد وتحويلها PNG لما الويب فيو يرفضها (بند ٢٥٢).
 
 في المتصفح (من غير أندرويد) الكائنات دي مش موجودة، والتطبيق بيرجع لمسارات الويب.
 
