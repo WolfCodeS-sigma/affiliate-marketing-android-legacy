@@ -4530,30 +4530,6 @@ var THUMB_SIDE=160;
 function thumbOf(c){var s=THUMB_SIDE/Math.max(c.width,c.height);if(s>1)s=1;var t=mkCanvas(Math.max(1,Math.round(c.width*s)),Math.max(1,Math.round(c.height*s)));t.getContext('2d').drawImage(c,0,0,t.width,t.height);return t.toDataURL('image/jpeg',.8)}
 var HEIC_RE=/\.(heic|heif)$/i;
 function isHeicFile(f){return /image\/hei[cf]/i.test(String((f&&f.type)||''))||HEIC_RE.test(String((f&&f.name)||''))}
-var AVIF_RE=/\.avif$/i;
-function isAvifFile(f){return /image\/avif/i.test(String((f&&f.type)||''))||AVIF_RE.test(String((f&&f.name)||''))}
-/* فك ترميز أصلي على أندرويد: الويب فيو بيرفض بعض صور avif (خطأ السجل `69689.avif: تعذر قراءة الصورة`)،
-   والمحوّل الأصلي (ImageDecoder/BitmapFactory) بيفكّها ويحوّلها PNG بنفس أبعادها المصغّرة.
-   بيرجع نفس شكل decodeImageToCanvas عشان المسار اللي بعده ما يفرقش. */
-function nativeDecodeCanvas(blob,label){
-  var P=window.WolfImageConvert;
-  if(!P||typeof P.toPng!=='function')return Promise.reject(new Error('تعذر قراءة الصورة'+(label?(' — '+label):'')));
-  return new Promise(function(res,rej){
-    var fr=new FileReader();
-    fr.onerror=function(){rej(new Error('تعذر قراءة الصورة'+(label?(' — '+label):'')))};
-    fr.onload=function(){
-      var dataUrl=String(fr.result||'');
-      Promise.resolve(P.toPng({dataUrl:dataUrl})).then(function(r){
-        var out=(r&&r.dataUrl)||'';
-        if(!out)throw new Error('المحوّل الأصلي رجّع صورة فاضية');
-        return loadImgEl(out,label);
-      }).then(function(im){
-        res({canvas:toCanvas(im),srcW:im.naturalWidth||im.width,srcH:im.naturalHeight||im.height,via:'native'});
-      }).catch(function(e){rej(e instanceof Error?e:new Error('تعذر قراءة الصورة'+(label?(' — '+label):'')))});
-    };
-    fr.readAsDataURL(blob);
-  });
-}
 function loadImgEl(src,label){return new Promise(function(res,rej){var i=new Image();i.onload=function(){res(i)};i.onerror=function(){rej(new Error('تعذر قراءة الصورة'+(label?(' — '+label):'')))};i.src=src})}
 /* أبعاد الصورة من الهيدر بس، من غير فك ترميز: JPEG وPNG وWebP وGIF. بترجّع {w,h} أو null لو مش معروف. */
 function imageDimsFromHeader(b){
@@ -4569,18 +4545,6 @@ function imageDimsFromHeader(b){
       if(four==='VP8X')return {w:1+(b[24]|(b[25]<<8)|(b[26]<<16)),h:1+(b[27]|(b[28]<<8)|(b[29]<<16))};
       if(four==='VP8L'){var lbits=(b[21]|(b[22]<<8)|(b[23]<<16)|(b[24]<<24))>>>0;return {w:1+(lbits&0x3fff),h:1+((lbits>>14)&0x3fff)}}
       if(four==='VP8 ')return {w:(b[26]|(b[27]<<8))&0x3fff,h:(b[28]|(b[29]<<8))&0x3fff};
-      return null;
-    }
-    /* AVIF/HEIF: حاوية ISOBMFF (ftyp)، والأبعاد جوه بوكس ispe. من غير القراءة دي التصغير
-       عند الفك ما بيحصلش، والصورة الكبيرة بتتفك بحجمها الكامل (بند ٢ من دفعة ١٧ ديسمبر ٢٠٢٦). */
-    /* أول بوكس في ملف AVIF/HEIF هو ftyp، يعني الحروف بتبدأ عند البايت الرابع (قبلها مقاس البوكس) */
-    if(b[4]===0x66&&b[5]===0x74&&b[6]===0x79&&b[7]===0x70){
-      for(var q=0;q+16<=b.length;q++){
-        if(b[q]===0x69&&b[q+1]===0x73&&b[q+2]===0x70&&b[q+3]===0x65){
-          var aw=((b[q+8]<<24)|(b[q+9]<<16)|(b[q+10]<<8)|b[q+11])>>>0,ah=((b[q+12]<<24)|(b[q+13]<<16)|(b[q+14]<<8)|b[q+15])>>>0;
-          if(aw>0&&ah>0&&aw<100000&&ah<100000)return {w:aw,h:ah};
-        }
-      }
       return null;
     }
     if(b[0]===0xff&&b[1]===0xd8){
@@ -4626,8 +4590,8 @@ function decodeImageToCanvas(blob,label){
         c.getContext('2d').drawImage(bmp,0,0);
         return {canvas:c,srcW:(dims&&dims.w)||bmp.width,srcH:(dims&&dims.h)||bmp.height,via:scaled?'bitmap-scaled':'bitmap'};
       }finally{if(bmp.close)bmp.close()}
-    }).catch(function(){return viaImg().catch(function(e){return nativeDecodeCanvas(blob,label).catch(function(){throw e})})});
-  },function(){return viaImg().catch(function(e){return nativeDecodeCanvas(blob,label).catch(function(){throw e})})});
+    }).catch(function(){return viaImg()});
+  },function(){return viaImg()});
 }
 function toCanvas(img){
   var w=img.naturalWidth||img.width,h=img.naturalHeight||img.height,s=Math.min(1,MAXPX/Math.max(w,h));
@@ -5241,10 +5205,7 @@ var IMG_ROLES=[
   {id:'use2',label:'الاستخدام — زاوية تانية',stage:2,idx:1,pos:'after_use',extra:', wide lifestyle shot in a bright modern bedroom showing the product in daily use from a different angle, warm natural light, no text'},
   {id:'result',label:'النتيجة',stage:3,idx:2,pos:'end',extra:''}
 ];
-/* مهلة توليد صورة المشكلة: ٦٠ ثانية بدل ٣٠ (قرار المستخدم ١٧ ديسمبر ٢٠٢٦، بعد خطأ السجل
-   `خدمة الصور ما ردتش خلال 30 ثانية`). الخدمات المجانية بتستنى على طابور مشترك، و٣٠ ثانية
-   كانت بتقطع طلبات سليمة وهي لسه في الدور. */
-var IMG_BUSY={},LINE_OF_ROLE={problem:0,use:2,use2:2,result:3},IMG_GEN_TIMEOUT_MS=60000;
+var IMG_BUSY={},LINE_OF_ROLE={problem:0,use:2,use2:2,result:3},IMG_GEN_TIMEOUT_MS=30000;
 /* صورة النتيجة = صورة واحدة فيها «قبل» (صورة المشكلة) و«بعد» (صورة المنتج الحقيقية) ولقطة قريبة لتفصيلة المنتج.
    بتتركب محلياً على مقاس الفيديو 9:16، من غير أي خدمة صور ومن غير أي طلب شبكة. */
 function composePanel(g,src,x,y,w,h,zoom){
