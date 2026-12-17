@@ -347,6 +347,12 @@ details.card>summary::-webkit-details-marker{display:none}
           <button type="button" data-analysis-mode="compare" aria-pressed="true">مقارنة العروض</button>
           <button type="button" data-analysis-mode="single" aria-pressed="false">منتج فردي</button>
         </div>
+        <!-- تبويب داخلي لوضع المقارنة (بند ٢٥٨، ١٧ ديسمبر ٢٠٢٦): شامل افتراضي، وتوصية مشروطة بالاستخدام -->
+        <div class="seg" id="cmp-profile" role="group" aria-label="وضع المقارنة" style="margin-bottom:6px;width:100%">
+          <button type="button" data-cmp-profile="compare_full" aria-pressed="true">مقارنة شاملة (الافتراضي)</button>
+          <button type="button" data-cmp-profile="compare_conditional" aria-pressed="false">توصية مشروطة (حسب الاستخدام)</button>
+        </div>
+        <p class="hint" id="cmp-profile-hint"></p>
         <div class="seg" id="ptype" role="group" aria-label="نوع المنتج" style="margin-bottom:6px;width:100%" hidden>
           <button type="button" data-ptype="general" aria-pressed="true">منتجات عامة</button>
           <button type="button" data-ptype="affiliate" aria-pressed="false">منتجات أفلييت</button>
@@ -354,6 +360,15 @@ details.card>summary::-webkit-details-marker{display:none}
           <button type="button" data-ptype="service" aria-pressed="false">خدمة</button>
         </div>
         <p class="hint" id="ptype-hint" hidden></p>
+        <!-- شرائح المفروشات (بند ٢٥٨): الافتراضي «عام/متوازن» بنفس البرومبت القديم بالحرف -->
+        <div class="seg" id="furn-seg" role="group" aria-label="الشريحة المستهدفة للمفروشات" style="margin-bottom:6px;width:100%" hidden>
+          <button type="button" data-furn-seg="furn_balanced" aria-pressed="true">عام / متوازن (الافتراضي)</button>
+          <button type="button" data-furn-seg="furn_brides" aria-pressed="false">عرائس وتجهيز شقق</button>
+          <button type="button" data-furn-seg="furn_mothers" aria-pressed="false">أمهات وستات بيوت</button>
+          <button type="button" data-furn-seg="furn_wholesale" aria-pressed="false">تجار جملة ومحلات</button>
+          <button type="button" data-furn-seg="furn_clearance" aria-pressed="false">تصفية وكميات محدودة</button>
+        </div>
+        <p class="hint" id="furn-seg-hint" hidden></p>
         <div class="seg" id="dplat" role="group" aria-label="منصة البيع أو النشر" style="margin-bottom:6px;width:100%" hidden>
           <button type="button" data-dplat="amazon" aria-pressed="false">أمازون</button>
           <button type="button" data-dplat="noon" aria-pressed="false">نون</button>
@@ -1544,6 +1559,36 @@ function shotWordAllowed(w){
   return !!shotWordNorm(w);
 }
 /* عدد الهاشتاجات: 5 لكل الأنواع و3 في المفروشات بس (قرار المستخدم ١٥ ديسمبر ٢٠٢٦) */
+/* ---------- قاموس قوالب العربون والشحن (المفروشات) — بند ٢٥٩، ١٧ ديسمبر ٢٠٢٦ ----------
+   نص المستخدم بنفسه، والتطبيق بيختار منه بالتناوب ويحطه في آخر التعليق الأول للمفروشات.
+   قيمة العربون ٥٠٠ جنيه وشروط شركة الشحن مثبتة هنا في الكود، مش من الموديل. */
+var FURNITURE_DEPOSIT_TEMPLATES=[
+  '📦 الشحن متاح لجميع المحافظات والدفع عند الاستلام لشركة الشحن.\n⚠️ لتأكيد الجدية وحجز الأوردر: يُدفع عربون جدية شحن يبدأ من 500 جنيه (يُخصم من إجمالي الفاتورة)، وفي حال عدم الاستلام تُطبق أحكام شركة الشحن بخصوص مصاريف الشحن ذهاباً وإياباً.',
+  '🚚 توصيل لباب البيت في كل محافظات مصر والدفع عند الاستلام.\n📌 نظام الحجز: يُشترط تحويل عربون جدية شحن (لا يقل عن 500 جنيه) قبل خروج الشحنة، ويُخصم بالكامل عند الاستلام (تُطبق شروط شركة الشحن في حال الرفض أو الاسترجاع).',
+  '✨ متاح البيع قطاعي وجملة مع الشحن لأي محافظة والدفع عند الاستلام.\n🔒 لتأكيد الطلب: يتم تحويل عربون جدية شحن يبدأ من 500 جنيه قبل الشحن لتغطية التكاليف اللوجستية، وتُطبق قواعد شركة الشحن المعتمدة في حالة عدم الاستلام.',
+  '🏡 اطلبي الآن ويصلك الأوردر لأي محافظة والدفع عند الاستلام.\n📋 تنبيه الحجز: يُدفع عربون جدية شحن بقيمة لا تقل عن 500 جنيه قبل الشحن ويُخصم من الحساب النهائي، مع تطبيق شروط شركة الشحن بخصوص الذهاب والعودة في حال عدم الاستلام.',
+  '📦 شحن سريع لكل المحافظات والدفع عند الاستلام لمندوب الشحن.\n✅ لتثبيت الحجز: مطلوب عربون جدية شحن يبدأ من 500 جنيه قبل الشحن (يُخصم من ثمن الأوردر)، وتخضع مصاريف الشحن في حال الرفض لأحكام شركة الشحن.'
+];
+/* مكتبة ١٥ هوك متنوع (بند ٢٥٩): مرجع للموديل يمنع تكرار نفس قالب السؤال في كل منشور */
+var DIVERSE_HOOK_PATTERNS=[
+  'سؤال المشكلة اليومية المباشرة (مثال: بتعاني من كركبة [المكان] كل يوم؟)',
+  'سؤال الخطأ الشائع (مثال: ليه لسه بتستخدم الطريقة القديمة في [المهمة] وبتضيع وقتك؟)',
+  'سؤال الفضول والنتيجة (مثال: إيه اللي يحصل لو قدرت تخلص [المهمة] في نص الوقت؟)',
+  'سؤال المقارنة الذكية (مثال: تفتكر الفرق يستاهل بين الحل العادي والحل الذكي ده؟)',
+  'سؤال توفير المال/المجهود (مثال: كام مرة اشتريت حاجة رخيصة وباظت من أول أسبوع؟)',
+  'سؤال اللحظة الحرجة (مثال: بتعمل إيه لما [موقف طارئ في البيت/المطبخ] يحصل فجأة؟)',
+  'سؤال التحدي السريع (مثال: تتوقع القطعة الصغيرة دي تقدر تحل أكبر أزمة في [المكان]؟)',
+  'سؤال التجربة الواقعية (مثال: جربت قبل كده ترتب [المكان] من غير ما تاخد مساحة زيادة؟)',
+  'سؤال التساؤل الاستنكاري (مثال: معقول لسه بتشيل هم [المشكلة] والحل أبسط مما تتخيل؟)',
+  'سؤال التحديد الدقيق (مثال: لو مطبخك/بيتك مساحته محدودة، إزاي بتستغل كل زاوية؟)',
+  'سؤال الحيرة قبل الشراء (مثال: محتار تختار أنهي نوع ومش عايز تندم بعد الدفع؟)',
+  'سؤال المفاجأة العملية (مثال: تعرف إن تفصيلة بسيطة زي دي ممكن تريحك طول اليوم؟)',
+  'سؤال المعيار الخفي (مثال: إزاي تفرق بين الخامة اللي تعيش معاك وبين الشكل بس؟)',
+  'سؤال التنظيم والترتيب (مثال: نفسك تفتح [الدرج/الدولاب] وتلاقي كل حاجة في مكانها؟)',
+  'سؤال القرار الذكي (مثال: ليه تدفع أكتر في حل معقد لما في حل عملي وأبسط بكتير؟)'
+];
+/* ٣ هاشتاجات أساسية ثابتة في كل منشور أفلييت (بند ٢٥٩) + ٢ خاصين بالمنتج = ٥ بالظبط */
+var AFF_BASE_TAGS=['#حلول_ذكية','#تنظيم_المطبخ','#أدوات_المطبخ'];
 /* ---------- قاموس جمل السعر والخصم للرد على التعليق (الأفلييت) ----------
    بند ٢٥٧، ١٧ ديسمبر ٢٠٢٦: الرد على التعليق = جملة من القاموس ده + رابط الأفلييت المختصر + سطر
    الإفصاح، ومفيش أي شرح تاني. التطبيق بيختار بالتناوب عشان الجملة ما تتكررش في كل منشور. */
@@ -1912,7 +1957,7 @@ function tplBlock(ptp,dp){
 var WPS_SPEECH=2.1,DUR_TOL=.03,SPEED_MIN=.1,SPEED_MAX=2;
 /* معدل النطق الحقيقي المقاس على الموبايل (تقرير المستخدم ١٦ ديسمبر ٢٠٢٦): ١٥ ثانية طلعت ٢٥،
    لأن الحساب القديم كان على ٣٫١ كلمة/ث (سرعة المحرك المحلي) ومحرك Android بينطق ~٢٫١. */
-function buildPrompt(product,offers,s,aff,buyer,mode,ptp,rate,targetSecs,picked,noticeWords,platform){
+function buildPrompt(product,offers,s,aff,buyer,mode,ptp,rate,targetSecs,picked,noticeWords,platform,profile){
   var noon=s.noon.split(/\n+/).map(function(x){return x.trim()}).filter(Boolean);
   var isUrl=/^https?:\/\//i.test(aff||''),isCode=!!aff&&!isUrl,isSingle=mode==='single';
   var noManualLink=!String(aff||'').trim();
@@ -1925,6 +1970,7 @@ function buildPrompt(product,offers,s,aff,buyer,mode,ptp,rate,targetSecs,picked,
       capLoSh=Math.max(15,CAP_LEN.tt[0]-capPad),capHiSh=Math.max(capLoSh+5,CAP_LEN.tt[1]-capPad);
   var modeGuidance=isSingle?'وضع العمل الحالي: منتج فردي مباشر. حلّل منتجاً واحداً فقط مما كتبه المستخدم. ممنوع مقارنة المتاجر أو الأسعار أو البدائل، وممنوع جداول المقارنة أو اختيار صفقة. اعتبر التفاصيل وصفاً ومميزات للمنتج، واكتب المحتوى مباشرة حوله.':'وضع العمل الحالي: مقارنة العروض. قارن البيانات التي قدمها المستخدم فقط ولا تخترع أسعاراً أو تفاصيل. وفي وضع المقارنة حدّد «الفئة الأنسب» لكل منتج أو عرض في المدخلات في سطر قصير لكل واحد، بالأرقام الموثقة فقط (السعر، التقييم، عدد المواصفات): مثلاً «الأوفر لميزانية محدودة» و«الأعلى مواصفات للاستخدام الشاق». ممنوع أي فئة مش مدعومة برقم موثق.';
   var isFurn=ptp==='furniture';
+  var condMode=!!(profile&&profile.key==='compare_conditional')||(!profile&&modeProfileCompare==='compare_conditional'&&mode!=='single');
   /* المفروشات بتتباع بالتواصل المباشر، فمفيش أي إشارة لرابط أفلييت أو كود خصم في أي نص (قرار المستخدم ١٥ ديسمبر ٢٠٢٦) */
   var linkGuidance=isFurn?'المفروشات بتتباع بالتواصل المباشر: ممنوع أي رابط شراء أو رابط أفلييت أو كود خصم في الكابشنات أو التعليقات أو المشاهد، وممنوع {{LINK}}. وجّه العميل للتواصل عبر رسائل الصفحة أو الواتساب المربوط بالصفحة وطلب الكتالوج الكامل والسعر في الخاص.':noManualLink?(pickedUrl?'المستخدم مختارش رابط في خانة الشراء، والرابط الصح هو رابط العرض المختار المذكور فوق. استخدم {{LINK}} للينك ده بالظبط، وممنوع تخترع أي رابط تاني أو تكتب عنوان موقع في الكابشنات أو التعليقات المثبتة أو الردود.':'لم يُدخل المستخدم رابطاً أو كوداً في خانة رابط الشراء/الأفلييت. ممنوع اختراع أو إنشاء أي رابط بحث أو رابط متجر أو رابط خارجي، وممنوع كتابة {{LINK}} أو وضع عنوان موقع في الكابشنات أو التعليقات المثبتة أو الردود. اكتب التعليقات والردود بمحتواها الطبيعي المعتاد من دون رابط ومن دون استبدالها بعبارة CTA جديدة.'):'استخدم فقط الرابط أو الكود الذي أدخله المستخدم في خانة الرابط. لا تنشئ أي روابط بديلة أو روابط بحث.';
   var typeLine='نوع المنتج المختار من المستخدم: '+({general:'منتج مادي عام',affiliate:'منتج أفلييت من متجر إلكتروني',furniture:'مفروشات',service:'خدمة'}[ptp]||'منتج عام')+'.';
@@ -1943,14 +1989,22 @@ function buildPrompt(product,offers,s,aff,buyer,mode,ptp,rate,targetSecs,picked,
     rateLine='مدة الفيديو المستهدفة: '+Math.round(secT)+' ثانية على سرعة نطق '+rateN.toFixed(1)+'× (التطبيق بيشغّل الصوت بالسرعة دي بالظبط). المطلوب تعليق صوتي من '+wLo+' إلى '+wHi+' كلمة في الخمس مشاهد مع بعض (المدة × السرعة × '+WPS+' كلمة في الثانية)، وموزّعة على المشاهد بحسب مدتها. قواعد طول الكابشن حسب المنصة ما بتتغيرش لأنها نص مكتوب مش منطوق.';
   }
   var tagN=isFurn?HASH_TAGS_FURN:HASH_TAGS_AFF;
-  var promptOut=modeGuidance+'\n'+linkGuidance+'\n'+baitLine+'\n'+(seasonLine?seasonLine+'\n':'')+typeLine+'\n'+platLine+'\n'+rateLine+'\n\n'+insBlock(ptp)+tplBlock(ptp,effDplat(mode))+'\n\n'+hardRules(tagN)+'\n\n'+'أنت استراتيجي تسويق فيرال وخبير SEO وكاتب إعلانات باللهجة المصرية. هذه هي المرحلة الإبداعية الثانية، وقد انتهى تحليل Buyer Trigger الخاص بالمنتج. يجب أن تُبنى كل كلمة في الهوك والسكريبت والكابشن والشروح على هذا التحليل تحديداً، ولا تستخدم قوالب عامة أو تكراراً محفوظاً.\n\n'+
+  /* قواعد SEO الإلزامية وهوكات متنوعة للأفلييت (بند ٢٥٩، ١٧ ديسمبر ٢٠٢٦) */
+  var seoLine=isFurn?'':('قواعد SEO الإلزامية لكابشن الأفلييت (صفحة «حلول ذكية»):\n'+
+    '- ادمج كلمات دلالية زي (مطبخ، تنظيم، عملي، حلول ذكية) في أول سطرين من كل كابشن أفلييت، من غير حشو.\n'+
+    '- الهاشتاجات: ٣ هاشتاجات أساسية ثابتة بنفس النص ('+AFF_BASE_TAGS.join(' ')+') + هاشتاجين خاصين بالمنتج = '+tagN+' بالظبط.\n'+
+    '- ممنوع تثبيت رقم سعر جامد جوه الكابشن؛ بدل الرقم اكتب إن السعر المحدّث ونسبة الخصم موجودين في التعليقات.\n');
+  var hookLine=isFurn?'':('تنويع الهوك: ممنوع تكرر نفس قالب السؤال في كل منشور. اختار قالباً واحداً من المكتبة دي وابنِ عليه سؤال الهوك، وخلي الهوكات التلاتة من تلات قوالب مختلفة:\n'+DIVERSE_HOOK_PATTERNS.map(function(h,i){return '  '+(i+1)+') '+h}).join('\n')+'\n');
+  /* قواعد ملف الوضع (MODE_PROFILES) بتتضاف بعد إرشاد الوضع وقبل تعليمات النوع، فالافتراضي بلا أي إضافة */
+  var profileLine=profileGuidance(profile||currentProfile(mode,ptp));
+  var promptOut=modeGuidance+profileLine+'\n'+linkGuidance+'\n'+baitLine+'\n'+(seasonLine?seasonLine+'\n':'')+typeLine+'\n'+platLine+'\n'+rateLine+'\n'+seoLine+hookLine+'\n'+insBlock(ptp)+tplBlock(ptp,effDplat(mode))+'\n\n'+hardRules(tagN)+'\n\n'+'أنت استراتيجي تسويق فيرال وخبير SEO وكاتب إعلانات باللهجة المصرية. هذه هي المرحلة الإبداعية الثانية، وقد انتهى تحليل Buyer Trigger الخاص بالمنتج. يجب أن تُبنى كل كلمة في الهوك والسكريبت والكابشن والشروح على هذا التحليل تحديداً، ولا تستخدم قوالب عامة أو تكراراً محفوظاً.\n\n'+
   'المنتج: '+product+'\n\nتفاصيل المنتج والعروض التي أدخلها المستخدم:\n'+(offers||'(لا توجد تفاصيل إضافية؛ لا تخترع مواصفات أو أسعاراً)')+'\n\n'+(pickedLine?pickedLine+'\n\n':'')+(specsLine?specsLine+'\n\n':'')+matLine+'\n\n'+
   'تحليل سيكولوجية الشراء السابق (مرجع إلزامي للمخرجات):\n'+JSON.stringify(buyer||{})+'\n\n'+
   (ptp==='affiliate'?'أكواد خصم نون المتاحة: '+(noon.length?noon.join(' ، '):'لا يوجد')+'\n':'')+
   (!isFurn&&aff?('المستخدم لديه '+(isUrl?'رابط أفلييت جاهز':'كود خصم')+' للمنتج. لا تكتبه أنت ولا تغيّره أبداً، استخدم العلامة {{LINK}} فقط وسيُستبدل آلياً بالنص الأصلي حرفياً.\n'):'')+'\n'+
   'المطلوب كـ JSON وبالعربية المصرية، عدا image_prompts بالإنجليزية:\n'+
   '- price_short: '+(isFurn?'عبارة قصيرة جداً من كلمتين إلى ثلاث كلمات بحد أقصى تدعو للسؤال عن السعر (مثال: «اسأل عن السعر» أو «التفاصيل في الخاص»)، ولا تكتب أي رقم سعر ولا جملة كاملة.':'سعر مختصر من مدخلات المستخدم فقط، وإلا نص فارغ.')+'\n'+
-  '- reason: '+(isSingle?'وصف موجز لقيمة المنتج وسبب ملاءمته للمشكلة المحددة، دون أي مقارنة متاجر ودون اختيار منصة (المنصة اختارها المستخدم بنفسه).':'سبب اختيار العرض المختار في سطر، وبعده سطر قصير لكل منتج أو عرض في المدخلات يحدد فئته الأنسب («الأوفر لميزانية محدودة»، «الأعلى مواصفات للاستخدام الشاق»، «الأعلى تقييم») بالأرقام الموثقة فقط، وممنوع فئة مش مدعومة برقم.')+'\n'+
+  '- reason: '+(isSingle?'وصف موجز لقيمة المنتج وسبب ملاءمته للمشكلة المحددة، دون أي مقارنة متاجر ودون اختيار منصة (المنصة اختارها المستخدم بنفسه).':(condMode?'لكل عرض سطر واحد بالشكل «لو استخدامك/ميزانيتك كذا اختار [اسم العرض] لأنه [سبب عملي من الأرقام الموثقة]»، من غير أي فائز مطلق ولا كلمة «الأفضل».':'سبب اختيار العرض المختار في سطر، وبعده سطر قصير لكل منتج أو عرض في المدخلات يحدد فئته الأنسب («الأوفر لميزانية محدودة»، «الأعلى مواصفات للاستخدام الشاق»، «الأعلى تقييم») بالأرقام الموثقة فقط، وممنوع فئة مش مدعومة برقم.'))+'\n'+
   '- price_summary: '+(isFurn?'نص فارغ دائماً (لا أسعار للمفروشات).':'ملخص الأسعار المذكورة فقط.')+'\n'+
   '- keywords: 5 عبارات بحث مصرية دقيقة عن المنتج.\n'+
   '- hooks: ثلاثة هوكات مختلفة فعلاً، كل هوك سؤال فيروسي قوي يعرض المشكلة نفسها ويحرّك فضول المشاهد ليعرف الإجابة، مستخرج من main_trigger وviral_visual_hook، يُقال ويُكتب في أول ثانية، وكل واحد أقل من 10 كلمات.\n'+
@@ -1984,7 +2038,7 @@ function buildPrompt(product,offers,s,aff,buyer,mode,ptp,rate,targetSecs,picked,
      في الأفلييت: المثبت يوجّه لفتح الردود، والرد فيه 3 كلمات تحفيزية + الرابط بس.
      في المفروشات: مفيش رد خالص، والمثبت يوجّه للرسائل الخاصة أو الواتساب وطلب الكتالوج. */
   (isFurn
-    ? '- fb_pinned: تعليق مثبت فيه تفاصيل المنتج الأساسية، ويوجّه العميل للتواصل عبر رسائل الصفحة أو الواتساب المربوط بالصفحة وطلب الكتالوج الكامل والسعر في الخاص. ممنوع فيه أي إشارة لأي مكان تاني غير الرسائل الخاصة أو الواتساب، وممنوع «التفاصيل في التعليقات»، وممنوع أي رابط أو رقم سعر.\n'
+    ? '- fb_pinned: تعليق مثبت فيه تفاصيل المنتج الأساسية، ويوجّه العميل للتواصل عبر رسائل الصفحة أو الواتساب المربوط بالصفحة وطلب الكتالوج الكامل والسعر في الخاص. ممنوع فيه أي إشارة لأي مكان تاني غير الرسائل الخاصة أو الواتساب، وممنوع «التفاصيل في التعليقات»، وممنوع أي رابط أو رقم سعر. وممنوع تكتب شروط العربون أو الشحن — التطبيق بيضيف قالب العربون والشحن تلقائياً في آخر التعليق الأول.\n'
     : '- fb_pinned: التعليق الأول (المثبت) فيه ملخص سريع لقيمة المنتج أو نتيجة المقارنة في جملتين أو تلاتة، و**بدون أي رابط نهائياً** (ممنوع أي رابط أو علامة رابط أو عنوان موقع أو دومين). ممنوع فيه «التفاصيل في التعليقات»، وبدلها جملة قصيرة واحدة تطلب من القارئ يفتح الردود (Replies) على التعليق لأن الرابط هناك.\n'+
       '- fb_reply: نص فارغ. الرد على التعليق بيتبني في التطبيق: جملة السعر/الخصم + رابط الأفلييت + سطر الإفصاح، وممنوع تكتبه هنا.\n')+
   '- tt_pinned: '+(isCode?'التعليق يحتوي كود الخصم {{LINK}} مع التوجيه للبايو.':'التعليق يلخّص التفاصيل ويوجه للرابط في البايو ولا يضع رابطاً مباشراً.')+'\n'+
@@ -2056,6 +2110,16 @@ function distinctReply(comment,reply,link){
   if(!r||r===c||(c&&r.indexOf(c)>=0))r='الرابط في الرد';
   if(link&&r.indexOf(link)<0)r+='\n'+link;
   return r;
+}
+/* ضمان الهاشتاجات الأساسية في كابشن الأفلييت: التلاتة الثابتة الأول، وبعدهم هاشتاجات المنتج
+   لحد الحد الأقصى. مفيش تكرار، ومفيش زيادة عن العدد المطلوب. */
+function ensureAffBaseTags(text,max){
+  var n=Number(max)||HASH_TAGS_AFF,parts=splitTrailingTags(text),found=(parts.tags.match(/#[^\s#]+/g)||[]),out=[],seen={};
+  AFF_BASE_TAGS.forEach(function(t){if(!seen[t]){seen[t]=1;out.push(t)}});
+  found.forEach(function(t){if(out.length<n&&!seen[t]){seen[t]=1;out.push(t)}});
+  var body=String(parts.body||'').trim();
+  if(!body)return String(text||'').trim();
+  return body+'\n\n'+out.slice(0,n).join(' ');
 }
 function capTags(t,max){var n=0;return String(t||'').replace(/#[^\s#]+/g,function(m){n++;return n<=max?m:''}).replace(/[ \t]{2,}/g,' ').replace(/[ \t]+\n/g,'\n')}
 /* بعد التوليد: أي سطر بيبدأ برقم بند أو باسم خانة بيتشال (قرار المستخدم ١٥ ديسمبر ٢٠٢٦).
@@ -2459,6 +2523,92 @@ function setAnalysisMode(mode){
      المستخدم هو اللي بيختار العرض من جدول المقارنة، مش الموديل. */
   $('#btn-analyze-t').textContent=analyzeBtnText(single?'single':'compare');
   $$('#analysis-mode button').forEach(function(button){button.setAttribute('aria-pressed',button.getAttribute('data-analysis-mode')===analysisMode?'true':'false')});
+  syncProfileUI(analysisMode,ptype);
+}
+/* ---------- ملفات الأوضاع (MODE_PROFILES) — بند ٢٥٨، ١٧ ديسمبر ٢٠٢٦ ----------
+   كائن إعدادات مركزي واحد بيحدد لكل وضع: المسار، الاسم، وقواعد البرومبت الإضافية، وشكل الرد.
+   السبب: القواعد كانت متفرقة في نصوص البرومبت، وأي وضع جديد كان بيتلخبط مع اللي قبله.
+   أي وضع مالهوش `guidance` بيبقى بنفس السلوك القديم بالحرف (وده شرط «الافتراضي»). */
+var MODE_PROFILES={
+  compare_full:{
+    key:'compare_full',path:'compare',label:'مقارنة شاملة (الافتراضي)',isDefault:true,reply:'single',
+    hint:'مقارنة شاملة: التطبيق يقرا العروض ويحسب الدرجة، وإنت تختار العرض اللي تنشر عليه.',
+    guidance:[]
+  },
+  compare_conditional:{
+    key:'compare_conditional',path:'compare',label:'توصية مشروطة (حسب الاستخدام)',reply:'offers',
+    hint:'توصية مشروطة: مفيش فائز مطلق. السكريبت والكابشن بيقولا «لو استخدامك/ميزانيتك كذا اختار العرض الأول، ولو كذا اختار التاني».',
+    guidance:[
+      'وضع التوصية المشروطة (حسب الاستخدام): ممنوع إعلان فائز مطلق أو تفضيل عرض على الآخر بشكل عام، وممنوع كلمة «الأفضل» لأي عرض.',
+      'ابنِ السكريبت الصوتي والكابشن وكارت المقارنة على قاعدة واحدة: «لو استخدامك/ميزانيتك كذا اختار العرض الأول لأنه [سبب عملي]، ولو استخدامك كذا اختار العرض الثاني لأنه [سبب عملي]». السبب العملي لازم يكون من الأرقام الموثقة (السعر، التقييم، عدد التقييمات، المواصفات) مش من رأي عام.',
+      'في حقل reason اكتب سطر لكل عرض بالشكل ده بالظبط وبالأرقام الموثقة، ومن غير أي فائز.',
+      'التعليق الأول: ملخص المقارنة بلا أي رابط. أسماء العروض وروابطها بتتكتب في الرد على التعليق، فمتكتبهاش إنت.'
+    ]
+  },
+  furn_balanced:{
+    key:'furn_balanced',path:'furniture',label:'عام / متوازن (الافتراضي)',isDefault:true,
+    hint:'عام / متوازن: نفس تعليمات المفروشات الحالية من غير أي إضافة.',
+    guidance:[]
+  },
+  furn_brides:{
+    key:'furn_brides',path:'furniture',label:'عرائس وتجهيز شقق',
+    hint:'عرائس وتجهيز شقق: فخامة وتطريز وعدد قطع كامل وتجهيز الشقة.',
+    guidance:['الشريحة المستهدفة المختارة: عرائس وتجهيز شقق. ركّز السكريبت والكابشن على الفخامة، والتطريز، وعدد القطع الكامل، وتجهيز الشقة كوحدة واحدة.']
+  },
+  furn_mothers:{
+    key:'furn_mothers',path:'furniture',label:'أمهات وستات بيوت',
+    hint:'أمهات وستات بيوت: متانة وتحمل غسيل وثبات ألوان وعملية.',
+    guidance:['الشريحة المستهدفة المختارة: أمهات وستات بيوت. ركّز على المتانة، وتحمّل الغسيل المتكرر، وثبات الألوان، والعملية في الاستخدام اليومي.']
+  },
+  furn_wholesale:{
+    key:'furn_wholesale',path:'furniture',label:'تجار جملة ومحلات',
+    hint:'تجار جملة ومحلات: سرعة دوران وتنوع رسومات وتوافر كميات المحلة.',
+    guidance:['الشريحة المستهدفة المختارة: تجار جملة ومحلات. ركّز على سرعة دوران البضاعة، وتنوع الرسومات، وتوافر الكميات من المحلة الكبرى.']
+  },
+  furn_clearance:{
+    key:'furn_clearance',path:'furniture',label:'تصفية وكميات محدودة',
+    hint:'تصفية وكميات محدودة: ندرة ونفاد الكمية المتبقية.',
+    guidance:['الشريحة المستهدفة المختارة: تصفية وكميات محدودة. ركّز على الندرة ونفاد الكمية المتبقية في المخزن، من غير اختراع أرقام كمية أو تاريخ انتهاء.']
+  }
+};
+/* قاعدة عدم الاختلاق في شرائح المفروشات (بند ٢٥٨): لو الوصف خالي من الخامة أو الوزن، ممنوع تخمينهم. */
+var FURN_SEG_NO_INVENT='قاعدة إلزامية في شرائح المفروشات: لو وصف المنتج خالي من نوع الخامة أو الوزن، ممنوع تخمينهما نهائياً. ركّز النص على (عدد القطع، الألوان/الرسومات، الاستخدام، والشحن والدفع عند الاستلام).';
+var modeProfileCompare=(function(){var v=store.get('aff_mode_profile_compare','compare_full');return MODE_PROFILES[v]&&MODE_PROFILES[v].path==='compare'?v:'compare_full'})();
+var modeProfileFurniture=(function(){var v=store.get('aff_mode_profile_furniture','furn_balanced');return MODE_PROFILES[v]&&MODE_PROFILES[v].path==='furniture'?v:'furn_balanced'})();
+/* الملف الفعلي للوضع الحالي: المقارنة أو المفروشات، وغير كده مفيش ملف (السلوك القديم بالحرف) */
+function currentProfile(mode,ptp){
+  if(mode!=='single')return MODE_PROFILES[modeProfileCompare]||MODE_PROFILES.compare_full;
+  if(ptp==='furniture')return MODE_PROFILES[modeProfileFurniture]||MODE_PROFILES.furn_balanced;
+  return null;
+}
+function profileGuidance(profile){
+  var g=(profile&&profile.guidance)||[];
+  if(!g.length)return '';
+  var out='\n\n'+g.join('\n');
+  if(profile.path==='furniture')out+='\n'+FURN_SEG_NO_INVENT;
+  return out;
+}
+function setCmpProfile(key){
+  if(!MODE_PROFILES[key]||MODE_PROFILES[key].path!=='compare')return;
+  modeProfileCompare=key;store.set('aff_mode_profile_compare',key);
+  $$('#cmp-profile button').forEach(function(b){b.setAttribute('aria-pressed',b.getAttribute('data-cmp-profile')===key?'true':'false')});
+  var h=$('#cmp-profile-hint');if(h)h.textContent=MODE_PROFILES[key].hint||'';
+}
+function setFurnSeg(key){
+  if(!MODE_PROFILES[key]||MODE_PROFILES[key].path!=='furniture')return;
+  modeProfileFurniture=key;store.set('aff_mode_profile_furniture',key);
+  $$('#furn-seg button').forEach(function(b){b.setAttribute('aria-pressed',b.getAttribute('data-furn-seg')===key?'true':'false')});
+  var h=$('#furn-seg-hint');if(h)h.textContent=MODE_PROFILES[key].hint||'';
+}
+function syncProfileUI(mode,ptp){
+  var cmp=$('#cmp-profile'),cmpH=$('#cmp-profile-hint'),furn=$('#furn-seg'),furnH=$('#furn-seg-hint');
+  if(cmp)cmp.hidden=mode==='single';
+  if(cmpH)cmpH.hidden=mode==='single';
+  var showFurn=(mode==='single'&&ptp==='furniture');
+  if(furn)furn.hidden=!showFurn;
+  if(furnH)furnH.hidden=!showFurn;
+  if(mode!=='single')setCmpProfile(modeProfileCompare);
+  if(showFurn)setFurnSeg(modeProfileFurniture);
 }
 function setPtype(t){
   ptype=PTYPES[t]?t:'general';store.set('aff_ptype',ptype);
@@ -2466,6 +2616,7 @@ function setPtype(t){
   var h=$('#ptype-hint');if(h)h.textContent='النوع المختار: '+PTYPES[ptype]+'. التعليمات الخاصة بالنوع ليها الأولوية، والناقص بيتكمل من التعليمات العامة.';
   /* المفروشات بتتباع بالتواصل المباشر، فخانة الرابط/الكود بتختفي (قرار المستخدم ١٥ ديسمبر ٢٠٢٦) */
   var affField=$('#in-aff-field');if(affField)affField.hidden=ptype==='furniture';
+  syncProfileUI(analysisMode,ptype);
   stickerFurnitureLock(ptype);
   renderStickerSuggest();
   applyPathStyle();
@@ -2540,6 +2691,8 @@ function setDplat(d){
 $('#dplat').addEventListener('click',function(event){var b=event.target.closest('[data-dplat]');if(b)setDplat(b.getAttribute('data-dplat'))});
 $('#tplat').addEventListener('click',function(event){var b=event.target.closest('[data-tplat]');if(b)setTplat(b.getAttribute('data-tplat'))});
 $('#ptype').addEventListener('click',function(event){var b=event.target.closest('[data-ptype]');if(b)setPtype(b.getAttribute('data-ptype'))});
+$('#cmp-profile').addEventListener('click',function(event){var b=event.target.closest('[data-cmp-profile]');if(b)setCmpProfile(b.getAttribute('data-cmp-profile'))});
+$('#furn-seg').addEventListener('click',function(event){var b=event.target.closest('[data-furn-seg]');if(b)setFurnSeg(b.getAttribute('data-furn-seg'))});
 $('#analysis-mode').addEventListener('click',function(event){
   var button=event.target.closest('[data-analysis-mode]');if(button)setAnalysisMode(button.getAttribute('data-analysis-mode'));
 });
@@ -2832,7 +2985,8 @@ function analyze(){
     $('#btn-analyze-t').textContent='اكتمل تحليل دوافع الشراء؛ جارٍ إنشاء المحتوى...';
     return noticesP.then(function(nlines){
     var padW=wordCount(noticeSuffix(nlines)),padE=capEmojiBudget(nlines);
-    return callGemini(s,buildPrompt(product,offers,s,aff,buyer,mode,effPtype(mode),voiceSpeed(),videoTargetSecs(),pickedOffer,padW,platformSel())).then(function(r){
+    var prof=currentProfile(mode,effPtype(mode));
+    return callGemini(s,buildPrompt(product,offers,s,aff,buyer,mode,effPtype(mode),voiceSpeed(),videoTargetSecs(),pickedOffer,padW,platformSel(),prof)).then(function(r){
       /* وصف المنتج البصري: لو المحتوى ما كتبهوش، بناخد اللي الـbuyer شافه في الصورة المرفوعة */
       if(r&&buyer&&buyer.visual_product_desc&&!String(r.visual_product_desc||'').trim())r.visual_product_desc=String(buyer.visual_product_desc||'').trim();
       var noon=s.noon.split(/\n+/).map(function(x){return x.trim()}).filter(Boolean),
@@ -2883,7 +3037,18 @@ function analyze(){
          (مش من نص الموديل)، وفي المفروشات مفيش رد خالص، وفي العام/الخدمة زي ما كان. */
       var pinReply='';
       if(effPtype(mode)==='furniture')pinReply='';
-      else if(isAffReply)pinReply=affiliateReplyText(link);
+      else if(isAffReply){
+        /* وضع التوصية المشروطة: اسم كل عرض ورابطه في سطر مستقل + الإفصاح */
+        if(prof&&prof.reply==='offers'){
+          var offerRows=[];
+          if(CMP.last&&CMP.last.rows)CMP.last.rows.forEach(function(row){
+            var of=row&&row.offer;if(!of)return;
+            var ln=String(of.affLink||'').trim();
+            if(ln)offerRows.push({name:String(of.storeName||of.store||''),link:ln});
+          });
+          pinReply=affiliateOffersReplyText(offerRows);
+        }else pinReply=affiliateReplyText(link);
+      }
       else pinReply=String(r.fb_reply||'').trim()?distinctReply(pin.fb,fill(r.fb_reply),link):'';
       var code=aff&&!isUrl?aff:(!aff&&mode!=='single'&&plat==='noon'&&noon.length?noon[0]:'');
       if(code&&pin.tt.indexOf(code)<0)pin.tt+='\nكود الخصم: '+code;
@@ -2903,12 +3068,22 @@ function analyze(){
       /* المفروشات 3 هاشتاجات، والباقي 5 (قرار المستخدم ١٥ ديسمبر ٢٠٢٦) */
       var tagCap=effPtype(mode)==='furniture'?HASH_TAGS_FURN:HASH_TAGS_AFF;
       var P=function(t,em){return polishText(t,{noPrice:pcfg.noPrice,tags:tagCap,emoji:em})};
+      /* كابشن الأفلييت بلا رقم سعر جامد (بند ٢٥٩): السعر المدخل بيفضل في كارت التحليل، والكابشن
+         بيشير للسعر المحدث في التعليقات. */
+      var capNoPrice=pcfg.noPrice||isAffReply;
+      var PcapRaw=function(t,em){return polishText(t,{noPrice:capNoPrice,tags:tagCap,emoji:em})};
       /* ميزانية الإيموجي بعد خصم إيموجي سطور التنبيه، عشان النص المنشور ما يعديش الحد */
       /* التنظيف من عناوين الخانات بيحصل قبل التلميع، وfixCapLength بيرجّع يمرّر النص على نفس الدالة */
       /* فلتر استجداء التفاعل وسؤال النقاش بيتطبقوا على الكابشنات الأربعة قبل وبعد إعادة ضبط الطول
          (polish بيتنادى تاني جوه fixCapLength، فالسؤال ما يتكررش لأن الشرط هو وجود سؤال أصلاً) */
-      var Pcap=function(t){return ensureCaptionQuestion(P(stripSlotLabels(stripBait(t)),padE))};
+      var Pcap=function(t){return ensureCaptionQuestion(PcapRaw(stripSlotLabels(stripBait(t)),padE))};
       ['fb','tt','ig','yt'].forEach(function(k){pin[k]=stripPinCTA(P(pin[k],3))});
+      /* المفروشات: قالب العربون والشحن بيتضاف تلقائياً بالتناوب في آخر التعليق الأول (بند ٢٥٨).
+         القيمة (٥٠٠ جنيه) وشروط المعاينة جاية من القاموس نفسه، مش من الموديل. */
+      if(effPtype(mode)==='furniture'){
+        var deposit=rotatePick(FURNITURE_DEPOSIT_TEMPLATES,'aff_deposit_idx');
+        if(deposit)pin.fb=(pin.fb?pin.fb+'\n\n':'')+deposit;
+      }
       ytDesc=Pcap(ytDesc);
       replies=replies.map(function(x){return {question:x.question,reply:P(x.reply,3)}});
       var ovAll=stripForeignList(arrN([r.ov1,r.ov2,r.ov3,r.ov4,r.ov5],5),latinAllow),ovBudget=3;
@@ -2920,6 +3095,8 @@ function analyze(){
         fixCapLength(s,Pcap(ytDesc),offers,bl.notes,'وصف يوتيوب',{pad:padW,polish:Pcap,min:CAP_LEN.yt[0],max:CAP_LEN.yt[1]}),
         loopP
       ]).then(function(res){var caps=res.slice(0,4);
+        /* الهاشتاجات الأساسية التلاتة مضمونة في كابشن الأفلييت (بند ٢٥٩) — الكود بيضمنها مش الموديل */
+        if(isAffReply)caps=caps.map(function(c){return ensureAffBaseTags(c,tagCap)});
         return addAppNotices(caps,nlines).map(function(c){return capEmoji(c,CAP_EMOJI_MAX)});
       }).then(function(caps){
       /* «الفئة الأنسب لكل عرض» (بند ٤، ١٦ ديسمبر ٢٠٢٦): الموديل بيكتب في reason سبب اختيار العرض

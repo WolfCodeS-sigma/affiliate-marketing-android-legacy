@@ -42,7 +42,8 @@ test('المخرج الجديد في السكيما والحملة', () => {
   assert.match(html, /var STR_KEYS=\['price_short','fb_reply',/);
   /* الرد بقى بيتبني بـdistinctReply عشان ما يبقاش نسخة من نص التعليق (١٦ ديسمبر ٢٠٢٦) */
   assert.match(html, /var pinReply='';/);
-  assert.match(html, /else if\(isAffReply\)pinReply=affiliateReplyText\(link\);/);
+  assert.match(html, /else if\(isAffReply\)\{/);
+  assert.match(html, /else pinReply=affiliateReplyText\(link\);/);
   assert.match(html, /distinctReply\(pin\.fb,fill\(r\.fb_reply\),link\)/);
   assert.match(html, /pin:pin,pinReply:pinReply,/);
 });
