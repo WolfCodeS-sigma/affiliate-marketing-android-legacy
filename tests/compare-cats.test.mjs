@@ -82,7 +82,7 @@ test('كارت النتيجة بيعرض بلوك «الفئة الأنسب لك
 
 test('جدول المقارنة بيعرض سطر الفئة جوه صف العرض، والصفوف بتتعاد رسمها بعد التحليل', () => {
   assert.match(html, /function cmpCatRow\(offer\)/);
-  assert.match(html, /cmpTypeRow\(row\.index,o\)\+cmpStoreRow\(o\)\+cmpCatRow\(o\)\+/);
+  assert.match(html, /cmpTypeRow\(row\.index,o\)\+cmpAffRow\(row\.index,o\)\+cmpStoreRow\(o\)\+cmpCatRow\(o\)\+/);
   assert.match(html, /if\(mode!=='single'&&CMP\.last&&CMP\.cats\.length\)cmpRender\(CMP\.last\)/);
 });
 
