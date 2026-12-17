@@ -17,7 +17,7 @@
 
 ## البناء وتنزيل APK
 
-يتولى GitHub Actions إنشاء Debug APK عند تحديث فرع `main`، ويمكن تشغيل سير البناء يدوياً عبر `workflow_dispatch`. ملف APK يُنشر كـ Actions Artifact باسم `affiliate-marketing-debug-apk`. راجع `REFERENCE_APK.md` لأرقام البناء وروابطها وبصماتها.
+يتولى GitHub Actions عند تحديث فرع `main` إنشاء Debug APK وRelease APK موقّع واختبار محاكي (تثبيت + تشغيل). ملف الـDebug يُنشر كـ Actions Artifact باسم `affiliate-marketing-debug-apk`، والـRelease الموقّع باسم `affiliate-marketing-release-apk` (بيتبني على push لـ`main` بس). ويمكن تشغيل سير البناء يدوياً عبر `workflow_dispatch`. راجع `REFERENCE_APK.md` لأرقام البناء وروابطها وبصماتها.
 
 أوامر البناء الموثقة:
 
