@@ -1915,7 +1915,7 @@ var INS_FURNITURE=[
 '3. ممنوع كتابة أي سعر في الكابشن أو الفيديو أو التعليق المثبت نهائياً. خانة السعر تُستبدل بجملة جذابة تدعو للسؤال عن السعر وتفاصيل الجملة والقطاعي في الرسائل الخاصة أو الواتساب، والسعر بيتقال هناك بس.',
 '4. الجمهور بالترتيب: الأمهات اللاتي يجهزن بناتهن أولاً (الجودة وكمال الجهاز والتوفير)، ثم البنات المخطوبات (أحدث الموديلات والألوان العصرية وتنسيق الجهاز)، ثم من يجددون فرش بيتهم أو يؤسسونه (العروض والمتانة وسهولة الغسيل)، ثم تجار الجملة في الأخير وتفاصيلهم في الخاص. السيو يغطي كل الفئات في وقت واحد، والنبرة الأساسية للأمهات ثم المخطوبات.',
 '5. المميزات التنافسية: جودة الخامات القطنية، السعر المباشر من قلب المحلة الكبرى (من غير ذكر رقم)، محل فعلي يضمن الثقة، سرعة الشحن لكل المحافظات، توفر براندات كثيرة في مكان واحد وتجهيز العرائس.',
-'6. الشحن والعربون: الشحن سريع لجميع المحافظات، ويوجد عربون جدية حجز لتأكيد الأوردر وتغطية الشحن. لا تذكر معاينة عند الاستلام لأنها غير متاحة. لا خصومات على القطع الفردية؛ يمكنك اقتراح «باكدج» (جهاز عروسة أو تجديد بيت من 3 إلى 4 قطع) كعرض توفير دون ذكر أرقام.',
+'6. الشحن والعربون: الشحن سريع لجميع المحافظات، ويوجد عربون جدية حجز لتأكيد الأوردر وتغطية الشحن، والدفع عند الاستلام متاح. ممنوع أي وعد بفحص المنتج أو تجربته قبل الدفع، وممنوع أي صياغة توحي بذلك (قرار المستخدم ١٧ ديسمبر ٢٠٢٦). لا خصومات على القطع الفردية؛ يمكنك اقتراح «باكدج» (جهاز عروسة أو تجديد بيت من 3 إلى 4 قطع) كعرض توفير دون ذكر أرقام.',
 '7. التواصل: وجّه للاستفسار وطلب الكتالوج الكامل والسعر في رسائل الصفحة أو الواتساب المربوط بها، ولا تضع روابط خارجية.',
 '8. التعليق الصوتي: من 25 إلى 30 ثانية تقريباً (نحو 77 إلى 92 كلمة)، ويبدأ الوصف باسم المنتج ثم الفئة المستهدفة والمميزات المؤكدة وطريقة الاستخدام والمشكلة التي يحلها. لا تكرر افتتاحية ثابتة لكل المنتجات؛ خصّصها للمنتج نفسه.',
 '9. منتج واحد فقط في الوصف، بلا مقارنة متاجر ولا جداول.',
@@ -2100,6 +2100,15 @@ function dropSentences(t,re){return String(t||'').split('\n').map(function(line)
 var DETAILS_CTA_RE=/التفاصيل\s+في\s+التعليقات/;
 function stripPinCTA(t){return dropSentences(String(t||''),DETAILS_CTA_RE)}
 /* مفيش رابط من المستخدم = مفيش عمولة = مفيش سطر إفصاح عن العمولة في أي نص منشور (قرار المستخدم ١٦ ديسمبر ٢٠٢٦) */
+/* منع أي ادعاء بفحص المنتج قبل الدفع في مسار المفروشات (قرار المستخدم ١٧ ديسمبر ٢٠٢٦).
+   الكلمة نفسها اتشالت من تعليمات المفروشات، والفلتر ده بيمسح أي جملة فيها المعنى لو الموديل كتبها
+   أو لو رجعت من قاموس قديم. النطاق: مسار المفروشات بس. */
+var INSPECT_RE=/معاين[ةه]|الفحص\s+عند\s+الاستلام|فحص\s+المنتج\s+قبل\s+الدفع|تجربة\s+المنتج\s+قبل\s+الدفع/;
+function stripInspectionClaims(text){
+  var t=String(text==null?'':text);
+  if(!t||!INSPECT_RE.test(t))return t;
+  return dropSentences(t,INSPECT_RE);
+}
 var DISCLOSURE_RE=/عمولة|كوميشن|commission/i;
 function stripDisclosure(t){return dropSentences(String(t||''),DISCLOSURE_RE)}
 /* التعليق والرد على التعليق مربعين مستقلين: لو النموذج رجّع نص التعليق نفسه في الرد، الرد بيتبني
@@ -3029,6 +3038,7 @@ function analyze(){
          الملخص بس، والرابط مكانه الرد. fillNo بيشيل {{LINK}} لو كان URL، وstripExternalLinks بيمسح أي
          رابط أو دومين تاني كتبه الموديل. */
       var isAffReply=(mode!=='single')||effPtype(mode)==='affiliate';
+      var isFurnPath=effPtype(mode)==='furniture';
       var pin={fb:isAffReply?fillNo(r.fb_pinned):fill(r.fb_pinned),tt:fillNo(r.tt_pinned),ig:fillNo(r.ig_pinned),yt:fillNo(r.yt_pinned)};
       /* مفيش رابط من المستخدم = مفيش سطر إفصاح عن العمولة (مفيش عمولة أصلاً) */
       if(!link)['fb','tt','ig','yt'].forEach(function(k){pin[k]=stripDisclosure(pin[k])});
@@ -3071,21 +3081,21 @@ function analyze(){
       /* كابشن الأفلييت بلا رقم سعر جامد (بند ٢٥٩): السعر المدخل بيفضل في كارت التحليل، والكابشن
          بيشير للسعر المحدث في التعليقات. */
       var capNoPrice=pcfg.noPrice||isAffReply;
-      var PcapRaw=function(t,em){return polishText(t,{noPrice:capNoPrice,tags:tagCap,emoji:em})};
+      var PcapRaw=function(t,em){return polishText(isFurnPath?stripInspectionClaims(t):t,{noPrice:capNoPrice,tags:tagCap,emoji:em})};
       /* ميزانية الإيموجي بعد خصم إيموجي سطور التنبيه، عشان النص المنشور ما يعديش الحد */
       /* التنظيف من عناوين الخانات بيحصل قبل التلميع، وfixCapLength بيرجّع يمرّر النص على نفس الدالة */
       /* فلتر استجداء التفاعل وسؤال النقاش بيتطبقوا على الكابشنات الأربعة قبل وبعد إعادة ضبط الطول
          (polish بيتنادى تاني جوه fixCapLength، فالسؤال ما يتكررش لأن الشرط هو وجود سؤال أصلاً) */
       var Pcap=function(t){return ensureCaptionQuestion(PcapRaw(stripSlotLabels(stripBait(t)),padE))};
-      ['fb','tt','ig','yt'].forEach(function(k){pin[k]=stripPinCTA(P(pin[k],3))});
+      ['fb','tt','ig','yt'].forEach(function(k){pin[k]=stripPinCTA(P(isFurnPath?stripInspectionClaims(pin[k]):pin[k],3))});
       /* المفروشات: قالب العربون والشحن بيتضاف تلقائياً بالتناوب في آخر التعليق الأول (بند ٢٥٨).
-         القيمة (٥٠٠ جنيه) وشروط المعاينة جاية من القاموس نفسه، مش من الموديل. */
+         القيمة (٥٠٠ جنيه) وشروط شركة الشحن جاية من القاموس نفسه، مش من الموديل. */
       if(effPtype(mode)==='furniture'){
-        var deposit=rotatePick(FURNITURE_DEPOSIT_TEMPLATES,'aff_deposit_idx');
+        var deposit=stripInspectionClaims(rotatePick(FURNITURE_DEPOSIT_TEMPLATES,'aff_deposit_idx'));
         if(deposit)pin.fb=(pin.fb?pin.fb+'\n\n':'')+deposit;
       }
       ytDesc=Pcap(ytDesc);
-      replies=replies.map(function(x){return {question:x.question,reply:P(x.reply,3)}});
+      replies=replies.map(function(x){return {question:x.question,reply:P(isFurnPath?stripInspectionClaims(x.reply):x.reply,3)}});
       var ovAll=stripForeignList(arrN([r.ov1,r.ov2,r.ov3,r.ov4,r.ov5],5),latinAllow),ovBudget=3;
       ovAll=ovAll.map(function(t){var c=countEmoji(t),keep=Math.min(1,ovBudget);ovBudget-=Math.min(c,keep);return capEmoji(t,keep)});
       return Promise.all([
