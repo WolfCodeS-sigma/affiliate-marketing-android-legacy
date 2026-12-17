@@ -92,5 +92,5 @@ test('القواعد الصارمة فيها بند سؤال النقاش وبن
 });
 
 test('الفلتر متوصل على الكابشنات الأربعة في analyze', () => {
-  assert.match(html, /var Pcap=function\(t\)\{return ensureCaptionQuestion\(P\(stripSlotLabels\(stripBait\(t\)\),padE\)\)\};/);
+  assert.match(html, /var Pcap=function\(t\)\{return ensureCaptionQuestion\(PcapRaw\(stripSlotLabels\(stripBait\(t\)\),padE\)\)\};/);
 });
