@@ -11,6 +11,7 @@ const appJavaDir=path.join(androidDir,'app/src/main/java',...appId.split('.'));
 const pluginSource=path.join(root,'native/android/src/main/java/com/wolfcodes/affiliatemarketing/WolfSecureStorePlugin.java');
 const mediaPluginSource=path.join(root,'native/android/src/main/java/com/wolfcodes/affiliatemarketing/WolfMediaSaverPlugin.java');
 const ttsPluginSource=path.join(root,'native/android/src/main/java/com/wolfcodes/affiliatemarketing/WolfNativeTtsPlugin.java');
+const imageConvertPluginSource=path.join(root,'native/android/src/main/java/com/wolfcodes/affiliatemarketing/WolfImageConvertPlugin.java');
 const generatedRes=path.join(root,'assets/generated-android-res');
 
 function run(command,args){
@@ -62,12 +63,13 @@ await fs.mkdir(appJavaDir,{recursive:true});
 await fs.copyFile(pluginSource,path.join(appJavaDir,'WolfSecureStorePlugin.java'));
 await fs.copyFile(mediaPluginSource,path.join(appJavaDir,'WolfMediaSaverPlugin.java'));
 await fs.copyFile(ttsPluginSource,path.join(appJavaDir,'WolfNativeTtsPlugin.java'));
+await fs.copyFile(imageConvertPluginSource,path.join(appJavaDir,'WolfImageConvertPlugin.java'));
 await fs.writeFile(path.join(appJavaDir,'MainActivity.java'),
   'package '+appId+';\n\nimport android.os.Bundle;\nimport com.getcapacitor.BridgeActivity;\n\n'+
   'public class MainActivity extends BridgeActivity {\n'+
   '    @Override\n    public void onCreate(Bundle savedInstanceState) {\n'+
   '        // Capacitor 8 BridgeWebChromeClient handles onPermissionRequest() for microphone.\n'+
-  '        registerPlugin(WolfSecureStorePlugin.class);\n        registerPlugin(WolfMediaSaverPlugin.class);\n        registerPlugin(WolfNativeTtsPlugin.class);\n        super.onCreate(savedInstanceState);\n'+
+  '        registerPlugin(WolfSecureStorePlugin.class);\n        registerPlugin(WolfMediaSaverPlugin.class);\n        registerPlugin(WolfNativeTtsPlugin.class);\n        registerPlugin(WolfImageConvertPlugin.class);\n        super.onCreate(savedInstanceState);\n'+
   '    }\n}\n');
 
 const iconSvg=await fs.readFile(path.join(root,'assets/app-icon.svg'));
