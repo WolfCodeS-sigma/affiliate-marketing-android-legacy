@@ -27,6 +27,7 @@ const SRC = [
   grab('capWrap'), grab('capFit'), grab('kinetic'), grab('roundRectPath'),
   'var CAP_BOX=null;',
   'var CAP_SAFE=null;',
+  'var CAP_PILL_ON=null;',
 ].join('\n');
 
 function makeCtx() {
