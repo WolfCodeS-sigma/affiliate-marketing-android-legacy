@@ -47,7 +47,6 @@ function build(opts = {}) {
     line(/var IMG_SHAPES=[^\n]*\n/), line(/var BG_KINDS=[^\n]*\n/), line(/var PATH_STYLE=[^\n]*\n/),
     'var BLUR_STORE=(typeof WeakMap!==\'undefined\')?new WeakMap():null;',
     grab('styleForPath'), line(/function rnd\(i\)\{var x=Math\.sin[^\n]*\n/), grab('blurFilterOk'), grab('blurCover'), grab('rrPath'), grab('drawContain'), grab('shotState'),
-    line(/var KB_ZOOM=[^\n]*\n/), grab('kenBurnsAt'), 'var KB_ON=false,KB_T=0;', grab('kbApply'),
     grab('drawCardFull'), grab('drawCard'), grab('drawBg'), grab('colorPillY'),
     'return {drawCard,drawBg,colorPillY,styleForPath,blurCover,SPLIT_BOX,BACKDROP_BOX,TOP_BOX,IMMERSIVE_SCRIM,SPLIT_PILL_Y,BIGWORD_CY,IMG_SHAPES,BG_KINDS,PATH_STYLE};',
   ].join('\n');
