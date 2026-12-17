@@ -8,16 +8,21 @@ const furnPin = /- fb_pinned: [^\n]*/.exec(FURN)[0];
 const affPin = /- fb_pinned: [^\n]*/.exec(AFF)[0];
 const affReply = /- fb_reply: [^\n]*/.exec(AFF);
 
-test('الأفلييت: التعليق المثبت يوجّه لفتح الردود', () => {
+test('الأفلييت: التعليق الأول ملخص بلا روابط ويوجّه لفتح الردود', () => {
   assert.match(affPin, /يفتح الردود \(Replies\)/);
-  assert.match(affPin, /\{\{LINK\}\}/);
+  /* بند ٢٥٧ (١٧ ديسمبر ٢٠٢٦): ممنوع أي رابط في التعليق الأول */
+  assert.doesNotMatch(affPin, /\{\{LINK\}\}/);
+  assert.match(affPin, /بدون أي رابط نهائياً/);
 });
 
-test('الأفلييت: الرد على التعليق مخرج منفصل = 3 كلمات تحفيزية + الرابط بس', () => {
+test('الأفلييت: الرد على التعليق بيتبني في الكود من قاموس السعر + الرابط + الإفصاح', () => {
   assert.ok(affReply, 'fb_reply في برومبت الأفلييت');
-  assert.match(affReply[0], /3 كلمات تحفيزية قصيرة/);
-  assert.match(affReply[0], /\{\{LINK\}\}/);
-  assert.match(affReply[0], /من غير أي شرح/);
+  /* بند ٢٥٧: الموديل ما بيكتبش الرد خلاص — التطبيق بيبنيه من AFFILIATE_LINK_CTAS */
+  assert.match(affReply[0], /نص فارغ/);
+  assert.doesNotMatch(affReply[0], /\{\{LINK\}\}/);
+  assert.match(html, /var AFFILIATE_LINK_CTAS=\[/);
+  assert.match(html, /function affiliateReplyText\(link,cta\)\{/);
+  assert.match(html, /return \[line,url,AFF_DISCLOSURE\]\.join\('\\n'\);/);
 });
 
 test('المفروشات: مفيش مخرج رد خالص في البرومبت', () => {
@@ -36,7 +41,8 @@ test('المفروشات: التعليق المثبت ما بيوجهش للرد
 test('المخرج الجديد في السكيما والحملة', () => {
   assert.match(html, /var STR_KEYS=\['price_short','fb_reply',/);
   /* الرد بقى بيتبني بـdistinctReply عشان ما يبقاش نسخة من نص التعليق (١٦ ديسمبر ٢٠٢٦) */
-  assert.match(html, /var pinReply=\(effPtype\(mode\)==='furniture'\)\?''/);
+  assert.match(html, /var pinReply='';/);
+  assert.match(html, /else if\(isAffReply\)pinReply=affiliateReplyText\(link\);/);
   assert.match(html, /distinctReply\(pin\.fb,fill\(r\.fb_reply\),link\)/);
   assert.match(html, /pin:pin,pinReply:pinReply,/);
 });
