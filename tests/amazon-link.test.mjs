@@ -42,10 +42,10 @@ test('ASIN من الصفحة نفسها: canonical الأول وبعده data-as
   assert.equal(core.amazonAsinFromHtml('<html><body>no product</body></html>'), null);
 });
 
-test('جسر القراءة: يوزر إيجنت موبايل حديث + تتبّع تحويلات لحد ١٠ خطوات', () => {
+test('جسر القراءة: يوزر إيجنت موبايل حديث + تتبّع تحويلات (٥ خطوات بعد دفعة ١٧ ديسمبر)', () => {
   assert.match(bridge, /const MOBILE_UA = 'Mozilla\/5\.0 \(Linux; Android 14; Pixel 8\) AppleWebKit\/537\.36/);
   assert.match(bridge, /'User-Agent': MOBILE_UA/);
-  assert.match(bridge, /const MAX_REDIRECTS = 10;/);
+  assert.match(bridge, /const MAX_REDIRECTS = core\.MAX_REDIRECTS;/);
   assert.match(bridge, /async function resolveShortLink\(url\)/);
   assert.match(bridge, /if \(core\.isAmazonShortUrl\(url\)\)/);
   assert.match(bridge, /const offer = core\.readOffer\(page\.text, url, options \|\| \{\}\);/);
