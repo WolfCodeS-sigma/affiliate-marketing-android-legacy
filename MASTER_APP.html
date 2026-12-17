@@ -373,8 +373,9 @@ details.card>summary::-webkit-details-marker{display:none}
         <p class="hint" id="analysis-mode-hint">قارن عروض المنتج من المتاجر المختلفة قبل إنشاء المحتوى.</p>
         <div class="stack">
           <div class="field">
-            <label class="label" for="in-product">اسم المنتج</label>
+            <label class="label" for="in-product" id="in-product-label">اسم المنتج</label>
             <input class="input" id="in-product" type="text" placeholder="مثال: سماعة بلوتوث أنكر Soundcore Q20i" autocomplete="off">
+            <p class="hint" id="in-product-hint" hidden>خانة التحليل بس: الاسم أو رابط المنتج للتحليل — الرابط اللي هنا مش بيتنشر ولا بيدخل في الرد.</p>
           </div>
           <div id="compare-links" class="compare-only">
             <span class="label">ابحث عن المنتج في المنصات (يفتح في نافذة جديدة)</span>
@@ -1543,6 +1544,55 @@ function shotWordAllowed(w){
   return !!shotWordNorm(w);
 }
 /* عدد الهاشتاجات: 5 لكل الأنواع و3 في المفروشات بس (قرار المستخدم ١٥ ديسمبر ٢٠٢٦) */
+/* ---------- قاموس جمل السعر والخصم للرد على التعليق (الأفلييت) ----------
+   بند ٢٥٧، ١٧ ديسمبر ٢٠٢٦: الرد على التعليق = جملة من القاموس ده + رابط الأفلييت المختصر + سطر
+   الإفصاح، ومفيش أي شرح تاني. التطبيق بيختار بالتناوب عشان الجملة ما تتكررش في كل منشور. */
+var AFFILIATE_LINK_CTAS=[
+  'السعر الحالي ونسبة الخصم متاحان مباشرة داخل الرابط 👇',
+  'تقدر تشوف السعر بعد الخصم والتقييمات الكاملة من هنا 👇',
+  'للتفاصيل والسعر المحدّث اليوم على أمازون ادخل على الرابط 👇',
+  'السعر بيتحدث يومياً حسب العروض — شوف السعر الحالي من الرابط 👇',
+  'اطلب المنتج أو قارن المواصفات والسعر الحالي مباشرة من هنا 👇',
+  'متاح الآن بالخصم الحالي — ادخل شوف السعر وتقييمات المشترين 👇'
+];
+/* سطر الإفصاح التسويقي: صادق وقصير، وبيتحط مع الرابط في الرد بس */
+var AFF_DISCLOSURE='الإفصاح: الرابط فيه عمولة، والسعر اللي بتدفعه مش بيتغير.';
+/* التناوب: عدّاد محفوظ في إعدادات التطبيق، بيزيد مع كل حملة، عشان الجملة تتغيّر من منشور للتاني */
+function rotatePick(list,key){
+  var n=Array.isArray(list)?list.length:0;
+  if(!n)return '';
+  var i=0;
+  try{
+    i=Number(store.get(key,0))||0;
+    store.set(key,(i+1)%n);
+  }catch(e){i=0}
+  return list[((i%n)+n)%n];
+}
+function affiliateCtaLine(index){
+  var n=AFFILIATE_LINK_CTAS.length;
+  var i=(index==null)?null:(Number(index)||0);
+  if(i==null)return rotatePick(AFFILIATE_LINK_CTAS,'aff_cta_idx');
+  return AFFILIATE_LINK_CTAS[((i%n)+n)%n];
+}
+/* الرد على التعليق في مسار الأفلييت: جملة السعر/الخصم + الرابط + الإفصاح. من غير رابط = رد فاضي. */
+function affiliateReplyText(link,cta){
+  var url=String(link||'').trim();
+  if(!url)return '';
+  var line=String(cta||'').trim()||affiliateCtaLine();
+  return [line,url,AFF_DISCLOSURE].join('\n');
+}
+/* وضع التوصية المشروطة: الرد فيه اسم كل عرض ورابطه في سطر مستقل + الإفصاح */
+function affiliateOffersReplyText(offers,cta){
+  var lines=[],list=Array.isArray(offers)?offers:[];
+  list.forEach(function(o){
+    var name=String((o&&o.name)||'').trim(),url=String((o&&o.link)||'').trim();
+    if(!url)return;
+    lines.push((name?name+': ':'')+url);
+  });
+  if(!lines.length)return '';
+  var head=String(cta||'').trim()||affiliateCtaLine();
+  return [head].concat(lines).concat([AFF_DISCLOSURE]).join('\n');
+}
 var HASH_TAGS_AFF=5,HASH_TAGS_FURN=3;
 function hardRules(tagN){
   if(tagN===HASH_TAGS_AFF)return HARD_RULES;
@@ -1935,8 +1985,8 @@ function buildPrompt(product,offers,s,aff,buyer,mode,ptp,rate,targetSecs,picked,
      في المفروشات: مفيش رد خالص، والمثبت يوجّه للرسائل الخاصة أو الواتساب وطلب الكتالوج. */
   (isFurn
     ? '- fb_pinned: تعليق مثبت فيه تفاصيل المنتج الأساسية، ويوجّه العميل للتواصل عبر رسائل الصفحة أو الواتساب المربوط بالصفحة وطلب الكتالوج الكامل والسعر في الخاص. ممنوع فيه أي إشارة لأي مكان تاني غير الرسائل الخاصة أو الواتساب، وممنوع «التفاصيل في التعليقات»، وممنوع أي رابط أو رقم سعر.\n'
-    : '- fb_pinned: تعليق فيسبوك يحتوي تفاصيل المنتج الأساسية ويتضمن {{LINK}} علناً، بلا طلب من أحد أن يكتب شيئاً ولا استعجال كاذب. ممنوع فيه «التفاصيل في التعليقات» أو أي إحالة للتعليقات، وبدلها جملة صريحة تطلب من القارئ يفتح الردود (Replies) على التعليق ويقول إن التفاصيل والرابط موجودين هناك.\n'+
-      '- fb_reply: الرد على التعليق (Reply) الجاهز لوضع الرابط: 3 كلمات تحفيزية قصيرة بس (مثال: «الرابط في الرد» أو «اطلبه من هنا») + {{LINK}}، من غير أي شرح ولا تكرار للكابشن ولا رقم سعر.\n')+
+    : '- fb_pinned: التعليق الأول (المثبت) فيه ملخص سريع لقيمة المنتج أو نتيجة المقارنة في جملتين أو تلاتة، و**بدون أي رابط نهائياً** (ممنوع أي رابط أو علامة رابط أو عنوان موقع أو دومين). ممنوع فيه «التفاصيل في التعليقات»، وبدلها جملة قصيرة واحدة تطلب من القارئ يفتح الردود (Replies) على التعليق لأن الرابط هناك.\n'+
+      '- fb_reply: نص فارغ. الرد على التعليق بيتبني في التطبيق: جملة السعر/الخصم + رابط الأفلييت + سطر الإفصاح، وممنوع تكتبه هنا.\n')+
   '- tt_pinned: '+(isCode?'التعليق يحتوي كود الخصم {{LINK}} مع التوجيه للبايو.':'التعليق يلخّص التفاصيل ويوجه للرابط في البايو ولا يضع رابطاً مباشراً.')+'\n'+
   '- ig_pinned: تعليق مثبت يلخّص التفاصيل ويوجّه للرابط في البايو، بلا رابط مباشر، وبلا طلب كتابة كلمة؛ واكتب في ig_keyword كلمة واحدة مرتبطة بالمنتج فقط (حقل تقني ولا تضعها في الكابشن).\n'+
   '- yt_pinned: يوجه إلى الرابط في وصف الفيديو، بلا رابط مباشر.\n'+
@@ -2393,12 +2443,18 @@ function setAnalysisMode(mode){
   $('#single-images').hidden=!single;
   $('#in-offers-label').textContent=single?'وصف المنتج ومميزاته وطريقة استخدامه (اكتب كل ما تعرفه عنه)':'الصق هنا الأسعار والتفاصيل والروابط من المنصات الثلاث';
   $('#in-offers').placeholder=single?'مثال: طريقة الاستخدام، المشكلة التي يحلها، المميزات المؤكدة، الخامة أو المقاس إن كنت متأكداً، والسعر إن كان معروفاً.':'أمازون: 1,899 جنيه - توصيل غداً - https://www.amazon.eg/dp/...\nنون: 1,750 جنيه - توصيل بعد يومين - https://www.noon.com/egypt-ar/...\nجوميا: 1,820 جنيه - شحن مجاني - https://www.jumia.com.eg/...';
-  $('#in-aff-label').textContent=single?'رابط الشراء أو الأفلييت للمنتج الفردي (اختياري)':'رابط الأفلييت الجاهز للمنتج (أو كود خصم نون)';
+  /* فصل حقل التحليل عن حقل رابط النشر (قرار المستخدم ١٧ ديسمبر ٢٠٢٦): خانة التحليل للاسم أو رابط
+     المنتج للتحليل فقط، وخانة الأفلييت هي الوحيدة اللي بتتنشر في الرد. */
+  $('#in-aff-label').textContent=single?'رابط الأفلييت المختصر للنشر (اختياري)':'رابط الأفلييت الجاهز للمنتج (أو كود خصم نون)';
+  var pl=$('#in-product-label'),ph=$('#in-product-hint');
+  if(pl)pl.textContent=single?'(الاسم أو رابط المنتج للتحليل)':'اسم المنتج';
+  if(ph)ph.hidden=!single;
   $('#analysis-mode-hint').textContent=single?'منتج واحد فقط: اكتب الوصف والمميزات وارفع الصور. لا توجد مقارنة متاجر أو جداول؛ سيُبنى المحتوى مباشرة على المنتج.':'اقرا الصفحات وقارن العروض، بعدها اختار العرض اللي هتنشر عليه من الجدول، واضغط «إنشاء المحتوى للعرض المختار» — الفيديو والسيناريو والصوت والتعليق المثبت بيتولّدوا على أساس العرض اللي اخترته.';
   renderSingleImageStatus();
   var cmpCard=$('#c-compare');if(cmpCard)cmpCard.hidden=single;
   $('#ptype').hidden=!single;$('#ptype-hint').hidden=!single;$('#dplat').hidden=!single;$('#dplat-hint').hidden=!single;setPtype(ptype);setDplat(dplat);
-  var linkHint=$('#in-aff-hint');if(linkHint)linkHint.textContent='خانة اختيارية في الوضعين. لن يُنشأ أي رابط تلقائي إذا تركتها فارغة؛ عند إدخال رابط أو كود يدوياً فقط سيُستخدم مع المحتوى.';
+  var linkHint=$('#in-aff-hint');
+  if(linkHint)linkHint.textContent=single?'رابط النشر بس: اللي هيتكتب في الرد على التعليق. لو سبتها فاضية، الرد بيتكتب من غير أي رابط — والتطبيق مش بياخد رابط من خانة التحليل أبداً.':'خانة اختيارية. لو كل عرض له رابط أفلييت خاص بيه في جدول المقارنة، هو اللي بيتنشر؛ والخانة دي احتياطية لو مفيش رابط للعرض.';
   /* قرار المستخدم (٧ ديسمبر ١٢:٠٦ ص): التوليد الكامل شغال في الوضعين. اللي اتغير إن
      المستخدم هو اللي بيختار العرض من جدول المقارنة، مش الموديل. */
   $('#btn-analyze-t').textContent=analyzeBtnText(single?'single':'compare');
@@ -2755,7 +2811,12 @@ function analyze(){
     toast(CMP.last?'الأسعار أو الروابط اللي في الخانة اتغيّرت بعد آخر مقارنة، فمفيش عرض مختار يخصها. اضغط «قارن العروض» تاني واختار العرض.':'اعمل المقارنة واختار عرض مقروء من الجدول الأول','err');
     return;
   }
-  var s=getS(),offers=$('#in-offers').value.trim(),aff=$('#in-aff').value.trim(),mode=analysisMode;
+  var s=getS(),offers=$('#in-offers').value.trim(),mode=analysisMode;
+  /* رابط النشر: رابط العرض المختار في جدول المقارنة الأول، وبعده خانة الأفلييت العامة.
+     رابط صفحة العرض (التحليل) ما بيتحوّلش لرابط نشر في أي حالة (قرار المستخدم ١٧ ديسمبر ٢٠٢٦). */
+  var affPicked=analysisMode==='single'?'':cmpPickedAffLink();
+  var aff=affPicked||$('#in-aff').value.trim();
+  var affFromOffer=!!affPicked;
   /* اسم المنتج من الخانة، ولو فاضية والعرض المختار متقرأ ناخده من عنوان العرض */
   var product=$('#in-product').value.trim()||(pickedOffer?String((pickedOffer.offer||{}).title||'').trim():'');
   if(!s.key){toast('أضف مفتاح Gemini أولاً من الإعدادات','err');showTab('setup');return}
@@ -2810,13 +2871,20 @@ function analyze(){
       }
       function fill(text){var value=String(text||'').split('{{LINK}}').join(link);return keepOnlyManualLink(value)}
       function fillNo(text){var value=String(text||'').split('{{LINK}}').join(linkIsUrl?'':link).replace(/[ \t]+\n/g,'\n').trim();return keepOnlyManualLink(value)}
-      var pin={fb:fill(r.fb_pinned),tt:fillNo(r.tt_pinned),ig:fillNo(r.ig_pinned),yt:fillNo(r.yt_pinned)};
+      /* التعليق الأول من غير أي رابط نهائياً في مسار الأفلييت (قرار المستخدم ١٧ ديسمبر ٢٠٢٦):
+         الملخص بس، والرابط مكانه الرد. fillNo بيشيل {{LINK}} لو كان URL، وstripExternalLinks بيمسح أي
+         رابط أو دومين تاني كتبه الموديل. */
+      var isAffReply=(mode!=='single')||effPtype(mode)==='affiliate';
+      var pin={fb:isAffReply?fillNo(r.fb_pinned):fill(r.fb_pinned),tt:fillNo(r.tt_pinned),ig:fillNo(r.ig_pinned),yt:fillNo(r.yt_pinned)};
       /* مفيش رابط من المستخدم = مفيش سطر إفصاح عن العمولة (مفيش عمولة أصلاً) */
       if(!link)['fb','tt','ig','yt'].forEach(function(k){pin[k]=stripDisclosure(pin[k])});
-      if(link&&pin.fb.indexOf(link)<0)pin.fb+='\n'+link;
-      /* الرد على التعليق: في الأفلييت 3 كلمات تحفيزية + الرابط بس، وفي المفروشات مفيش رد خالص.
-         ومربع مستقل عن التعليق: لو النموذج رجّع نفس نص التعليق، الرد بيتبني من جديد. */
-      var pinReply=(effPtype(mode)==='furniture')?'':(String(r.fb_reply||'').trim()?distinctReply(pin.fb,fill(r.fb_reply),link):'');
+      if(link&&!isAffReply&&pin.fb.indexOf(link)<0)pin.fb+='\n'+link;
+      /* الرد على التعليق: في الأفلييت بيتبني هنا في الكود من قاموس السعر/الخصم + رابط النشر + الإفصاح
+         (مش من نص الموديل)، وفي المفروشات مفيش رد خالص، وفي العام/الخدمة زي ما كان. */
+      var pinReply='';
+      if(effPtype(mode)==='furniture')pinReply='';
+      else if(isAffReply)pinReply=affiliateReplyText(link);
+      else pinReply=String(r.fb_reply||'').trim()?distinctReply(pin.fb,fill(r.fb_reply),link):'';
       var code=aff&&!isUrl?aff:(!aff&&mode!=='single'&&plat==='noon'&&noon.length?noon[0]:'');
       if(code&&pin.tt.indexOf(code)<0)pin.tt+='\nكود الخصم: '+code;
       var ytDesc=fill(r.yt_description);
@@ -2959,6 +3027,25 @@ function cmpTypeRow(index,offer){
     '<span>'+(detected===picked?'(مكتشف من الصفحة)':'(غيّرته إنت)')+'</span>'+
     '</div>';
 }
+/* رابط الأفلييت الخاص بكل عرض: خانة مستقلة تماماً عن رابط صفحة العرض (اللي بيتقرا للتحليل).
+   القاعدة (قرار المستخدم ١٧ ديسمبر ٢٠٢٦): رابط النشر ما بييجيش من خانة التحليل أبداً. */
+function cmpAffRow(index,offer){
+  var val=String((offer&&offer.affLink)||'');
+  return '<div class="hint" style="margin:4px 0 0"><label for="cmp-aff-'+index+'">رابط الأفلييت للعرض (اختياري)</label>'+
+    '<input class="input" id="cmp-aff-'+index+'" data-cmp-aff="'+index+'" type="text" dir="ltr" style="text-align:left;margin-top:2px" placeholder="الصق رابط الأفلييت بتاع العرض ده" value="'+esc(val)+'">'+
+    '<span style="display:block;margin-top:2px">رابط صفحة العرض للتحليل: '+esc(String((offer&&offer.url)||''))+'</span></div>';
+}
+function cmpSetAffLink(index,value){
+  var row=CMP.last&&CMP.last.rows[index];
+  if(!row||!row.offer)return;
+  row.offer.affLink=String(value||'').trim();
+  var src=CMP.offers&&CMP.offers[index];
+  if(src&&src!==row.offer)src.affLink=row.offer.affLink;
+}
+function cmpPickedAffLink(){
+  var row=cmpPickedRow();
+  return row?String((row.offer||{}).affLink||'').trim():'';
+}
 function cmpSetType(index,type){
   var row=CMP.last&&CMP.last.rows[index];
   if(!row||!row.offer)return;
@@ -2996,7 +3083,7 @@ function cmpRender(score){
     return '<tr'+winStyle+'>'+
       '<td style="padding:6px;text-align:right;vertical-align:top"><label class="check" style="margin:0"><input type="radio" name="cmp-pick" value="'+row.index+'"'+((keep!=null?Number(row.index)===keep:!!row.winner)?' checked':'')+'> <b>'+esc(o.storeName||'')+'</b></label>'+
       '<div class="hint" style="margin:2px 0 0">'+esc(o.title||o.url||'')+'</div>'+
-      cmpTypeRow(row.index,o)+cmpStoreRow(o)+cmpCatRow(o)+
+      cmpTypeRow(row.index,o)+cmpAffRow(row.index,o)+cmpStoreRow(o)+cmpCatRow(o)+
       (o.error?'<div class="hint" style="margin:2px 0 0;color:var(--danger)">'+esc(o.error)+'</div>':'')+warn+'</td>'+
       '<td style="padding:6px;text-align:center">'+esc(cmpUnread(o.price))+'</td>'+
       '<td style="padding:6px;text-align:center">'+esc(cmpUnread(o.rating))+'</td>'+
@@ -3021,6 +3108,10 @@ function cmpRender(score){
   Array.prototype.forEach.call(out.querySelectorAll('select[data-cmp-type]'),function(sel){
     sel.addEventListener('change',function(){cmpSetType(Number(sel.getAttribute('data-cmp-type')),sel.value)});
   });
+  Array.prototype.forEach.call(out.querySelectorAll('input[data-cmp-aff]'),function(inp){
+    inp.addEventListener('input',function(){cmpSetAffLink(Number(inp.getAttribute('data-cmp-aff')),inp.value)});
+    inp.addEventListener('change',function(){cmpSetAffLink(Number(inp.getAttribute('data-cmp-aff')),inp.value)});
+  });
 }
 async function cmpCaption(){
   if(!CMP.last){toast('اعمل المقارنة الأول','err');return}
@@ -3031,8 +3122,9 @@ async function cmpCaption(){
   try{
     var notices=await cmpLoadNotices();
     var prev=store.get('aff_compare_notice',{})||{};
-    var aff=$('#in-aff').value.trim();
-    var link=/^https?:\/\//i.test(aff)?aff:(row.offer.url||'');
+    /* رابط النشر بس: رابط العرض المختار أو الخانة العامة — وممنوع رابط صفحة التحليل */
+    var aff=String((row.offer&&row.offer.affLink)||'').trim()||$('#in-aff').value.trim();
+    var link=/^https?:\/\//i.test(aff)?aff:'';
     var reason=window.WOLF_COMPARE.reasonLine(Object.assign({},CMP.last,{row:row}),row.offer.storeName);
     var built=window.WOLF_COMPARE.buildCaption({offer:row.offer,notices:notices,reason:reason,link:link,previous:prev});
     store.set('aff_compare_notice',built.noticeState);
@@ -3056,7 +3148,7 @@ function card(id,title,ic,val,hint,field,mul){
 /* الرد على التعليق (Reply) مربع لوحده، منفصل تماماً عن التعليق الأول: مربع مستقل وزر نسخ مستقل.
    في المفروشات ما بيتعرضش خالص (قرار المستخدم ١٦ ديسمبر ٢٠٢٦). */
 function replyCard(id,val,field,hint){
-  return '<section class="card" data-box="reply" id="'+id+'-box"><div class="card-h"><h3>'+icon('msg')+'<span>الرد على التعليق (Reply)</span></h3><span class="chip warm">3 كلمات + الرابط</span></div>'+ta(id,field,val)+
+  return '<section class="card" data-box="reply" id="'+id+'-box"><div class="card-h"><h3>'+icon('msg')+'<span>الرد على التعليق (Reply)</span></h3><span class="chip warm">السعر + الرابط + الإفصاح</span></div>'+ta(id,field,val)+
   '<button class="btn primary" type="button" data-copy-for="'+id+'" id="'+id+'-copy">'+icon('copy')+' نسخ الرد لوحده</button><p class="hint">'+hint+'</p></section>';
 }
 /* التعليق الأول (المثبت): مربع مستقل تماماً عن الرد، وزر نسخ مستقل (قرار المستخدم ١٦ ديسمبر ٢٠٢٦) */
@@ -8755,7 +8847,7 @@ var capKey='fb';
 function capOf(r,k){return !r?'':(k==='yt'?(r.ytTitle||''):(r[k]||''))}
 var CAP_LABELS={fb:'كابشن فيسبوك ريلز (تفاعلي)',tt:'كابشن تيك توك',ig:'كابشن إنستغرام ريلز',yt:'وصف يوتيوب شورتس'};
 var PIN_HINTS={
-  fb:'رابط الأفلييت المباشر يعمل في تعليقات فيسبوك. الصق التعليق وثبّته فور النشر.',
+  fb:'التعليق الأول بلا أي رابط: ملخص قيمة المنتج بس. الصقه وثبّته فور النشر، والرابط بيتكتب في الرد على التعليق.',
   tt:'الروابط لا تعمل في تعليقات تيك توك. ضع رابطك في البايو (Link in Bio) أو انسخ كود الخصم مباشرة.',
   ig:'اضبط في Manychat الكلمة المفتاحية وابعت الرابط في الرسائل الخاصة، ثم ثبّت هذا التعليق.',
   yt:'وجّه المشاهد للرابط في وصف الفيديو، وثبّت التعليق بعد النشر.'
@@ -8784,7 +8876,7 @@ function floatCards(r,k){
     out+=card('fl-cap',CAP_LABELS[k],'msg',r[k]||'','<span id="fl-wc"></span>',k,2);
   }
   out+=pinCard('fl-pin',p[k]||'','pin.'+k,PIN_HINTS[k]||'');
-  if(k==='fb'&&r.ptp!=='furniture')out+=replyCard('fl-reply',r.pinReply||'','pinReply','مربع مستقل عن التعليق الأول: ده الرد اللي بيتكتب تحت التعليق المثبت — 3 كلمات تحفيزية + رابط الأفلييت بس، من غير شرح.');
+  if(k==='fb'&&r.ptp!=='furniture')out+=replyCard('fl-reply',r.pinReply||'','pinReply',r.pinReply?'مربع مستقل عن التعليق الأول: جملة من قاموس السعر والخصم + رابط الأفلييت المختصر + سطر الإفصاح، من غير أي شرح.':'مفيش رابط أفلييت في الحملة دي، فالرد فاضي (القاعدة: التعليق الأول بلا روابط، والرابط في الرد بس).');
   out+=floatReplies(r);
   return out;
 }
