@@ -98,7 +98,6 @@ test('خانة رابط النشر منفصلة عن خانة التحليل ف�
 test('التعليق الأول بلا روابط والرد بيتبني في الكود', () => {
   assert.match(html, /var isAffReply=\(mode!=='single'\)\|\|effPtype\(mode\)==='affiliate';/);
   assert.match(html, /var pin=\{fb:isAffReply\?fillNo\(r\.fb_pinned\):fill\(r\.fb_pinned\)/);
-  assert.match(html, /else if\(isAffReply\)\{/);
-  assert.match(html, /else pinReply=affiliateReplyText\(link\);/);
+  assert.match(html, /else if\(isAffReply\)pinReply=affiliateReplyText\(link\);/);
   assert.match(html, /السعر \+ الرابط \+ الإفصاح/);
 });
