@@ -50,7 +50,7 @@ const SRC = [
   'var store={get:function(){return 0},set:function(){return true}};',
   /* ملفات الأوضاع وقواميس ١٧ ديسمبر ٢٠٢٦ (بنود ٢٥٨–٢٥٩) */
   grabVar('MODE_PROFILES'), grabVar('AFF_BASE_TAGS'), grabVar('DIVERSE_HOOK_PATTERNS'),
-  grabVar('KITCHEN_WORDS'), grab('seoKeywordGroup'),
+  grabVar('KITCHEN_WORDS'), grab('seoKeywordGroup'), grabVar('HASH_RULE_TEXT'), grab('hashTagCount'),
   html.match(/var FURN_SEG_NO_INVENT=[^\n]*\n/)[0],
   html.match(/var FURN_WHOLESALE_SEGMENTS=[^\n]*\n/)[0],
   html.match(/var modeProfileCompare=[^\n]*\n/)[0],

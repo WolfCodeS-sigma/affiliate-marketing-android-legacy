@@ -31,7 +31,7 @@ test('بند ٦ بيمنع المنشن والتاج كمان، مش اللاي�
 });
 
 test('hardRules(3) بيبدّل بند الهاشتاجات بس ويسيب بند سؤال النقاش زي ما هو', () => {
-  const src = rules + '\nvar HASH_TAGS_AFF=7,HASH_TAGS_FURN=3;\n' + /function hardRules\(tagN\)\{[\s\S]*?\n\}/.exec(html)[0];
+  const src = rules + '\n' + html.match(/var HASH_TAGS_AFF=[^\n]*\n/)[0] + html.match(/var HASH_RULE_TEXT=\{[\s\S]*?\n\};/)[0] + '\n' + /function hardRules\(tagN\)\{[\s\S]*?\n\}/.exec(html)[0];
   const api = new Function(src + '\nreturn {hardRules:hardRules,HARD_RULES:HARD_RULES};')();
   assert.equal(api.hardRules(7), api.HARD_RULES);
   const three = api.hardRules(3);
