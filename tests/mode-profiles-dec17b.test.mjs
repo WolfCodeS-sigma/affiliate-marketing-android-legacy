@@ -42,6 +42,7 @@ const mods = new Function([
   html.match(/function capTags\(t,max\)\{[\s\S]*?\n\}/)[0],
   grab('splitTrailingTags'), grab('ensureAffBaseTags'),
   html.match(/var HASH_TAGS_AFF=[^\n]*\n/)[0],
+  grabVar('TAG_STOP_WORDS'),
   'return {MODE_PROFILES,currentProfile,profileGuidance,rotatePick,ensureAffBaseTags,FURNITURE_DEPOSIT_TEMPLATES,DIVERSE_HOOK_PATTERNS,AFF_BASE_TAGS,FURN_SEG_NO_INVENT,setCompare:function(k){modeProfileCompare=k},setFurn:function(k){modeProfileFurniture=k}};'
 ].join('\n'))();
 
@@ -123,11 +124,16 @@ test('مكتبة الهوكات فيها ١٥ قالب، والبرومبت بي
   assert.doesNotMatch(buildPromptFor('furniture'), /تنويع الهوك/);
 });
 
-test('قواعد SEO: كلمات أول سطرين + ٣ هاشتاجات أساسية + ممنوع سعر جامد في كابشن الأفلييت', () => {
+test('قواعد SEO: كلمات أول سطرين مرنة حسب المنتج + ٣ هاشتاجات أساسية + ممنوع سعر جامد في كابشن الأفلييت', () => {
   const p = buildPromptFor('affiliate', { mode: 'compare' });
-  assert.match(p, /مطبخ، تنظيم، عملي، حلول ذكية/);
-  assert.match(p, /#حلول_ذكية #تنظيم_المطبخ #أدوات_المطبخ/);
+  /* قرار المستخدم ١٨ ديسمبر ٢٠٢٦: كلمات SEO بقت مرنة حسب نوع المنتج، مش مطبخ إجبارياً */
+  assert.match(p, /كلمات التنظيم والحلول الذكية للبيت/);
+  assert.match(p, /ممنوع تحشر كلمة «مطبخ» في منتج مش مطبخي/);
+  assert.match(p, /#حلول_ذكية #تنظيم_البيت #أدوات_عملية/);
   assert.match(p, /ممنوع تثبيت رقم سعر جامد/);
+  /* منتج مطبخي بياخد كلمات المطبخ */
+  const kitchen = buildPromptFor('affiliate', { mode: 'compare', product: 'منظم أدراج المطبخ', offers: 'منظم بلاستيك ٣ أدراج' });
+  assert.match(kitchen, /كلمات المطبخ والتنظيم/);
   assert.doesNotMatch(buildPromptFor('furniture'), /ممنوع تثبيت رقم سعر جامد/);
 });
 

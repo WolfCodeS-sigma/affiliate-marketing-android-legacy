@@ -70,7 +70,8 @@ test('catForStore: اسم متجر فاضي أو غير معروف = مفيش س
 /* ---------- الربط في التطبيق نفسه ---------- */
 
 test('التحليل بيحفظ سطور الفئات في reasonCats وفي CMP.cats', () => {
-  assert.match(html, /window\.WOLF_COMPARE\.splitReason\(reasonRaw\)/);
+  /* وضع التوصية المشروطة بيمرر {allLines:true} عشان السطر الأول ما يضيعش (قرار المستخدم ١٨ ديسمبر ٢٠٢٦) */
+  assert.match(html, /window\.WOLF_COMPARE\.splitReason\(reasonRaw,condRun\?\{allLines:true\}:null\)/);
   assert.match(html, /reasonCats:\(mode==='single'\?\[\]:reasonSplit\.cats\)/);
   assert.match(html, /CMP\.cats=\(mode==='single'\?\[\]:reasonSplit\.cats\.slice\(\)\)/);
 });

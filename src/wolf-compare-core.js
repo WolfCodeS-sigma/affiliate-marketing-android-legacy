@@ -1107,6 +1107,19 @@ export function reasonLine(score, storeName) {
   return head + ': ' + parts.join('، ');
 }
 
+/* أرقام الأسعار جوه نص حر (زي «الأرخص (1750 جنيه)»): بتتشال من كابشن المقارنة السريع
+   عشان القاعدة الثابتة إن كابشن الأفلييت ممنوع فيه رقم سعر جامد (بند ٢٥٩، ١٧ ديسمبر ٢٠٢٦). */
+const PRICE_IN_TEXT_RE = /[ \t]*[\(\[]?[ \t]*(?:[0-9][0-9,.،٬]*|[٠-٩][٠-٩,.،٬]*)[ \t]*(?:جنيه|جنية|ج\.?[ \t]?م|EGP)[ \t]*[\)\]]?/g;
+export function priceFreeText(text) {
+  return String(text == null ? '' : text)
+    .replace(PRICE_IN_TEXT_RE, '')
+    .replace(/[ \t]{2,}/g, ' ')
+    .replace(/[ \t]+([،,.])/g, '$1')
+    .replace(/[،,]\s*[،,]/g, '،')
+    .replace(/[ \t]*[،,][ \t]*$/, '')
+    .trim();
+}
+
 export function buildCaption(input) {
   const offer = input && input.offer;
   const notices = input && input.notices;
@@ -1114,15 +1127,16 @@ export function buildCaption(input) {
   const pick = pickNotices(notices, input.previous, { notReturnable: !!(offer && offer.notReturnable) });
   if (!pick.lines.length) throw new Error('ملف صيغ التنبيه فاضي أو مش متقري');
   const name = cleanText(offer.title) || cleanText(input.productName) || 'المنتج';
-  const price = (typeof offer.price === 'number' && offer.price > 0) ? offer.price + ' جنيه' : UNREAD;
+  /* مكونات كابشن المقارنة السريع (قرار المستخدم ١٨ ديسمبر ٢٠٢٦): الاسم + سبب الاختيار + سطور التنبيه بس.
+     السعر الثابت والرابط المباشر اتشالوا من الكابشن ليلتزم بقواعد النشر على فيسبوك (الكابشن بلا رابط)،
+     والسعر والرابط مكانهم الرد على التعليق. تحذيرات الشحن والبائع بتتعرض جنب العرض في الجدول، مش في الكابشن. */
   const lines = [];
   lines.push(name);
-  lines.push('السعر: ' + price + ' — ' + (offer.storeName || STORE_NAMES[offer.store] || STORE_NAMES.unknown));
-  if (input.reason) lines.push(input.reason);
-  /* مكونات الكابشن المتفق عليها: الاسم، السعر، سبب الاختيار، سطر التحذير من الملف، واللينك.
-     تحذيرات الشحن والبائع بتتعرض جنب العرض في الجدول، مش جوه الكابشن. */
+  if (input.reason) {
+    const reason = priceFreeText(input.reason);
+    if (reason) lines.push(reason);
+  }
   for (const line of pick.lines) lines.push(line);
-  if (input.link) lines.push(String(input.link).trim());
   return { text: lines.join('\n'), noticeState: pick.state, noticeLines: pick.lines };
 }
 
@@ -1132,7 +1146,8 @@ export function buildCaption(input) {
    قبل كده التطبيق كان بيستبدل reason كله بسطر الدرجة المحسوب، فسطور الفئات كانت بتضيع.
    الدالة دي بتفصل النص زي ما هو مكتوب من غير أي تأليف: أول سطر = سبب الاختيار، والباقي = سطور الفئات. */
 export const REASON_CATS_MAX = 6; /* أقصى عدد عروض بتتقري في المقارنة (cmpRun بتاخد ٦ روابط) */
-export function splitReason(text) {
+export function splitReason(text, options) {
+  const allLines = !!(options && options.allLines);
   const raw = String(text == null ? '' : text).replace(/\r\n?/g, '\n').split('\n');
   const lines = raw.map(function (x) {
     return String(x || '')
@@ -1142,6 +1157,9 @@ export function splitReason(text) {
       .trim();
   }).filter(function (x) { return x.length > 0; });
   if (!lines.length) return { reason: '', cats: [] };
+  /* وضع التوصية المشروطة (compare_conditional): كل سطر هو توصية لعرض، فمفيش «سطر سبب اختيار»
+     يتشال — كل السطور بتتحفظ في cats عشان السطر الأول ما يضيعش (قرار المستخدم ١٨ ديسمبر ٢٠٢٦). */
+  if (allLines) return { reason: '', cats: lines.slice(0, REASON_CATS_MAX) };
   return { reason: lines[0], cats: lines.slice(1, REASON_CATS_MAX + 1) };
 }
 

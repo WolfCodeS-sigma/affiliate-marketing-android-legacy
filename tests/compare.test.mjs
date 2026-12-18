@@ -263,7 +263,7 @@ const notices = {
   }
 };
 
-test('الكابشن: الاسم والسعر وسبب الاختيار والتحذير واللينك', () => {
+test('الكابشن: الاسم وسبب الاختيار والتحذير، ومن غير سعر ثابت ولا رابط مباشر', () => {
   const offer = {
     title: 'سماعة بلوتوث تجريبية', price: 214, store: 'amazon', storeName: 'أمازون مصر',
     shipping: { state: 'store' }, notReturnable: false, seller: null
@@ -271,18 +271,27 @@ test('الكابشن: الاسم والسعر وسبب الاختيار والت
   const caption = C.buildCaption({ offer: offer, notices: notices, reason: 'الدرجة 88.3 من 100', link: 'https://example.com/p/1' });
   const lines = caption.text.split('\n');
   assert.equal(lines[0], 'سماعة بلوتوث تجريبية');
-  assert.ok(lines[1].includes('214 جنيه'));
-  assert.ok(lines[1].includes('أمازون مصر'));
+  /* قرار المستخدم ١٨ ديسمبر ٢٠٢٦: السعر الثابت والرابط اتشالوا من كابشن المقارنة السريع */
+  assert.equal(lines.some((l) => l.indexOf('السعر:') === 0), false, 'مفيش سطر سعر في الكابشن');
+  assert.equal(/214|جنيه/.test(caption.text), false, 'مفيش رقم سعر في الكابشن');
+  assert.equal(caption.text.includes('https://example.com/p/1'), false, 'مفيش رابط مباشر في الكابشن');
   assert.ok(lines.includes('الدرجة 88.3 من 100'));
   assert.ok(!lines.some((l) => l.indexOf('الشحن:') === 0), 'تحذيرات الشحن مكانها الجدول مش الكابشن');
   assert.equal(caption.noticeLines.length, 4);
-  assert.equal(lines[lines.length - 1], 'https://example.com/p/1');
+});
+
+test('الكابشن: رقم سعر جوه سبب الاختيار بيتشال زي أي رقم سعر تاني', () => {
+  const offer = { title: 'منتج', price: 1750, store: 'amazon', storeName: 'أمازون مصر', shipping: { state: 'unread' }, notReturnable: false, seller: null };
+  const caption = C.buildCaption({ offer: offer, notices: notices, reason: 'الدرجة 88.3 من 100 — أمازون مصر: الأرخص (1750 جنيه)، أعلى تقييم (4.6 من 5)' });
+  assert.equal(/1750|جنيه/.test(caption.text), false, caption.text);
+  assert.match(caption.text, /الأرخص/);
+  assert.match(caption.text, /أعلى تقييم \(4\.6 من 5\)/);
 });
 
 test('الكابشن: التنبيه موجود مع كل منتج حتى لو السعر غير مقروء', () => {
   const offer = { title: 'منتج', price: null, store: 'noon', storeName: 'نون', shipping: { state: 'unread' }, notReturnable: false, seller: null };
   const caption = C.buildCaption({ offer: offer, notices: notices });
-  assert.ok(caption.text.includes('السعر: غير مقروء'));
+  assert.equal(/السعر/.test(caption.text), false, 'الكابشن بلا أي سطر سعر');
   assert.equal(caption.noticeLines.length, 4);
 });
 

@@ -89,10 +89,12 @@ test('خانة رابط النشر منفصلة عن خانة التحليل ف�
   assert.match(html, /رابط صفحة العرض للتحليل: /);
   assert.match(html, /function cmpPickedAffLink\(\)\{/);
   /* المحتوى بياخد رابط النشر من العرض المختار أو الخانة العامة، مش من رابط التحليل */
-  assert.match(html, /var affPicked=analysisMode==='single'\?'':cmpPickedAffLink\(\);/);
+  assert.match(html, /var affPicked=\(analysisMode==='single'\|\|condRun\)\?'':cmpPickedAffLink\(\);/);
   assert.match(html, /var aff=affPicked\|\|\$\('#in-aff'\)\.value\.trim\(\);/);
-  /* كابشن المقارنة كمان ما بياخدش رابط صفحة العرض */
-  assert.match(html, /var link=\/\^https\?:\\\/\\\/\/i\.test\(aff\)\?aff:'';/);
+  /* كابشن المقارنة السريع بقى من غير رابط خالص (قرار المستخدم ١٨ ديسمبر ٢٠٢٦)، فما بقاش فيه
+     متغير link يتاخد من رابط صفحة العرض ولا من غيره */
+  assert.match(html, /buildCaption\(\{offer:row\.offer,notices:notices,reason:reason,previous:prev\}\)/);
+  assert.equal(/buildCaption\(\{[^}]*link:/.test(html), false, 'مفيش رابط بيتنقل لكابشن المقارنة');
 });
 
 test('التعليق الأول بلا روابط والرد بيتبني في الكود', () => {
