@@ -789,7 +789,7 @@ details.card>summary::-webkit-details-marker{display:none}
         <div class="row" id="v-actions" style="margin-top:12px" hidden>
           <button class="btn warm" id="v-dl" type="button"><span class="ico" data-i="download"></span> <span id="v-dl-t">تحميل الفيديو</span></button>
           <button class="btn primary" id="v-save-gallery" type="button" hidden><span class="ico" data-i="download"></span> حفظ في المعرض</button>
-          <button class="btn" id="v-share" type="button" hidden><span class="ico" data-i="send"></span> مشاركة الفيديو المحفوظ</button>
+          <button class="btn" id="v-share" type="button" hidden><span class="ico" data-i="send"></span> مشاركة مباشرة</button>
         </div>
         <p class="hint">التسجيل يتم بالوقت الفعلي، فأبقِ هذا التبويب ظاهراً حتى ينتهي. كل المعالجة داخل جهازك بدون إنترنت.</p>
       </div>
@@ -8835,8 +8835,11 @@ function makeVideo(cfg){
     var androidMedia=!!(window.WolfNativePlatform&&window.WolfNativePlatform.isNative&&window.WolfNativePlatform.platform==='android');
     if(androidMedia){
       var saveButton=$('#v-save-gallery');saveButton.hidden=false;saveButton.disabled=false;saveButton.textContent='حفظ في المعرض';
-      $('#v-share').hidden=true;
-      $('#v-status').textContent='الفيديو جاهز. عاينه أولاً، ثم اضغط "حفظ في المعرض" إذا أردت الاحتفاظ به.';
+      /* ١٨ ديسمبر ٢٠٢٦: زر المشاركة المباشرة بيظهر مع أول تصدير جنب زر الحفظ.
+         قبل كده كان مخفي على أندرويد وبيظهر بعد الحفظ اليدوي بس، فمكانش فيه مشاركة بضغطة من نتيجة التصدير. */
+      var shareButton=$('#v-share');shareButton.hidden=false;shareButton.disabled=false;shareButton.textContent='مشاركة مباشرة';
+      shareButton.title='يفتح نافذة مشاركة أندرويد (فيسبوك/تيك توك/إنستجرام). أول ضغطة بتحفظ نسخة MP4 في المعرض لأن المشاركة محتاجة ملف على الجهاز.';
+      $('#v-status').textContent='الفيديو جاهز. عاينه، أو اضغط "مشاركة مباشرة" لإرساله، أو "حفظ في المعرض" للاحتفاظ به.';
       vProg(1,'تم إنشاء الفيديو - بانتظار قرار الحفظ');
       toast('الفيديو جاهز للمعاينة. لن يُحفظ في المعرض إلا بضغطك','ok');
     }else{
@@ -9000,17 +9003,25 @@ $('#v-save-gallery').addEventListener('click',function(){
   });
 });
 $('#v-share').addEventListener('click',function(){
-  /* أي خطأ متزامن جوه المعالج بيتحوّل لرسالة، ومش بيطلع كخطأ غير ملتقط في السجل. */
+  /* أي خطأ متزامن جوه المعالج بيتحوّل لرسالة، ومش بيطلع كخطأ غير ملتقط في السجل.
+     على أندرويد `shareFile` (النسخة الأصلية في runtime-enhancements) بتحفظ MP4 في المعرض لو لسه محفوظش،
+     وبعدها بتفتح ACTION_SEND + createChooser، فالمشاركة بضغطة واحدة من نتيجة التصدير. */
+  var shareBtn=this,androidShare=isNativeAndroid();
   try{
     if(!V.blob)return;
     var f=new File([V.blob],'promo.'+V.ext,{type:V.blob.type});
-    Promise.resolve().then(function(){return (window.shareFile||shareFile)(f,'فيديو ترويجي')}).catch(function(e){
+    if(androidShare){shareBtn.disabled=true;shareBtn.textContent='جارٍ تجهيز المشاركة...'}
+    Promise.resolve().then(function(){return (window.shareFile||shareFile)(f,'فيديو ترويجي')}).then(function(){
+      if(androidShare){shareBtn.disabled=false;shareBtn.textContent='مشاركة مباشرة'}
+    }).catch(function(e){
+      if(androidShare){shareBtn.disabled=false;shareBtn.textContent='مشاركة مباشرة'}
       logEvent('error',(e&&e.message)||e,'share');
       var saved=saveVideoFallback();
       toast(saved?'مشاركة النظام مش متاحة هنا، فحفظنا الفيديو بدل المشاركة':'تعذرت المشاركة، استخدم التحميل',saved?'ok':'err');
     });
   }catch(e){
     logEvent('error',(e&&e.message)||e,'share');
+    if(androidShare){shareBtn.disabled=false;shareBtn.textContent='مشاركة مباشرة'}
     var ok=saveVideoFallback();
     toast(ok?'مشاركة النظام مش متاحة هنا، فحفظنا الفيديو بدل المشاركة':'تعذرت المشاركة، استخدم التحميل',ok?'ok':'err');
   }
