@@ -39,7 +39,8 @@ test('abortAfter aborts with a named AbortError and a readable label', async () 
 
 test('a Gemini timeout becomes a named error, not a bare AbortError', () => {
   const fn = grab('gemOnce');
-  assert.match(fn, /abortAfter\(ctrl,GEM_REQUEST_TIMEOUT_MS,'Gemini'\)/);
+  assert.match(fn, /var limit=Number\(timeoutMs\)>0\?Number\(timeoutMs\):GEM_REQUEST_TIMEOUT_MS;/);
+  assert.match(fn, /abortAfter\(ctrl,limit,'Gemini'\)/);
   assert.match(fn, /if\(ctrl\.signal\.aborted\)\{/);
   assert.match(fn, /te\.code='gem-timeout'/);
   assert.match(fn, /انتهت مهلة طلب Gemini/);
@@ -69,10 +70,13 @@ test('a whole call has a budget, and it is above one request timeout', () => {
   assert.ok(!/Date\.now\(\)-t0/.test(gem), 'the elapsed time must be measured on the same clock as t0');
 });
 
-test('a 503 goes to the other model instead of a second try on the same one', () => {
+test('a 503 gets one fast retry on the chosen model, then the other model', () => {
   const gem = grab('gem');
   assert.match(gem, /if\(kst>=500\)\{/);
+  assert.match(gem, /if\(kst===503&&mi===0&&ri<GEM_FAST_ATTEMPTS\)return gemFastWait\(ri\)/);
   assert.match(gem, /if\(e&&e\.code==='gem-timeout'\)\{/);
+  const fast = grab('gemFastWait');
+  assert.match(fast, /GEM_FAST_RETRY_MS\*Math\.pow\(2,/);
 });
 
 test('the analyze operation owns one deadline for every call inside it', () => {

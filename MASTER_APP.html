@@ -1345,6 +1345,8 @@ function clearSkips(){SKIPPED.length=0;renderSkips()}
 var LOGK='aff_log',STK='aff_stats',PFK='aff_perf_log';/* aff_perf محجوز لخيار جودة الرندر — كان بنفس المفتاح فبيكسر سجل الأداء */
 function friendly(m){
   m=String(m||'');
+  if(/اتحوّل الطلب للنموذج البديل/.test(m))return 'النموذج الأساسي ما قدرش يرد (ضغط على خدمة Gemini)، والتطبيق كمّل الطلب على النموذج البديل تلقائياً. الرد سليم ومفيش حاجة مطلوبة منك.';
+  if(/النموذج البديل .* فشل كمان/.test(m))return 'خدمة Gemini نفسها مشغولة دلوقتي (ضغط على السيرفرات)، والنموذج البديل رد بنفس الخطأ. استنى دقيقة وجرّب تاني.';
   if(/Failed to fetch|NetworkError|Load failed|network|ERR_/i.test(m))return 'مشكلة اتصال. هذه الميزة تحتاج إنترنت (Gemini أو توليد الصور). باقي الأدوات تعمل أوفلاين.';
   if(/503|UNAVAILABLE|overloaded|high demand/i.test(m))return 'خدمة Gemini نفسها ردت 503 (ضغط على سيرفرات جوجل)، مش مفتاحك ولا اسم النموذج ولا الحد المجاني. استنى دقيقة وجرّب تاني.';
   if(/429|quota|RESOURCE_EXHAUSTED/i.test(m))return 'تجاوزت الحد المجاني لـ Gemini، انتظر قليلاً ثم أعد المحاولة.';
@@ -1369,7 +1371,9 @@ function logEvent(type,msg,ctx){
   var l=store.get(LOGK,[]),now=Date.now();
   if(l[0]&&l[0].msg===msg&&l[0].type===type&&now-l[0].t<8000){l[0].n=(l[0].n||1)+1;l[0].t=now}
   else l.unshift({t:now,type:type,ctx:ctx||'',msg:msg,tip:friendly(msg),n:1});
-  store.set(LOGK,l.slice(0,200));bump(type==='slow'?'slow':'errors');
+  store.set(LOGK,l.slice(0,200));
+  /* التحذير مش خطأ: مسار التعافٍ اللي نجح مايتحسبش في عدّاد الأخطاء. */
+  if(type==='slow')bump('slow');else if(type==='error')bump('errors');
   try{renderLog()}catch(e){}
 }
 /* كود المقارنة ملف تاني ومش شايف دوال التطبيق، فبيوصل للسجل من النافذة.
@@ -2188,8 +2192,10 @@ function fixCapLength(s,text,offers,notes,label,opt){
   });
 }
 /* One request to one model. Separate from gem() so a failure can be retried and another model tried. */
-function gemOnce(s,prompt,schema,model,budget,imgPart){
-  var ctrl=new AbortController(),to=abortAfter(ctrl,GEM_REQUEST_TIMEOUT_MS,'Gemini');
+function gemOnce(s,prompt,schema,model,budget,imgPart,timeoutMs){
+  /* المهلة بقت معامل: النموذج الأساسي بياخد 18 ثانية والموديلات البديلة 90 ثانية (قرار المستخدم ١٨ ديسمبر ٢٠٢٦). */
+  var limit=Number(timeoutMs)>0?Number(timeoutMs):GEM_REQUEST_TIMEOUT_MS;
+  var ctrl=new AbortController(),to=abortAfter(ctrl,limit,'Gemini');
   var url='https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(model)+':generateContent';
   /* سقف maxOutputTokens بيشمل توكنز التفكير، ولما يخلص الرد بيرجع فاضي أو مقطوع (وثائق Gemini).
      موديلات flash-lite تفكيرها الافتراضي minimal (جدول Thinking levels في وثائق Gemini)، فمش بنبعتلها
@@ -2216,7 +2222,7 @@ function gemOnce(s,prompt,schema,model,budget,imgPart){
     return d})},function(e){
     /* المهلة بقت خطأ مسمّى ومفهوم، مش AbortError غامض، ومالهاش إعادة: خدمة مش بترد في 90 ث مش هترد في 20 ث. */
     if(ctrl.signal.aborted){
-      var te=new Error('انتهت مهلة طلب Gemini بعد '+(GEM_REQUEST_TIMEOUT_MS/1000)+' ثانية من غير رد');
+      var te=new Error('انتهت مهلة طلب Gemini بعد '+(limit/1000)+' ثانية من غير رد');
       te.code='gem-timeout';te.timeout=true;te.name='AbortError';te.status=0;throw te;
     }
     throw e;
@@ -2264,8 +2270,9 @@ function gemRetryable(e){
 /* The model name itself is wrong or retired: the same request on another model can still work. */
 function gemModelMissing(e){return Number(e&&e.status)===404}
 function gemWait(ms){return new Promise(function(r){setTimeout(r,ms)})}
-/* سطر في السجل قبل الانتقال للنموذج البديل: فشل النموذج الأول يفضل مسجّل حتى لو البديل نجح. */
-function gemFallbackLog(from,to,e){
+/* سطر في السجل للتحويل بين النماذج: فشل النموذج الأول يفضل مسجّل حتى لو البديل نجح.
+   المستوى بيتحدد من نتيجة السلسلة: نجاح = warn (مسار تعافٍ طبيعي)، فشل = error. */
+function gemFallbackLog(from,to,e,level){
   if(!to)return;
   var head;
   if(e&&e.emptyResponse){
@@ -2280,7 +2287,9 @@ function gemFallbackLog(from,to,e){
     else if(st)head='النموذج فشل: '+from+' ('+st+')';
     else head='النموذج فشل: '+from+' ('+((e&&e.message)||'بدون سبب')+')';
   }
-  logEvent('error',head+' — بنجرّب النموذج البديل '+to,'gemini-fallback');
+  var type=level==='error'?'error':'warn';
+  var tail=type==='warn'?(' — اتحوّل الطلب للنموذج البديل '+to+' والرد رجع منه'):(' — النموذج البديل '+to+' فشل كمان');
+  logEvent(type,head+tail,'gemini-fallback');
 }
 /* ---------- طابور Gemini: طلب واحد في المرة، بفاصل أدنى، وتهدئة على مستوى الخدمة ----------
    حدود Gemini بتتحسب على المشروع مش على المفتاح (ai.google.dev/gemini-api/docs/rate-limits)،
@@ -2292,6 +2301,11 @@ var GEM_BACKOFF_MAX_MS=10000;
 var GEM_JITTER_MS=500;          /* jitter عشوائي إضافي أقل من ربع ثانية */
 var GEM_ATTEMPTS_PER_MODEL=1;   /* المحاولة الأولى + إعادة واحدة على نفس النموذج */
 var GEM_REQUEST_TIMEOUT_MS=90000;  /* سقف الطلب الواحد: موديلات flash-lite بترد في ثواني، و90 ث كانت بتخلي الطلب المعلّق ياخد دقيقة ونص (لوج 9 ديسمبر: 94/95/102 ث) */
+/* ١٨ ديسمبر ٢٠٢٦ (لوج ٢٠:١٦:٢٥): المحاولة الوحيدة على النموذج الأساسي كانت بتاخد المهلة كلها (98715ms) على رد 503
+   قبل ما يوصل للنموذج البديل. مهلة النموذج الأساسي بقت 18 ثانية، وإعادة واحدة سريعة 1.5 ثانية على 503، وبعدها تحويل فوري. */
+var GEM_PRIMARY_TIMEOUT_MS=18000;   /* أقصى مهلة للمحاولة على النموذج الأساسي (المختار في الإعدادات) */
+var GEM_FAST_RETRY_MS=1500;        /* بداية التباعد الأسّي للإعادة السريعة على 503 */
+var GEM_FAST_ATTEMPTS=1;           /* إعادة سريعة واحدة على النموذج الأساسي قبل التحويل للنموذج البديل */
 var GEM_CALL_BUDGET_MS=120000;      /* سقف المكالمة كلها (طابور + طلب + إعادة): طلب كامل 60 ث + فرصة للنموذج البديل، ومش أكتر */
 /* كل إلغاء بياخد سبب مسمّى: من غيره Chrome بيرمي «signal is aborted without reason» والسجل بيبقى أعمى. */
 function abortAfter(ctrl,ms,label){
@@ -2342,6 +2356,12 @@ function gemQueue(fn,opts){
   GEM_Q.tail=p.then(function(){},function(){});
   return p.then(function(v){GEM_Q.pending--;return v},function(e){GEM_Q.pending--;throw e});
 }
+/* إعادة سريعة على 503 على نفس النموذج الأساسي: 1.5 ثانية ثم تتضاعف، والتهدئة بتتسجّل على الخدمة كلها. */
+function gemFastWait(attempt){
+  var ms=Math.round(GEM_FAST_RETRY_MS*Math.pow(2,Math.max(0,Number(attempt)||0)));
+  GEM_Q.coolUntil=Math.max(GEM_Q.coolUntil,Date.now()+ms);
+  return gemWait(ms).then(function(){return ms});
+}
 /* الانتظار قبل الإعادة: تباعد أسّي + jitter، والتهدئة بتتسجّل على الخدمة كلها مش على مفتاح واحد. */
 function gemBackoffWait(attempt,e){
   var ms=gemBackoffMs(attempt,e&&e.retryAfter);
@@ -2352,7 +2372,7 @@ function gemBackoffWait(attempt,e){
    through the Gemini queue, so parallel callers (the four captions) run one after another. */
 function gem(s,prompt,schema,opts){
   opts=opts||{};
-  var t0=performance.now(),first=String(s.model||'').trim()||DEF.model,chain=[first],lastError=null,backoffs=0;
+  var t0=performance.now(),first=String(s.model||'').trim()||DEF.model,chain=[first],lastError=null,backoffs=0,hops=[];
   for(var i=0;i<GEM_FALLBACK_MODELS.length&&chain.length<3;i++){if(GEM_FALLBACK_MODELS[i]!==first)chain.push(GEM_FALLBACK_MODELS[i])}
   var keys=keyList(s.key);
   function attempt(mi,ri,budget){
@@ -2371,7 +2391,8 @@ function gem(s,prompt,schema,opts){
     var useKey=keys.length?keyPick('gem',keys):s.key;
     if(keys.length&&!useKey)return Promise.reject(allKeysError('Gemini','gem',keys));
     var s2=keys.length?Object.assign({},s,{key:useKey}):s;
-    return gemOnce(s2,prompt,schema,chain[mi],budget,opts.image).then(function(v){
+    var reqLimit=mi===0?GEM_PRIMARY_TIMEOUT_MS:GEM_REQUEST_TIMEOUT_MS;
+    return gemOnce(s2,prompt,schema,chain[mi],budget,opts.image,reqLimit).then(function(v){
       if(keys.length)keyMark('gem',useKey,'ok');
       /* the model in settings failed; tell the user which model actually answered. The saved setting is not changed. */
       if(mi>0)toast('النموذج المختار ('+chain[0]+') فشل، والرد ده من النموذج البديل: '+chain[mi],null,7000);
@@ -2383,16 +2404,19 @@ function gem(s,prompt,schema,opts){
          400: الطلب نفسه غلط، ومش بيتعاد أبداً. */
       if(keys.length&&(kst===401||kst===403)){keyMark('gem',useKey,'dead');if(keyAny('gem',keys))return attempt(mi,ri)}
       if(kst===400)throw e;
-      if(gemModelMissing(e)){if(mi+1<chain.length){gemFallbackLog(chain[mi],chain[mi+1],e);return attempt(mi+1,0)}throw e}
-      /* 503/5xx: الخدمة نفسها مشغولة (نفس السبب في تلات موديلات في اللوج)، فمحاولة تانية على نفس الموديل
-         بتضيّع وقت من غير فايدة: بنروح للنموذج البديل على طول، ولو هو كمان 5xx بنقف ونقول الحقيقة. */
+      if(gemModelMissing(e)){if(mi+1<chain.length){hops.push({from:chain[mi],to:chain[mi+1],e:e});return attempt(mi+1,0)}throw e}
+      /* 503/5xx: الخدمة نفسها مشغولة (نفس السبب في تلات موديلات في اللوج). على النموذج الأساسي بنعمل
+         إعادة سريعة واحدة (1.5 ثانية) قبل التحويل، وبعدها بنروح للنموذج البديل فوراً، ولو هو كمان 5xx بنقف ونقول الحقيقة. */
       if(kst>=500){
-        if(mi+1<chain.length){gemFallbackLog(chain[mi],chain[mi+1],e);return gemBackoffWait(backoffs++,e).then(function(){return attempt(mi+1,0)})}
+        /* 503 على النموذج الأساسي: إعادة واحدة سريعة بتباعد أسّي 1.5 ثانية قبل التحويل، لأن ضغط سيرفرات جوجل
+           بيفك في ثواني. لو الإعادة فشلت كمان، التحويل للنموذج البديل فوري من غير انتظار إضافي. */
+        if(kst===503&&mi===0&&ri<GEM_FAST_ATTEMPTS)return gemFastWait(ri).then(function(){return attempt(0,ri+1)});
+        if(mi+1<chain.length){hops.push({from:chain[mi],to:chain[mi+1],e:e});return attempt(mi+1,0)}
         throw e;
       }
       /* مهلة على موديل: مش دليل إن الموديل التاني هيعلّق، فبياخد فرصة واحدة بس (وسقف المكالمة بيحكم). */
       if(e&&e.code==='gem-timeout'){
-        if(mi+1<chain.length){gemFallbackLog(chain[mi],chain[mi+1],e);return attempt(mi+1,0)}
+        if(mi+1<chain.length){hops.push({from:chain[mi],to:chain[mi+1],e:e});return attempt(mi+1,0)}
         throw e;
       }
       /* رد فاضي بسبب MAX_TOKENS: إعادة واحدة بسقف توكنز أكبر قبل أي إعادة تانية. */
@@ -2403,11 +2427,18 @@ function gem(s,prompt,schema,opts){
       if(!gemRetryable(e))throw e;
       /* 429/408/5xx: تهدئة على مستوى الخدمة + إعادة بتباعد أسّي. مفيش انتظار بيتحجز لو مفيش محاولة جاية. */
       if(ri+1<GEM_ATTEMPTS_PER_MODEL)return gemBackoffWait(backoffs++,e).then(function(){return attempt(mi,ri+1,budget)});
-      if(mi+1<chain.length){gemFallbackLog(chain[mi],chain[mi+1],e);return gemBackoffWait(backoffs++,e).then(function(){return attempt(mi+1,0)})}
+      if(mi+1<chain.length){hops.push({from:chain[mi],to:chain[mi+1],e:e});return gemBackoffWait(backoffs++,e).then(function(){return attempt(mi+1,0)})}
       throw e;
     });
   }
-  return gemQueue(function(){return attempt(0,0)},opts).then(function(v){perf('gemini',performance.now()-t0,30000);return v},function(e){perf('gemini',performance.now()-t0,30000);throw e});
+  /* التصنيف في السجل بيتحدد بعد ما نعرف النتيجة: مسار تعافٍ ناجح = warn، وسلسلة فشلت كلها = error. */
+  return gemQueue(function(){return attempt(0,0)},opts).then(function(v){
+    hops.forEach(function(h){gemFallbackLog(h.from,h.to,h.e,'warn')});
+    perf('gemini',performance.now()-t0,30000);return v;
+  },function(e){
+    hops.forEach(function(h){gemFallbackLog(h.from,h.to,h.e,'error')});
+    perf('gemini',performance.now()-t0,30000);throw e;
+  });
 }
 function callGemini(s,prompt,opts){return gem(s,prompt,SCHEMA,opts)}
 
@@ -9351,7 +9382,7 @@ function renderLog(){
   var keys=Object.keys(STAT_LABELS).filter(function(k){return st[k]});
   $('#dg-stats').innerHTML=keys.length?keys.map(function(k){return '<div class="stat"><b>'+st[k]+'</b><span>'+STAT_LABELS[k]+'</span></div>'}).join(''):'<div class="small-note">لا توجد إحصائيات بعد.</div>';
   $('#dg-list').innerHTML=l.length?l.slice(0,40).map(function(x){
-    return '<div class="log"><div class="meta"><span class="chip tiny'+(x.type==='slow'?' warm':'')+'">'+(x.type==='slow'?'بطء':'خطأ')+'</span><span>'+esc(new Date(x.t).toLocaleString('ar-EG'))+'</span>'+(x.n>1?'<span>×'+x.n+'</span>':'')+'<span>'+esc(x.ctx||'')+'</span></div><div class="tip">'+esc(x.tip)+'</div><code>'+esc(x.msg)+'</code></div>';
+    return '<div class="log"><div class="meta"><span class="chip tiny'+(x.type==='slow'||x.type==='warn'?' warm':'')+'">'+(x.type==='slow'?'بطء':(x.type==='warn'?'تحذير':'خطأ'))+'</span><span>'+esc(new Date(x.t).toLocaleString('ar-EG'))+'</span>'+(x.n>1?'<span>×'+x.n+'</span>':'')+'<span>'+esc(x.ctx||'')+'</span></div><div class="tip">'+esc(x.tip)+'</div><code>'+esc(x.msg)+'</code></div>';
   }).join(''):'<div class="empty">السجل فارغ. لم تحدث أخطاء.</div>';
 }
 $('#dg-copy').addEventListener('click',function(){copyText(logReport(),'تم نسخ السجل')});
