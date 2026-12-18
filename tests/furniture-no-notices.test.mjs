@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 
 const html = fs.readFileSync(new URL('../MASTER_APP.html', import.meta.url), 'utf8');
-const src = /function noticesForRun\(mode,noPrice\)\{[\s\S]*?\n\}/.exec(html)[0];
+const src = /function noticesForRun\(mode,noPrice,notReturnable\)\{[\s\S]*?\n\}/.exec(html)[0];
 
 function harness(ptp) {
   const calls = [];
@@ -40,9 +40,9 @@ test('وضع المقارنة (مش فردي) ما بيتأثرش باختيار
 });
 
 test('analyze بيستخدم البوابة الوحيدة', () => {
-  assert.match(html, /var noticesP=noticesForRun\(mode,pcfg\.noPrice\);/);
+  assert.match(html, /var noticesP=noticesForRun\(mode,pcfg\.noPrice,cmpNotReturnable\(pickedOffer,condRun\)\);/);
   /* تعريف واحد + نداء واحد جوه البوابة، ومفيش نداء تاني في أي مسار */
-  assert.equal((html.match(/function appNoticeLines\(noPrice\)\{/g) || []).length, 1);
+  assert.equal((html.match(/function appNoticeLines\(noPrice,notReturnable\)\{/g) || []).length, 1);
   assert.equal((html.match(/appNoticeLines\(/g) || []).length, 2, 'تعريف + نداء واحد بس');
 });
 

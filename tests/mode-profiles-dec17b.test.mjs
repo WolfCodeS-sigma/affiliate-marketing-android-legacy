@@ -42,6 +42,7 @@ const mods = new Function([
   html.match(/function capTags\(t,max\)\{[\s\S]*?\n\}/)[0],
   grab('splitTrailingTags'), grab('ensureAffBaseTags'),
   html.match(/var HASH_TAGS_AFF=[^\n]*\n/)[0],
+  grabVar('TAG_STOP_WORDS'),
   'return {MODE_PROFILES,currentProfile,profileGuidance,rotatePick,ensureAffBaseTags,FURNITURE_DEPOSIT_TEMPLATES,DIVERSE_HOOK_PATTERNS,AFF_BASE_TAGS,FURN_SEG_NO_INVENT,setCompare:function(k){modeProfileCompare=k},setFurn:function(k){modeProfileFurniture=k}};'
 ].join('\n'))();
 
@@ -123,26 +124,31 @@ test('مكتبة الهوكات فيها ١٥ قالب، والبرومبت بي
   assert.doesNotMatch(buildPromptFor('furniture'), /تنويع الهوك/);
 });
 
-test('قواعد SEO: كلمات أول سطرين + ٣ هاشتاجات أساسية + ممنوع سعر جامد في كابشن الأفلييت', () => {
+test('قواعد SEO: كلمات أول سطرين مرنة حسب المنتج + ٣ هاشتاجات أساسية + ممنوع سعر جامد في كابشن الأفلييت', () => {
   const p = buildPromptFor('affiliate', { mode: 'compare' });
-  assert.match(p, /مطبخ، تنظيم، عملي، حلول ذكية/);
-  assert.match(p, /#حلول_ذكية #تنظيم_المطبخ #أدوات_المطبخ/);
+  /* قرار المستخدم ١٨ ديسمبر ٢٠٢٦: كلمات SEO بقت مرنة حسب نوع المنتج، مش مطبخ إجبارياً */
+  assert.match(p, /كلمات التنظيم والحلول الذكية للبيت/);
+  assert.match(p, /ممنوع تحشر كلمة «مطبخ» في منتج مش مطبخي/);
+  assert.match(p, /#حلول_ذكية #تنظيم_البيت #أدوات_عملية/);
   assert.match(p, /ممنوع تثبيت رقم سعر جامد/);
+  /* منتج مطبخي بياخد كلمات المطبخ */
+  const kitchen = buildPromptFor('affiliate', { mode: 'compare', product: 'منظم أدراج المطبخ', offers: 'منظم بلاستيك ٣ أدراج' });
+  assert.match(kitchen, /كلمات المطبخ والتنظيم/);
   assert.doesNotMatch(buildPromptFor('furniture'), /ممنوع تثبيت رقم سعر جامد/);
 });
 
-test('الكود بيضمن الهاشتاجات الأساسية التلاتة في كابشن الأفلييت', () => {
-  const out = mods.ensureAffBaseTags('نص الكابشن عن المنتج.\n\n#تنظيم #عرض_اليوم', 5);
+test('الكود بيضمن الهاشتاجات الأساسية الخمسة في كابشن الأفلييت (٧ بالظبط)', () => {
+  const out = mods.ensureAffBaseTags('نص الكابشن عن المنتج.\n\n#تنظيم #عرض_اليوم', 7);
   const tags = out.split('\n').pop().split(' ');
-  assert.equal(tags.length, 5, out);
-  assert.deepEqual(tags.slice(0, 3), mods.AFF_BASE_TAGS);
+  assert.equal(tags.length, 7, out);
+  assert.deepEqual(tags.slice(0, 5), mods.AFF_BASE_TAGS);
   assert.ok(tags.includes('#تنظيم'));
   assert.ok(tags.includes('#عرض_اليوم'));
-  /* مفيش تكرار لو الهاشتاجات الأساسية موجودة أصلاً */
-  const again = mods.ensureAffBaseTags('نص.\n\n#حلول_ذكية #تنظيم_المطبخ #أدوات_المطبخ #أ #ب', 5);
+  /* مفيش تكرار لو بعض الوسوم الأساسية موجودة أصلاً في كابشن الموديل */
+  const again = mods.ensureAffBaseTags('نص.\n\n#حلول_ذكية #تنظيم_المطبخ #أدوات_المطبخ #شاحن #كابل', 7);
   const t2 = again.split('\n').pop().split(' ');
-  assert.equal(t2.length, 5);
-  assert.equal(new Set(t2).size, 5);
+  assert.equal(t2.length, 7);
+  assert.equal(new Set(t2).size, 7);
 });
 
 test('الواجهة: تبويب المقارنة الداخلي وشرائح المفروشات متوصلين', () => {

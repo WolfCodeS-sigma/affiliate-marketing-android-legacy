@@ -77,3 +77,40 @@ test('الخريطة فيها بنود دفعة ١٨ ديسمبر ٢٦١–٢٦�
   }
   assert.match(arch, /١٨ ديسمبر ٢٠٢٦/);
 });
+
+test('الخريطة فيها بنود دفعة ١٨ ديسمبر ٢٦٦–٢٧٠', () => {
+  for (const n of [266, 267, 268, 269, 270]) {
+    assert.ok(new RegExp('\\n' + n + '\\. \\*\\*').test(roadmap), 'roadmap item ' + n + ' is missing');
+  }
+});
+
+test('INSTRUCTIONS بتحمل الهاشتاجات الخمسة الأساسية ورقم 7 بنفس الكود', () => {
+  const tags = JSON.parse(html.match(/var AFF_BASE_TAGS=(\[[^\]]*\]);/)[1].replace(/'/g, '"'));
+  assert.deepEqual(tags, ['#حلول_ذكية', '#تنظيم_البيت', '#أدوات_عملية', '#تنظيم_المطبخ', '#أدوات_المطبخ']);
+  for (const t of tags) assert.ok(instr.includes(t), 'INSTRUCTIONS must carry ' + t);
+  const aff = Number(html.match(/var HASH_TAGS_AFF=(\d+)/)[1]);
+  assert.equal(aff, 7);
+  assert.ok(instr.includes('`HASH_TAGS_AFF=7`'), 'INSTRUCTIONS must carry HASH_TAGS_AFF=7');
+  assert.ok(arch.includes('`HASH_TAGS_AFF=7`'), 'ARCHITECTURE must carry HASH_TAGS_AFF=7');
+});
+
+test('ARCHITECTURE بيوصف مسار التوليد بالدوال اللي في الكود فعلاً', () => {
+  assert.match(arch, /condInfo/);
+  assert.match(arch, /cmpCondInfo\(\)/);
+  assert.match(arch, /CMP_COND_MAX=3/);
+  assert.match(arch, /appNoticeLines\(noPrice,notReturnable\)/);
+  assert.match(arch, /ensureAffBaseTags\(text, max, seeds\)/);
+  assert.match(arch, /splitReason\(text, options\)/);
+  assert.match(arch, /TPL_PLAT_PRICE/);
+  /* الأسماء دي لازم تكون موجودة في المصدر */
+  for (const name of ['cmpCondInfo', 'cmpCondOffersText', 'cmpNotReturnable', 'ensureAffBaseTags', 'seoKeywordGroup']) {
+    assert.ok(html.includes('function ' + name + '('), 'missing ' + name);
+  }
+  assert.ok(html.includes('var CMP_COND_MAX=3;'));
+  assert.ok(html.includes('var TPL_PLAT_PRICE='));
+});
+
+test('جملة الطول القديمة اتشالت من الكود والوثيقة بتقول إنها اتشالت', () => {
+  assert.equal(html.includes('ويلتزم بنطاق 350 إلى 400 كلمة'), false);
+  assert.match(instr, /جملة «ويلتزم بنطاق 350 إلى 400 كلمة» اتشالت من `INS_GENERAL`/);
+});

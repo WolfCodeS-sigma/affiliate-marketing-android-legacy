@@ -58,7 +58,7 @@ test('سطور النصيحة بتتضاف قبل الهاشتاجات زي با
 /* ---------- المفروشات: ممنوعة تماماً ---------- */
 
 test('المفروشات: البوابة الوحيدة لسطور التنبيه بترجع فاضي، فمفيش نصيحة ولا تحذير', async () => {
-  const src = /function noticesForRun\(mode,noPrice\)\{[\s\S]*?\n\}/.exec(html)[0];
+  const src = /function noticesForRun\(mode,noPrice,notReturnable\)\{[\s\S]*?\n\}/.exec(html)[0];
   let called = 0;
   const fn = new Function('effPtype', 'appNoticeLines', 'logEvent', src + '\nreturn noticesForRun;')(
     () => 'furniture',
@@ -71,7 +71,7 @@ test('المفروشات: البوابة الوحيدة لسطور التنبي�
 
 test('كل مسار إضافة التنبيه بيمر من noticesForRun (مفيش حقن نصايح من مكان تاني)', () => {
   assert.equal((html.match(/appNoticeLines\(/g) || []).length, 2, 'تعريف + نداء واحد جوه البوابة');
-  assert.match(html, /var noticesP=noticesForRun\(mode,pcfg\.noPrice\);/);
+  assert.match(html, /var noticesP=noticesForRun\(mode,pcfg\.noPrice,cmpNotReturnable\(pickedOffer,condRun\)\);/);
   assert.match(html, /return addAppNotices\(caps,nlines\)/);
 });
 
