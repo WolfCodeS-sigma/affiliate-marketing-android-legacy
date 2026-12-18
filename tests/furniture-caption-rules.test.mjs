@@ -13,14 +13,15 @@ test('المفروشات: 3 هاشتاجات بس — في القواعد الص
   assert.match(FURN, /3 هاشتاجات بالظبط في الآخر/);
 });
 
-test('الأفلييت لسه 5 هاشتاجات زي ما هي', () => {
-  assert.match(AFF, /2\. خمسة هاشتاجات بالظبط/);
-  assert.match(AFF, /اختر 5 هاشتاجات فقط مرة واحدة/);
-  assert.match(AFF, /5 هاشتاجات بالظبط في الآخر/);
+test('الأفلييت بقى 7 هاشتاجات (5 أساسية + 2 للمنتج) والمفروشات 3 زي ما هي', () => {
+  assert.match(AFF, /2\. سبعة هاشتاجات بالظبط/);
+  assert.match(AFF, /اختر 7 هاشتاجات فقط مرة واحدة/);
+  assert.match(AFF, /7 هاشتاجات بالظبط في الآخر/);
+  assert.match(FURN, /2\. ثلاثة هاشتاجات بالظبط في كابشن المفروشات/);
 });
 
-test('hardRules(5) هو HARD_RULES نفسه بالحرف', () => {
-  assert.equal(api.hardRules(5), api.HARD_RULES);
+test('hardRules(7) هو HARD_RULES نفسه بالحرف', () => {
+  assert.equal(api.hardRules(7), api.HARD_RULES);
   assert.notEqual(api.hardRules(3), api.HARD_RULES);
 });
 
@@ -38,8 +39,8 @@ test('بند السيو مبقاش فيه إشارة للبحث على الإن�
   assert.match(AFF, /الكلمات المفتاحية حسب نية الباحث/);
 });
 
-test('حد الهاشتاجات في التلميع بيتبع النوع (3 مفروشات / 5 غيرها)', () => {
+test('حد الهاشتاجات في التلميع بيتبع النوع (3 مفروشات / 7 غيرها)', () => {
   assert.match(html, /var tagCap=effPtype\(mode\)==='furniture'\?HASH_TAGS_FURN:HASH_TAGS_AFF;/);
   assert.match(html, /var tagCap=r\.ptp==='furniture'\?HASH_TAGS_FURN:HASH_TAGS_AFF;/);
-  assert.match(html, /var HASH_TAGS_AFF=5,HASH_TAGS_FURN=3;/);
+  assert.match(html, /var HASH_TAGS_AFF=7,HASH_TAGS_FURN=3;/);
 });

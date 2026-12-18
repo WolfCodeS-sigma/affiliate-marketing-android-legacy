@@ -84,10 +84,14 @@ test('الخريطة فيها بنود دفعة ١٨ ديسمبر ٢٦٦–٢٧�
   }
 });
 
-test('INSTRUCTIONS بتحمل الهاشتاجات الجديدة بنفس نص الكود', () => {
+test('INSTRUCTIONS بتحمل الهاشتاجات الخمسة الأساسية ورقم 7 بنفس الكود', () => {
   const tags = JSON.parse(html.match(/var AFF_BASE_TAGS=(\[[^\]]*\]);/)[1].replace(/'/g, '"'));
-  assert.deepEqual(tags, ['#حلول_ذكية', '#تنظيم_البيت', '#أدوات_عملية']);
+  assert.deepEqual(tags, ['#حلول_ذكية', '#تنظيم_البيت', '#أدوات_عملية', '#تنظيم_المطبخ', '#أدوات_المطبخ']);
   for (const t of tags) assert.ok(instr.includes(t), 'INSTRUCTIONS must carry ' + t);
+  const aff = Number(html.match(/var HASH_TAGS_AFF=(\d+)/)[1]);
+  assert.equal(aff, 7);
+  assert.ok(instr.includes('`HASH_TAGS_AFF=7`'), 'INSTRUCTIONS must carry HASH_TAGS_AFF=7');
+  assert.ok(arch.includes('`HASH_TAGS_AFF=7`'), 'ARCHITECTURE must carry HASH_TAGS_AFF=7');
 });
 
 test('ARCHITECTURE بيوصف مسار التوليد بالدوال اللي في الكود فعلاً', () => {

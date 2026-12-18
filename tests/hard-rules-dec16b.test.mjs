@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 
 const html = fs.readFileSync(new URL('../MASTER_APP.html', import.meta.url), 'utf8');
-const HARD = ['1. طول كل كابشن', '2. خمسة هاشتاجات بالظبط', '3. ممنوع ذكر أي سعر في منتجات المفروشات',
+const HARD = ['1. طول كل كابشن', '2. سبعة هاشتاجات بالظبط', '3. ممنوع ذكر أي سعر في منتجات المفروشات',
   '4. ممنوع اختراع ضمان', '5. الدعوة في كل كابشن بصيغة «التفاصيل في التعليقات»', '6. ممنوع «اكتب تم»',
   '7. خاطب الجمهور بصيغة الجمع', '8. سؤال النقاش بدل استجداء التفاعل'];
 const rules = /var HARD_RULES=\[[\s\S]*?\]\.join\('\\n'\);/.exec(html)[0];
@@ -31,9 +31,9 @@ test('بند ٦ بيمنع المنشن والتاج كمان، مش اللاي�
 });
 
 test('hardRules(3) بيبدّل بند الهاشتاجات بس ويسيب بند سؤال النقاش زي ما هو', () => {
-  const src = rules + '\nvar HASH_TAGS_AFF=5,HASH_TAGS_FURN=3;\n' + /function hardRules\(tagN\)\{[\s\S]*?\n\}/.exec(html)[0];
+  const src = rules + '\nvar HASH_TAGS_AFF=7,HASH_TAGS_FURN=3;\n' + /function hardRules\(tagN\)\{[\s\S]*?\n\}/.exec(html)[0];
   const api = new Function(src + '\nreturn {hardRules:hardRules,HARD_RULES:HARD_RULES};')();
-  assert.equal(api.hardRules(5), api.HARD_RULES);
+  assert.equal(api.hardRules(7), api.HARD_RULES);
   const three = api.hardRules(3);
   assert.match(three, /2\. ثلاثة هاشتاجات بالظبط في كابشن المفروشات/);
   assert.match(three, /8\. سؤال النقاش بدل استجداء التفاعل/);

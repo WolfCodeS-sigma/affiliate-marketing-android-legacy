@@ -40,53 +40,58 @@ const tags = new Function([
   'return {ensureAffBaseTags,AFF_BASE_TAGS,HASH_TAGS_AFF};'
 ].join('\n'))();
 
-/* ---------- ٢) الهاشتاجات: ٥ بالظبط، وآخر سطر بس ---------- */
+/* ---------- ٢) الهاشتاجات: ٧ بالظبط (٥ أساسية + ٢ للمنتج)، وآخر سطر بس ---------- */
 
-test('الهاشتاجات الأساسية التلاتة بقت تناسب المطبخ والبيت الذكي مع بعض', () => {
-  assert.deepEqual(tags.AFF_BASE_TAGS, ['#حلول_ذكية', '#تنظيم_البيت', '#أدوات_عملية']);
-  assert.equal(tags.HASH_TAGS_AFF, 5);
+test('الهاشتاجات الأساسية الخمسة بتغطي المطبخ والبيت الذكي مع بعض', () => {
+  assert.deepEqual(tags.AFF_BASE_TAGS, ['#حلول_ذكية', '#تنظيم_البيت', '#أدوات_عملية', '#تنظيم_المطبخ', '#أدوات_المطبخ']);
+  assert.equal(tags.HASH_TAGS_AFF, 7);
 });
 
-test('الهاشتاجات: خمسة بالظبط، التلاتة الثابتة الأول وبعدهم هاشتاجات المنتج', () => {
-  const out = tags.ensureAffBaseTags('كابشن عن المنتج.\n\n#تنظيم #عرض_اليوم #مطبخ', 5);
+test('الهاشتاجات: سبعة بالظبط، الخمسة الثابتة الأول وبعدهم هاشتاجات المنتج', () => {
+  const out = tags.ensureAffBaseTags('كابشن عن المنتج.\n\n#تنظيم #عرض_اليوم #مطبخ', 7);
   const last = out.split('\n').pop().split(' ');
-  assert.equal(last.length, 5, out);
-  assert.deepEqual(last.slice(0, 3), tags.AFF_BASE_TAGS);
-  assert.deepEqual(last.slice(3), ['#تنظيم', '#عرض_اليوم']);
+  assert.equal(last.length, 7, out);
+  assert.deepEqual(last.slice(0, 5), tags.AFF_BASE_TAGS);
+  assert.deepEqual(last.slice(5), ['#تنظيم', '#عرض_اليوم']);
   assert.equal(out.split('\n')[0], 'كابشن عن المنتج.');
 });
 
 test('الهاشتاجات: أي هاشتاج جوه متن الكابشن بيتشال من مكانه وينزل آخر سطر', () => {
-  const out = tags.ensureAffBaseTags('كابشن #تنظيم وسط الكلام وبعده كلام.\nسطر تاني #عملي.', 5);
+  const out = tags.ensureAffBaseTags('كابشن #تنظيم وسط الكلام وبعده كلام.\nسطر تاني #عملي.', 7);
   const body = out.split('\n\n')[0];
   assert.equal(/#/.test(body), false, 'مفيش هاشتاج جوه المتن: ' + body);
   assert.match(out, /#تنظيم/);
-  assert.equal(out.split('\n').pop().split(' ').length, 5);
+  assert.equal(out.split('\n').pop().split(' ').length, 7);
 });
 
-test('الهاشتاجات: لو الموديل رجّع أقل من خمسة بيتكمّلوا من كلمات اسم المنتج', () => {
-  const out = tags.ensureAffBaseTags('كابشن.\n\n#تنظيم_البيت', 5, ['منظم أدراج المطبخ']);
+test('الهاشتاجات: لو الموديل رجّع أقل من سبعة بيتكمّلوا من كلمات اسم المنتج', () => {
+  const out = tags.ensureAffBaseTags('كابشن.\n\n#شاحن', 7, ['أدراج المطبخ']);
   const last = out.split('\n').pop().split(' ');
-  assert.equal(last.length, 5, out);
-  assert.ok(last.includes('#منظم'));
+  assert.equal(last.length, 7, out);
+  assert.ok(last.includes('#شاحن'));
   assert.ok(last.includes('#أدراج'));
-  /* الكلمات الوقفية بتتخطى، ومفيش أي وسم زيادة عن الخمسة */
-  const stop = tags.ensureAffBaseTags('كابشن.\n\n#تنظيم_البيت', 5, ['قطعة من المنتج']);
+  /* الكلمة اللي بعد السقف مابتتضافش: ٧ بالظبط مش أكتر */
+  assert.equal(last.includes('#المطبخ'), false);
+  /* الكلمات الوقفية بتتخطى، ومفيش أي وسم زيادة عن السبعة */
+  const stop = tags.ensureAffBaseTags('كابشن.\n\n#شاحن', 7, ['قطعة من المنتج']);
   assert.equal(/#قطعة|#من|#المنتج/.test(stop), false, 'الكلمات الوقفية مش هاشتاجات');
-  assert.equal(stop.split('\n').pop().split(' ').length, 3);
+  assert.equal(stop.split('\n').pop().split(' ').length, 6);
 });
 
-test('الهاشتاجات: مفيش اختراع — من غير اسم منتج ولا هاشتاجات من الموديل يبقى التلاتة الثابتة بس', () => {
-  const out = tags.ensureAffBaseTags('كابشن بلا هاشتاجات.', 5, []);
+test('الهاشتاجات: مفيش اختراع — من غير اسم منتج ولا هاشتاجات من الموديل يبقى الخمسة الثابتة بس', () => {
+  const out = tags.ensureAffBaseTags('كابشن بلا هاشتاجات.', 7, []);
   const last = out.split('\n').pop().split(' ');
-  assert.equal(last.length, 3);
+  assert.equal(last.length, 5);
   assert.deepEqual(last, tags.AFF_BASE_TAGS);
 });
 
-test('البرومبت بيطلب ٥ هاشتاجات في آخر سطر وممنوع هاشتاج جوه المتن', () => {
+test('البرومبت بيطلب ٧ هاشتاجات في آخر سطر وممنوع هاشتاج جوه المتن', () => {
   const p = buildPromptFor('affiliate', { mode: 'compare' });
-  assert.match(p, /\+ هاشتاجين خاصين بالمنتج = 5 بالظبط في آخر سطر واحد، وممنوع أي هاشتاج جوه متن الكابشن/);
-  assert.match(p, /#حلول_ذكية #تنظيم_البيت #أدوات_عملية/);
+  assert.match(p, /\+ هاشتاجين خاصين بالمنتج = 7 بالظبط في آخر سطر واحد، وممنوع أي هاشتاج جوه متن الكابشن/);
+  assert.match(p, /#حلول_ذكية #تنظيم_البيت #أدوات_عملية #تنظيم_المطبخ #أدوات_المطبخ/);
+  /* المفروشات لسه ٣ */
+  const furn = buildPromptFor('furniture', {});
+  assert.match(furn, /3 هاشتاجات بالظبط في الآخر/);
 });
 
 /* ---------- ٢) كلمات Meta SEO مرنة حسب نوع المنتج ---------- */

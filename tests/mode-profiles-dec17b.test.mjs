@@ -137,18 +137,18 @@ test('قواعد SEO: كلمات أول سطرين مرنة حسب المنتج 
   assert.doesNotMatch(buildPromptFor('furniture'), /ممنوع تثبيت رقم سعر جامد/);
 });
 
-test('الكود بيضمن الهاشتاجات الأساسية التلاتة في كابشن الأفلييت', () => {
-  const out = mods.ensureAffBaseTags('نص الكابشن عن المنتج.\n\n#تنظيم #عرض_اليوم', 5);
+test('الكود بيضمن الهاشتاجات الأساسية الخمسة في كابشن الأفلييت (٧ بالظبط)', () => {
+  const out = mods.ensureAffBaseTags('نص الكابشن عن المنتج.\n\n#تنظيم #عرض_اليوم', 7);
   const tags = out.split('\n').pop().split(' ');
-  assert.equal(tags.length, 5, out);
-  assert.deepEqual(tags.slice(0, 3), mods.AFF_BASE_TAGS);
+  assert.equal(tags.length, 7, out);
+  assert.deepEqual(tags.slice(0, 5), mods.AFF_BASE_TAGS);
   assert.ok(tags.includes('#تنظيم'));
   assert.ok(tags.includes('#عرض_اليوم'));
-  /* مفيش تكرار لو الهاشتاجات الأساسية موجودة أصلاً */
-  const again = mods.ensureAffBaseTags('نص.\n\n#حلول_ذكية #تنظيم_المطبخ #أدوات_المطبخ #أ #ب', 5);
+  /* مفيش تكرار لو بعض الوسوم الأساسية موجودة أصلاً في كابشن الموديل */
+  const again = mods.ensureAffBaseTags('نص.\n\n#حلول_ذكية #تنظيم_المطبخ #أدوات_المطبخ #شاحن #كابل', 7);
   const t2 = again.split('\n').pop().split(' ');
-  assert.equal(t2.length, 5);
-  assert.equal(new Set(t2).size, 5);
+  assert.equal(t2.length, 7);
+  assert.equal(new Set(t2).size, 7);
 });
 
 test('الواجهة: تبويب المقارنة الداخلي وشرائح المفروشات متوصلين', () => {
