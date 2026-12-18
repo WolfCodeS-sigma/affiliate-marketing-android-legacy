@@ -350,7 +350,8 @@ window.saveVideoToPhone=async function(blob,expectedDurationMs){
         window.V.savedDurationMs=Number(saved.durationMs);
       }
       var shareButton=document.getElementById('v-share');
-      if(shareButton){shareButton.hidden=false;shareButton.title='مشاركة الفيديو المحفوظ في المعرض'}
+      /* ١٨ ديسمبر ٢٠٢٦: بعد الحفظ اليدوي الزر بيفضل «مشاركة مباشرة» ويبقى جاهز فوراً من غير ما يحفظ تاني. */
+      if(shareButton){shareButton.hidden=false;shareButton.disabled=false;shareButton.textContent='مشاركة مباشرة';shareButton.title='الفيديو محفوظ في المعرض: الضغط بيفتح نافذة مشاركة أندرويد'}
       if(status)status.textContent='تم تحويل الفيديو والتحقق من مدته '+(Number(saved.durationMs)/1000).toFixed(2)+' ثانية، ثم حفظ MP4 القياسي ('+Number(saved.bytesWritten)+' بايت) في '+saved.relativePath;
       return saved;
     }catch(error){
