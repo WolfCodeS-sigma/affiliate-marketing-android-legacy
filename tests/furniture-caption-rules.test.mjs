@@ -39,8 +39,13 @@ test('بند السيو مبقاش فيه إشارة للبحث على الإن�
   assert.match(AFF, /الكلمات المفتاحية حسب نية الباحث/);
 });
 
-test('حد الهاشتاجات في التلميع بيتبع النوع (3 مفروشات / 7 غيرها)', () => {
-  assert.match(html, /var tagCap=effPtype\(mode\)==='furniture'\?HASH_TAGS_FURN:HASH_TAGS_AFF;/);
-  assert.match(html, /var tagCap=r\.ptp==='furniture'\?HASH_TAGS_FURN:HASH_TAGS_AFF;/);
-  assert.match(html, /var HASH_TAGS_AFF=7,HASH_TAGS_FURN=3;/);
+test('حد الهاشتاجات في التلميع بيتبع المسار (3 مفروشات / 7 أفلييت / 5 عام وخدمة)', () => {
+  /* كل مكان بيحسب العدد بيمر على hashTagCount(ptp) — مفيش مكان بيقرا رقم واحد ثابت */
+  assert.match(html, /var tagCap=hashTagCount\(effPtype\(mode\)\);/);
+  assert.match(html, /var tagCap=hashTagCount\(r\.ptp\);/);
+  assert.match(html, /function hashTagCount\(ptp\)\{return ptp==='furniture'\?HASH_TAGS_FURN:\(ptp==='affiliate'\?HASH_TAGS_AFF:HASH_TAGS_GENERAL\)\}/);
+  assert.match(html, /var HASH_TAGS_AFF=7,HASH_TAGS_GENERAL=5,HASH_TAGS_FURN=3;/);
+  /* المنتج العام والخدمة رجعوا ٥ زي ما كانوا (قرار المستخدم ١٨ ديسمبر ٢٠٢٦) */
+  assert.match(buildPromptFor('general', {}), /2\. خمسة هاشتاجات بالظبط/);
+  assert.match(buildPromptFor('service', {}), /2\. خمسة هاشتاجات بالظبط/);
 });

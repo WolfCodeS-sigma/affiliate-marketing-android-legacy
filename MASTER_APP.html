@@ -1654,11 +1654,21 @@ function affiliateOffersReplyText(offers,cta){
   var head=String(cta||'').trim()||affiliateCtaLine();
   return [head].concat(lines).concat([AFF_DISCLOSURE]).join('\n');
 }
-var HASH_TAGS_AFF=7,HASH_TAGS_FURN=3;
+/* عدد الهاشتاجات لكل مسار (قرار المستخدم ١٨ ديسمبر ٢٠٢٦ بعد إصدار 18b):
+   الأفلييت ٧ (٥ أساسية ثابتة + ٢ للمنتج)، والمنتج العام والخدمة ٥ زي ما كانوا، والمفروشات ٣.
+   الحساب في دالة واحدة عشان مفيش مكان يقرا رقم غلط. */
+var HASH_TAGS_AFF=7,HASH_TAGS_GENERAL=5,HASH_TAGS_FURN=3;
+function hashTagCount(ptp){return ptp==='furniture'?HASH_TAGS_FURN:(ptp==='affiliate'?HASH_TAGS_AFF:HASH_TAGS_GENERAL)}
+var HASH_RULE_TEXT={
+  3:'2. ثلاثة هاشتاجات بالظبط في كابشن المفروشات، بنفس النص والترتيب في كل المنصات.',
+  5:'2. خمسة هاشتاجات بالظبط، بنفس النص والترتيب في كل المنصات.',
+  7:'2. سبعة هاشتاجات بالظبط، بنفس النص والترتيب في كل المنصات.'
+};
 function hardRules(tagN){
-  if(tagN===HASH_TAGS_AFF)return HARD_RULES;
+  var n=Number(tagN)||HASH_TAGS_AFF;
+  var line2=HASH_RULE_TEXT[n]||HASH_RULE_TEXT[HASH_TAGS_AFF];
   return HARD_RULES.split('\n').map(function(line){
-    return line.indexOf('2. سبعة هاشتاجات')===0?'2. ثلاثة هاشتاجات بالظبط في كابشن المفروشات، بنفس النص والترتيب في كل المنصات.':line;
+    return line.indexOf('2. ')===0?line2:line;
   }).join('\n');
 }
 var STR_KEYS=['price_short','fb_reply','scene1','scene2','scene3','scene4','scene5','tts1','tts2','tts3','tts4','tts5','ov1','ov2','ov3','ov4','ov5','fb_caption','fb_pinned','tt_caption','tt_pinned','ig_caption','ig_keyword','ig_pinned','yt_title','yt_description','yt_pinned','product_name','product_desc','visual_product_desc','post_time','marketing_angle'];
@@ -1908,7 +1918,7 @@ var INS_GENERAL=[
 '3. المصداقية: اكتب بأسلوب الترشيح الصادق باللهجة المصرية القريبة الدافئة، وليس كإعلان جامد أو بلغة روبوتية.',
 '4. قواعد فيسبوك: لا روابط داخل كابشن فيسبوك وتيك توك وإنستغرام. اقسم النص لفقرات قصيرة مع إيموجي مناسب. ممنوع عبارات التفاعل الإجباري مثل «اكتب تم» أو «اعمل لايك وشير». الدعوة دائماً بصيغة «التفاصيل في التعليقات».',
 '5. الهوك: سؤال فيروسي قوي يعرض المشكلة ويحرّك فضول المشاهد ليعرف الإجابة، يُقال ويُكتب في أول ثانية.',
-'6. الهاشتاجات: العدد الثابت المحدد لكل مسار (7 في الأفلييت والعام، و3 في المفروشات) بنفس النص والترتيب في كل المنصات.',
+'6. الهاشتاجات: العدد الثابت المحدد لكل مسار (7 في الأفلييت، و5 في المنتج العام والخدمة، و3 في المفروشات) بنفس النص والترتيب في كل المنصات.',
 '7. الكابشن: نفس مضمون التعليق الصوتي بشرح أوسع، وكل كلمة فيه مرتبطة بالفيديو، وطوله حسب منصته زي ما هو محدد في قواعد طول الكابشن.',
 '8. التعليق الصوتي: 5 مشاهد (الهوك، المشكلة، الحل وطريقة الاستخدام، القيمة والفوائد، الدعوة). الإيقاع سريع وواضح، والفاصلة للوقفة القصيرة والنقطة للوقفة الأطول، مع تشكيل الكلمات الصعبة عند الحاجة. لا تُطل التعليق الصوتي أكثر من المدة المطلوبة.',
 '9. كود الخصم: لا تذكره إلا لو أدخله المستخدم فعلاً، وفي التعليق فقط.'
@@ -1972,7 +1982,7 @@ var TPL_PLAT_PRICE={
 };
 function tplBlock(ptp,dp){
   var slots=TPL_SLOTS[ptp]||TPL_SLOTS.general;
-  var tagN=ptp==='furniture'?HASH_TAGS_FURN:HASH_TAGS_AFF;
+  var tagN=hashTagCount(ptp);
   /* قالب الخانات دليل ترتيب أفكار، مش عناوين تتطبع (قرار المستخدم ١٥ ديسمبر ٢٠٢٦) */
   var out='\n\nقالب الخانات المختار ('+(PTYPES[ptp]||PTYPES.general)+'). رتّب مضمون كابشن فيسبوك على الخانات دي بالترتيب، وكل خانة ما فيهاش معلومة في مدخلات المستخدم تتساب من غير ما تخترع حاجة ولا تكتب قوسين فاضيين. الخانات دي دليل ترتيب أفكار جوه دماغك بس، وممنوع تطبع أسماءها ولا أرقامها في الكابشن:\n'+slots.map(function(x,i){return (i+1)+') '+x}).join('\n');
   /* قواعد المنصات (أمازون/نون/جوميا/صفحتك) بتاعة الأفلييت، ومش من طبقة المفروشات (قرار المستخدم ١٥ ديسمبر ٢٠٢٦) */
@@ -2026,7 +2036,7 @@ function buildPrompt(product,offers,s,aff,buyer,mode,ptp,rate,targetSecs,picked,
     var wMid=Math.floor(secT*rateN*WPS);/* ١٥ ث × ١ × ٢٫١ = ٣١ → ٣٠–٣٢ كلمة، زي ما المستخدم حسبها بالحرف */wLo=Math.max(1,Math.round(wMid*(1-DUR_TOL)));wHi=Math.max(wLo+1,Math.round(wMid*(1+DUR_TOL)));
     rateLine='مدة الفيديو المستهدفة: '+Math.round(secT)+' ثانية على سرعة نطق '+rateN.toFixed(1)+'× (التطبيق بيشغّل الصوت بالسرعة دي بالظبط). المطلوب تعليق صوتي من '+wLo+' إلى '+wHi+' كلمة في الخمس مشاهد مع بعض (المدة × السرعة × '+WPS+' كلمة في الثانية)، وموزّعة على المشاهد بحسب مدتها. قواعد طول الكابشن حسب المنصة ما بتتغيرش لأنها نص مكتوب مش منطوق.';
   }
-  var tagN=isFurn?HASH_TAGS_FURN:HASH_TAGS_AFF;
+  var tagN=hashTagCount(ptp);
   /* التعليق الأول بيوجّه لفتح الردود بس لما يكون فيه رابط نشر فعلاً. من غير أي رابط (لا رابط عرض مختار
      ولا خانة أفلييت) مفيش إشارة للردود خالص، ويكتفي بملخص المنتج والنصيحة (قرار المستخدم ١٨ ديسمبر ٢٠٢٦). */
   var pinHasLink=!!(pickedUrl||String(aff||'').trim()||(condMode&&condInfo&&condInfo.hasLink));
@@ -2039,7 +2049,9 @@ function buildPrompt(product,offers,s,aff,buyer,mode,ptp,rate,targetSecs,picked,
   /* قواعد SEO الإلزامية وهوكات متنوعة للأفلييت (بند ٢٥٩، ١٧ ديسمبر ٢٠٢٦) */
   var seoLine=isFurn?'':('قواعد SEO الإلزامية لكابشن الأفلييت (صفحة «حلول ذكية»):\n'+
     '- ادمج '+seoKeywordGroup(product+' '+(offers||''))+' في أول سطرين من كل كابشن أفلييت، من غير حشو. اختار الكلمات اللي تخدم المنتج نفسه، وممنوع تحشر كلمة «مطبخ» في منتج مش مطبخي.\n'+
-    '- الهاشتاجات: '+AFF_BASE_TAGS.length+' هاشتاجات أساسية ثابتة بنفس النص ('+AFF_BASE_TAGS.join(' ')+') + هاشتاجين خاصين بالمنتج = '+tagN+' بالظبط في آخر سطر واحد، وممنوع أي هاشتاج جوه متن الكابشن.\n'+
+    (ptp==='affiliate'
+      ?'- الهاشتاجات: '+AFF_BASE_TAGS.length+' هاشتاجات أساسية ثابتة بنفس النص ('+AFF_BASE_TAGS.join(' ')+') + هاشتاجين خاصين بالمنتج = '+tagN+' بالظبط في آخر سطر واحد، وممنوع أي هاشتاج جوه متن الكابشن.\n'
+      :'- الهاشتاجات: '+tagN+' هاشتاجات بالظبط في آخر سطر واحد (منهم هاشتاجين خاصين بالمنتج)، وممنوع أي هاشتاج جوه متن الكابشن.\n')+
     '- ممنوع تثبيت رقم سعر جامد جوه الكابشن؛ بدل الرقم اكتب إن السعر المحدّث ونسبة الخصم موجودين في التعليقات.\n');
   var hookLine=isFurn?'':('تنويع الهوك: ممنوع تكرر نفس قالب السؤال في كل منشور. اختار قالباً واحداً من المكتبة دي وابنِ عليه سؤال الهوك، وخلي الهوكات التلاتة من تلات قوالب مختلفة:\n'+DIVERSE_HOOK_PATTERNS.map(function(h,i){return '  '+(i+1)+') '+h}).join('\n')+'\n');
   /* قواعد ملف الوضع (MODE_PROFILES) بتتضاف بعد إرشاد الوضع وقبل تعليمات النوع، فالافتراضي بلا أي إضافة */
@@ -3264,7 +3276,7 @@ function analyze(){
         return {question:x.question||'',reply:t};
       });
       /* المفروشات 3 هاشتاجات، والباقي 7 (قرار المستخدم ١٥ ديسمبر ٢٠٢٦، والرقم اتغير لـ7 في ١٨ ديسمبر) */
-      var tagCap=effPtype(mode)==='furniture'?HASH_TAGS_FURN:HASH_TAGS_AFF;
+      var tagCap=hashTagCount(effPtype(mode));
       /* كلمات إكمال الهاشتاجات الناقصة: اسم المنتج أولاً، وبعده عناوين العروض المقروءة (كلها من مدخلات المستخدم
          أو من الصفحات اللي اترت — مفيش وسم مخترع). */
       var tagSeeds=[product];
@@ -3576,7 +3588,7 @@ function genPost(){
   var b=$('#post-gen');b.disabled=true;$('#post-gen-t').textContent='جارٍ كتابة المنشور...';
   gem(s,postPrompt(r,s),POST_SCHEMA).then(function(o){
     var link=/^https?:\/\//i.test(r.link||'')?r.link:'';
-    var tagCap=r.ptp==='furniture'?HASH_TAGS_FURN:HASH_TAGS_AFF;
+    var tagCap=hashTagCount(r.ptp);
     var P=function(t,em){return polishText(stripSlotLabels(String(t||'')).split('{{LINK}}').join(link),{noPrice:r.noPrice,tags:tagCap,emoji:em})};
     var txt=P(o.post_text,5).replace(/https?:\/\/[^\s]+/gi,'').trim();
     r.post={text:txt,pinned:stripPinCTA(P(o.post_pinned,3)),reply:P(o.post_reply,3),time:String(o.post_time||'').trim()};
