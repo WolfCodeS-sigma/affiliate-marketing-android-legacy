@@ -4952,8 +4952,9 @@ function toCanvas(img){
   var w=img.naturalWidth||img.width,h=img.naturalHeight||img.height,s=Math.min(1,MAXPX/Math.max(w,h));
   var c=mkCanvas(Math.max(1,Math.round(w*s)),Math.max(1,Math.round(h*s)));c.getContext('2d').drawImage(img,0,0,c.width,c.height);return c;
 }
-function addCanvas(c,role,pos){
-  var it={id:(window.crypto&&crypto.randomUUID?crypto.randomUUID():('img-'+Date.now()+'-'+Math.random().toString(16).slice(2))),c:c,cut:false,fit:'product',zoom:1,role:role||'',th:thumbOf(c)};
+function addCanvas(c,role,pos,thumb){
+  /* thumb اختياري: المصغّرة بتتحسب برّه (في مهمة لوحدها) عشان تشفير الـJPEG ما يبقاش جوه نفس المهمة الطويلة. */
+  var it={id:(window.crypto&&crypto.randomUUID?crypto.randomUUID():('img-'+Date.now()+'-'+Math.random().toString(16).slice(2))),c:c,cut:false,fit:'product',zoom:1,role:role||'',th:thumb||thumbOf(c)};
   if(pos==null||pos>=IMGS.length)IMGS.push(it);else IMGS.splice(pos,0,it);
   return it;
 }
@@ -5001,6 +5002,9 @@ function depthWhy(it){
 function imageLine(it,i){
   return 'الصورة '+(i+1)+': '+sharpWord(it.sharp)+' (وضوح '+Math.round(it.sharp||0)+') · '+lightWord(it.bright)+' (إضاءة '+Math.round(it.bright||0)+' من 255) · العمق '+depthWhy(it);
 }
+/* ١٨ ديسمبر ٢٠٢٦ (سجل slow/ui: 1064ms و743ms): كل صورة كانت بتتعالج في مهمة واحدة على الـmain thread
+   (فك ترميز + هاش + مقارنة تكرار + مصغّرة JPEG + قياس جودة)، فالشاشة بتتجمّد مع كل صورة. المعالجة اتقسمت
+   لخطوات صغيرة بينها yieldToUi() (setTimeout 0)، والقائمة بتتبني على دفعات ٤ صور. */
 function addFiles(files){
   var _d0=diagStart('addFiles');
   var all=Array.prototype.slice.call(files||[]);
@@ -5009,43 +5013,79 @@ function addFiles(files){
   var list=all.filter(function(f){return !isHeicFile(f)&&f.size>0&&(/^image\//.test(f.type)||/\.(jpe?g|png|webp|gif|bmp|avif)$/i.test(f.name))});
   if(heic.length)toast(heic.length+' صورة بصيغة HEIC/HEIF مش مدعومة هنا. حوّلها لـJPG (آيفون: الإعدادات > الكاميرا > التنسيقات > الأكثر توافقاً) وارفعها تاني','err');
   if(empty.length)toast(empty.length+' ملف فاضي (0 بايت) مش هيتقرأ','err');
-  if(!list.length){if(!heic.length&&!empty.length)toast('اختر ملفات صور','err');return}
+  if(!list.length){if(!heic.length&&!empty.length)toast('اختر ملفات صور','err');diagEnd('addFiles',_d0);return}
   /* ترتيب بأرقام اسم الملف فقط (1،2،10 مش 1،10،2). لو مفيش أرقام في الأسماء يفضل ترتيب الرفع زي ما هو. */
   if(list.some(function(f){return /\d/.test(f.name||'')}))list.sort(function(a,b){return natKey(a.name).localeCompare(natKey(b.name))});
   var t0=performance.now(),n=0,dupes=0,lowQ=0,bad=[];
-  list.reduce(function(p,f){
-    return p.then(function(){
-      return decodeImageToCanvas(f,(f.name||'ملف')+': الملف تالف أو صيغته غير مدعومة').then(function(r){var cv=r.canvas,hh=imgHash(cv);var dup=IMGS.some(function(x){if(!x.hash)x.hash=imgHash(x.orig||x.c);return hamm(x.hash,hh)<=4});if(dup){dupes++;return}var ni=addCanvas(cv);ni.hash=hh;setQuality(ni,qualityOf(cv,r.srcW,r.srcH));if(qualityWarn(ni))lowQ++;n++}).catch(function(e){bad.push((f.name||'صورة')+' — '+((e&&e.message)||e));logEvent('error',((f.name?f.name+': ':'')+((e&&e.message)||e)),'image')});    }).then(nextFrame);
-  },Promise.resolve()).then(function(){
+  diagEnd('addFiles',_d0);
+  (async function(){
+    for(var fi=0;fi<list.length;fi++){
+      var f=list[fi];
+      try{
+        var r=await decodeImageToCanvas(f,(f.name||'ملف')+': الملف تالف أو صيغته غير مدعومة');
+        await yieldToUi();                                  /* خطوة ١: فك الترميز خلص */
+        var cv=r.canvas,hh=imgHash(cv);
+        await yieldToUi();                                  /* خطوة ٢: الهاش */
+        var dup=false;
+        for(var xi=0;xi<IMGS.length;xi++){
+          var x=IMGS[xi];
+          if(!x.hash)x.hash=imgHash(x.orig||x.c);
+          if(hamm(x.hash,hh)<=4){dup=true;break}
+          if((xi&3)===3)await yieldToUi();                   /* مقارنة التكرار نفسها بتتقسم */
+        }
+        if(dup){dupes++;continue}
+        await yieldToUi();
+        var th=thumbOf(cv);                                  /* خطوة ٣: تشفير المصغّرة لوحده */
+        await yieldToUi();
+        var ni=addCanvas(cv,null,null,th);
+        ni.hash=hh;setQuality(ni,qualityOf(cv,r.srcW,r.srcH));if(qualityWarn(ni))lowQ++;n++;
+      }catch(e){
+        bad.push((f.name||'صورة')+' — '+((e&&e.message)||e));
+        logEvent('error',((f.name?f.name+': ':'')+((e&&e.message)||e)),'image');
+      }
+      await yieldToUi();                                     /* بين كل صورة والتانية */
+    }
     perf('images',performance.now()-t0,8000);bump('images_added',n);renderImgs();
     var badTxt=bad.length?('تعذر قراءة '+bad.length+' صورة: '+bad.slice(0,2).join(' · ')):'';
     if(n)toast('تمت إضافة '+n+' صورة'+(dupes?(' وتخطّيت '+dupes+' صورة شبيهة جداً بصورة موجودة'):'')+(lowQ?(' · تنبيه: '+lowQ+' صورة مش حادة أو إضاءتها غريبة، التفاصيل في الاستوديو وتقرير التوقيت'):'')+(badTxt?(' · '+badTxt):''),'ok');
     else if(dupes)toast('تخطّيت '+dupes+' صورة شبيهة جداً بصور موجودة','');
     else if(badTxt)toast(badTxt,'err');
-  });
-  diagEnd('addFiles',_d0);
+  })();
 }
 var ROLES={problem:'المشكلة',use:'الاستخدام',use2:'الاستخدام',result:'النتيجة',cta:'الدعوة'};
 function boxAR(){var d=dims(($("#o-ratio")&&$("#o-ratio").value)||"9:16"),bw=typeof IMG_BOX_W==="number"?IMG_BOX_W:.88,bh=typeof IMG_BOX_H==="number"?IMG_BOX_H:.80;return (d[0]*bw)/(d[1]*bh)}
 /* the preview frame has the shape of the image box in the video (88% x 80% of the frame); a photo covers it, a cut-out fits it on its limiting side, product zoom applies as in the video */
 function thumbZoom(it){var z=clampN(Number(it.zoom)||1,.8,1.6);return it.cut?z:Math.max(1,z)}
-function renderImgs(){
-  var L=$('#im-list');if(!L)return;L.style.setProperty('--box-ar',boxAR().toFixed(4));
-  $('#im-count').textContent=IMGS.length?IMGS.length+' صورة':'';
-  if(!IMGS.length){L.innerHTML='<div class="empty">لم تُضف صوراً بعد. ارفع صور المنتج أو ولّد صوراً مساعدة.</div>';vEst();renderSingleImageStatus();scheduleImagePersistence();return}
-  L.innerHTML=IMGS.map(function(it,i){
-    return '<div class="thumb"><div class="pic"><img class="'+(it.cut?'':'ph')+'" style="transform:scale('+thumbZoom(it)+')" alt="صورة '+(i+1)+'" src="'+it.th+'"><span class="no">'+(i+1)+'</span>'+(it.role?'<span class="role">'+esc(ROLES[it.role]||it.role)+'</span>':'')+'</div>'+
+function thumbHTML(it,i,total){
+  return '<div class="thumb"><div class="pic"><img class="'+(it.cut?'':'ph')+'" style="transform:scale('+thumbZoom(it)+')" alt="صورة '+(i+1)+'" src="'+it.th+'"><span class="no">'+(i+1)+'</span>'+(it.role?'<span class="role">'+esc(ROLES[it.role]||it.role)+'</span>':'')+'</div>'+
     '<select class="stg" data-stg="'+i+'" aria-label="مرحلة الصورة" style="width:100%;margin:2px 0;font-size:.74rem"><option value="">المرحلة: تلقائي</option>'+STAGES.map(function(n,q){return '<option value="'+q+'"'+(String(it.stage)===String(q)?' selected':'')+'>'+n+'</option>'}).join('')+'</select>'+
     '<input class="input" data-kw="'+i+'" type="text" value="'+esc(it.kw||'')+'" placeholder="كلمة السطر" aria-label="كلمة السطر" style="width:100%;margin:0 0 2px;font-size:.74rem;padding:4px 6px">'+
     '<div style="font-size:.68rem;color:var(--muted);line-height:1.5;margin-bottom:2px">'+esc(sharpWord(it.sharp))+' · '+esc(lightWord(it.bright))+' · عمق لحد '+depthCap(it).toFixed(1)+'×'+((it.kw||it.line!=null)?(' · السطر '+((Number(it.line)||0)+1)+(it.kw?': '+esc(it.kw):'')):'')+((it.zoom&&Math.abs(it.zoom-1)>.001)?(' · زوم ×'+Number(it.zoom).toFixed(1)):'')+'</div>'+
     '<div class="tools"><button class="tbtn" type="button" data-act="l" data-i="'+i+'" aria-label="تقديم"'+(i===0?' disabled':'')+'>'+icon('chevR',16)+'</button>'+
-    '<button class="tbtn" type="button" data-act="r" data-i="'+i+'" aria-label="تأخير"'+(i===IMGS.length-1?' disabled':'')+'>'+icon('chevL',16)+'</button>'+
+    '<button class="tbtn" type="button" data-act="r" data-i="'+i+'" aria-label="تأخير"'+(i===total-1?' disabled':'')+'>'+icon('chevL',16)+'</button>'+
     '<button class="tbtn" type="button" data-act="cut" data-i="'+i+'" aria-label="تفريغ الخلفية" title="تفريغ الخلفية" aria-pressed="'+it.cut+'">'+icon('scissors',16)+'</button>'+
     '<button class="tbtn" type="button" data-act="zout" data-i="'+i+'" aria-label="تصغير المنتج" title="تصغير">−</button>'+
     '<button class="tbtn" type="button" data-act="zin" data-i="'+i+'" aria-label="تكبير المنتج" title="تكبير">+</button>'+
     '<button class="tbtn del" type="button" data-act="del" data-i="'+i+'" aria-label="حذف">'+icon('trash',16)+'</button></div></div>';
-  }).join('');
-  vEst();renderSingleImageStatus();scheduleImagePersistence();
+}
+/* ١٨ ديسمبر ٢٠٢٦: بناء قائمة الصور بقى على دفعات ٤ صور مع yieldToUi() بينها بدل ما يتبني كله في مهمة واحدة.
+   gen بيمنع الرسم القديم إنه يكتب فوق أحدث قائمة لو المستخدم غيّر حاجة في النص. */
+var imgsRenderGen=0;
+function renderImgs(){
+  var L=$('#im-list');if(!L)return;L.style.setProperty('--box-ar',boxAR().toFixed(4));
+  var gen=++imgsRenderGen;
+  $('#im-count').textContent=IMGS.length?IMGS.length+' صورة':'';
+  if(!IMGS.length){L.innerHTML='<div class="empty">لم تُضف صوراً بعد. ارفع صور المنتج أو ولّد صوراً مساعدة.</div>';vEst();renderSingleImageStatus();scheduleImagePersistence();return}
+  var items=IMGS.slice(),parts=[],i=0,total=items.length;
+  function paint(){
+    if(gen!==imgsRenderGen)return;
+    var stop=Math.min(i+4,total);
+    for(;i<stop;i++)parts.push(thumbHTML(items[i],i,total));
+    if(i<total){yieldToUi().then(paint);return}
+    L.innerHTML=parts.join('');
+    vEst();renderSingleImageStatus();scheduleImagePersistence();
+  }
+  paint();
 }
 $('#im-list').addEventListener('click',function(e){
   var b=e.target.closest('[data-act]');if(!b||b.disabled)return;
