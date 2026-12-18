@@ -27,7 +27,7 @@ function harness(fetchImpl, overrides, waitImpl) {
     constants,
     grab('keySt'), grab('keyUsable'), grab('keyPick'), grab('keyMark'), grab('keyAny'), grab('keyList'),
     grab('gemRetryable'), grab('abortAfter'), grab('gemModelMissing'), grab('gemFallbackLog'), grab('gemOnce'),
-    grab('gemAbortError'), grab('gemBackoffMs'), grab('gemQueue'), grab('gemBackoffWait'), grab('gem'),
+    grab('gemAbortError'), grab('gemBackoffMs'), grab('gemQueue'), grab('gemBackoffWait'), grab('gemFastWait'), grab('gem'),
   ].join('\n');
   const override = Object.entries(overrides || {}).map(([k, v]) => k + '=' + v + ';').join('');
   const factory = new Function('fetch', 'logEvent', 'toast', 'perf', 'store', 'bump', 'allKeysError', 'gemWait', 'DEF', 'GEM_FALLBACK_MODELS',
