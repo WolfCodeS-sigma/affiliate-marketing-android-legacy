@@ -63,19 +63,23 @@ test('التناوب بيغيّر الجملة من حملة للتانية وي
   assert.equal(seen.size, 6, 'القاموس مش بيلف على الست جمل');
 });
 
-test('وضع التوصية المشروطة: اسم كل عرض ورابطه في سطر مستقل + الإفصاح', () => {
+test('وضع التوصية المشروطة: اسم كل عرض + سعره + رابط الأفلييت المختصر + الإفصاح', () => {
   const out = api.affiliateOffersReplyText([
-    { name: 'أمازون مصر', link: 'https://amzn.to/a' },
-    { name: 'نون', link: 'https://noon.test/b' },
+    { name: 'أمازون مصر', title: 'خلاط ٧٠٠ واط', price: '1750', link: 'https://amzn.to/a' },
+    { name: 'نون', price: '1900', link: 'https://noon.test/b' },
     { name: 'جوميا', link: '' }
   ], 'شوف السعر من الرابط 👇');
   const lines = out.split('\n');
   assert.equal(lines[0], 'شوف السعر من الرابط 👇');
-  assert.equal(lines[1], 'أمازون مصر: https://amzn.to/a');
-  assert.equal(lines[2], 'نون: https://noon.test/b');
+  assert.equal(lines[1], 'أمازون مصر — خلاط ٧٠٠ واط — 1750 جنيه: https://amzn.to/a');
+  assert.equal(lines[2], 'نون — 1900 جنيه: https://noon.test/b');
   assert.match(lines[3], /الإفصاح/);
   assert.equal(lines.length, 4, 'العرض اللي بلا رابط اتحسب');
   assert.equal(api.affiliateOffersReplyText([{ name: 'نون', link: '' }]), '');
+  /* الرد المفرد بياخد السعر كسطر إضافي لما يتوفر */
+  const one = api.affiliateReplyText('https://amzn.to/z', 'السعر 👇', '1500');
+  assert.equal(one.split('\n').length, 4);
+  assert.match(one, /1500/);
 });
 
 test('خانة رابط النشر منفصلة عن خانة التحليل في الوضعين', () => {
@@ -101,6 +105,6 @@ test('التعليق الأول بلا روابط والرد بيتبني في �
   assert.match(html, /var isAffReply=\(mode!=='single'\)\|\|effPtype\(mode\)==='affiliate';/);
   assert.match(html, /var pin=\{fb:isAffReply\?fillNo\(r\.fb_pinned\):fill\(r\.fb_pinned\)/);
   assert.match(html, /else if\(isAffReply\)\{/);
-  assert.match(html, /else pinReply=affiliateReplyText\(link\);/);
+  assert.match(html, /else pinReply=affiliateReplyText\(link,null,/);
   assert.match(html, /السعر \+ الرابط \+ الإفصاح/);
 });

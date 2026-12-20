@@ -162,7 +162,7 @@ test('التحليل بيستخدم allLines في وضع التوصية المش
 test('وضع التوصية المشروطة: الرد على التعليق بيتبني من روابط كل عرض، والتعليق الأول بلا رابط', () => {
   const src = grab('analyze');
   assert.match(src, /if\(prof&&prof\.reply==='offers'\)\{/);
-  assert.match(src, /pinReply=affiliateOffersReplyText\(offerRows\);/);
+  assert.match(src, /pinReply=affiliateOffersReplyText\(cmpReplyOffers\(\)\);/);
   /* مفيش رابط نشر مفرد في الوضع المشروط: الرد بيجمع روابط العروض */
   assert.match(src, /var affPicked=\(analysisMode==='single'\|\|condRun\)\?'':cmpPickedAffLink\(\);/);
 });

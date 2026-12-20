@@ -21,8 +21,8 @@ test('الأفلييت: الرد على التعليق بيتبني في الك�
   assert.match(affReply[0], /نص فارغ/);
   assert.doesNotMatch(affReply[0], /\{\{LINK\}\}/);
   assert.match(html, /var AFFILIATE_LINK_CTAS=\[/);
-  assert.match(html, /function affiliateReplyText\(link,cta\)\{/);
-  assert.match(html, /return \[line,url,AFF_DISCLOSURE\]\.join\('\\n'\);/);
+  assert.match(html, /function affiliateReplyText\(link,cta,price\)\{/);
+  assert.match(html, /return \[line,url\]\.concat\(pr\?\[pr\]:\[\]\)\.concat\(\[AFF_DISCLOSURE\]\)\.join\('\\n'\);/);
 });
 
 test('المفروشات: مفيش مخرج رد خالص في البرومبت', () => {
@@ -43,7 +43,7 @@ test('المخرج الجديد في السكيما والحملة', () => {
   /* الرد بقى بيتبني بـdistinctReply عشان ما يبقاش نسخة من نص التعليق (١٦ ديسمبر ٢٠٢٦) */
   assert.match(html, /var pinReply='';/);
   assert.match(html, /else if\(isAffReply\)\{/);
-  assert.match(html, /else pinReply=affiliateReplyText\(link\);/);
+  assert.match(html, /else pinReply=affiliateReplyText\(link,null,/);
   assert.match(html, /distinctReply\(pin\.fb,fill\(r\.fb_reply\),link\)/);
   assert.match(html, /pin:pin,pinReply:pinReply,/);
 });

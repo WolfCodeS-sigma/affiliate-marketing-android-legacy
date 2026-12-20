@@ -77,7 +77,7 @@ test('مفيش سطر إفصاح عن العمولة لما مفيش رابط', 
   assert.equal(api.stripDisclosure('اللينك فيه عمولة'), '');
   /* الكود بيطبق الفلتر على التعليقات الأربعة والردود لما مفيش رابط */
   assert.match(html, /if\(!link\)\['fb','tt','ig','yt'\]\.forEach\(function\(k\)\{pin\[k\]=stripDisclosure\(pin\[k\]\)\}\);/);
-  assert.match(html, /if\(!link\)t=stripDisclosure\(t\);/);
+  assert.match(html, /if\(!replyLink\)t=stripDisclosure\(t\);/);
 });
 
 test('برومبت التوليد بيمنع الإفصاح والكلام عن اللينك لما الخانة فاضية', () => {
