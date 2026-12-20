@@ -63,3 +63,47 @@ test('حالة الكروت محفوظة بين الجلسات', () => {
   assert.match(html, /store\.get\('aff_cmp_cards'/);
   assert.match(html, /while\(list\.length<CMP_CARDS_MIN\)list\.push\(cmpCardNew\(\)\);/);
 });
+
+/* ---------- 20f: تنزيل الصور فعلياً في سلة الكارت ---------- */
+
+test('زر الجلب بينزّل الصور فعلاً بعد قراءة البيانات', () => {
+  const body = grab('cmpCardFetch');
+  assert.match(body, /c\.key=offerKeyOf\(\{offer:o\}\);/);
+  assert.match(body, /if\(c\.images\.length\)return cmpCardPullImages\(i\);/);
+});
+
+test('التنزيل: fetch للصور + addFiles + وسم الجديد بمفتاح السلة', () => {
+  const body = grab('cmpCardPullImages');
+  assert.match(body, /fetch\(u,\{mode:'cors',credentials:'omit'\}\)/);
+  assert.match(body, /files\.push\(new File\(\[b\]/);
+  assert.match(body, /addFiles\(files\);/);
+  assert.match(body, /return cmpCardTagNew\(before,key\);/);
+  assert.match(body, /\.slice\(0,8\)/);
+});
+
+test('الوسم بيشتغل على الصور الجديدة بس وبيرجّع عددها', async () => {
+  const src = [
+    'var IMGS=[{id:1},{id:2}];',
+    'function scheduleImagePersistence(){return true}',
+    grab('cmpCardTagNew'),
+  ].join('\n');
+  const api = new Function(src + '\nreturn {cmpCardTagNew:cmpCardTagNew,IMGS:IMGS};')();
+  api.IMGS.push({id:3},{id:4});
+  const n = await api.cmpCardTagNew(2, 'amazon|https://amzn.to/3abc');
+  assert.equal(n, 2);
+  assert.equal(api.IMGS[2].offer, 'amazon|https://amzn.to/3abc');
+  assert.equal(api.IMGS[3].offer, 'amazon|https://amzn.to/3abc');
+  /* الصور القديمة ما اتلمستش */
+  assert.equal(api.IMGS[0].offer, undefined);
+});
+
+test('سلة كل كارت بتظهر في الاستوديو حتى قبل تشغيل المقارنة', () => {
+  const body = grab('offerBaskets');
+  assert.match(body, /\(typeof CMP_CARDS!=='undefined'\?CMP_CARDS:\[\]\)\.forEach/);
+  assert.match(body, /var ck=String\(\(c&&c\.key\)\|\|''\)/);
+  assert.match(body, /short:'كارت '\+\(ci\+1\)/);
+});
+
+test('مفتاح السلة بيتحفظ مع الكارت بين الجلسات', () => {
+  assert.match(html, /key:String\(c\.key\|\|''\)/);
+});

@@ -3259,7 +3259,7 @@ function cmpCardsLoad(){
   var v=null;try{v=store.get('aff_cmp_cards',null)}catch(e){v=null}
   var list=Array.isArray(v)?v.filter(function(c){return c&&typeof c==='object'}):[];
   list=list.slice(0,CMP_CARDS_MAX).map(function(c){
-    return {url:String(c.url||''),name:String(c.name||''),specs:String(c.specs||''),aff:String(c.aff||''),status:String(c.status||''),images:Array.isArray(c.images)?c.images.slice(0,24):[]};
+    return {url:String(c.url||''),name:String(c.name||''),specs:String(c.specs||''),aff:String(c.aff||''),status:String(c.status||''),key:String(c.key||''),images:Array.isArray(c.images)?c.images.slice(0,24):[]};
   });
   while(list.length<CMP_CARDS_MIN)list.push(cmpCardNew());
   return list;
@@ -3311,6 +3311,55 @@ function cmpCardRemove(i){
   if(CMP_CARDS.length<=CMP_CARDS_MIN){toast('المقارنة بتبدأ بمنتجين على الأقل','err');return}
   CMP_CARDS.splice(i,1);cmpCardsSync();cmpCardsRender();
 }
+/* تنزيل صور المنتج فعلياً من روابطها وتوسيمها بمفتاح سلة الكارت (قرار المستخدم ٢٠ ديسمبر ٢٠٢٦).
+   الصور بتنزل من جهاز المستخدم وقت الطلب، والوسم بعد ما addFiles تخلص — الصور الجديدة بس، مش القديمة. */
+function cmpCardTagNew(from,key){
+  return new Promise(function(resolve){
+    var tries=0;
+    (function poll(){
+      tries++;
+      if(IMGS.length>from||tries>25){
+        var tagged=0;
+        for(var k=from;k<IMGS.length;k++){if(IMGS[k]){IMGS[k].offer=String(key||'');tagged++}}
+        if(tagged){try{scheduleImagePersistence(0)}catch(e){}}
+        resolve(tagged);return;
+      }
+      setTimeout(poll,150);
+    })();
+  });
+}
+function cmpCardPullImages(i){
+  var c=CMP_CARDS[i];if(!c)return Promise.resolve(0);
+  var key=String(c.key||'');
+  if(!key){c.status='اقرا بيانات المنتج الأول';cmpCardsRender();return Promise.resolve(0)}
+  var urls=(c.images||[]).slice(0,8);
+  if(!urls.length){c.status='مفيش صور على صفحة العرض';cmpCardsRender();return Promise.resolve(0)}
+  c.status='بنزّل صور المنتج…';cmpCardsRender();
+  var before=IMGS.length,files=[];
+  var chain=Promise.resolve();
+  urls.forEach(function(u,n){
+    chain=chain.then(function(){
+      return fetch(u,{mode:'cors',credentials:'omit'}).then(function(r){
+        if(!r||!r.ok)return null;
+        return r.blob();
+      }).then(function(b){
+        if(!b||!/^image\//.test(b.type))return;
+        var ext=(String(b.type).split('/')[1]||'jpg').replace('jpeg','jpg');
+        files.push(new File([b],'offer'+(i+1)+'-'+(n+1)+'.'+ext,{type:b.type}));
+      },function(){return null});
+    });
+  });
+  return chain.then(function(){
+    if(!files.length){c.status='تعذر تنزيل صور المتجر — ارفعها يدوياً';cmpCardsRender();return 0}
+    addFiles(files);
+    return cmpCardTagNew(before,key);
+  }).then(function(n){
+    c.status=n?('اتنزلت '+n+' صورة في سلة الكارت') : 'الصور مش اتضافت';
+    cmpCardsSave();cmpCardsRender();
+    try{renderImgs()}catch(e){}
+    return n;
+  });
+}
 /* جلب البيانات من رابط الكارت: نفس مسار القراءة اللي بيتبع تحويلات link.amazon/amzn.to وبيسحب الصور. */
 function cmpCardFetch(i){
   var c=CMP_CARDS[i];if(!c)return;
@@ -3329,8 +3378,11 @@ function cmpCardFetch(i){
     (Array.isArray(o.specs)?o.specs:[]).slice(0,6).forEach(function(sp){var n=String((sp&&sp.name)||'').trim(),v=String((sp&&sp.value)||'').trim();if(n&&v)bits.push(n+': '+v)});
     if(bits.length&&!String(c.specs||'').trim())c.specs=bits.join(' · ');
     c.images=Array.isArray(r.images)?r.images.slice(0,24):[];
+    /* مفتاح سلة العرض: نفس مفتاح جدول المقارنة (المتجر + رابط الصفحة) عشان الصور تلاقي سلها */
+    c.key=offerKeyOf({offer:o});
     c.status='اتقرأت'+(c.images.length?(' — '+c.images.length+' صورة على الصفحة'):'');
     cmpCardsSync();cmpCardsRender();
+    if(c.images.length)return cmpCardPullImages(i);
   },function(e){c.status='تعذرت القراءة: '+((e&&e.message)||e);cmpCardsRender()});
 }
 function cmpPickedRow(){
@@ -5330,6 +5382,16 @@ function offerBaskets(){
     var o=r.offer||{},t=String(o.title||'').trim(),name=String(o.storeName||PLAT[o.store]||o.store||'عرض');
     out.push({key:offerKeyOf(r),label:(i+1)+') '+name+' — '+(t.length>34?t.slice(0,34)+'…':t),short:name,rec:'',pos:i+1,items:[]});
   });
+  /* كروت المقارنة: سلة لكل كارت اتقرا حتى قبل تشغيل المقارنة، عشان صور الكارت تترتب في الاستوديو
+     والتايم لاين من أول لحظة (قرار المستخدم ٢٠ ديسمبر ٢٠٢٦). */
+  try{
+    (typeof CMP_CARDS!=='undefined'?CMP_CARDS:[]).forEach(function(c,ci){
+      var ck=String((c&&c.key)||'');if(!ck)return;
+      if(out.some(function(b){return b.key===ck}))return;
+      var ct=String((c&&c.name)||'').trim();
+      out.push({key:ck,label:(ci+1)+') كارت — '+(ct.length>34?ct.slice(0,34)+'…':ct),short:'كارت '+(ci+1),rec:'',pos:out.length,items:[]});
+    });
+  }catch(e){}
   /* توصية قصيرة لكل عرض من سطور التوصية اللي الموديل كتبها (CMP.cats) — للشارة في صف الفيديو */
   try{(CMP.cats||[]).forEach(function(line,i){if(out[i+1])out[i+1].rec=String(line||'').trim().slice(0,46)})}catch(e){}
   (IMGS||[]).forEach(function(it,ix){
