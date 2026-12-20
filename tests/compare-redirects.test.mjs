@@ -43,21 +43,20 @@ test('هيدر Location بيتقرا بأي حالة حروف', () => {
   assert.equal(core.headerValue(null, 'location'), '');
 });
 
-test('خمس تحويلات بتشتغل، والسادسة بترفض', async () => {
+test('تمانية تحويلات بتشتغل، والتاسعة بترفض (السقف بقى ٨ في دفعة ٢٠ ديسمبر)', async () => {
   const chain = [];
-  for (let i = 0; i < 5; i++) chain.push({ status: 301, headers: { Location: 'https://s.test/hop' + (i + 1) }, text: '' });
-  chain.push({ status: 200, text: 'ok', url: 'https://s.test/hop5' });
-  const okGet = queue(chain);
-  const ok = await core.readFollowingRedirects(okGet, 'https://s.test/start');
+  for (let i = 0; i < 8; i++) chain.push({ status: 301, headers: { Location: 'https://s.test/hop' + (i + 1) }, text: '' });
+  chain.push({ status: 200, text: 'ok', url: 'https://s.test/hop8' });
+  const ok = await core.readFollowingRedirects(queue(chain), 'https://s.test/start');
   assert.equal(ok.ok, true);
-  assert.equal(ok.hops, 5);
-  assert.equal(ok.url, 'https://s.test/hop5');
+  assert.equal(ok.hops, 8);
+  assert.equal(ok.url, 'https://s.test/hop8');
 
   const longChain = [];
-  for (let i = 0; i < 6; i++) longChain.push({ status: 302, headers: { Location: 'https://s.test/deep' + (i + 1) }, text: '' });
+  for (let i = 0; i < 9; i++) longChain.push({ status: 302, headers: { Location: 'https://s.test/deep' + (i + 1) }, text: '' });
   const bad = await core.readFollowingRedirects(queue(longChain), 'https://s.test/start');
   assert.equal(bad.ok, false);
-  assert.equal(bad.hops, 5);
+  assert.equal(bad.hops, 8);
   assert.match(bad.error, /تحويلات/);
 });
 
@@ -87,9 +86,9 @@ test('صفحة 404 أو مهلة شبكة بترجع سببها', async () => {
   assert.equal(dead.error, 'انتهت المهلة');
 });
 
-test('الجسر بيستخدم التتبّع المركزي وحد أقصى ٥ تحويلات', () => {
+test('الجسر بيستخدم التتبّع المركزي وحد أقصى ٨ تحويلات', () => {
   assert.match(bridge, /core\.readFollowingRedirects\(getOnce, url, \{ max: MAX_REDIRECTS \}\)/);
   assert.match(bridge, /const MAX_REDIRECTS = core\.MAX_REDIRECTS/);
-  assert.equal(core.MAX_REDIRECTS, 5);
+  assert.equal(core.MAX_REDIRECTS, 8);
   assert.doesNotMatch(bridge, /redirect: 'manual'/);
 });
