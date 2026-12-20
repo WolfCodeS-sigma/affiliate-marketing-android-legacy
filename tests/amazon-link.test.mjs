@@ -42,9 +42,10 @@ test('ASIN من الصفحة نفسها: canonical الأول وبعده data-as
   assert.equal(core.amazonAsinFromHtml('<html><body>no product</body></html>'), null);
 });
 
-test('جسر القراءة: يوزر إيجنت موبايل حديث + تتبّع تحويلات (٥ خطوات بعد دفعة ١٧ ديسمبر)', () => {
-  assert.match(bridge, /const MOBILE_UA = 'Mozilla\/5\.0 \(Linux; Android 14; Pixel 8\) AppleWebKit\/537\.36/);
-  assert.match(bridge, /'User-Agent': MOBILE_UA/);
+test('جسر القراءة: يوزر إيجنت متصفح قياسي + تتبّع تحويلات (دفعة ٢٠ ديسمبر ٢٠٢٦)', () => {
+  /* القرار الجديد: متصفح سطح مكتب قياسي، لأن صفحات الأفلييت الوسيطة بترد على الموبايل بتحويل مبسّط */
+  assert.match(bridge, /const DESKTOP_UA = 'Mozilla\/5\.0 \(Windows NT 10\.0; Win64; x64\) AppleWebKit\/537\.36/);
+  assert.match(bridge, /'User-Agent': DESKTOP_UA/);
   assert.match(bridge, /const MAX_REDIRECTS = core\.MAX_REDIRECTS;/);
   assert.match(bridge, /async function resolveShortLink\(url\)/);
   assert.match(bridge, /if \(core\.isAmazonShortUrl\(url\)\)/);
@@ -54,6 +55,6 @@ test('جسر القراءة: يوزر إيجنت موبايل حديث + تتب�
 
 test('الرابط الأصلي بيفضل هو اللي بيتحفظ وبيتنشر، والقراءة بتروح للنظيف', () => {
   /* العرض بياخد url الأصلي (اللي المستخدم كتبه) — عشان الرد ينشر نفس رابط الأفلييت */
-  assert.match(bridge, /return \{ url: url, readUrl: readUrlUsed, ok: true, offer: offer, page: page \};/);
+  assert.match(bridge, /return \{ url: url, readUrl: readUrlUsed, ok: true, offer: offer, page: page, images: images, softHops: soft\.hops \};/);
   assert.match(bridge, /resolveShortLink: resolveShortLink,/);
 });
