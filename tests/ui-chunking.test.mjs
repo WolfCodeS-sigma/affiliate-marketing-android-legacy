@@ -57,6 +57,7 @@ test('thumbHTML بيرسم عنصر واحد ويعرف آخر عنصر من ا�
     'function lightWord(){return "طبيعية"}',
     'function depthCap(){return 1.5}',
     'function thumbZoom(it){return Number(it.zoom)||1}',
+    'function basketSelectHTML(){return ""}',
     grab('thumbHTML'),
   ].join('\n');
   const thumbHTML = new Function(src + '\nreturn thumbHTML;')();
