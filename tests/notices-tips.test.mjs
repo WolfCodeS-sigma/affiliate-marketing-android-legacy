@@ -39,7 +39,6 @@ test('مفيش أي منصة غير أمازون مصر في بنك النصائ
 test('الاختيار بيدخل سطر واحد بس من البنك الكامل، ومش بيكرر آخر الجمل', () => {
   /* قرار المستخدم ٢٠ ديسمبر ٢٠٢٦: سطر واحد في كل بوست، عشوائي من البنك كله (نصايح + تحذيرات) */
   assert.deepEqual(C.NOTICE_GROUPS, ['unboxing', 'keepBox', 'defect', 'returns', 'tips']);
-  assert.deepEqual(C.NOTICE_GROUPS_WARNINGS, ['unboxing', 'keepBox', 'defect', 'returns']);
   const first = C.pickNotices(notices, {}, {});
   assert.equal(first.lines.length, 1, 'سطر واحد');
   assert.ok(C.NOTICE_GROUPS.includes(first.picked.group), 'المجموعة من البنك: ' + first.picked.group);
