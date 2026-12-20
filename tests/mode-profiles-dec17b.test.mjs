@@ -48,7 +48,7 @@ const mods = new Function([
 
 test('ملفات الأوضاع: مقارنة (شاملة/مشروطة) ومفروشات (٥ شرائح) والافتراضي بلا قواعد', () => {
   assert.deepEqual(Object.keys(mods.MODE_PROFILES).sort(), [
-    'compare_conditional', 'compare_full', 'furn_balanced', 'furn_brides', 'furn_clearance', 'furn_mothers', 'furn_wholesale'
+    'compare_conditional', 'compare_full', 'compare_open', 'furn_balanced', 'furn_brides', 'furn_clearance', 'furn_mothers', 'furn_wholesale'
   ]);
   assert.equal(mods.MODE_PROFILES.compare_full.isDefault, true);
   assert.equal(mods.MODE_PROFILES.furn_balanced.isDefault, true);

@@ -351,6 +351,7 @@ details.card>summary::-webkit-details-marker{display:none}
         <div class="seg" id="cmp-profile" role="group" aria-label="وضع المقارنة" style="margin-bottom:6px;width:100%">
           <button type="button" data-cmp-profile="compare_full" aria-pressed="true">مقارنة شاملة (الافتراضي)</button>
           <button type="button" data-cmp-profile="compare_conditional" aria-pressed="false">توصية مشروطة (حسب الاستخدام)</button>
+          <button type="button" data-cmp-profile="compare_open" aria-pressed="false">مقارنة بصرية مفتوحة</button>
         </div>
         <p class="hint" id="cmp-profile-hint"></p>
         <div class="seg" id="ptype" role="group" aria-label="نوع المنتج" style="margin-bottom:6px;width:100%" hidden>
@@ -2014,13 +2015,24 @@ function buildPrompt(product,offers,s,aff,buyer,mode,ptp,rate,targetSecs,picked,
   var noManualLink=!String(aff||'').trim();
   /* وضع التوصية المشروطة: كل العروض المقروءة بتتغذى للبرومبت (condInfo)، ومفيش «عرض مختار»
      بيمنع الموديل يذكر باقي العروض (قرار المستخدم ١٨ ديسمبر ٢٠٢٦). */
-  var condMode=!!(profile&&profile.key==='compare_conditional')||(!profile&&modeProfileCompare==='compare_conditional'&&mode!=='single');
+  /* أوضاع العروض المتعددة: «توصية مشروطة» و«مقارنة بصرية مفتوحة» — الاتنين بيعرضوا كل العروض
+     وكل الروابط في الرد، والفرق في الصياغة: المشروطة بترشّح لكل استخدام، والمفتوحة محايدة (قرار المستخدم ٢٠ ديسمبر ٢٠٢٦). */
+  var offersMode=!!(profile&&profile.reply==='offers')||(!profile&&mode!=='single'&&(modeProfileCompare==='compare_conditional'||modeProfileCompare==='compare_open'));
+  var openMode=!!(profile&&profile.key==='compare_open')||(!profile&&mode!=='single'&&modeProfileCompare==='compare_open');
+  var condMode=offersMode;
   var condText=(condMode&&condInfo&&condInfo.offers)?String(condInfo.offers):'';
   var pickedLine=condMode?'':pickedText(picked),pickedUrl=(picked&&picked.offer&&picked.offer.url)?String(picked.offer.url):'';
   var specsLine=condMode?'':specsText(picked);
   /* وضع التوصية المشروطة (قرار المستخدم ٢٠ ديسمبر ٢٠٢٦): السكريبت الصوتي والكابشنات والتعليق الأول
      لازم كل واحد فيهم يذكر كل عرض بالاسم ويحدد حالة الاستخدام اللي يناسبه — مين يشتري ده وليه،
      ومين يشتري التاني وليه — بدل الوصف العام، عشان تقل المرتجعات. */
+  /* المقارنة البصرية المفتوحة: نفس البيانات وكل العروض، بس بصياغة محايدة من غير ترشيح (قرار المستخدم ٢٠ ديسمبر ٢٠٢٦) */
+  var openRecLine=condMode?('وضع المقارنة البصرية المفتوحة (إلزامي — أهم مطلوب في النص ده):\n'+
+    '- السكريبت الصوتي (scene1..scene5 وtts1..tts5) والكابشنات الأربعة (fb/tt/ig/yt) والتعليق الأول (fb_pinned) كلهم لازم يذكروا **كل عرض بالاسم** زي ما هو مكتوب في «العروض المقروءة» فوق، ويعرضوا الفرق بينهم بالأرقام الموثقة (السعر، التقييم، عدد التقييمات، المواصفات) بصياغة متوازنة محايدة.\n'+
+    '- ممنوع إعلان فائز أو ترشيح أو كلمة «الأفضل» أو «اختار» أو أي توصية لصالح عرض واحد: القرار للمشاهد، والمقارنة تعرض الحقائق بس.\n'+
+    '- الهوك على حيرة الاختيار نفسها، والخاتمة سؤال نقاش طبيعي عن الاستخدام (ممنوع استجداء التفاعل: اكتب تم/شير/لايك/منشن).\n'+
+    '- offer_badges: شارة قصيرة لكل عرض بالترتيب، من ٢ إلى ٤ كلمات بالشكل «اسم المنتج — أهم ما يميزه»، من غير أرقام سعر أو إيموجي.\n'+
+    (function(){var imgs=condInfo&&condInfo.images;if(!imgs||!imgs.length)return '';var withImgs=imgs.filter(function(x){return Number(x&&x.count)>0});if(!withImgs.length)return '';return '  سلة صور كل عرض (صور كل منتج مرفوعة لوحده، والفيديو بيعرضها في صفوف منفصلة): '+withImgs.map(function(x){return 'العرض '+(x.index||'')+(x.label?(' («'+x.label+'»)'):'')}).join(' · ')+'. اكتب كلام كل منتج بحيث يناسب صوره هو، وممنوع تحكي عن منتج وتستخدم صور منتج تاني، وممنوع تكتب عدد الصور في أي نص.'})()):'';
   var condRecLine=condMode?('وضع التوصية المشروطة (إلزامي — أهم مطلوب في النص ده):\n'+
     '- السكريبت الصوتي (scene1..scene5 وtts1..tts5) والكابشنات الأربعة (fb/tt/ig/yt) والتعليق الأول (fb_pinned) كلهم لازم يذكروا **كل عرض بالاسم** زي ما هو مكتوب في «العروض المقروءة» فوق، ويحددوا حالة الاستخدام اللي يناسبه بوضوح: مين يشتري ده وليه، ومين يشتري التاني وليه، بسبب عملي مبني على الأرقام الموثقة (السعر، التقييم، عدد التقييمات، المواصفات، طريقة الاستخدام) — الهدف إن المشتري يعرف يختار صح فمفيش مرتجع.\n'+
     '- ممنوع الوصف العام زي «المنتجين كويسين» أو «الاختيار صعب» أو كلام من غير اسم، وممنوع فائز مطلق أو كلمة «الأفضل»، وممنوع ترتيب «الأول/التاني» كأنه ترتيب فوز.\n'+
@@ -2033,6 +2045,7 @@ function buildPrompt(product,offers,s,aff,buyer,mode,ptp,rate,targetSecs,picked,
       if(!withImgs.length)return '';
       return '  سلة صور كل عرض (صور كل منتج مرفوعة لوحده، والفيديو بيعرضها في صفوف منفصلة): '+withImgs.map(function(x){return 'العرض '+(x.index||'')+(x.label?(' («'+x.label+'»)'):'')}).join(' · ')+'. اكتب كلام كل منتج بحيث يناسب صوره هو، وممنوع تحكي عن منتج وتستخدم صور منتج تاني، وممنوع تكتب عدد الصور في أي نص.';
     })()):'';
+  var modeRecLine=openMode?openRecLine:condRecLine;
   var matPicked=condMode?{offer:{specs:(condInfo&&condInfo.specs)||[]}}:picked;
   var matLine=materialLine(offers,matPicked);
   /* سطور التنبيه بتتضاف آخر الكابشن بعد التوليد، فطولها بيتخصم من النطاق اللي الموديل بيكتبه
@@ -2087,14 +2100,14 @@ function buildPrompt(product,offers,s,aff,buyer,mode,ptp,rate,targetSecs,picked,
   var hookLine=isFurn?'':('تنويع الهوك: ممنوع تكرر نفس قالب السؤال في كل منشور. اختار قالباً واحداً من المكتبة دي وابنِ عليه سؤال الهوك، وخلي الهوكات التلاتة من تلات قوالب مختلفة:\n'+DIVERSE_HOOK_PATTERNS.map(function(h,i){return '  '+(i+1)+') '+h}).join('\n')+'\n');
   /* قواعد ملف الوضع (MODE_PROFILES) بتتضاف بعد إرشاد الوضع وقبل تعليمات النوع، فالافتراضي بلا أي إضافة */
   var profileLine=profileGuidance(effProfile);
-  var promptOut=modeGuidance+profileLine+(condRecLine?('\n'+condRecLine):'')+'\n'+linkGuidance+'\n'+baitLine+'\n'+(seasonLine?seasonLine+'\n':'')+typeLine+'\n'+platLine+'\n'+rateLine+'\n'+seoLine+hookLine+'\n'+insBlock(ptp)+tplBlock(ptp,effDplat(mode))+'\n\n'+hardRules(tagN)+'\n\n'+'أنت استراتيجي تسويق فيرال وخبير SEO وكاتب إعلانات باللهجة المصرية. هذه هي المرحلة الإبداعية الثانية، وقد انتهى تحليل Buyer Trigger الخاص بالمنتج. يجب أن تُبنى كل كلمة في الهوك والسكريبت والكابشن والشروح على هذا التحليل تحديداً، ولا تستخدم قوالب عامة أو تكراراً محفوظاً.\n\n'+
+  var promptOut=modeGuidance+profileLine+(modeRecLine?('\n'+modeRecLine):'')+'\n'+linkGuidance+'\n'+baitLine+'\n'+(seasonLine?seasonLine+'\n':'')+typeLine+'\n'+platLine+'\n'+rateLine+'\n'+seoLine+hookLine+'\n'+insBlock(ptp)+tplBlock(ptp,effDplat(mode))+'\n\n'+hardRules(tagN)+'\n\n'+'أنت استراتيجي تسويق فيرال وخبير SEO وكاتب إعلانات باللهجة المصرية. هذه هي المرحلة الإبداعية الثانية، وقد انتهى تحليل Buyer Trigger الخاص بالمنتج. يجب أن تُبنى كل كلمة في الهوك والسكريبت والكابشن والشروح على هذا التحليل تحديداً، ولا تستخدم قوالب عامة أو تكراراً محفوظاً.\n\n'+
   'المنتج: '+product+'\n\nتفاصيل المنتج والعروض التي أدخلها المستخدم:\n'+(offers||'(لا توجد تفاصيل إضافية؛ لا تخترع مواصفات أو أسعاراً)')+'\n\n'+(pickedLine?pickedLine+'\n\n':'')+(condText?condText+'\n\n':'')+(specsLine?specsLine+'\n\n':'')+matLine+'\n\n'+
   'تحليل سيكولوجية الشراء السابق (مرجع إلزامي للمخرجات):\n'+JSON.stringify(buyer||{})+'\n\n'+
   (ptp==='affiliate'?'أكواد خصم نون المتاحة: '+(noon.length?noon.join(' ، '):'لا يوجد')+'\n':'')+
   (!isFurn&&aff?('المستخدم لديه '+(isUrl?'رابط أفلييت جاهز':'كود خصم')+' للمنتج. لا تكتبه أنت ولا تغيّره أبداً، استخدم العلامة {{LINK}} فقط وسيُستبدل آلياً بالنص الأصلي حرفياً.\n'):'')+'\n'+
   'المطلوب كـ JSON وبالعربية المصرية، عدا image_prompts بالإنجليزية:\n'+
   '- price_short: '+(isFurn?'عبارة قصيرة جداً من كلمتين إلى ثلاث كلمات بحد أقصى تدعو للسؤال عن السعر (مثال: «اسأل عن السعر» أو «التفاصيل في الخاص»)، ولا تكتب أي رقم سعر ولا جملة كاملة.':'سعر مختصر من مدخلات المستخدم فقط، وإلا نص فارغ.')+'\n'+
-  '- reason: '+(isSingle?'وصف موجز لقيمة المنتج وسبب ملاءمته للمشكلة المحددة، دون أي مقارنة متاجر ودون اختيار منصة (المنصة اختارها المستخدم بنفسه).':(condMode?'لكل عرض سطر واحد بالشكل «لو استخدامك/ميزانيتك كذا اختار [اسم العرض] لأنه [سبب عملي من الأرقام الموثقة]»، من غير أي فائز مطلق ولا كلمة «الأفضل».':'سبب اختيار العرض المختار في سطر، وبعده سطر قصير لكل منتج أو عرض في المدخلات يحدد فئته الأنسب («الأوفر لميزانية محدودة»، «الأعلى مواصفات للاستخدام الشاق»، «الأعلى تقييم») بالأرقام الموثقة فقط، وممنوع فئة مش مدعومة برقم.'))+'\n'+
+  '- reason: '+(isSingle?'وصف موجز لقيمة المنتج وسبب ملاءمته للمشكلة المحددة، دون أي مقارنة متاجر ودون اختيار منصة (المنصة اختارها المستخدم بنفسه).':(openMode?'لكل عرض سطر واحد محايد بالشكل «[اسم العرض]: [أهم ما يميزه من الأرقام الموثقة]»، من غير ترشيح ولا فائز ولا كلمة «الأفضل» ولا «اختار».':(condMode?'لكل عرض سطر واحد بالشكل «لو استخدامك/ميزانيتك كذا اختار [اسم العرض] لأنه [سبب عملي من الأرقام الموثقة]»، من غير أي فائز مطلق ولا كلمة «الأفضل».':'سبب اختيار العرض المختار في سطر، وبعده سطر قصير لكل منتج أو عرض في المدخلات يحدد فئته الأنسب («الأوفر لميزانية محدودة»، «الأعلى مواصفات للاستخدام الشاق»، «الأعلى تقييم») بالأرقام الموثقة فقط، وممنوع فئة مش مدعومة برقم.')))+'\n'+
   '- price_summary: '+(isFurn?'نص فارغ دائماً (لا أسعار للمفروشات).':'ملخص الأسعار المذكورة فقط.')+'\n'+
   '- keywords: 5 عبارات بحث مصرية دقيقة عن المنتج.\n'+
   '- hooks: ثلاثة هوكات مختلفة فعلاً، كل هوك سؤال فيروسي قوي يعرض المشكلة نفسها ويحرّك فضول المشاهد ليعرف الإجابة، مستخرج من main_trigger وviral_visual_hook، يُقال ويُكتب في أول ثانية، وكل واحد أقل من 10 كلمات.\n'+
@@ -2796,6 +2809,17 @@ var MODE_PROFILES={
       'التعليق الأول: ملخص المقارنة بلا أي رابط. أسماء العروض وروابطها بتتكتب في الرد على التعليق، فمتكتبهاش إنت.'
     ]
   },
+  compare_open:{
+    key:'compare_open',path:'compare',label:'مقارنة بصرية مفتوحة',reply:'offers',
+    hint:'مقارنة بصرية مفتوحة: كل العروض في الكادر بصفوف متراصة وسلال صورها، وروابطها كلها في الرد — بصياغة متوازنة محايدة تسيب القرار للمشاهد.',
+    guidance:[
+      'وضع المقارنة البصرية المفتوحة: اعرض كل العروض جنب بعض بصياغة متوازنة محايدة، وممنوع إعلان فائز أو ترشيح أو كلمة «الأفضل» أو أي توصية لصالح عرض — القرار للمشاهد.',
+      'المشاهد الخمسة والكابشنات الأربعة تعرض الفرق بين العروض بالأرقام الموثقة (السعر، التقييم، عدد التقييمات، المواصفات) من غير ترجيح، وتذكر كل عرض باسمه زي ما هو مكتوب.',
+      'الهوك على حيرة الاختيار نفسها، والخاتمة «التفاصيل في التعليقات»، والدعوة الصريحة للتفاعل في tts5 بس.',
+      'ممنوع رقم سعر جامد في الكابشنات الأربعة: قارن بالمعنى («الأوفر»، «الأعلى تقييم»، «الأكتر مواصفات»)، والرقم مسموح في حقل reason وفي كارت التحليل بس.',
+      'التعليق الأول: ملخص المقارنة بلا أي رابط. أسماء العروض وروابطها بتتكتب في الرد على التعليق، فمتكتبهاش إنت.'
+    ]
+  },
   furn_balanced:{
     key:'furn_balanced',path:'furniture',label:'عام / متوازن (الافتراضي)',isDefault:true,
     hint:'عام / متوازن: نفس تعليمات المفروشات الحالية من غير أي إضافة.',
@@ -2855,8 +2879,9 @@ function setCmpProfile(key){
      التبديل بيحصل بس لو المستخدم لسه على الشكل الافتراضي للتاني، فأي اختيار يدوي بيتحترم (قرار ٢٠ ديسمبر ٢٠٢٦). */
   var shp=$('#o-imgshape');
   if(shp){
-    if(key==='compare_conditional'&&shp.value==='split'){shp.value='rows';try{shp.dispatchEvent(new Event('input'))}catch(e){}}
-    else if(key!=='compare_conditional'&&shp.value==='rows'){shp.value='split';try{shp.dispatchEvent(new Event('input'))}catch(e){}}
+    var offersMode=(key==='compare_conditional'||key==='compare_open');
+    if(offersMode&&shp.value==='split'){shp.value='rows';try{shp.dispatchEvent(new Event('input'))}catch(e){}}
+    else if(!offersMode&&shp.value==='rows'){shp.value='split';try{shp.dispatchEvent(new Event('input'))}catch(e){}}
   }
   /* جدول المقارنة المعروض بيرجع يتعاد رسمه عشان إعلان «الأعلى درجة» والتظليل يتبعوا الوضع */
   try{if(CMP.last)cmpRender(CMP.last)}catch(e){}
@@ -3468,7 +3493,7 @@ function analyze(){
       var reasonSplit=(mode!=='single'&&window.WOLF_COMPARE&&window.WOLF_COMPARE.splitReason)?window.WOLF_COMPARE.splitReason(reasonRaw,condRun?{allLines:true}:null):{reason:'',cats:[]};
       var rec={
         id:'c'+Date.now(),date:new Date().toISOString(),product:product,mode:mode,cond:condRun,platform:plat,link:analysisLink,notes:bl.notes.concat((!link&&analysisLink)?['مفيش رابط في خانة الشراء: التعليق والرد والردود اتبنوا من غير أي رابط. اللينك اللي فوق هو صفحة العرض اللي اتقرت للتحليل بس، مش رابط نشر.']:[]),
-        reason:mode==='single'?String(r.reason||'').trim():(condRun?'توصية مشروطة حسب الاستخدام — مفيش فائز مطلق، وكل عرض ليه استخدام بيناسبه (السطور تحت).':((function(){var pk=cmpPickedRow();return pk?window.WOLF_COMPARE.reasonLine(Object.assign({},CMP.last,{row:pk}),pk.offer.storeName):''})())),reasonCats:(mode==='single'?[]:reasonSplit.cats),price:(mode!=='single'&&pickedOffer&&(pickedOffer.offer||{}).price!=null?String(pickedOffer.offer.price)+' جنيه':(r.price_summary||'')),priceShort:(mode!=='single'&&pickedOffer&&(pickedOffer.offer||{}).price!=null?String(pickedOffer.offer.price)+' جنيه':String(r.price_short||'').trim()),buyer:buyer,
+        reason:mode==='single'?String(r.reason||'').trim():(condRun?((prof&&prof.key==='compare_open')?'مقارنة بصرية مفتوحة — مفيش فائز، الاختيار للمشاهد (السطور تحت).':'توصية مشروطة حسب الاستخدام — مفيش فائز مطلق، وكل عرض ليه استخدام بيناسبه (السطور تحت).'):((function(){var pk=cmpPickedRow();return pk?window.WOLF_COMPARE.reasonLine(Object.assign({},CMP.last,{row:pk}),pk.offer.storeName):''})())),reasonCats:(mode==='single'?[]:reasonSplit.cats),price:(mode!=='single'&&pickedOffer&&(pickedOffer.offer||{}).price!=null?String(pickedOffer.offer.price)+' جنيه':(r.price_summary||'')),priceShort:(mode!=='single'&&pickedOffer&&(pickedOffer.offer||{}).price!=null?String(pickedOffer.offer.price)+' جنيه':String(r.price_short||'').trim()),buyer:buyer,
         keywords:arrN(r.keywords,5).filter(Boolean),hooks:arrN(r.hooks,3),offerBadges:arrN(r.offer_badges,3).map(function(x){return String(x==null?'':x).trim()}),hook:0,imgPrompts:arrN(r.image_prompts,3).filter(Boolean),shotWords:arrN(r.shot_words,5).map(function(x){var w=String(x==null?'':x).trim();return shotWordAllowed(w)?w:''}),shotWordsAlt:arrN(r.shot_words_alt,10).map(function(x){var w=String(x==null?'':x).trim();return shotWordAllowed(w)?w:''}),imgLines:arrN(r.image_lines,3).map(function(x){var n=Number(String(x).replace(/[^0-9]/g,''));return (n>=0&&n<=4)?n:null}),
         fb:caps[0],tt:caps[1],ig:caps[2],ytTitle:String(r.yt_title||'').trim(),ytDesc:caps[3],keyword:String(r.ig_keyword||'الرابط').trim(),offers:offers,noPrice:!!pcfg.noPrice,ptp:effPtype(mode),dp:effDplat(mode),productName:String(r.product_name||'').trim(),productDesc:P(r.product_desc,0),visualProductDesc:String(r.visual_product_desc||'').trim(),angle:String(r.marketing_angle||'').trim(),postTime:String(r.post_time||'').trim(),
         pin:pin,pinReply:pinReply,scenes:scenes,tts:tts,ov:ovAll,script:scenes.join('\n'),

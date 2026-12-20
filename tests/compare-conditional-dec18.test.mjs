@@ -152,7 +152,9 @@ test('splitReason: وضع التوصية المشروطة بيحفظ كل الس
 
 test('التحليل بيستخدم allLines في وضع التوصية المشروطة بس، وكارت النتيجة ما بيقولش «الصفقة الأفضل»', () => {
   assert.match(html, /splitReason\(reasonRaw,condRun\?\{allLines:true\}:null\)/);
-  assert.match(html, /reason:mode==='single'\?String\(r\.reason\|\|''\)\.trim\(\):\(condRun\?'توصية مشروطة حسب الاستخدام/);
+  /* المقارنة البصرية المفتوحة (٢٠ ديسمبر ٢٠٢٦) بقت وضع تالت: نفس المسار بس بنص سبب مختلف */
+  assert.match(html, /reason:mode==='single'\?String\(r\.reason\|\|''\)\.trim\(\):\(condRun\?\(\(prof&&prof\.key==='compare_open'\)\?'مقارنة بصرية مفتوحة/);
+  assert.match(html, /'توصية مشروطة حسب الاستخدام — مفيش فائز مطلق، وكل عرض ليه استخدام بيناسبه/);
   assert.match(html, /\(r\.cond\?'المقارنة \(توصية مشروطة\)':'الصفقة الأفضل'\)/);
   assert.match(html, /cond:condRun,platform:plat/);
 });
