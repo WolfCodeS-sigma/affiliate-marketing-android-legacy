@@ -61,7 +61,7 @@ const draw = (api, shape, item = mkItem()) => { const log = []; api.drawCard(mkC
 const near = (a, b, e = 1e-6) => assert.ok(Math.abs(a - b) <= e, a + ' != ' + b);
 
 test('#o-imgshape: six options in the requested order, split selected, old three untouched', () => {
-  assert.deepEqual(optVals('o-imgshape'), [['split', true], ['backdrop', false], ['immersive', false], ['card', false], ['center', false], ['top', false]]);
+  assert.deepEqual(optVals('o-imgshape'), [['split', true], ['backdrop', false], ['immersive', false], ['card', false], ['center', false], ['top', false], ['rows', false]]);
   assert.match(sel('o-imgshape'), /value="center">في نص الإطار — عرض كامل وصورة كاملة/);
   assert.match(sel('o-imgshape'), /value="top">أعلى الإطار — عرض كامل وصورة كاملة/);
 });
@@ -316,7 +316,7 @@ test('wiring: setPtype calls applyPathStyle and drawBg gets the current item', (
 
 test('every shape and background is selectable and handled', () => {
   const { api } = build();
-  assert.deepEqual(api.IMG_SHAPES, ['split', 'backdrop', 'immersive', 'card', 'center', 'top']);
+  assert.deepEqual(api.IMG_SHAPES, ['split', 'backdrop', 'immersive', 'card', 'center', 'top', 'rows']);
   assert.deepEqual(api.BG_KINDS, ['product-blur', 'studio-clean', 'waves', 'bubbles', 'rays', 'grid']);
   assert.deepEqual(optVals('o-imgshape').map((x) => x[0]), api.IMG_SHAPES);
   assert.deepEqual(optVals('o-bg').map((x) => x[0]), api.BG_KINDS);

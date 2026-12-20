@@ -545,6 +545,11 @@ details.card>summary::-webkit-details-marker{display:none}
             <div class="g-item"><b class="g3">الصورة الأخيرة</b><strong>النتيجة والدعوة للشراء</strong><small>آخر 10 ثوانٍ</small></div>
           </div>
         </div>
+        <div class="field" id="im-basket-wrap" style="margin-top:12px" hidden>
+          <label class="label" for="im-basket">سلة صور كل عرض</label>
+          <select class="input" id="im-basket"></select>
+          <p class="hint" style="margin:.3rem 0 0">في وضع المقارنة لكل عرض سلة صور مستقلة. الصور اللي ترفعها بتروح للسلة المختارة، ولكل صورة تحت قائمة تنقلها بين السلال. في وضع التوصية المشروطة الفيديو بيعرض كل منتج في صف لوحده بصوره.</p>
+        </div>
         <label class="drop" id="im-drop" for="im-file" style="display:block;margin-top:12px;cursor:pointer">اضغط لاختيار الصور أو اسحبها هنا</label>
         <input id="im-file" type="file" accept="image/*" multiple hidden>
         <div class="row" style="margin-top:10px;flex-wrap:wrap;gap:8px">
@@ -565,8 +570,8 @@ details.card>summary::-webkit-details-marker{display:none}
           <div class="field"><label class="label" for="o-ratio">المقاس</label>
             <select class="input" id="o-ratio"><option value="9:16">طولي 9:16 (تيك توك وريلز وشورتس)</option><option value="1:1">مربع 1:1</option><option value="16:9">عرضي 16:9</option></select></div>
           <div class="field"><label class="label" for="o-imgshape">شكل عرض الصور</label>
-            <select class="input" id="o-imgshape"><option value="split" selected>تقسيم احترافي: المنتج فوق والتفاعل تحت (افتراضي للأفلييت والمقارنة)</option><option value="backdrop">عرض سينمائي بخلفية مموهة من المنتج</option><option value="immersive">ملء الشاشة السينمائي (افتراضي للمفروشات واللايف ستايل)</option><option value="card">الكارت الكلاسيكي</option><option value="center">في نص الإطار — عرض كامل وصورة كاملة</option><option value="top">أعلى الإطار — عرض كامل وصورة كاملة</option></select>
-            <p class="hint" style="margin:.3rem 0 0">الأوضاع الستة كلها متاحة. اختيار المسار (أفلييت/مقارنة أو مفروشات) بيحط الوضع المناسب تلقائياً، وأي تغيير منك بعدها بيتحترم. الكلمة الكبيرة ثابتة في سنتر الشاشة في كل الأوضاع.</p></div>
+            <select class="input" id="o-imgshape"><option value="split" selected>تقسيم احترافي: المنتج فوق والتفاعل تحت (افتراضي للأفلييت والمقارنة)</option><option value="backdrop">عرض سينمائي بخلفية مموهة من المنتج</option><option value="immersive">ملء الشاشة السينمائي (افتراضي للمفروشات واللايف ستايل)</option><option value="card">الكارت الكلاسيكي</option><option value="center">في نص الإطار — عرض كامل وصورة كاملة</option><option value="top">أعلى الإطار — عرض كامل وصورة كاملة</option><option value="rows">صفوف متراصة — كل منتج في صف لوحده (وضع التوصية المشروطة)</option></select>
+            <p class="hint" style="margin:.3rem 0 0">كل الأوضاع متاحة. اختيار المسار (أفلييت/مقارنة أو مفروشات) بيحط الوضع المناسب تلقائياً، وأي تغيير منك بعدها بيتحترم. «صفوف متراصة» بيستعمل في وضع التوصية المشروطة (كل منتج في صف بصوره). الكلمة الكبيرة ثابتة في سنتر الشاشة في كل الأوضاع.</p></div>
           <div class="field"><label class="label" for="o-colors">أسماء الألوان — سطر لكل صورة (اختياري)</label>
             <textarea class="input" id="o-colors" rows="2" placeholder="مثال: أزرق سماوي"></textarea>
             <p class="hint" style="margin:.3rem 0 0">لو مليانة، بيتكتب اسم اللون في بِيل لوحده. فاضي = مفيش بِيل، والشكل ما بيتغيرش.</p></div>
@@ -2013,7 +2018,8 @@ function buildPrompt(product,offers,s,aff,buyer,mode,ptp,rate,targetSecs,picked,
   var condRecLine=condMode?('وضع التوصية المشروطة (إلزامي — أهم مطلوب في النص ده):\n'+
     '- السكريبت الصوتي (scene1..scene5 وtts1..tts5) والكابشنات الأربعة (fb/tt/ig/yt) والتعليق الأول (fb_pinned) كلهم لازم يذكروا **كل عرض بالاسم** زي ما هو مكتوب في «العروض المقروءة» فوق، ويحددوا حالة الاستخدام اللي يناسبه بوضوح: مين يشتري ده وليه، ومين يشتري التاني وليه، بسبب عملي مبني على الأرقام الموثقة (السعر، التقييم، عدد المواصفات، طريقة الاستخدام) — الهدف إن المشتري يعرف يختار صح فمفيش مرتجع.\n'+
     '- ممنوع الوصف العام زي «المنتجين كويسين» أو «الاختيار صعب» أو كلام من غير اسم، وممنوع فائز مطلق أو كلمة «الأفضل»، وممنوع ترتيب «الأول/التاني» كأنه ترتيب فوز.\n'+
-    '- التوصية جملة واحدة قصيرة لكل عرض في كل نص، والاسم زي ما هو مكتوب في بيانات العرض من غير ترجمة ولا اختصار ولا تحويل.'):'';
+    '- التوصية جملة واحدة قصيرة لكل عرض في كل نص، والاسم زي ما هو مكتوب في بيانات العرض من غير ترجمة ولا اختصار ولا تحويل.\n'+
+    (condInfo&&condInfo.images&&condInfo.images.length?('  سلة صور كل عرض (الصور اللي المستخدم رفعها لكل منتج، والفيديو بيعرضها في صفوف منفصلة): '+condInfo.images.map(function(x){return 'العرض '+(x.index||'')+(x.label?(' («'+x.label+'»)'):'')+': '+(x.count||0)+' صورة'}).join(' · ')+'. اكتب كلام كل منتج بحيث يناسب صوره هو، وممنوع تحكي عن منتج وتستخدم صور منتج تاني.'):'')):'';
   var matPicked=condMode?{offer:{specs:(condInfo&&condInfo.specs)||[]}}:picked;
   var matLine=materialLine(offers,matPicked);
   /* سطور التنبيه بتتضاف آخر الكابشن بعد التوليد، فطولها بيتخصم من النطاق اللي الموديل بيكتبه
@@ -2772,6 +2778,13 @@ function setCmpProfile(key){
      state بيتعرّف بعد الجزء ده من السكربت، فالحارس بيخلي البوت مايقعش لو الدالة اتنادات قبل تعريفه. */
   var bt=$('#btn-analyze-t');if(bt&&!(typeof state!=='undefined'&&state&&state.busy))bt.textContent=analyzeBtnText(analysisMode);
   var ah=$('#analysis-mode-hint');if(ah)ah.textContent=analysisModeHint(analysisMode);
+  /* وضع العرض بيتبع الوضع: «توصية مشروطة» = صفوف متراصة لكل منتج، والمقارنة العادية = التقسيم الاحترافي.
+     التبديل بيحصل بس لو المستخدم لسه على الشكل الافتراضي للتاني، فأي اختيار يدوي بيتحترم (قرار ٢٠ ديسمبر ٢٠٢٦). */
+  var shp=$('#o-imgshape');
+  if(shp){
+    if(key==='compare_conditional'&&shp.value==='split'){shp.value='rows';try{shp.dispatchEvent(new Event('input'))}catch(e){}}
+    else if(key!=='compare_conditional'&&shp.value==='rows'){shp.value='split';try{shp.dispatchEvent(new Event('input'))}catch(e){}}
+  }
   /* جدول المقارنة المعروض بيرجع يتعاد رسمه عشان إعلان «الأعلى درجة» والتظليل يتبعوا الوضع */
   try{if(CMP.last)cmpRender(CMP.last)}catch(e){}
 }
@@ -3145,13 +3158,23 @@ function cmpCondOffersText(){
 }
 /* حزمة بيانات وضع التوصية المشروطة: النص + هل فيه رابط أفلييت لأي عرض + مواصفات كل العروض */
 function cmpCondInfo(){
-  var list=cmpCondRows(),specs=[],hasLink=false;
+  var list=cmpCondRows(),specs=[],hasLink=false,imgs=[];
   list.forEach(function(r){
     var o=r.offer||{};
     (Array.isArray(o.specs)?o.specs:[]).forEach(function(x){if(x)specs.push(x)});
     if(String(o.affLink||'').trim())hasLink=true;
   });
-  return {offers:cmpCondOffersText(),hasLink:hasLink,specs:specs};
+  /* سلة صور مستقلة لكل عرض (قرار المستخدم ٢٠ ديسمبر ٢٠٢٦): عدد صور كل عرض بيتغذى للبرومبت
+     عشان النص يتحكي بصور كل منتج، والفيديو بيعرضهم في صفوف منفصلة. */
+  try{
+    var baskets=offerBaskets();
+    list.forEach(function(r,i){
+      var key=offerKeyOf(r),n=0,j;
+      for(j=0;j<baskets.length;j++)if(baskets[j].key===key)n=baskets[j].items.length;
+      imgs.push({index:i+1,label:String((r.offer||{}).title||'').trim(),count:n});
+    });
+  }catch(e){imgs=[]}
+  return {offers:cmpCondOffersText(),hasLink:hasLink,specs:specs,images:imgs};
 }
 /* تنبيه «غير قابل للاسترجاع» (٢٥٦ جملة) بيدخل الكابشن لما العرض اللي المحتوى بيحكي عنه
    غير قابل للاسترجاع. في وضع التوصية المشروطة المحتوى بيغطي كل العروض، فالسطر العام بيدخل بس
@@ -5002,6 +5025,41 @@ function onStudioShow(){
 
 /* ---------- الصور: رفع غير محدود + ترتيب + تفريغ خلفية أوفلاين + صور مساعدة ---------- */
 var IMGS=[],MAXPX=1200,imageGen=0;
+/* ---------- سلة صور مستقلة لكل عرض (قرار المستخدم ٢٠ ديسمبر ٢٠٢٦) ----------
+   كل صورة بتحمل مفتاح العرض اللي هي تبعته في it.offer ('' = بدون عرض/عام).
+   السلال بتتبني من العروض المقروءة في جدول المقارنة بالترتيب (عرض ١، ٢، ٣)، والصور اللي مفتاحها
+   مش موجود في الجدول الحالي بترجع للسلة العامة عشان ما تضيعش. */
+var OFFER_NONE='',activeOfferKey=OFFER_NONE;
+function offerKeyOf(row){var o=(row&&row.offer)||{};return String(o.store||'')+'|'+String(o.url||o.title||'')}
+function offerBaskets(){
+  var rows=[];try{rows=cmpReadableRows().slice(0,CMP_COND_MAX)}catch(e){rows=[]}
+  var out=[{key:OFFER_NONE,label:'بدون عرض (عام)',short:'عام',rec:'',items:[]}];
+  rows.forEach(function(r,i){
+    var o=r.offer||{},t=String(o.title||'').trim(),name=String(o.storeName||PLAT[o.store]||o.store||'عرض');
+    out.push({key:offerKeyOf(r),label:(i+1)+') '+name+' — '+(t.length>34?t.slice(0,34)+'…':t),short:name,rec:'',items:[]});
+  });
+  /* توصية قصيرة لكل عرض من سطور التوصية اللي الموديل كتبها (CMP.cats) — للشارة في صف الفيديو */
+  try{(CMP.cats||[]).forEach(function(line,i){if(out[i+1])out[i+1].rec=String(line||'').trim().slice(0,46)})}catch(e){}
+  (IMGS||[]).forEach(function(it,ix){
+    var k=String((it&&it.offer)||''),slot=null,i;
+    for(i=0;i<out.length;i++)if(out[i].key===k){slot=out[i];break}
+    if(!slot)slot=out[0];
+    slot.items.push(ix);
+  });
+  return out;
+}
+/* الصور اللي في سلة العرض (كائنات الصور نفسها) */
+function offerImages(key){
+  var k=String(key||''),out=[];
+  (IMGS||[]).forEach(function(it){if(String((it&&it.offer)||'')===k)out.push(it)});
+  return out;
+}
+function setImageOffer(i,key){
+  var it=IMGS[i];if(!it)return false;
+  it.offer=String(key||'');
+  scheduleImagePersistence(0);
+  return true;
+}
 var IMAGE_DB_NAME='wolf_affiliate_media_v1',IMAGE_DB_STORE='product_images',imageDbPromise=null,imagePersistTimer=0,imagePersistChain=Promise.resolve();
 function openImageDB(){
   if(imageDbPromise)return imageDbPromise;
@@ -5025,7 +5083,7 @@ function persistImageSnapshot(snapshot){
       var it=snapshot[index];
       var blob=await canvasToImageBlob(it.c);await yieldToUi();
       var originalBlob=it.orig?await canvasToImageBlob(it.orig):null;
-      rows.push({id:it.id||('img-'+index),position:index,role:it.role||'',stage:(it.stage==null?'':it.stage),kw:(it.kw||''),line:(it.line==null?null:Number(it.line)),gen:!!it.gen,enh:!!it.enh,sharp:(it.sharp==null?null:it.sharp),bright:(it.bright==null?null:it.bright),w0:it.w0||0,h0:it.h0||0,fit:it.fit||'product',zoom:(it.zoom||1),cut:!!it.cut,blob:blob,originalBlob:originalBlob});
+      rows.push({id:it.id||('img-'+index),position:index,role:it.role||'',stage:(it.stage==null?'':it.stage),offer:(it.offer||''),kw:(it.kw||''),line:(it.line==null?null:Number(it.line)),gen:!!it.gen,enh:!!it.enh,sharp:(it.sharp==null?null:it.sharp),bright:(it.bright==null?null:it.bright),w0:it.w0||0,h0:it.h0||0,fit:it.fit||'product',zoom:(it.zoom||1),cut:!!it.cut,blob:blob,originalBlob:originalBlob});
       await yieldToUi();
     }
     return rows;
@@ -5067,7 +5125,7 @@ async function restoreImages(){
   var db=await openImageDB(),rows=await new Promise(function(resolve,reject){var tx=db.transaction(IMAGE_DB_STORE,'readonly'),req=tx.objectStore(IMAGE_DB_STORE).getAll();req.onsuccess=function(){resolve(req.result||[])};req.onerror=function(){reject(req.error||new Error('تعذر قراءة الصور المحفوظة'))}});
   rows.sort(function(a,b){return a.position-b.position});
   for(var row of rows){try{var c=await blobToCanvas(row.blob),orig=row.originalBlob?await blobToCanvas(row.originalBlob):null;
-    var ni={id:row.id,c:c,orig:orig,role:row.role||'',stage:(row.stage==null?'':row.stage),kw:(row.kw||''),line:(row.line==null?null:Number(row.line)),gen:!!row.gen,hash:row.hash||'',enh:!!row.enh,sharp:(row.sharp==null?null:row.sharp),bright:(row.bright==null?null:row.bright),w0:row.w0||c.width,h0:row.h0||c.height,fit:row.fit==='cover'?'product':(row.fit||'product'),zoom:(row.zoom||1),cut:!!row.cut,th:thumbOf(c)};
+    var ni={id:row.id,c:c,orig:orig,role:row.role||'',stage:(row.stage==null?'':row.stage),offer:(row.offer||''),kw:(row.kw||''),line:(row.line==null?null:Number(row.line)),gen:!!row.gen,hash:row.hash||'',enh:!!row.enh,sharp:(row.sharp==null?null:row.sharp),bright:(row.bright==null?null:row.bright),w0:row.w0||c.width,h0:row.h0||c.height,fit:row.fit==='cover'?'product':(row.fit||'product'),zoom:(row.zoom||1),cut:!!row.cut,th:thumbOf(c)};
     if(ni.sharp==null){var q=qualityOf(c,ni.w0,ni.h0);ni.sharp=q.sharp;ni.bright=q.bright;ni.enh=!!(q.sharp!=null&&Math.max(q.w,q.h)>=ENH_MIN_SIDE&&q.sharp>=SHARP_ENH)}
     IMGS.push(ni)}catch(e){logEvent('error',e.message||e,'image-restore')}
     /* ٤) نفسح للواجهة بعد كل صورة عشان استرجاع حملة فيها صور كتير ما يجمّدش الشاشة */
@@ -5273,7 +5331,7 @@ function addFiles(files){
         var th=thumbOf(cv);                                  /* خطوة ٣: تشفير المصغّرة لوحده */
         await yieldToUi();
         var ni=addCanvas(cv,null,null,th);
-        ni.hash=hh;setQuality(ni,qualityOf(cv,r.srcW,r.srcH));if(qualityWarn(ni))lowQ++;n++;
+        ni.hash=hh;ni.offer=activeOfferKey;setQuality(ni,qualityOf(cv,r.srcW,r.srcH));if(qualityWarn(ni))lowQ++;n++;
       }catch(e){
         bad.push((f.name||'صورة')+' — '+((e&&e.message)||e));
         logEvent('error',((f.name?f.name+': ':'')+((e&&e.message)||e)),'image');
@@ -5291,9 +5349,18 @@ var ROLES={problem:'المشكلة',use:'الاستخدام',use2:'الاستخ�
 function boxAR(){var d=dims(($("#o-ratio")&&$("#o-ratio").value)||"9:16"),bw=typeof IMG_BOX_W==="number"?IMG_BOX_W:.88,bh=typeof IMG_BOX_H==="number"?IMG_BOX_H:.80;return (d[0]*bw)/(d[1]*bh)}
 /* the preview frame has the shape of the image box in the video (88% x 80% of the frame); a photo covers it, a cut-out fits it on its limiting side, product zoom applies as in the video */
 function thumbZoom(it){var z=clampN(Number(it.zoom)||1,.8,1.6);return it.cut?z:Math.max(1,z)}
+/* سلة العرض لكل صورة: بتظهر بس لما يكون فيه أكتر من سلة (وضع المقارنة فيه عروض مقروءة) */
+var BASKETS_CACHE=[];
+function basketSelectHTML(it,i){
+  if(!BASKETS_CACHE||BASKETS_CACHE.length<2)return '';
+  var cur=String((it&&it.offer)||'');
+  return '<select class="stg" data-offer="'+i+'" aria-label="سلة العرض" style="width:100%;margin:0 0 2px;font-size:.74rem">'+
+    BASKETS_CACHE.map(function(b){return '<option value="'+esc(b.key)+'"'+(cur===b.key?' selected':'')+'>سلة: '+esc(b.short)+(b.items.length?(' ('+b.items.length+')'):'')+'</option>'}).join('')+'</select>';
+}
 function thumbHTML(it,i,total){
   return '<div class="thumb"><div class="pic"><img class="'+(it.cut?'':'ph')+'" style="transform:scale('+thumbZoom(it)+')" alt="صورة '+(i+1)+'" src="'+it.th+'"><span class="no">'+(i+1)+'</span>'+(it.role?'<span class="role">'+esc(ROLES[it.role]||it.role)+'</span>':'')+'</div>'+
     '<select class="stg" data-stg="'+i+'" aria-label="مرحلة الصورة" style="width:100%;margin:2px 0;font-size:.74rem"><option value="">المرحلة: تلقائي</option>'+STAGES.map(function(n,q){return '<option value="'+q+'"'+(String(it.stage)===String(q)?' selected':'')+'>'+n+'</option>'}).join('')+'</select>'+
+    basketSelectHTML(it,i)+
     '<input class="input" data-kw="'+i+'" type="text" value="'+esc(it.kw||'')+'" placeholder="كلمة السطر" aria-label="كلمة السطر" style="width:100%;margin:0 0 2px;font-size:.74rem;padding:4px 6px">'+
     '<div style="font-size:.68rem;color:var(--muted);line-height:1.5;margin-bottom:2px">'+esc(sharpWord(it.sharp))+' · '+esc(lightWord(it.bright))+' · عمق لحد '+depthCap(it).toFixed(1)+'×'+((it.kw||it.line!=null)?(' · السطر '+((Number(it.line)||0)+1)+(it.kw?': '+esc(it.kw):'')):'')+((it.zoom&&Math.abs(it.zoom-1)>.001)?(' · زوم ×'+Number(it.zoom).toFixed(1)):'')+'</div>'+
     '<div class="tools"><button class="tbtn" type="button" data-act="l" data-i="'+i+'" aria-label="تقديم"'+(i===0?' disabled':'')+'>'+icon('chevR',16)+'</button>'+
@@ -5308,6 +5375,7 @@ function thumbHTML(it,i,total){
 var imgsRenderGen=0;
 function renderImgs(){
   var L=$('#im-list');if(!L)return;L.style.setProperty('--box-ar',boxAR().toFixed(4));
+  refreshBasketsUI();
   var gen=++imgsRenderGen;
   $('#im-count').textContent=IMGS.length?IMGS.length+' صورة':'';
   if(!IMGS.length){L.innerHTML='<div class="empty">لم تُضف صوراً بعد. ارفع صور المنتج أو ولّد صوراً مساعدة.</div>';vEst();renderSingleImageStatus();scheduleImagePersistence();return}
@@ -5322,6 +5390,20 @@ function renderImgs(){
   }
   paint();
 }
+/* قائمة سلة العرض فوق الصور: بتظهر لما يكون فيه أكتر من سلة، واختيارها بيحدد سلة الصور الجديدة */
+function refreshBasketsUI(){
+  BASKETS_CACHE=offerBaskets();
+  var wrap=$('#im-basket-wrap'),sel=$('#im-basket');
+  if(!wrap||!sel)return;
+  var multi=BASKETS_CACHE.length>1;
+  wrap.hidden=!multi;
+  if(!multi)return;
+  var found=false;
+  BASKETS_CACHE.forEach(function(b){if(b.key===activeOfferKey)found=true});
+  if(!found)activeOfferKey=BASKETS_CACHE[0].key;
+  sel.innerHTML=BASKETS_CACHE.map(function(b){return '<option value="'+esc(b.key)+'"'+(b.key===activeOfferKey?' selected':'')+'>'+esc(b.label)+(b.items.length?(' — '+b.items.length+' صورة'):'')+'</option>'}).join('');
+}
+if($('#im-basket'))$('#im-basket').addEventListener('change',function(){activeOfferKey=String(this.value||'');toast('الصور الجديدة هتنزل في سلة: '+(this.options[this.selectedIndex]?this.options[this.selectedIndex].textContent:''),'ok')});
 $('#im-list').addEventListener('click',function(e){
   var b=e.target.closest('[data-act]');if(!b||b.disabled)return;
   var i=+b.getAttribute('data-i'),a=b.getAttribute('data-act'),it=IMGS[i];if(!it)return;
@@ -5335,6 +5417,8 @@ $('#im-list').addEventListener('click',function(e){
 $('#im-list').addEventListener('change',function(e){
   var kwEl=e.target.closest('[data-kw]');
   if(kwEl){var itk=IMGS[+kwEl.getAttribute('data-kw')];if(!itk)return;itk.kw=String(kwEl.value||'').trim();scheduleImagePersistence();renderImgs();return}
+  var ofs=e.target.closest('[data-offer]');
+  if(ofs){var iof=+ofs.getAttribute('data-offer');if(setImageOffer(iof,ofs.value)){renderImgs()}return}
   var sel=e.target.closest('[data-stg]');if(!sel)return;
   var idx=+sel.getAttribute('data-stg');
   if(!setImageStage(idx,sel.value))return;
@@ -6438,7 +6522,7 @@ var IMMERSIVE_SCRIM={topA:.42,topEnd:.22,botStart:.62,botA:.68};
 var PRODUCT_BLUR_BG={blur:26,tint:.48};
 var SPLIT_PILL_Y=.40,SPLIT_PRICE_Y=.075;/* البِيل جوه الكارت كشارة على صورة المنتج */
 var MASCOT_SPLIT_Y=.58;/* الماسكوت في split مع wolfphoto/wolf3d: النصف السفلي تحت الكلمة الكبيرة بمسافة آمنة */
-var IMG_SHAPES=['split','backdrop','immersive','card','center','top'];
+var IMG_SHAPES=['split','backdrop','immersive','card','center','top','rows'];
 var BG_KINDS=['product-blur','studio-clean','waves','bubbles','rays','grid'];
 function blurFilterOk(g){try{if(!('filter' in g))return false;g.save();g.filter='blur(1px)';var ok=(g.filter==='blur(1px)');g.restore();return ok}catch(e){return false}}
 /* صورة مموهة بوضع cover بحجم w×h، جاهزة ومتخزنة لكل (صورة، مقاس، إعداد): التمويه الحقيقي غالي فمش بيتعاد كل فريم.
@@ -7155,7 +7239,78 @@ function drawCardFull(ctx,W,H,it,sh,t,xoff,alpha,shape,htTop){
   ctx.drawImage(c,-iw*k/2,-ih*k/2,iw*k,ih*k);
   ctx.restore();
 }
+/* ---------- صفوف متراصة لكل منتج (قرار المستخدم ٢٠ ديسمبر ٢٠٢٦) ----------
+   وضع «التوصية المشروطة» بيعرض المنتجات مع بعض في نفس الكادر: صفّان متساويان لمنتجين، وتلاتة لتلات،
+   بخط فاصل واضح وشارة اسم/توصية مختصرة على كل صف. كل صف بيعرض صور سلته هو (صور العرض ده بس)،
+   وبيتغيّر مع كل لقطة عشان كل صورة تاخد دورها. الكلمة الكبيرة في سنتر الشاشة (0.50H) ما اتلمستش. */
+var ROW_MODEL=null,ROW_TOP=.055,ROW_BOTTOM=.945,ROW_GAP=.014,ROW_RADIUS=.022;
+function rowItemAt(row,shot){
+  var list=(row&&row.items)||[];if(!list.length)return null;
+  var k=Math.abs(shot|0)%list.length;return list[k];
+}
+function clipTextTo(ctx,text,maxW){
+  var t=String(text==null?'':text);
+  if(!maxW||ctx.measureText(t).width<=maxW)return t;
+  while(t.length>1&&ctx.measureText(t+'…').width>maxW)t=t.slice(0,-1);
+  return t+'…';
+}
+function drawRowBadge(ctx,W,H,row,mg,y,rh){
+  var name=String((row&&row.label)||''),rec=String((row&&row.rec)||'').trim();
+  var fs=Math.round(Math.min(W*.034,rh*.10)),fs2=Math.round(fs*.78);
+  var maxW=W-mg*2-fs*2;
+  ctx.save();
+  ctx.font='800 '+fs+'px '+FONT;
+  var t1=clipTextTo(ctx,name,maxW);
+  var w1=ctx.measureText(t1).width;
+  ctx.font='600 '+fs2+'px '+FONT_TEXT;
+  var t2=rec?clipTextTo(ctx,rec,maxW):'';
+  var w2=t2?ctx.measureText(t2).width:0;
+  var bw=Math.min(maxW+fs*1.4,Math.max(w1,w2)+fs*1.4),bh=fs*1.5+(t2?fs2*1.5:0);
+  var bx=mg+fs*.5,by=y+rh-bh-fs*.5;
+  ctx.fillStyle='rgba(9,20,16,.80)';roundRectPath(ctx,bx,by,bw,bh,Math.min(bh/2,fs*.9));ctx.fill();
+  ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='#fff';
+  ctx.font='800 '+fs+'px '+FONT;
+  if(window.WOLF_BIDI&&WOLF_BIDI.ok())WOLF_BIDI.draw(ctx,t1,bx+bw/2,by+fs*.85,{align:'center',fill:'#fff'});
+  else ctx.fillText(t1,bx+bw/2,by+fs*.85);
+  if(t2){
+    ctx.font='600 '+fs2+'px '+FONT_TEXT;ctx.fillStyle='rgba(255,255,255,.86)';
+    if(window.WOLF_BIDI&&WOLF_BIDI.ok())WOLF_BIDI.draw(ctx,t2,bx+bw/2,by+fs*1.5+fs2*.9,{align:'center',fill:'rgba(255,255,255,.86)'});
+    else ctx.fillText(t2,bx+bw/2,by+fs*1.5+fs2*.9);
+  }
+  ctx.restore();
+}
+function drawRows(ctx,W,H,t,xoff,alpha){
+  var rows=(ROW_MODEL&&ROW_MODEL.rows)||[],n=rows.length;
+  if(!n)return;
+  var shot=(ROW_MODEL&&ROW_MODEL.shot)||0,top=H*ROW_TOP,bottom=H*ROW_BOTTOM,gap=H*ROW_GAP;
+  var rh=(bottom-top-gap*(n-1))/n,mg=W*.035;
+  for(var i=0;i<n;i++){
+    var y=top+i*(rh+gap),it=rowItemAt(rows[i],shot);
+    if(!it||!it.c)continue;
+    ctx.save();ctx.globalAlpha=alpha;ctx.translate(xoff,0);
+    ctx.save();
+    roundRectPath(ctx,mg,y,W-mg*2,rh,Math.min(rh,W)*ROW_RADIUS);ctx.clip();
+    var c=it.c,kk=Math.max((W-mg*2)/c.width,rh/c.height),dw=c.width*kk,dh=c.height*kk;
+    ctx.drawImage(c,mg+((W-mg*2)-dw)/2,y+(rh-dh)/2,dw,dh);
+    var sc=ctx.createLinearGradient(0,y+rh*.55,0,y+rh);
+    sc.addColorStop(0,'rgba(0,0,0,0)');sc.addColorStop(1,'rgba(0,0,0,.60)');
+    ctx.fillStyle=sc;ctx.fillRect(mg,y+rh*.55,W-mg*2,rh*.45);
+    ctx.restore();
+    drawRowBadge(ctx,W,H,rows[i],mg,y,rh);
+    if(i<n-1){
+      var ly=y+rh+gap/2;
+      ctx.strokeStyle='rgba(255,255,255,.55)';ctx.lineWidth=Math.max(2,H*.0032);
+      ctx.beginPath();ctx.moveTo(mg,ly);ctx.lineTo(W-mg,ly);ctx.stroke();
+    }
+    ctx.restore();
+  }
+}
 function drawCard(ctx,W,H,it,sh,t,xoff,alpha,shape,htTop){
+  if(shape==='rows'){
+    /* مفيش سلال عروض (مفيش مقارنة مقروءة): بنرسم الكارت العادي بدل إطار فاضي */
+    if(ROW_MODEL&&ROW_MODEL.rows&&ROW_MODEL.rows.length){drawRows(ctx,W,H,t,xoff,alpha);return}
+    shape='card';
+  }
   if(shape==='center'||shape==='top'||shape==='split'||shape==='backdrop'||shape==='immersive')return drawCardFull(ctx,W,H,it,sh,t,xoff,alpha,shape,htTop);
   var bw=W*IMG_BOX_W,bh=H*IMG_BOX_H,st=kbApply(shotState(sh,t)),z=st.sc,c=it.c,iw=c.width,ih=c.height,uz=clampN(Number(it.zoom)||1,.8,1.6);
   ctx.save();ctx.globalAlpha=alpha;
@@ -7842,6 +7997,7 @@ function renderFrame(ctx,W,H,t,M,characterRenderer){
   ctx.translate(W/2,H/2);ctx.rotate(.004*Math.sin(t*1.3)+.002*Math.sin(t*2.9+1));ctx.scale(FRAME_ZOOM,FRAME_ZOOM);ctx.translate(-W/2+W*.004*Math.sin(t*1.9+1)+W*.002*Math.sin(t*3.7),-H/2+H*.003*Math.sin(t*1.5+2));
   var shots=M.shots,si=0;while(si<shots.length-1&&t>=shots[si+1].start)si++;
   var sh=shots[si],su=clampN((t-sh.start)/Math.max(.001,sh.end-sh.start),0,1),sloc=t-sh.start,cur=M.items[sh.img];
+  ROW_MODEL={rows:(M&&M.rows)||[],shot:si};
   /* parallax: a cut-out subject and its background move at different speeds */
   ctx.save();
   if(cur.cut){ctx.translate(W/2,H/2);ctx.scale(1.06,1.06);ctx.translate(-W/2-shotState(sh,t).dx*W*.45,-H/2)}
@@ -8920,7 +9076,7 @@ function collageCanvas(grp){
 /* ٤) الكولاج (شبكة ٢×٢ أو صورتين جنب بعض) ممنوع في وضع العرض اللي بيغطي الكادر:
    في immersive كان بيترسم ملء الشاشة فبيطلع شبكة ٤ مربعات بتكسر وضع العرض المختار (تقرير المستخدم ١٧ ديسمبر ٢٠٢٦).
    الوضع المختار بيتحترم في كل المشاهد، والكولاج بيفضل متاح في أوضاع الكارت. */
-var COLLAGE_BLOCKED_SHAPES=['immersive','split','backdrop'];/* قرار المستخدم ١٧ ديسمبر: كل أنواع الكولاج ممنوعة في الأوضاع اللي بتعرض كادر كامل أو كارت واحد */
+var COLLAGE_BLOCKED_SHAPES=['immersive','split','backdrop','rows'];/* قرار المستخدم ١٧ ديسمبر: كل أنواع الكولاج ممنوعة في الأوضاع اللي بتعرض كادر كامل أو كارت واحد */
 function collageAllowed(shape){return COLLAGE_BLOCKED_SHAPES.indexOf(String(shape||''))<0}
 function collageItems(items,shape){
   items=items||[];
@@ -8948,6 +9104,11 @@ function getModel(voice,m,cfg){
   var seed=cfg.seed!=null?cfg.seed:((+store.get('aff_tpl',0)||0)+1);if(cfg.seed==null)store.set('aff_tpl',seed);
   var beatsOut=voice&&voice.beats?voice.beats.map(function(b){return {s:b.s+m.lead,e:b.e+m.lead,peak:b.peak+m.lead}}):null;
   var vItems=collageItems(IMGS,(($('#o-imgshape')||{}).value)||'card');
+  /* صفوف التوصية المشروطة (قرار المستخدم ٢٠ ديسمبر ٢٠٢٦): كل عرض مقروء في صف بصور سلته هو،
+     وأقصى ٣ صفوف. الصفوف بتبني من IMGS نفسها مش من vItems، فالكولاج ما بيخلطش صور عرضين. */
+  var rowList=offerBaskets().filter(function(b){return b.key!==OFFER_NONE&&b.items.length}).map(function(b){
+    return {key:b.key,label:b.short,rec:b.rec,items:b.items.map(function(ix){return IMGS[ix]}).filter(Boolean)};
+  }).slice(0,3);
   var shots=planShots({total:m.total,items:vItems,bounds:m.bounds,beats:beatsOut,opener:cfg.opener,seed:seed,firstMove:cfg.firstMove,lines:scriptLines()});
   var emoPicks=(function(){var out=[],on=false;try{on=store.get('aff_emojilib',0)===1}catch(e){}
     var texts=[$('#o-ov1').value.trim(),$('#o-ov2').value.trim(),$('#o-ov3').value.trim(),$('#o-ov4').value.trim(),$('#o-ov5').value.trim()];
@@ -8968,7 +9129,7 @@ function getModel(voice,m,cfg){
     platform:platformSel(),platPace:PLAT_PACE[platformSel()]||PLAT_PACE.auto,
     /* صورة واحدة مرفوعة للمنتج = حركة Ken Burns تلقائية (بند ٢٥٩) */
     kb:(IMGS.length===1),
-    imgShape:(($('#o-imgshape')||{}).value)||'card',colors:(($('#o-colors')||{}).value||'').split(/\r?\n/).map(function(x){return String(x).trim()}),
+    imgShape:(($('#o-imgshape')||{}).value)||'card',rows:rowList,colors:(($('#o-colors')||{}).value||'').split(/\r?\n/).map(function(x){return String(x).trim()}),
     lib:{auto:($('#l-auto')?$('#l-auto').checked:true),mode:($('#l-mode')?$('#l-mode').value:'harmony'),best:$('#l-best').checked,fast:$('#l-fast').checked,excl:$('#l-excl').checked,lim:$('#l-lim').checked,arrow:$('#l-arrow').checked,curve:$('#l-curve').checked,curveFlip:$('#l-curve-flip').checked,ring:$('#l-ring').value,stars:$('#l-stars').checked,check:$('#l-check').checked,ul:$('#l-ul').checked,poseAuto:$('#l-poseauto').checked,mshape:$('#l-mshape').value,msize:Number($('#l-msize').value)||100,mascot:$('#l-mascot').checked,mside:$('#l-mside').value,wpLeft:$('#wp-left').checked,wpRight:$('#wp-right').checked,wpSwap:$('#wp-swap').checked,wpFull:$('#wp-full')?$('#wp-full').checked:false,g3:{size:clampN(Number($('#g3-size').value)||100,50,150),x:clampN(Number($('#g3-x').value)||0,-20,20),y:clampN(Number($('#g3-y').value)||0,-CHAR_Y_RANGE,CHAR_Y_RANGE),yaw:clampN(Number($('#g3-yaw').value)||0,-35,35),tilt:clampN(Number($('#g3-tilt').value)||0,-8,8)},wpSize:Number($('#wp-size').value)||100,wpTilt:Number($('#wp-tilt').value)||0,wpOff:{lx:clampN(Number($('#wp-lx').value)||0,-20,20),ly:clampN(Number($('#wp-ly').value)||0,-CHAR_Y_RANGE,CHAR_Y_RANGE),rx:clampN(Number($('#wp-rx').value)||0,-20,20),ry:clampN(Number($('#wp-ry').value)||0,-CHAR_Y_RANGE,CHAR_Y_RANGE)}}};
 }
 function pickMime(){
