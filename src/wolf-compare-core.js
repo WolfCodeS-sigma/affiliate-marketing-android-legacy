@@ -1032,9 +1032,6 @@ export function warningLines(offer) {
    مع تجنّب آخر ١٠ سطور مستخدمة وتنويع المجموعة عن آخر مجموعتين. */
 export const NOTICE_GROUPS = ['unboxing', 'keepBox', 'defect', 'returns', 'tips'];
 
-/* بنوك التحذير الأربعة: بقت جزء من نفس البنك اللي بيتسحب منه السطر الواحد. */
-export const NOTICE_GROUPS_WARNINGS = ['unboxing', 'keepBox', 'defect', 'returns'];
-
 /* المجموعة الخامسة: ٢٥٦ جملة كتبها المستخدم لحالة «غير قابل للاسترجاع» في assets/compare/notices.json (نصه حرفي). */
 export const NOTICE_GROUP_NORETURN = 'noreturn';
 
