@@ -46,42 +46,18 @@ test('كاشف الخاتمة الجامدة: بيمسك الشكر والودا
   }
 });
 
-/* ---------- الصوت: صمت آخر الفيديو ≤ ٠٫١٥ ث ---------- */
+/* ---------- الصوت: مفيش قص، وصمت ختامي ٠٫٣ ث للحلقة (قرار المستخدم ٢٠ ديسمبر ٢٠٢٦) ---------- */
 
-test('ثوابت الصمت: القص + المدة التكميلية ما يعدّيوش ٠٫١٥ ثانية', () => {
-  const m = /var LEAD=([\d.]+),TAIL=([\d.]+),VOICE_TAIL_KEEP=([\d.]+),TAIL_MAX=([\d.]+);/.exec(html);
-  assert.ok(m, 'ثوابت الصمت موجودة');
-  const [, , tail, keep, max] = m.map(Number);
-  assert.ok(max <= 0.15, 'سقف الصمت ' + max);
-  assert.ok(keep + tail <= max + 1e-9, 'قص ' + keep + ' + مدة ' + tail + ' ≤ ' + max);
+test('ثوابت المدة: صمت ختامي ٠٫٣ ث ومفيش قص للصوت', () => {
+  assert.match(html, /var LEAD=\.35,TAIL=\.3,LOOP_TAIL=\.3;/);
+  assert.equal(/VOICE_TAIL_KEEP/.test(html), false, 'ثابت القص اتشال');
+  assert.equal(/function trimBufferTail\(/.test(html), false, 'دالة القص اتشالت');
+  assert.equal(/function lastLoudAt\(/.test(html), false, 'دالة آخر عيّنة مسموعة اتشالت مع القص');
 });
 
-test('lastLoudAt بيحدد آخر عيّنة مسموعة، وtrimBufferTail بيقص عليها', () => {
-  const src = [
-    html.match(/var LEAD=[^\n]*\n/)[0],
-    grab('lastLoudAt'), grab('trimBufferTail'),
-  ].join('\n');
-  const SR = 1000;
-  function fakeBuf(seconds, loudUntil) {
-    const n = seconds * SR;
-    const d = new Float32Array(n);
-    for (let i = 0; i < n; i++) d[i] = (i / SR) < loudUntil ? 0.4 : 0;
-    return { sampleRate: SR, length: n, duration: seconds, numberOfChannels: 1, getChannelData: () => d };
-  }
-  const make = (buf, n) => ({ sampleRate: SR, length: n, duration: n / SR, numberOfChannels: 1, getChannelData: () => new Float32Array(n) });
-  const api = new Function('getAC', src + '\nreturn {lastLoudAt:lastLoudAt,trimBufferTail:trimBufferTail};')(() => ({ createBuffer: (c, n) => make(null, n) }));
-
-  const b = fakeBuf(3, 2); /* كلام لحد ٢ ث، وبعده ثانية صمت */
-  assert.equal(api.lastLoudAt(b), 2);
-  const cut = api.trimBufferTail(b, 0.05);
-  assert.equal(cut.duration, 2.05, 'القص على آخر صوت + ٠٫٠٥');
-  assert.equal(api.trimBufferTail(fakeBuf(2, 1.99), 0.05).duration, 2, 'بافر مفيهوش صمت ما بيتقصش');
-});
-
-test('prepVoice بيقص صمت آخر الملف ويحدّث المدة قبل حساب طول الفيديو', () => {
+test('prepVoice ما بيقصش الصوت خالص وبيحسب المدة من الصوت كامل + الصمت الختامي', () => {
   const pv = grab('prepVoice');
-  assert.match(pv, /trimBufferTail\(v\.buf,VOICE_TAIL_KEEP\)/);
-  assert.match(pv, /v\.dur=cutTail\.duration/);
+  assert.equal(/trimBufferTail|slice\(|subarray\(/.test(pv), false, 'مفيش أي بتر في prepVoice');
   assert.match(html, /lead=LEAD;total=lead\+voice\.dur\+TAIL;/);
 });
 
