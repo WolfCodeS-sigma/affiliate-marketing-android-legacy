@@ -1026,56 +1026,62 @@ export function warningLines(offer) {
 
 /* ---------- الكابشن ---------- */
 
-/* قرار المستخدم ٢٠ ديسمبر ٢٠٢٦: سطر واحد بس في الكابشن، مش خمسة.
+/* قرار المستخدم ٢٠ ديسمبر ٢٠٢٦: سطر واحد بس في كل بوست، مش خمسة.
    كان الكود بياخد سطر من كل مجموعة من الخمس، فكل كابشن كان بيطلع بخمس سطور تنبيه ورا بعض.
-   دلوقتي بنك النصائح (tips) هو اللي بيتحقق منه سطر واحد لكل منشور — نفس اللي مكتوب في وصف المجموعة
-   نفسها في notices.json («سطر واحد لكل منشور»). بنوك التحذير الأربعة (unboxing/keepBox/defect/returns)
-   لسه في الملف وبيتحقق منها البناء، بس مبقاش بيتحقن منها سطر في الكابشن. */
-export const NOTICE_GROUPS = ['tips'];
+   البنك كله بقى بنك واحد: سطر واحد بيتسحب عشوائياً من كل المجموعات مع بعض (نصايح تسويقية وتحذيرات)،
+   مع تجنّب آخر ١٠ سطور مستخدمة وتنويع المجموعة عن آخر مجموعتين. */
+export const NOTICE_GROUPS = ['unboxing', 'keepBox', 'defect', 'returns', 'tips'];
 
-/* بنوك التحذير الأربعة: موجودة في assets/compare/notices.json ومش بتتحقن في الكابشن بعد قرار ٢٠ ديسمبر ٢٠٢٦. */
+/* بنوك التحذير الأربعة: بقت جزء من نفس البنك اللي بيتسحب منه السطر الواحد. */
 export const NOTICE_GROUPS_WARNINGS = ['unboxing', 'keepBox', 'defect', 'returns'];
 
 /* المجموعة الخامسة: ٢٥٦ جملة كتبها المستخدم لحالة «غير قابل للاسترجاع» في assets/compare/notices.json (نصه حرفي). */
 export const NOTICE_GROUP_NORETURN = 'noreturn';
 
 export const NOTICE_RECENT = 10;
+/* آخر كام مجموعة نتجنبها عشان السطر يتنوّع بين النصايح والتحذيرات */
+export const NOTICE_RECENT_GROUPS = 2;
 
 export function pickNotices(notices, previous, options) {
   const groups = (notices && notices.groups) || {};
   const prev = previous || {};
-  const picked = {};
-  const next = {};
-  const lines = [];
-  /* المجموعة الخامسة بتدخل الكابشن بس لما العرض «غير قابل للاسترجاع» */
-  const keys = NOTICE_GROUPS.slice();
-  if (options && options.notReturnable) keys.push(NOTICE_GROUP_NORETURN);
+  const opts = options || {};
+  const rng = typeof opts.rng === 'function' ? opts.rng : Math.random;
+  const notReturnable = !!opts.notReturnable;
+  /* الحالة: آخر السطور المستخدمة كمفاتيح «مجموعة:رقم»، وآخر المجموعات المستخدمة للتنويع. */
+  const recentKeys = Array.isArray(prev.recentKeys) ? prev.recentKeys.filter(function (x) { return typeof x === 'string'; }) : [];
+  const recentGroups = Array.isArray(prev.recentGroups) ? prev.recentGroups.filter(function (x) { return typeof x === 'string'; }) : [];
+  /* العرض غير القابل للاسترجاع: السطر بيتسحب من مجموعته (٢٥٦ جملة) — هي الوحيدة اللي فيها التحذير الواقعي ده،
+     وسطر واحد بس زي كل بوست. غير كده: البنك كله بنك واحد والمجموعة بتتسحب بالتساوي. */
+  const keys = notReturnable ? [NOTICE_GROUP_NORETURN] : NOTICE_GROUPS.slice();
+  const pools = [];
   for (const key of keys) {
     const group = groups[key];
-    const list = group && Array.isArray(group.lines) ? group.lines.filter(function (x) { return String(x || '').trim(); }) : [];
-    if (!list.length) continue;
-    const recentRaw = Array.isArray(prev[key]) ? prev[key] : (Number.isInteger(prev[key]) ? [prev[key]] : []);
-    const recent = recentRaw.filter(function (x) { return Number.isInteger(x) && x >= 0 && x < list.length; });
-    let index = -1;
-    if (list.length === 1) index = 0;
-    else {
-      const start = recent.length ? ((recent[recent.length - 1] + 1) % list.length) : 0;
-      for (let step = 0; step < list.length; step++) {
-        const candidate = (start + step) % list.length;
-        if (recent.indexOf(candidate) < 0) { index = candidate; break; }
-      }
-      /* كل الجمل مستخدمة في آخر الكابشنات: ناخد الأقدم استخدامًا مش الأخيرة */
-      if (index < 0) {
-        index = recent.length ? recent[0] : start;
-        for (let i = 0; i < list.length; i++) { if (recent.indexOf(i) < 0) { index = i; break; } }
-      }
-    }
-    picked[key] = list[index];
-    const keep = recent.concat([index]);
-    next[key] = keep.slice(Math.max(0, keep.length - NOTICE_RECENT));
-    lines.push(String(list[index]).trim());
+    const list = group && Array.isArray(group.lines) ? group.lines : [];
+    const entries = [];
+    list.forEach(function (line, index) {
+      const text = String(line == null ? '' : line).trim();
+      if (text) entries.push({ key: key, index: index, line: text });
+    });
+    if (entries.length) pools.push(entries);
   }
-  return { lines: lines, state: next, picked: picked };
+  if (!pools.length) return { lines: [], state: prev, picked: null };
+  /* تنويع المجموعة: نستبعد آخر مجموعتين استخدمناهن لو فيه بديل، عشان السطر يتنوّع بين النصايح والتحذيرات. */
+  const freshPools = pools.filter(function (entries) { return recentGroups.indexOf(entries[0].key) < 0; });
+  const groupPool = freshPools.length ? freshPools : pools;
+  const chosenGroup = groupPool[Math.min(groupPool.length - 1, Math.max(0, Math.floor(rng() * groupPool.length)))];
+  const keyOf = function (entry) { return entry.key + ':' + entry.index; };
+  const freshLines = chosenGroup.filter(function (entry) { return recentKeys.indexOf(keyOf(entry)) < 0; });
+  const linePool = freshLines.length ? freshLines : chosenGroup;
+  const pick = linePool[Math.min(linePool.length - 1, Math.max(0, Math.floor(rng() * linePool.length)))];
+  const next = {
+    recentKeys: recentKeys.concat([keyOf(pick)]).slice(Math.max(0, recentKeys.length + 1 - NOTICE_RECENT)),
+    recentGroups: recentGroups.concat([pick.key]).slice(-NOTICE_RECENT_GROUPS)
+  };
+  next[pick.key] = [pick.index];
+  const picked = { group: pick.key, index: pick.index, line: pick.line };
+  picked[pick.key] = pick.line;
+  return { lines: [pick.line], state: next, picked: picked };
 }
 
 export function reasonLine(score, storeName) {
