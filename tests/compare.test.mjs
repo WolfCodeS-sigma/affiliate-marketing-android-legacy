@@ -259,7 +259,8 @@ const notices = {
     unboxing: { label: 'تصوير الفتح', lines: ['صوّر الفتح ١', 'صوّر الفتح ٢', 'صوّر الفتح ٣'] },
     keepBox: { label: 'حفظ الكرتونة', lines: ['احفظ الكرتونة ١', 'احفظ الكرتونة ٢', 'احفظ الكرتونة ٣'] },
     defect: { label: 'التبليغ عن العيب', lines: ['بلّغ عن العيب ١', 'بلّغ عن العيب ٢', 'بلّغ عن العيب ٣'] },
-    returns: { label: 'جهة الإرجاع', lines: ['الإرجاع للمتجر ١', 'الإرجاع للمتجر ٢', 'الإرجاع للمتجر ٣'] }
+    returns: { label: 'جهة الإرجاع', lines: ['الإرجاع للمتجر ١', 'الإرجاع للمتجر ٢', 'الإرجاع للمتجر ٣'] },
+    tips: { label: 'نصيحة', lines: ['نصيحة ١', 'نصيحة ٢', 'نصيحة ٣'] }
   }
 };
 
@@ -277,7 +278,7 @@ test('الكابشن: الاسم وسبب الاختيار والتحذير، و
   assert.equal(caption.text.includes('https://example.com/p/1'), false, 'مفيش رابط مباشر في الكابشن');
   assert.ok(lines.includes('الدرجة 88.3 من 100'));
   assert.ok(!lines.some((l) => l.indexOf('الشحن:') === 0), 'تحذيرات الشحن مكانها الجدول مش الكابشن');
-  assert.equal(caption.noticeLines.length, 4);
+  assert.equal(caption.noticeLines.length, 1, 'سطر نصيحة واحد (قرار ٢٠ ديسمبر ٢٠٢٦)');
 });
 
 test('الكابشن: رقم سعر جوه سبب الاختيار بيتشال زي أي رقم سعر تاني', () => {
@@ -292,7 +293,7 @@ test('الكابشن: التنبيه موجود مع كل منتج حتى لو �
   const offer = { title: 'منتج', price: null, store: 'noon', storeName: 'نون', shipping: { state: 'unread' }, notReturnable: false, seller: null };
   const caption = C.buildCaption({ offer: offer, notices: notices });
   assert.equal(/السعر/.test(caption.text), false, 'الكابشن بلا أي سطر سعر');
-  assert.equal(caption.noticeLines.length, 4);
+  assert.equal(caption.noticeLines.length, 1, 'سطر نصيحة واحد (قرار ٢٠ ديسمبر ٢٠٢٦)');
 });
 
 test('الكابشن: كابشنين ورا بعض مش بنفس الجمل', () => {
@@ -495,8 +496,8 @@ test('بادج «غير قابل للاسترجاع» موجود: التحذير
   const notices = JSON.parse(fs.readFileSync('assets/compare/notices.json', 'utf8'));
   assert.ok(notices.groups.noreturn.lines.length > 0, 'بنك المجموعة الخامسة مش فاضي');
   const cap = C.buildCaption({ offer: offer, notices: notices, previous: {}, link: 'https://example.com/p' });
-  assert.equal(cap.noticeLines.length, 6, 'ست مجموعات = ست سطور (مع مجموعة النصائح)');
-  assert.ok(notices.groups.noreturn.lines.includes(cap.noticeLines[5]), 'السطر السادس من بنك المجموعة الخامسة زي ما هو');
+  assert.equal(cap.noticeLines.length, 2, 'سطر نصيحة واحد + سطر «غير قابل للاسترجاع»');
+  assert.ok(notices.groups.noreturn.lines.includes(cap.noticeLines[1]), 'السطر التاني من بنك المجموعة الخامسة زي ما هو');
 });
 
 test('بادج غايب: المنتج مش متوسّم (مش «قابل للاسترجاع»)، مفيش تحذير ولا سطر زيادة', () => {
@@ -509,7 +510,7 @@ test('بادج غايب: المنتج مش متوسّم (مش «قابل للا�
 
   const notices = JSON.parse(fs.readFileSync('assets/compare/notices.json', 'utf8'));
   const cap = C.buildCaption({ offer: offer, notices: notices, previous: {}, link: 'https://example.com/p' });
-  assert.equal(cap.noticeLines.length, 5, 'المجموعة الخامسة مش بتدخل لما مفيش بادج (أربع تحذيرات + نصيحة)');
+  assert.equal(cap.noticeLines.length, 1, 'المجموعة الخامسة مش بتدخل لما مفيش بادج (سطر نصيحة واحد)');
   assert.ok(!notices.groups.noreturn.lines.some(function (l) { return cap.text.includes(l); }));
 });
 

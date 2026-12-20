@@ -1026,9 +1026,15 @@ export function warningLines(offer) {
 
 /* ---------- الكابشن ---------- */
 
-/* مجموعة «tips»: نصائح تسويقية وتجارية قصيرة، سطر واحد لكل منشور — في الأفلييت ومقارنة العروض بس،
-   وممنوعة تماماً في مسار المفروشات (قرار المستخدم ١٦ ديسمبر ٢٠٢٦). */
-export const NOTICE_GROUPS = ['unboxing', 'keepBox', 'defect', 'returns', 'tips'];
+/* قرار المستخدم ٢٠ ديسمبر ٢٠٢٦: سطر واحد بس في الكابشن، مش خمسة.
+   كان الكود بياخد سطر من كل مجموعة من الخمس، فكل كابشن كان بيطلع بخمس سطور تنبيه ورا بعض.
+   دلوقتي بنك النصائح (tips) هو اللي بيتحقق منه سطر واحد لكل منشور — نفس اللي مكتوب في وصف المجموعة
+   نفسها في notices.json («سطر واحد لكل منشور»). بنوك التحذير الأربعة (unboxing/keepBox/defect/returns)
+   لسه في الملف وبيتحقق منها البناء، بس مبقاش بيتحقن منها سطر في الكابشن. */
+export const NOTICE_GROUPS = ['tips'];
+
+/* بنوك التحذير الأربعة: موجودة في assets/compare/notices.json ومش بتتحقن في الكابشن بعد قرار ٢٠ ديسمبر ٢٠٢٦. */
+export const NOTICE_GROUPS_WARNINGS = ['unboxing', 'keepBox', 'defect', 'returns'];
 
 /* المجموعة الخامسة: ٢٥٦ جملة كتبها المستخدم لحالة «غير قابل للاسترجاع» في assets/compare/notices.json (نصه حرفي). */
 export const NOTICE_GROUP_NORETURN = 'noreturn';
