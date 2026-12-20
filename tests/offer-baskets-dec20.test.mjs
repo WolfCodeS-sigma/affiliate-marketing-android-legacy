@@ -167,7 +167,7 @@ function drawRowsWith(rows, shot) {
   );
   /* ROW_MODEL لازم يتغيّر جوه الدالة، فبنبنيها بنسخة بتقرا من window */
   const draw = new Function('window', 'FONT', 'FONT_TEXT',
-    [line(/var ROW_MODEL=[^\n]*\n/), grab('roundRectPath'), grab('rowItemAt'), grab('clipTextTo'), grab('drawRowBadge'), grab('drawRows'), 'return {drawRows:drawRows,setModel:function(m){ROW_MODEL=m}}'].join('\n') +
+    [line(/var ROW_MODEL=[^\n]*\n/), line(/var ROW_BADGE_WORDS=\d+;/), line(/var ROW_TAG_RULES=\[[\s\S]*?\];\n/), grab('roundRectPath'), grab('rowItemAt'), grab('clipTextTo'), grab('rowTagOf'), grab('shortBadgeText'), grab('badgeForOffer'), grab('drawRowBadge'), grab('drawRows'), 'return {drawRows:drawRows,setModel:function(m){ROW_MODEL=m}}'].join('\n') +
     '\nreturn {drawRows:drawRows,setModel:function(m){ROW_MODEL=m}};'
   )({}, 'Cairo', 'Readex');
   draw.setModel({ rows, shot });
@@ -177,15 +177,16 @@ function drawRowsWith(rows, shot) {
 
 test('drawRows: ٣ صفوف = ٣ صور + خطين فاصلين + ٣ شارات بأسماء العروض', () => {
   const rows = [
-    { label: 'أمازون مصر', rec: 'الأوفر', items: [{ c: { width: 100, height: 100 } }] },
-    { label: 'جوميا', rec: 'الأعلى مواصفات', items: [{ c: { width: 100, height: 100 } }] },
+    { label: 'أمازون مصر', rec: 'الأوفر لميزانية محدودة', badge: 'فيلدا — للمواصفات والمتانة', items: [{ c: { width: 100, height: 100 } }] },
+    { label: 'جوميا', rec: 'الأعلى مواصفات', badge: 'الوطنية — للسعر والسعة', items: [{ c: { width: 100, height: 100 } }] },
     { label: 'نون', rec: '', items: [{ c: { width: 100, height: 100 } }] }
   ];
   const log = drawRowsWith(rows, 0);
   assert.equal(log.filter((x) => x[0] === 'drawImage').length, 3, 'صورة لكل صف');
   const texts = log.filter((x) => x[0] === 'fillText').map((x) => x[1]);
-  for (const t of ['أمازون مصر', 'جوميا', 'نون']) assert.ok(texts.includes(t), 'شارة ' + t);
-  assert.ok(texts.includes('الأوفر'), 'توصية مختصرة في الشارة');
+  assert.ok(texts.includes('فيلدا — للمواصفات والمتانة'), 'شارة الصف الأول');
+  assert.ok(texts.includes('الوطنية — للسعر والسعة'), 'شارة الصف التاني');
+  for (const t of texts) assert.ok(t.trim().split(/\s+/).length <= 4, 'الشارة طويلة: ' + t);
 });
 
 test('drawRows: صفين متساويين، والصفوف بتاخد صورها هي مش صورة واحدة للكل', () => {
@@ -206,4 +207,35 @@ test('drawCard بيروح للصفوف لما الشكل rows', () => {
   assert.match(html, /if\(ROW_MODEL&&ROW_MODEL\.rows&&ROW_MODEL\.rows\.length\)\{drawRows\(ctx,W,H,t,xoff,alpha\);return\}/);
   assert.match(html, /shape='card';/, 'fallback لكارت عادي لو مفيش صفوف');
   assert.match(grab('renderFrame'), /ROW_MODEL=\{rows:\(M&&M\.rows\)\|\|\[\],shot:si\};/);
+});
+
+test('شارة الصف: ٤ كلمات كحد أقصى، مفيش أرقام، وبتقع في الزاوية العلوية اليمين', () => {
+  const api = new Function([line(/var ROW_BADGE_WORDS=\d+;/), line(/var ROW_TAG_RULES=\[[\s\S]*?\];\n/),
+    grab('rowTagOf'), grab('shortBadgeText'), grab('badgeForOffer'),
+    'return {shortBadgeText,rowTagOf,badgeForOffer};'].join('\n'))();
+  assert.equal(api.shortBadgeText('فيلدا — للمواصفات والمتانة والسعر كمان'), 'فيلدا — للمواصفات والمتانة');
+  assert.equal(api.shortBadgeText('سعر 1750 جنيه للمنتج'), 'سعر جنيه للمنتج');
+  assert.equal(api.rowTagOf('الأوفر لميزانية محدودة'), 'للسعر');
+  assert.equal(api.rowTagOf('الأعلى مواصفات واستخدام شاق'), 'للمواصفات للاستخدام الشاق');
+  assert.equal(api.badgeForOffer({ label: 'أمازون مصر', rec: 'الأعلى مواصفات', badge: '' }), 'أمازون مصر — للمواصفات');
+  assert.equal(api.badgeForOffer({ label: 'جوميا', rec: '', badge: 'الوطنية — للسعر والسعة' }), 'الوطنية — للسعر والسعة');
+});
+
+test('موضع الشارة: فوق يمين الصف (بعيد عن سنتر الشاشة)', () => {
+  const body = grab('drawRowBadge');
+  assert.match(body, /var bx=W-mg-fs\*\.5-bw,by=y\+fs\*\.5;/, 'x من اليمين وy من فوق');
+  assert.equal(/by=y\+rh/.test(body), false, 'مفيش شارة في أسفل الصف');
+});
+
+test('البرومبت بيطلب offer_badges والسكيما بتستقبلها', () => {
+  const cond = { offers: 'العروض:\n1) أمازون — خلاط', hasLink: false, specs: [], images: [] };
+  const p = buildPromptFor('affiliate', {
+    mode: 'compare', dp: 'amazon', cond,
+    profile: { key: 'compare_conditional', path: 'compare', reply: 'offers', guidance: [] }
+  });
+  assert.match(p, /offer_badges: شارة قصيرة جداً لكل عرض/);
+  assert.match(p, /«فيلدا — للمواصفات والمتانة»/);
+  assert.match(html, /'image_prompts','offer_badges'/);
+  assert.match(html, /offerBadges:arrN\(r\.offer_badges,3\)/);
+  assert.match(html, /badge:String\(\(\(\(state\.last&&state\.last\.offerBadges\)\|\|\[\]\)\[\(b\.pos\|\|1\)-1\]\)\|\|''\)/);
 });
