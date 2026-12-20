@@ -401,7 +401,13 @@ details.card>summary::-webkit-details-marker{display:none}
               <a class="btn" id="go-jumia" target="_blank" rel="noopener" href="https://www.jumia.com.eg/"><span class="ico" data-i="ext"></span> جوميا</a>
             </div>
           </div>
-          <div class="field">
+          <div class="field" id="cmp-cards-field" hidden>
+            <label class="label" id="cmp-cards-label">كروت المنتجات للمقارنة</label>
+            <p class="hint" id="cmp-cards-note" style="margin:0 0 6px">الحد الأقصى للمقارنة ٤ منتجات — تبدأ بمنتجين وتضيف التالت والرابع وقت ما تحب.</p>
+            <div id="cmp-cards"></div>
+            <button class="btn sm" id="cmp-card-add" type="button">+ إضافة منتج للمقارنة</button>
+          </div>
+          <div class="field" id="offers-field">
             <label class="label" id="in-offers-label" for="in-offers">الصق هنا الأسعار والتفاصيل والروابط من المنصات الثلاث</label>
             <textarea class="input" id="in-offers" rows="8" placeholder="أمازون: 1,899 جنيه - توصيل غداً - https://www.amazon.eg/dp/...&#10;نون: 1,750 جنيه - توصيل بعد يومين - https://www.noon.com/egypt-ar/...&#10;جوميا: 1,820 جنيه - شحن مجاني - https://www.jumia.com.eg/..."></textarea>
             <p class="hint" id="url-hint">لم يتم رصد روابط بعد.</p>
@@ -2901,6 +2907,11 @@ function syncProfileUI(mode,ptp){
   if(furnH)furnH.hidden=!showFurn;
   if(mode!=='single')setCmpProfile(modeProfileCompare);
   if(showFurn)setFurnSeg(modeProfileFurniture);
+  /* كروت المقارنة (٢–٤ منتجات) هي واجهة الإدخال في وضع المقارنة، وخانة النص بتبقى المصدر المستتر */
+  var cards=$('#cmp-cards-field'),off=$('#offers-field');
+  if(cards)cards.hidden=mode==='single';
+  if(off)off.hidden=mode!=='single';
+  if(mode!=='single'){try{cmpCardsRender();cmpCardsSync()}catch(e){}}
 }
 function setPtype(t){
   ptype=PTYPES[t]?t:'general';store.set('aff_ptype',ptype);
@@ -2984,6 +2995,27 @@ $('#dplat').addEventListener('click',function(event){var b=event.target.closest(
 $('#tplat').addEventListener('click',function(event){var b=event.target.closest('[data-tplat]');if(b)setTplat(b.getAttribute('data-tplat'))});
 $('#ptype').addEventListener('click',function(event){var b=event.target.closest('[data-ptype]');if(b)setPtype(b.getAttribute('data-ptype'))});
 $('#cmp-profile').addEventListener('click',function(event){var b=event.target.closest('[data-cmp-profile]');if(b)setCmpProfile(b.getAttribute('data-cmp-profile'))});
+/* كروت المقارنة: تعديل حقل، إضافة/حذف كارت، وجلب بيانات الكارت من رابطه */
+(function(){
+  var box=$('#cmp-cards');
+  if(box){
+    box.addEventListener('input',function(e){
+      var f=e.target.closest('[data-card-field]');if(!f)return;
+      var i=+f.getAttribute('data-card'),c=CMP_CARDS[i];if(!c)return;
+      c[f.getAttribute('data-card-field')]=String(f.value||'');
+      cmpCardsSync();
+    });
+    box.addEventListener('click',function(e){
+      var rm=e.target.closest('[data-card-remove]');
+      if(rm){cmpCardRemove(+rm.getAttribute('data-card-remove'));return}
+      var ft=e.target.closest('[data-card-fetch]');
+      if(ft){cmpCardFetch(+ft.getAttribute('data-card-fetch'));return}
+    });
+  }
+  var add=$('#cmp-card-add');
+  if(add)add.addEventListener('click',function(){cmpCardAdd()});
+  try{cmpCardsRender()}catch(e){}
+})();
 $('#furn-seg').addEventListener('click',function(event){var b=event.target.closest('[data-furn-seg]');if(b)setFurnSeg(b.getAttribute('data-furn-seg'))});
 $('#analysis-mode').addEventListener('click',function(event){
   var button=event.target.closest('[data-analysis-mode]');if(button)setAnalysisMode(button.getAttribute('data-analysis-mode'));
@@ -3216,6 +3248,90 @@ function cmpOnOffersEdit(){
   CMP.last=null;CMP.offers=[];CMP.src='';cmpPickIdx=null;CMP.cats=[];
   var out=$('#cmp-out');if(out)out.innerHTML='<p class="hint" style="margin:8px 0">الأسعار أو الروابط في الخانة اتغيّرت بعد آخر مقارنة، فالنتيجة القديمة اتشالت. اضغط «قارن العروض» تاني.</p>';
   cmpStatus('');
+}
+
+/* ---------- كروت المقارنة: ٢–٤ منتجات مستقلة (قرار المستخدم ٢٠ ديسمبر ٢٠٢٦) ----------
+   الكارت هو مصدر البيانات: رابط التحليل + اسم المنتج + السعر والمواصفات + رابط الأفلييت المختصر للنشر.
+   الكروت بتكتب نفسها في خانة التفاصيل (#in-offers) اللي المحرك بيقراها، فالنتيجة مربوطة بالنص زي ما هي. */
+var CMP_CARDS_MIN=2,CMP_CARDS_MAX=4;
+function cmpCardNew(){return {url:'',name:'',specs:'',aff:'',status:'',images:[]}}
+function cmpCardsLoad(){
+  var v=null;try{v=store.get('aff_cmp_cards',null)}catch(e){v=null}
+  var list=Array.isArray(v)?v.filter(function(c){return c&&typeof c==='object'}):[];
+  list=list.slice(0,CMP_CARDS_MAX).map(function(c){
+    return {url:String(c.url||''),name:String(c.name||''),specs:String(c.specs||''),aff:String(c.aff||''),status:String(c.status||''),images:Array.isArray(c.images)?c.images.slice(0,24):[]};
+  });
+  while(list.length<CMP_CARDS_MIN)list.push(cmpCardNew());
+  return list;
+}
+var CMP_CARDS=cmpCardsLoad();
+function cmpCardsSave(){try{store.set('aff_cmp_cards',CMP_CARDS.slice(0,CMP_CARDS_MAX))}catch(e){}}
+function cmpCardText(c){
+  var bits=[];
+  if(String(c.name||'').trim())bits.push(String(c.name).trim());
+  if(String(c.specs||'').trim())bits.push(String(c.specs).trim());
+  if(String(c.url||'').trim())bits.push(String(c.url).trim());
+  return bits.join(' — ');
+}
+/* الكروت → خانة التفاصيل: النص هو اللي المحرك بيقراه، فمفيش مسار بيانات تاني بيتفرّع عنه. */
+function cmpCardsSync(){
+  var lines=[];
+  CMP_CARDS.forEach(function(c,i){var t=cmpCardText(c);if(t)lines.push((i+1)+') '+t)});
+  var ta=$('#in-offers');
+  if(ta){
+    ta.value=lines.join('\n');
+    try{ta.dispatchEvent(new Event('input'))}catch(e){}
+  }
+  cmpCardsSave();
+}
+function cmpCardsRender(){
+  var box=$('#cmp-cards');if(!box)return;
+  box.innerHTML=CMP_CARDS.map(function(c,i){
+    return '<section class="card" data-card="'+i+'" style="margin:0 0 10px">'+
+      '<div class="row" style="justify-content:space-between;align-items:center;margin-bottom:4px"><b>منتج '+(i+1)+'</b>'+
+        (CMP_CARDS.length>CMP_CARDS_MIN?'<button class="btn sm" type="button" data-card-remove="'+i+'">حذف</button>':'')+'</div>'+
+      '<div class="field"><label class="label">رابط المنتج / الأفلييت للتحليل</label>'+
+        '<input class="input" dir="ltr" style="text-align:left" data-card-field="url" data-card="'+i+'" value="'+esc(c.url)+'" placeholder="https://link.amazon… أو amzn.to/… أو رابط المنتج المباشر">'+
+        '<div class="row" style="margin-top:6px"><button class="btn sm" type="button" data-card-fetch="'+i+'">جلب البيانات والصور</button>'+
+        '<span class="hint" data-card-status="'+i+'">'+esc(c.status||'')+'</span></div></div>'+
+      '<div class="field"><label class="label">اسم المنتج</label><input class="input" data-card-field="name" data-card="'+i+'" value="'+esc(c.name)+'"></div>'+
+      '<div class="field"><label class="label">السعر والمواصفات</label><textarea class="input" rows="3" data-card-field="specs" data-card="'+i+'">'+esc(c.specs)+'</textarea></div>'+
+      '<div class="field"><label class="label">رابط الأفلييت المختصر للنشر</label><input class="input" dir="ltr" style="text-align:left" data-card-field="aff" data-card="'+i+'" value="'+esc(c.aff)+'" placeholder="amzn.to/… أو رابط لوحة الأفلييت"><p class="hint" style="margin:2px 0 0">مستقل تماماً عن رابط التحليل — ده اللي بيتنشر في الرد.</p></div>'+
+      '<p class="hint" style="margin:0">صور المنتج: سلته في الاستوديو باسم «'+(i+1)+')» — بتتربط تلقائياً بعد قراءة العرض.</p>'+
+    '</section>';
+  }).join('');
+  var add=$('#cmp-card-add');
+  if(add){add.disabled=CMP_CARDS.length>=CMP_CARDS_MAX;add.textContent=CMP_CARDS.length>=CMP_CARDS_MAX?'وصلت للحد الأقصى (٤ منتجات)':'+ إضافة منتج للمقارنة'}
+}
+function cmpCardAdd(){
+  if(CMP_CARDS.length>=CMP_CARDS_MAX){toast('الحد الأقصى للمقارنة ٤ منتجات','err');return}
+  CMP_CARDS.push(cmpCardNew());cmpCardsSync();cmpCardsRender();
+}
+function cmpCardRemove(i){
+  if(CMP_CARDS.length<=CMP_CARDS_MIN){toast('المقارنة بتبدأ بمنتجين على الأقل','err');return}
+  CMP_CARDS.splice(i,1);cmpCardsSync();cmpCardsRender();
+}
+/* جلب البيانات من رابط الكارت: نفس مسار القراءة اللي بيتبع تحويلات link.amazon/amzn.to وبيسحب الصور. */
+function cmpCardFetch(i){
+  var c=CMP_CARDS[i];if(!c)return;
+  var url=String(c.url||'').trim();
+  if(!url){c.status='اكتب رابط المنتج الأول';cmpCardsRender();return}
+  if(!window.WOLF_COMPARE||typeof window.WOLF_COMPARE.readProduct!=='function'){c.status='وحدة قراءة الصفحات مش محمّلة في النسخة دي';cmpCardsRender();return}
+  c.status='بقرا الصفحة…';cmpCardsRender();
+  return window.WOLF_COMPARE.readProduct(url,{}).then(function(r){
+    if(!r||!r.ok||!r.offer){c.status='تعذرت القراءة: '+((r&&r.error)||'الصفحة مش مقروءة');cmpCardsRender();return}
+    var o=r.offer||{};
+    if(!String(c.name||'').trim()&&o.title)c.name=String(o.title).trim();
+    var bits=[];
+    if(o.price!=null)bits.push(String(o.price)+' جنيه');
+    if(o.rating!=null)bits.push('تقييم '+o.rating+' من 5');
+    if(o.reviews!=null)bits.push(o.reviews+' تقييم');
+    (Array.isArray(o.specs)?o.specs:[]).slice(0,6).forEach(function(sp){var n=String((sp&&sp.name)||'').trim(),v=String((sp&&sp.value)||'').trim();if(n&&v)bits.push(n+': '+v)});
+    if(bits.length&&!String(c.specs||'').trim())c.specs=bits.join(' · ');
+    c.images=Array.isArray(r.images)?r.images.slice(0,24):[];
+    c.status='اتقرأت'+(c.images.length?(' — '+c.images.length+' صورة على الصفحة'):'');
+    cmpCardsSync();cmpCardsRender();
+  },function(e){c.status='تعذرت القراءة: '+((e&&e.message)||e);cmpCardsRender()});
 }
 function cmpPickedRow(){
   if(!cmpFresh()||!CMP.last.rows||!CMP.last.rows.length)return null;
