@@ -9994,18 +9994,48 @@ $('#v-share').addEventListener('click',function(){
   }
 });
 
-/* متصفح جوه التطبيق للمواقع اللي بترفض الإطار (ميتا بيزنس سوت وميني شات بس).
-   لو التطبيق شغال في متصفح عادي مفيش بلجن، فاللينك بيفتح زي ما هو بـhref. */
-document.addEventListener('click',function(e){
-  var a=e.target.closest?e.target.closest('a.inapp'):null;if(!a)return;
+/* ---------- المتصفح الجوه التطبيق لكل اللينكات الخارجية (قرار المستخدم ٢٠ ديسمبر ٢٠٢٦) ----------
+   كل لينك خارجي (http/https) بيتفتح جوه التطبيق في In-App Browser / Custom Tab بزر إغلاق ورجوع،
+   ومفيش تحويل للمتصفح الخارجي إلا لو المستخدم طلب ده صريح: لينك معلّم data-external="1" أو من قائمة
+   المتصفح نفسه. لو البلجن مش موجود (تشغيل في متصفح عادي) بنسيب السلوك الافتراضي زي ما هو. */
+var __rawWindowOpen=window.open?window.open.bind(window):null;
+function inAppBrowserPlugin(){
   var B=window.Capacitor&&window.Capacitor.Plugins&&window.Capacitor.Plugins.Browser;
-  if(!B||typeof B.open!=='function')return;
-  e.preventDefault();
+  return (B&&typeof B.open==='function')?B:null;
+}
+function openExternalInApp(href){
+  var url=String(href==null?'':href).trim();
+  if(!/^https?:\/\//i.test(url))return false;
+  var B=inAppBrowserPlugin();
+  if(!B)return false;
   try{
-    var pr=B.open({url:a.getAttribute('href')});
-    if(pr&&pr.catch)pr.catch(function(x){logEvent('error',(x&&x.message)||x,'inapp-open');try{window.open(a.getAttribute('href'),'_blank','noopener')}catch(y){}});
-  }catch(x){logEvent('error',(x&&x.message)||x,'inapp-open');try{window.open(a.getAttribute('href'),'_blank','noopener')}catch(y){}}
+    var pr=B.open({url:url,presentationStyle:'popover',toolbarColor:'#0b3b2e'});
+    if(pr&&pr.catch)pr.catch(function(x){
+      logEvent('error',(x&&x.message)||x,'inapp-open');
+      try{if(__rawWindowOpen)__rawWindowOpen(url,'_blank','noopener')}catch(y){}
+    });
+    return true;
+  }catch(x){
+    logEvent('error',(x&&x.message)||x,'inapp-open');
+    return false;
+  }
+}
+document.addEventListener('click',function(e){
+  var a=e.target&&e.target.closest?e.target.closest('a[href]'):null;
+  if(!a)return;
+  var href=a.getAttribute('href')||'';
+  if(!/^https?:\/\//i.test(href))return;
+  /* طلب صريح من المستخدم: المتصفح الخارجي */
+  if(a.getAttribute('data-external')==='1')return;
+  if(openExternalInApp(href))e.preventDefault();
 });
+/* أي window.open لرابط خارجي بيمشي على نفس المسار (من غير أي استدعاء متبادل بينهم) */
+if(__rawWindowOpen){
+  window.open=function(url){
+    if(/^https?:\/\//i.test(String(url==null?'':url))&&openExternalInApp(url))return null;
+    return __rawWindowOpen.apply(null,arguments);
+  };
+}
 
 /* ---------- مركز النشر: الشريط العائم ---------- */
 var capKey='fb';
