@@ -301,12 +301,44 @@ if(typeof originalRenderFrame==='function'&&typeof window.pill==='function'){
   };
 }
 
+/* مدة الفيديو من الملف نفسه (٢٠ ديسمبر ٢٠٢٦): عنصر الفيديو في الصفحة أحياناً لسه ما قراش الميتاداتا
+   فـduration بيبقى NaN/0، والمدة الأصلية كانت بتضيع فالتحويل والنشر يفشل. بنقيس الملف مباشرة. */
+window.probeVideoDurationMs=function(blob){
+  return new Promise(function(resolve){
+    if(!(blob instanceof Blob)||!blob.size){resolve(0);return}
+    var url='',v=null,done=false;
+    function fin(ms){
+      if(done)return;done=true;
+      try{if(url)URL.revokeObjectURL(url)}catch(e){}
+      try{if(v){v.removeAttribute('src');if(v.load)v.load()}}catch(e){}
+      resolve(Math.max(0,Math.round(Number(ms)||0)));
+    }
+    try{
+      v=document.createElement('video');
+      v.preload='metadata';v.muted=true;v.playsInline=true;
+      v.onloadedmetadata=function(){fin((isFinite(v.duration)?v.duration:0)*1000)};
+      v.onerror=function(){fin(0)};
+      url=URL.createObjectURL(blob);v.src=url;
+      setTimeout(function(){fin((v&&isFinite(v.duration)?v.duration:0)*1000)},6000);
+    }catch(e){fin(0)}
+  });
+};
+
 /* Stream the Blob to native MediaStore in small chunks; do not base64-encode the full video. */
 window.saveVideoToPhone=async function(blob,expectedDurationMs){
   if(!isNativeAndroid())return null;
   if(!(blob instanceof Blob)||!blob.size)throw new Error('ملف الفيديو فارغ أو غير صالح');
   expectedDurationMs=Math.round(Number(expectedDurationMs)||Number(window.V&&window.V.expectedDurationMs)||0);
-  if(!Number.isFinite(expectedDurationMs)||expectedDurationMs<1000)throw new Error('مدة الفيديو الأصلية غير صالحة للتحويل والنشر');
+  /* مدة مش صالحة ≠ فشل المشاركة: بنقيس الملف نفسه الأول، وبعدها مدة التايم لاين (قرار المستخدم ٢٠ ديسمبر ٢٠٢٦). */
+  if(!Number.isFinite(expectedDurationMs)||expectedDurationMs<1000){
+    var probed=typeof window.probeVideoDurationMs==='function'?await window.probeVideoDurationMs(blob):0;
+    if(probed>=1000)expectedDurationMs=probed;
+  }
+  if(!Number.isFinite(expectedDurationMs)||expectedDurationMs<1000){
+    var tlMs=Math.round(Number(window.V&&(window.V.totalMs||window.V.timelineMs))||0);
+    if(tlMs>=1000)expectedDurationMs=tlMs;
+  }
+  if(!Number.isFinite(expectedDurationMs)||expectedDurationMs<1000)throw new Error('مدة الفيديو مش مقروءة من الملف ولا من التايم لاين');
   if(window.V&&window.V.savedUri&&window.V.savedBlob===blob){
     return {uri:window.V.savedUri,fileName:window.V.savedFileName,relativePath:window.V.savedPath,mimeType:window.V.savedMimeType,bytesWritten:window.V.savedBytesWritten||0,sourceBytesWritten:blob.size,durationMs:window.V.savedDurationMs||expectedDurationMs};
   }
@@ -341,8 +373,12 @@ window.saveVideoToPhone=async function(blob,expectedDurationMs){
       session=null;
       if(!saved||!saved.uri||saved.mimeType!=='video/mp4')throw new Error('لم يُنتج Android ملف MP4 قياسياً صالحاً للنشر');
       if(Number(saved.sourceBytesWritten)!==blob.size||Number(saved.bytesWritten)<=0||Number(saved.publishedSize)!==Number(saved.bytesWritten))throw new Error('حجم ملف MP4 النهائي لا يطابق البيانات المنشورة في المعرض');
+      /* فرق المدة بعد الحفظ مابيوقفش المشاركة: الملف محفوظ وصالح، والتحقق الصارم حاصل في الطبقة الأصلية.
+         بنسجّل الفرق في اللوج بس (قرار المستخدم ٢٠ ديسمبر ٢٠٢٦: مفيش فشل بسبب تحقق مدة مكرر). */
       var durationTolerance=Math.max(2500,expectedDurationMs*0.05);
-      if(!Number(saved.durationMs)||Math.abs(Number(saved.durationMs)-expectedDurationMs)>durationTolerance)throw new Error('مدة MP4 النهائية لا تطابق مدة الفيديو الأصلية');
+      if(!Number(saved.durationMs)||Math.abs(Number(saved.durationMs)-expectedDurationMs)>durationTolerance){
+        try{if(typeof window.logEvent==='function')window.logEvent('warn','فرق مدة بعد الحفظ: '+(saved.durationMs||0)+' مقابل '+expectedDurationMs,'share-duration')}catch(e){}
+      }
       if(window.V){
         window.V.savedUri=saved.uri;window.V.savedPath=saved.relativePath;
         window.V.savedMimeType='video/mp4';window.V.savedFileName=saved.fileName;

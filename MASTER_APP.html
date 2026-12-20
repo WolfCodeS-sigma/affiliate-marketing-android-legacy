@@ -9743,7 +9743,9 @@ function makeVideo(cfg){
   }).then(async function(blob){
     if(V.wolfVideoRenderer){if(V.wolfVideoRenderer!==WP_WARM.set)V.wolfVideoRenderer.dispose();V.wolfVideoRenderer=null;}
     if(V.cancel)throw new Error('cancel');
-    V.expectedDurationMs=Math.round(mdl.total*1000);
+    /* مدة التايم لاين بتتحفظ كمرجع احتياطي للمشاركة لو عنصر الفيديو ما قراش الميتاداتا (٢٠ ديسمبر ٢٠٢٦) */
+    V.expectedDurationMs=Math.round((Number(mdl&&mdl.total)||0)*1000);
+    V.totalMs=V.expectedDurationMs;
     result={blob:blob,report:buildTimingReport(mdl,cfg.label||''),ext:V.ext};
     V.blob=blob;V.savedUri='';V.savedPath='';V.savedMimeType='';V.savedFileName='';V.savedBlob=null;V.savedBytesWritten=0;V.savedDurationMs=0;
     if(V.url)URL.revokeObjectURL(V.url);V.url=URL.createObjectURL(blob);
