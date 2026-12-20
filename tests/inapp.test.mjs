@@ -21,14 +21,18 @@ test('the two sites no longer build an iframe', () => {
   assert.ok(!html.includes('id="emb-meta"') && !html.includes('id="emb-mc"'), 'embed boxes must be gone');
 });
 
-test('the handler opens the plugin and keeps href as the fallback', () => {
-  const i = html.indexOf("closest('a.inapp')");
-  assert.ok(i > -1, 'missing inapp click handler');
-  const body = html.slice(i, i + 900);
+test('كل اللينكات الخارجية بتفتح جوه التطبيق، والاستثناء صريح', () => {
+  /* قرار ٢٠ ديسمبر ٢٠٢٦: المتصفح الجوه لكل لينك خارجي، والاستثناء لينك معلّم data-external="1" */
+  const i = html.indexOf('function inAppBrowserPlugin(');
+  assert.ok(i > -1, 'missing inAppBrowserPlugin');
+  const body = html.slice(i, i + 1800);
   assert.match(body, /window\.Capacitor\.Plugins\.Browser/);
-  assert.match(body, /B\.open\(\{url:a\.getAttribute\('href'\)\}\)/);
-  assert.match(body, /if\(!B\|\|typeof B\.open!=='function'\)return;/);
-  assert.match(body, /e\.preventDefault\(\)/);
+  assert.match(body, /B\.open\(\{url:url,presentationStyle:'popover'/);
+  assert.match(body, /if\(!\/\^https\?:\\\/\\\/\/i\.test\(url\)\)return false;/);
+  const handler = html.slice(html.indexOf("closest('a[href]')"), html.indexOf("closest('a[href]')") + 500);
+  assert.match(handler, /if\(a\.getAttribute\('data-external'\)==='1'\)return;/);
+  assert.match(handler, /if\(openExternalInApp\(href\)\)e\.preventDefault\(\);/);
+  assert.match(html, /window\.open=function\(url\)\{/);
 });
 
 test('the other outbound links are untouched', () => {
@@ -40,6 +44,7 @@ test('the other outbound links are untouched', () => {
     assert.ok(hits.length > 0, `link missing: ${url}`);
     for (const a of hits) {
       assert.match(a, /target="_blank"/, `link lost target=_blank: ${url}`);
+      /* التوجيه بقى عام على مستوى الكليك مش كلاس على اللينك */
       assert.ok(!a.includes('inapp'), `link wrongly routed to the in-app browser: ${url}`);
     }
   }
