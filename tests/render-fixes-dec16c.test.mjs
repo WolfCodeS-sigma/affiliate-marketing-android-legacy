@@ -42,14 +42,15 @@ test('١: برومبت جيميني بيحسب الكلمات على ٢٫١ كل
   assert.match(fast, /من 36 إلى 38 كلمة/);
 });
 
-test('١: تصحيح سرعة النطق للمدة المستهدفة (fitRateForTarget)', () => {
-  const api = new Function('function clampN(x,a,b){return x<a?a:(x>b?b:x)}var SPEED_MIN=.1,SPEED_MAX=2;'
+test('١: ضبط سرعة النطق مرن للمدة المستهدفة في نطاق ٠٫٨–١٫٧ (fitRateForTarget)', () => {
+  const api = new Function('function clampN(x,a,b){return x<a?a:(x>b?b:x)}var SPEED_FIT_MIN=.8,SPEED_FIT_MAX=1.7;'
     + grab('fitRateForTarget') + '\nreturn fitRateForTarget;')();
-  assert.equal(api(1, 25, 15), 1.67, '٢٥ ث على هدف ١٥ → ١٫٦٧×');
-  assert.equal(api(1, 10, 15), 0.67, '١٠ ث على هدف ١٥ → ٠٫٦٧×');
-  assert.equal(api(1, 60, 15), 2, 'مش بيعدي سقف ٢×');
+  assert.equal(api(1, 20, 15), 1.33, '٢٠ ث على هدف ١٥ → ١٫٣٣×');
+  assert.equal(api(1, 12, 15), 0.8, '١٢ ث على هدف ١٥ → ٠٫٨× (حد التبطيء)');
+  assert.equal(api(1, 60, 15), 1.7, 'مش بيعدي سقف ١٫٧×');
+  assert.equal(api(1.5, 20, 15), 1.7, 'السرعة اليدوية هي الأساس والنتيجة بتتقص على ١٫٧');
   assert.equal(api(1.2, 15, 15), 1.2, 'الفرق صفر → السرعة زي ما هي');
-  assert.equal(api(1, 25, 0), 1, 'مفيش مدة مستهدفة → مفيش تصحيح');
+  assert.equal(api(1, 25, 0), 1, 'مفيش مدة مستهدفة → مفيش تدخل');
 });
 
 test('١: الصوت بيتولّد تاني بسرعة مصحّحة والفرق المسموح ثانية واحدة', () => {
@@ -198,8 +199,8 @@ test('٧: البرومبت بيطلب جملة ختامية تكمّل أول ج
   assert.match(html, /وتنتهي بتعبير مفتوح محتاج تكملة \(زي «…وعشان كده بنسألكم»\)/);
 });
 
-test('٧: الصمت النهائي ٠٫١ ثانية بالظبط', () => {
-  assert.match(html, /var LEAD=\.35,TAIL=0,VOICE_TAIL_KEEP=\.1,TAIL_MAX=\.1;/);
+test('٧: الصمت النهائي ٠٫٣ ثانية بالظبط (مفيش قص للصوت)', () => {
+  assert.match(html, /var LEAD=\.35,TAIL=\.3,LOOP_TAIL=\.3;/);
 });
 
 /* ---------- ٨) مؤثر ظهور السطر ---------- */
