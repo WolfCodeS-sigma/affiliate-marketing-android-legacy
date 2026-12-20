@@ -6,12 +6,14 @@ import { Capacitor, CapacitorHttp } from '@capacitor/core';
 import * as core from './wolf-compare-core.js';
 
 const TIMEOUT_MS = 25000;
-/* يوزر إيجنت موبايل حديث: أمازون بترجّع صفحة كاملة للطلب ده بدل صفحة مبسطة أو بلوك (قرار المستخدم ١٦ ديسمبر ٢٠٢٦) */
+/* يوزر إيجنت متصفح قياسي (سطح مكتب): صفحات الأفلييت الوسيطة بترد على الموبايل بتحويل JS مبسّط
+   أو بلوك، والمتصفح القياسي بياخد صفحة المنتج الكاملة بصورها (قرار المستخدم ٢٠ ديسمبر ٢٠٢٦). */
+const DESKTOP_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
 const MOBILE_UA = 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36';
 const HEADERS = {
-  'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+  'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8',
   'Accept-Language': 'ar-EG,ar;q=0.9,en;q=0.8',
-  'User-Agent': MOBILE_UA
+  'User-Agent': DESKTOP_UA
 };
 /* أقصى عدد تحويلات: ٥ (قرار المستخدم ١٧ ديسمبر ٢٠٢٦). التتبّع نفسه في wolf-compare-core.js
    عشان يتختبر من غير شبكة. */
@@ -121,6 +123,24 @@ async function resolveShortLink(url) {
   return { url: current, hops: MAX_REDIRECTS };
 }
 
+/* بعد التتبّع بالهيدرز (301/302/303/307/308)، الصفحة ممكن تكون وسيطة بتحوّل من جواها
+   بـmeta refresh أو window.location — بنتبع التحويل ده كمان لحد ما نوصل لصفحة فيها ASIN.
+   (قرار المستخدم ٢٠ ديسمبر ٢٠٢٦: تتبّع كل مراحل التحويل، مش الهيدرز بس.) */
+async function followSoftRedirects(page, options) {
+  const max = Math.max(0, Number((options || {}).softMax == null ? MAX_REDIRECTS : options.softMax) || 0);
+  let cur = page;
+  let hops = 0;
+  while (cur && cur.ok && cur.text && hops < max) {
+    const asin = core.amazonAsin(cur.url) || core.amazonAsinFromHtml(cur.text);
+    if (asin) break;
+    const next = core.redirectTargetFromHtml(cur.text, cur.url);
+    if (!next || next === cur.url) break;
+    cur = await fetchPage(next);
+    hops += 1;
+  }
+  return { page: cur, hops: hops };
+}
+
 async function readUrl(url, options) {
   let page = await fetchPage(url);
   let readUrlUsed = url;
@@ -132,14 +152,18 @@ async function readUrl(url, options) {
       else page = resolved.page;
     }
   }
+  const soft = await followSoftRedirects(page, options);
+  page = soft.page;
   if (!page.ok || !page.text) {
     logReadFailure(url, page.error || ('HTTP ' + page.status), page.status);
-    return { url: url, readUrl: readUrlUsed, ok: false, error: page.error || ('HTTP ' + page.status), offer: null, page: page };
+    return { url: url, readUrl: readUrlUsed, ok: false, error: page.error || ('HTTP ' + page.status), offer: null, page: page, images: [], softHops: soft.hops };
   }
   /* العرض بيتقرا برابط القراءة النظيف، بس عنوانه اللي بيتحفظ وبيتنشر بيفضل الرابط الأصلي */
   const offer = core.readOffer(page.text, url, options || {});
   if (offer) offer.readUrl = readUrlUsed;
-  return { url: url, readUrl: readUrlUsed, ok: true, offer: offer, page: page };
+  /* صور المنتج عالية الجودة من الصفحة نفسها، عشان تتسحب لسلة صور الكارت من غير رفع يدوي */
+  const images = core.imageUrlsFromHtml(page.text, page.url, (options || {}).maxImages || 12);
+  return { url: url, readUrl: readUrlUsed, ok: true, offer: offer, page: page, images: images, softHops: soft.hops };
 }
 
 async function loadNotices() {
@@ -154,7 +178,10 @@ window.WOLF_COMPARE = Object.assign({}, core, {
   fetchPage: fetchPage,
   readUrl: readUrl,
   resolveShortLink: resolveShortLink,
+  readProduct: readUrl,
+  followSoftRedirects: followSoftRedirects,
   MOBILE_UA: MOBILE_UA,
+  DESKTOP_UA: DESKTOP_UA,
   loadNotices: loadNotices,
   isNative: isNative
 });

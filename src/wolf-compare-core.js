@@ -781,11 +781,14 @@ export function amazonAsin(url) {
   }
   return null;
 }
+/* هوستات التحويل/الاختصار: amzn.to و eg.amzn.to و amzn.eu و a.co و link.amazon.* (روابط لوحة
+   الأفلييت) وأي amzn.* وسيط. دومين المتجر العادي (amazon.eg/dp/...) مش رابط مختصر. */
+const SHORT_HOST_RE = /(^|\.)(amzn\.(to|eu|com|com\.br|amazon)|a\.co|link\.amazon\.[a-z.]+|amzn\.[a-z.]+)$/;
 export function isAmazonShortUrl(url) {
   try {
     const host = new URL(String(url || '')).hostname.toLowerCase().replace(/^www\./, '');
-    /* amzn.to, eg.amzn.to, amzn.eu, a.co — كلها روابط مختصرة بتحوّل لصفحة المنتج */
-    return host === 'a.co' || /(^|\.)amzn\.(to|eu|com\.br)$/.test(host);
+    if (/(^|\.)amazon\.[a-z.]+$/.test(host) && !/(^|\.)link\.amazon\./.test(host)) return false;
+    return SHORT_HOST_RE.test(host);
   } catch (e) {
     return false;
   }
@@ -811,9 +814,85 @@ export function amazonAsinFromHtml(html) {
     const code = amazonAsin(canonical[1]);
     if (code) return code;
   }
+  /* og:url بيحمل رابط المنتج النهائي على صفحات كتير (قرار المستخدم ٢٠ ديسمبر ٢٠٢٦) */
+  const og = /<meta[^>]+property=["']og:url["'][^>]*content=["']([^"']+)["']/i.exec(source);
+  if (og) {
+    const code = amazonAsin(og[1]);
+    if (code) return code;
+  }
+  /* صفحات وسيطة بتحوّل بـmeta refresh أو JS: الـASIN جوه وجهة التحويل نفسها */
+  const soft = redirectTargetFromHtml(source, 'https://www.amazon.eg/');
+  if (soft) {
+    const code = amazonAsin(soft);
+    if (code) return code;
+  }
   const dp = /id="dp"[^>]*data-asin=["']([A-Z0-9]{10})["']/i.exec(source)
     || /data-asin=["']([A-Z0-9]{10})["']/i.exec(source);
   return dp ? dp[1].toUpperCase() : null;
+}
+
+/* كيانات HTML اللي بتظهر في الروابط جوه الصفحة (&amp; أشهرها) */
+export function decodeAmp(value) {
+  return String(value == null ? '' : value)
+    .replace(/&amp;/gi, '&')
+    .replace(/&#0*38;/g, '&')
+    .replace(/&quot;/gi, '"');
+}
+
+/* وجهة تحويل «ناعم» من داخل الصفحة: meta refresh أو window.location/replace.
+   صفحات الأفلييت الوسيطة بترد 200 وفيها تحويل JS بدل 302، فالتتبّع بالهيدرز بس مابيشوفهاش. */
+export function redirectTargetFromHtml(html, base) {
+  const s = String(html || '');
+  if (!s) return '';
+  const meta = /<meta[^>]+http-equiv=["']?refresh["']?[^>]*content=["'][^"']*?url\s*=\s*([^"'\s>]+)/i.exec(s)
+    || /<meta[^>]+content=["'][^"']*?url\s*=\s*([^"'\s>]+)["'][^>]*http-equiv=["']?refresh["']?/i.exec(s);
+  if (meta) return absoluteUrl(base, decodeAmp(meta[1]));
+  const js = /(?:window\.|document\.)?location(?:\.href\s*=|\.replace\(|\.assign\()\s*["']([^"']+)["']/i.exec(s);
+  if (js) return absoluteUrl(base, decodeAmp(js[1]));
+  return '';
+}
+
+/* روابط الصور عالية الجودة من خصائص أمازون الفعلية (قرار المستخدم ٢٠ ديسمبر ٢٠٢٦):
+   data-a-dynamic-image (JSON مفاتيحه هي الروابط) و colorImages/hiRes و landingImage/data-old-hires
+   و og:image، وأخيراً صور المصغّرات بترقيتها للنسخة الكبيرة. */
+export function hiResImageUrl(url) {
+  return String(url == null ? '' : url).replace(/\._[A-Za-z0-9_,]+_\.(jpe?g|png|webp)$/i, '.$1');
+}
+export function imageUrlsFromHtml(html, base, max) {
+  const s = String(html || '');
+  const out = [];
+  const seen = {};
+  const push = (u) => {
+    const abs = absoluteUrl(base, decodeAmp(u));
+    const v = hiResImageUrl(abs);
+    if (!/^https?:/i.test(v)) return;
+    if (seen[v]) return;
+    seen[v] = 1;
+    out.push(v);
+  };
+  const dyn = /data-a-dynamic-image=["']([^"']+)["']/gi;
+  let m;
+  while ((m = dyn.exec(s))) {
+    try {
+      const map = JSON.parse(decodeAmp(m[1]));
+      if (map && typeof map === 'object') Object.keys(map).forEach(push);
+    } catch (e) { /* JSON مكسور: بنكمل على باقي المصادر */ }
+  }
+  const hi = /["']hiRes["']\s*:\s*["']([^"']+)["']/gi;
+  while ((m = hi.exec(s))) push(m[1]);
+  const landing = /<[^>]*id=["']landingImage["'][^>]*>/i.exec(s);
+  if (landing) {
+    const src = /\bsrc=["']([^"']+)["']/i.exec(landing[0]);
+    if (src) push(src[1]);
+    const old = /data-old-hires=["']([^"']+)["']/i.exec(landing[0]);
+    if (old) push(old[1]);
+  }
+  const og = /<meta[^>]+property=["']og:image["'][^>]*content=["']([^"']+)["']/i.exec(s);
+  if (og) push(og[1]);
+  const thumbs = /<img[^>]+src=["']([^"']*\/images\/I\/[^"']+)["']/gi;
+  while ((m = thumbs.exec(s))) push(m[1]);
+  const cap = Math.max(1, Math.min(24, Number(max == null ? 12 : max) || 12));
+  return out.slice(0, cap);
 }
 
 export function storeOf(url) {
@@ -1207,7 +1286,7 @@ export function catForStore(cats, storeName) {
    مش 2xx فشل، فرد التحويل نفسه (302) كان بيوصل للواجهة كأن الصفحة «غير مقروءة». الرابط المختصر
    زي link.amazon و amzn.to بيرد 302 والوجهة في هيدر Location، فالقراءة لازم تتبعه بنفسها لحد ٥
    تحويلات (طلب المستخدم ١٧ ديسمبر ٢٠٢٦) بدل ما تعتمد على سلوك المتصفح أو الـWebView. */
-export const MAX_REDIRECTS = 5;
+export const MAX_REDIRECTS = 8;
 
 export function isRedirectStatus(status) {
   const s = Number(status);
