@@ -1319,6 +1319,43 @@ export function absoluteUrl(base, location) {
   }
 }
 
+/* ---------- وجهات intent:// (Android App Links) ----------
+   أمازون بترجّع على أندرويد تحويلة بالشكل:
+   intent://www.amazon.eg/dp/B0...#Intent;scheme=https;package=com.amazon.mShop.android.shopping;S.browser_fallback_url=https%3A%2F%2Fwww.amazon.eg%2Fdp%2FB0...;end
+   وطلب العنوان ده زي ما هو بيرمي «unknown protocol: intent». فالوجهة بتتحوّل لرابط http(s) قبل أي طلب
+   (قرار المستخدم ٢٠ ديسمبر ٢٠٢٦). */
+export function safeDecode(value) {
+  const raw = String(value == null ? '' : value);
+  try { return decodeURIComponent(raw); } catch (e) { return raw; }
+}
+
+export function intentFallbackTarget(value) {
+  const raw = String(value == null ? '' : value).trim();
+  if (!/^intent:/i.test(raw)) return '';
+  /* ١) البديل اللي جوجل بتحطه في الرابط نفسه */
+  const fallback = /[;&]S\.browser_fallback_url=([^;&]+)/i.exec(raw);
+  if (fallback) {
+    const decoded = safeDecode(fallback[1]);
+    if (/^https?:\/\//i.test(decoded)) return decoded;
+  }
+  /* ٢) من غير بديل: intent://host/path#Intent;scheme=… → scheme://host/path */
+  const m = /^intent:\/\/([^#]*)/i.exec(raw);
+  if (!m) return '';
+  const schemeM = /[;#]scheme=([A-Za-z][A-Za-z0-9+.-]*)/i.exec(raw);
+  const scheme = (schemeM && /^https?$/i.test(schemeM[1])) ? schemeM[1].toLowerCase() : 'https';
+  const rest = m[1].replace(/^\/+/, '').trim();
+  if (!rest) return '';
+  return scheme + '://' + rest;
+}
+
+/* الوجهة اللي مسموح نطلبها فعلاً: http(s) بس، وأي intent بيتحوّل لرابطه البديل، وأي بروتوكول تاني بيترفض. */
+export function httpTarget(value) {
+  const raw = String(value == null ? '' : value).trim();
+  if (!raw) return '';
+  if (/^intent:/i.test(raw)) return intentFallbackTarget(raw);
+  return /^https?:\/\//i.test(raw) ? raw : '';
+}
+
 /* قراءة صفحة مع تتبّع التحويلات. getOnce بياخد رابط ويرجّع {status,text,headers,url,error}
    من غير ما يتبع أي تحويل بنفسه، فالمنطق كله هنا ومختبَر من غير شبكة. */
 export async function readFollowingRedirects(getOnce, url, options) {
@@ -1326,6 +1363,12 @@ export async function readFollowingRedirects(getOnce, url, options) {
   const max = Math.max(0, Math.min(10, Number(opt.max == null ? MAX_REDIRECTS : opt.max) || 0));
   let current = String(url == null ? '' : url).trim();
   if (!current) return { ok: false, status: 0, text: '', url: '', hops: 0, error: 'رابط فاضي' };
+  /* رابط intent من البداية: بنطلب البديل بتاعه على طول بدل ما نرمي «unknown protocol» */
+  const startedAs = current;
+  current = httpTarget(current) || current;
+  if (!/^https?:\/\//i.test(current)) {
+    return { ok: false, status: 0, text: '', url: startedAs, hops: 0, error: 'بروتوكول غير مدعوم في الرابط' };
+  }
   const seen = [];
   let hops = 0;
   for (;;) {
@@ -1340,8 +1383,12 @@ export async function readFollowingRedirects(getOnce, url, options) {
     const finalUrl = String(res.url || current);
     if (isRedirectStatus(status)) {
       const loc = headerValue(res.headers, 'location');
-      const next = absoluteUrl(finalUrl, loc);
-      if (!next) return { ok: false, status: status, text: '', url: finalUrl, hops: hops, error: 'HTTP ' + status + ' من غير وجهة' };
+      const next = httpTarget(absoluteUrl(finalUrl, loc));
+      if (!next) {
+        const scheme = (/^([a-z][a-z0-9+.-]*):/i.exec(String(loc || '').trim()) || [])[1] || '';
+        return { ok: false, status: status, text: '', url: finalUrl, hops: hops,
+          error: scheme ? ('تحويلة ببروتوكول غير مدعوم: ' + scheme) : ('HTTP ' + status + ' من غير وجهة') };
+      }
       if (hops >= max) return { ok: false, status: status, text: '', url: finalUrl, hops: hops, error: 'أكتر من ' + max + ' تحويلات' };
       if (seen.indexOf(next) >= 0) return { ok: false, status: status, text: '', url: finalUrl, hops: hops, error: 'حلقة تحويل' };
       seen.push(finalUrl);

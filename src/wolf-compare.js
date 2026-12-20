@@ -75,6 +75,10 @@ async function getOnce(url) {
 /* قراءة صفحة المنتج: طلب واحد + تتبّع تحويلات لحد ٥ (link.amazon و amzn.to بيردوا 302). */
 async function fetchPage(url) {
   const started = Date.now();
+  /* أي بروتوكول غير http(s) (intent:// أو market://) بيترفض هنا بدل ما يوصل لعميل الشبكة */
+  if (!/^https?:\/\//i.test(String(url || '').trim())) {
+    return { ok: false, status: 0, text: '', ms: 0, url: String(url || ''), hops: 0, error: 'بروتوكول غير مدعوم في الرابط' };
+  }
   const r = await core.readFollowingRedirects(getOnce, url, { max: MAX_REDIRECTS });
   return {
     ok: !!r.ok,
@@ -133,7 +137,8 @@ async function followSoftRedirects(page, options) {
   while (cur && cur.ok && cur.text && hops < max) {
     const asin = core.amazonAsin(cur.url) || core.amazonAsinFromHtml(cur.text);
     if (asin) break;
-    const next = core.redirectTargetFromHtml(cur.text, cur.url);
+    /* وجهة التحويل ممكن تكون intent:// (أمازون على أندرويد) — بتتحوّل لرابط http(s) قبل الطلب */
+    const next = core.httpTarget(core.redirectTargetFromHtml(cur.text, cur.url));
     if (!next || next === cur.url) break;
     cur = await fetchPage(next);
     hops += 1;

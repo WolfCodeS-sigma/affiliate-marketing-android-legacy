@@ -77,7 +77,8 @@ test('التنزيل: fetch للصور + addFiles + وسم الجديد بمفت
   assert.match(body, /fetch\(u,\{mode:'cors',credentials:'omit'\}\)/);
   assert.match(body, /files\.push\(new File\(\[b\]/);
   assert.match(body, /addFiles\(files\);/);
-  assert.match(body, /return cmpCardTagNew\(before,key\);/);
+  /* مفتاحين: رابط المستخدم + الرابط النهائي بعد التحويل (بند ١ في 20g) */
+  assert.match(body, /return cmpCardTagNew\(before,\[key,String\(c\.keyResolved\|\|''\)\]\);/);
   assert.match(body, /\.slice\(0,8\)/);
 });
 
