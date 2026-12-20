@@ -3313,14 +3313,16 @@ function cmpCardRemove(i){
 }
 /* تنزيل صور المنتج فعلياً من روابطها وتوسيمها بمفتاح سلة الكارت (قرار المستخدم ٢٠ ديسمبر ٢٠٢٦).
    الصور بتنزل من جهاز المستخدم وقت الطلب، والوسم بعد ما addFiles تخلص — الصور الجديدة بس، مش القديمة. */
-function cmpCardTagNew(from,key){
+function cmpCardTagNew(from,keys){
+  var list=(Array.isArray(keys)?keys:[keys]).map(function(x){return String(x||'')}).filter(Boolean);
+  var key=list[0]||'',alt=list[1]||'';
   return new Promise(function(resolve){
     var tries=0;
     (function poll(){
       tries++;
       if(IMGS.length>from||tries>25){
         var tagged=0;
-        for(var k=from;k<IMGS.length;k++){if(IMGS[k]){IMGS[k].offer=String(key||'');tagged++}}
+        for(var k=from;k<IMGS.length;k++){if(IMGS[k]){IMGS[k].offer=key;if(alt)IMGS[k].offerAlt=alt;tagged++}}
         if(tagged){try{scheduleImagePersistence(0)}catch(e){}}
         resolve(tagged);return;
       }
@@ -3352,7 +3354,7 @@ function cmpCardPullImages(i){
   return chain.then(function(){
     if(!files.length){c.status='تعذر تنزيل صور المتجر — ارفعها يدوياً';cmpCardsRender();return 0}
     addFiles(files);
-    return cmpCardTagNew(before,key);
+    return cmpCardTagNew(before,[key,String(c.keyResolved||'')]);
   }).then(function(n){
     c.status=n?('اتنزلت '+n+' صورة في سلة الكارت') : 'الصور مش اتضافت';
     cmpCardsSave();cmpCardsRender();
@@ -3380,6 +3382,9 @@ function cmpCardFetch(i){
     c.images=Array.isArray(r.images)?r.images.slice(0,24):[];
     /* مفتاح سلة العرض: نفس مفتاح جدول المقارنة (المتجر + رابط الصفحة) عشان الصور تلاقي سلها */
     c.key=offerKeyOf({offer:o});
+    /* مفتاح تاني بالرابط النهائي بعد التحويل (قرار المستخدم ٢٠ ديسمبر ٢٠٢٦): لو العرض اتحفظ برابط
+       التحويل الأصلي أو بالرابط الكنسي، الصور بتلاقي سلها في الحالتين. */
+    c.keyResolved=offerKeyOf({offer:{store:o.store,url:String((r.page&&r.page.url)||r.readUrl||url)}});
     c.status='اتقرأت'+(c.images.length?(' — '+c.images.length+' صورة على الصفحة'):'');
     cmpCardsSync();cmpCardsRender();
     if(c.images.length)return cmpCardPullImages(i);
@@ -5395,8 +5400,8 @@ function offerBaskets(){
   /* توصية قصيرة لكل عرض من سطور التوصية اللي الموديل كتبها (CMP.cats) — للشارة في صف الفيديو */
   try{(CMP.cats||[]).forEach(function(line,i){if(out[i+1])out[i+1].rec=String(line||'').trim().slice(0,46)})}catch(e){}
   (IMGS||[]).forEach(function(it,ix){
-    var k=String((it&&it.offer)||''),slot=null,i;
-    for(i=0;i<out.length;i++)if(out[i].key===k){slot=out[i];break}
+    var k=String((it&&it.offer)||''),ka=String((it&&it.offerAlt)||''),slot=null,i;
+    for(i=0;i<out.length;i++)if(out[i].key===k||(ka&&out[i].key===ka)){slot=out[i];break}
     if(!slot)slot=out[0];
     slot.items.push(ix);
   });
