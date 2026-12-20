@@ -5031,8 +5031,37 @@ function persistImageSnapshot(snapshot){
     return rows;
   })().then(async function(rows){var db=await openImageDB();return new Promise(function(resolve,reject){var tx=db.transaction(IMAGE_DB_STORE,'readwrite'),os=tx.objectStore(IMAGE_DB_STORE);os.clear();rows.forEach(function(row){os.put(row)});tx.oncomplete=function(){resolve()};tx.onerror=function(){reject(tx.error||new Error('فشل حفظ الصور'))};tx.onabort=function(){reject(tx.error||new Error('تم إلغاء حفظ الصور'))}})});
 }
-function scheduleImagePersistence(){
-  clearTimeout(imagePersistTimer);var gen=imageGen;imagePersistTimer=setTimeout(function(){var snapshot=IMGS.slice();imagePersistChain=imagePersistChain.then(function(){if(gen!==imageGen)return;return persistImageSnapshot(snapshot)}).catch(function(e){logEvent('error',(e&&e.message)||e,'image-indexeddb');toast('تعذر حفظ الصور محلياً. تحقق من مساحة التخزين.','err')})},450);
+/* مرحلة الصورة (stage) في مكان واحد (قرار المستخدم ٢٠ ديسمبر ٢٠٢٦): الحقل ممكن يكون رقم أو نص أو فاضي
+   (فاضي = تلقائي). قبل كده كل مكان كان بيعمل Number(it.stage)، وNumber('')=0، فالصور المرفوعة اللي
+   مرحلتها «تلقائي» كانت بتتحسب «مشكلة» في مولّد صورة النتيجة وفي فحص المشكلة. الدالة دي هي المرجع
+   الوحيد: null يعني تلقائي، وغير كده 0..4. */
+function itemStageOf(it){
+  if(!it)return null;
+  var v=it.stage;
+  if(v==null||v==='')return null;
+  var n=Number(v);
+  return (isFinite(n)&&n>=0&&n<=4)?n:null;
+}
+/* ربط المرحلة بالـrole: المسارين (stage وrole) بيتفقوا دايماً بعد أي تغيير يدوي. */
+var STAGE_ROLE={0:'problem',1:'',2:'use',3:'result',4:'cta'};
+/* تغيير مرحلة صورة من الاستوديو: بيكتب stage رقمي + يظبط role يطابقه، وبيحفظ فوراً (من غير مهلة)
+   وبيعيد رسم المصغّرة عشان الشارة والاختيار يتغيّروا قدام المستخدم. */
+function setImageStage(i,value){
+  var it=IMGS[i];if(!it)return false;
+  var raw=(value==null?'':String(value)).trim();
+  if(raw===''){it.stage='';it.role='';}
+  else{
+    var n=Number(raw);
+    if(!isFinite(n)||n<0||n>4)return false;
+    it.stage=n;
+    it.role=STAGE_ROLE[n]||'';
+    if(n===1)it.fit='product';
+  }
+  scheduleImagePersistence(0);
+  return true;
+}
+function scheduleImagePersistence(delay){
+  clearTimeout(imagePersistTimer);var gen=imageGen,wait=(delay==null?450:Math.max(0,Number(delay)||0));imagePersistTimer=setTimeout(function(){var snapshot=IMGS.slice();imagePersistChain=imagePersistChain.then(function(){if(gen!==imageGen)return;return persistImageSnapshot(snapshot)}).catch(function(e){logEvent('error',(e&&e.message)||e,'image-indexeddb');toast('تعذر حفظ الصور محلياً. تحقق من مساحة التخزين.','err')})},wait);
 }
 async function restoreImages(){
   var db=await openImageDB(),rows=await new Promise(function(resolve,reject){var tx=db.transaction(IMAGE_DB_STORE,'readonly'),req=tx.objectStore(IMAGE_DB_STORE).getAll();req.onsuccess=function(){resolve(req.result||[])};req.onerror=function(){reject(req.error||new Error('تعذر قراءة الصور المحفوظة'))}});
@@ -5307,8 +5336,10 @@ $('#im-list').addEventListener('change',function(e){
   var kwEl=e.target.closest('[data-kw]');
   if(kwEl){var itk=IMGS[+kwEl.getAttribute('data-kw')];if(!itk)return;itk.kw=String(kwEl.value||'').trim();scheduleImagePersistence();renderImgs();return}
   var sel=e.target.closest('[data-stg]');if(!sel)return;
-  var it=IMGS[+sel.getAttribute('data-stg')];if(!it)return;
-  it.stage=sel.value===''?'':+sel.value;scheduleImagePersistence();vEst();
+  var idx=+sel.getAttribute('data-stg');
+  if(!setImageStage(idx,sel.value))return;
+  logEvent('info','مرحلة الصورة '+(idx+1)+' بقت '+(sel.value===''?'تلقائي':STAGES[+sel.value]),'image-stage');
+  renderImgs();vEst();
 });
 $('#im-file').addEventListener('change',function(){addFiles(this.files);this.value=''});
 $('#single-images-open-studio').addEventListener('click',function(){
@@ -5837,15 +5868,22 @@ function roundRectPath(g,x,y,w,h,r){
   r=Math.min(r,w/2,h/2);
   g.beginPath();g.moveTo(x+r,y);g.arcTo(x+w,y,x+w,y+h,r);g.arcTo(x+w,y+h,x,y+h,r);g.arcTo(x,y+h,x,y,r);g.arcTo(x,y,x+w,y,r);g.closePath();
 }
-/* RESULT_IMG: top half problem with badge, bottom half solution with badge, product photo small centered */
+/* RESULT_IMG: الطبقات التلاتة بتتختار من stage بتاع الصور نفسها (قرار المستخدم ٢٠ ديسمبر ٢٠٢٦):
+   النصف العلوي = صورة مرحلة «المشكلة»، النصف السفلي = صورة مرحلة «الاستخدام»، والطبقة الأمامية في السنتر
+   = صورة مرحلة «المنتج» حصراً. قبل كده «المنتج» كان أول صورة مرفوعة بأي مرحلة (فممكن تكون صورة المشكلة)،
+   و«الحل» كان بيقبل صورة مرحلة النتيجة كمان، والفحص بـNumber(stage) كان بيعتبر المرحلة الفاضية = مشكلة. */
+function pickStageImage(stage,exclude){
+  var i,it;
+  for(i=0;i<IMGS.length;i++){it=IMGS[i];if(!it||it.compose||it.collage)continue;if(exclude&&exclude.indexOf(it)>=0)continue;if(itemStageOf(it)===stage)return it}
+  return null;
+}
 function composeResultImage(){
-  var real=null,prob=null,sol=null,i,it;
-  for(i=0;i<IMGS.length;i++){it=IMGS[i];if(!real&&!it.gen&&!it.compose&&!it.collage)real=it}
-  for(i=0;i<IMGS.length;i++){it=IMGS[i];if(!prob&&it!==real&&Number(it.stage)===0)prob=it}
-  for(i=0;i<IMGS.length;i++){it=IMGS[i];if(it===real||it===prob||it.compose||it.collage)continue;if(it.role==='use'||Number(it.stage)===2||it.role==='result'||Number(it.stage)===3){sol=it;break}}
-  if(!real)return {error:'محتاج صورة المنتج الحقيقية مرفوعة في الاستوديو الأول'};
-  if(!prob)return {error:'محتاج صورة المشكلة الأول'};
-  if(!sol)return {error:'محتاج صورة الحل — اضغط صورة الاستخدام أو صورة النتيجة الأول'};
+  var prob=pickStageImage(0)||(function(){for(var i=0;i<IMGS.length;i++){var x=IMGS[i];if(x&&x.role==='problem'&&!x.compose&&!x.collage)return x}return null})(),
+      sol=pickStageImage(2)||(function(){for(var i=0;i<IMGS.length;i++){var x=IMGS[i];if(x&&(x.role==='use'||x.role==='use2')&&!x.compose&&!x.collage)return x}return null})(),
+      real=pickStageImage(1)||(function(){for(var i=0;i<IMGS.length;i++){var x=IMGS[i];if(!x||x.compose||x.collage)continue;if(itemStageOf(x)!=null)continue;if(x===prob||x===sol)continue;if(!x.gen)return x}return null})();
+  if(!real)return {error:'محتاج صورة مرحلة «المنتج» في الاستوديو الأول (حدّد مرحلة صورة المنتج من القائمة تحت الصورة)'};
+  if(!prob)return {error:'محتاج صورة مرحلة «المشكلة» الأول (حدّد مرحلة صورة المشكلة من الاستوديو)'};
+  if(!sol)return {error:'محتاج صورة مرحلة «الاستخدام» — اضغط صورة الاستخدام أو حدّد مرحلة صورة الاستخدام من الاستوديو'};
   var W=1080,H=1920,c=mkCanvas(W,H),g=c.getContext('2d');
   g.fillStyle='#0b1410';g.fillRect(0,0,W,H);
   var pad=Math.round(W*.035),gap=Math.round(W*.022);
@@ -5877,7 +5915,7 @@ function imgLineOf(r,role){
   var ln=(r&&r.imgLines&&r.imgLines[role.idx]!=null)?Number(r.imgLines[role.idx]):LINE_OF_ROLE[role.id];
   return (ln>=0&&ln<=4)?ln:null;
 }
-function imgHasProblem(){return (IMGS||[]).some(function(it){return Number(it.stage)===0})}
+function imgHasProblem(){return (IMGS||[]).some(function(it){return itemStageOf(it)===0||it.role==='problem'})}
 /* الاسم والنوع اللي لازم يدخلوا في كل برومبت صورة وفي كل بحث صور — من التحليل مش من نص السطر لوحده. */
 function imageProductBrief(r){
   var name=String((r&&(r.product_name||r.product))||'').trim();
@@ -6510,15 +6548,19 @@ var CAPTION={size:.068,fill:'#fff',stroke:'#10241d',y:.84};/* the one caption st
 var PT_STYLE={general:{size:1,pal:null},affiliate:{size:.94,pal:'blue'},furniture:{size:1.07,pal:'green'},service:{size:.97,pal:'violet'}};
 function ptStyle(ptp){try{if(store.get('aff_ptstyle',0)!==1)return null}catch(e){return null}return PT_STYLE[ptp]||null}
 function moveEase(u){u=clampN(u,0,1);return .55*u+.45*Math.pow(u,8)}/* steady, then accelerating over the last frames before the cut */
-function isProductItem(it){return !!(it&&(it.cut||it.role==='use'||it.role==='result'))}
+function isProductItem(it){
+  if(!it)return false;
+  var st=itemStageOf(it);
+  if(st!=null)return st===1;                 /* المرحلة المختارة يدوياً في الاستوديو هي الحكم */
+  return !!(it.cut||it.role==='use'||it.role==='result');
+}
 /* صورة مشكلة/استخدام (مولّدة أو معلّمة بمرحلة المشكلة): دي بتتعرّض في المشهد الافتتاحي بس (قرار ١٦ ديسمبر ٢٠٢٦). */
 var HOOK_IMG_MAX=3.0;
 function isHookImage(it){
   if(!it)return false;
   if(it.role==='problem'||it.role==='use')return true;
-  /* stage فاضي (صور المستخدم المرفوعة) مش معناه مرحلة المشكلة: Number('') = 0، فالفحص صريح */
-  var st=it.stage;
-  return !(st==null||st==='')&&Number(st)===0;
+  /* stage فاضي (صور المستخدم المرفوعة) مش معناه مرحلة المشكلة: الفحص صريح عبر itemStageOf */
+  return itemStageOf(it)===0;
 }
 function isProductPhoto(it){return !isHookImage(it)}
 /* ٣) صور المشكلة/الاستخدام بتتحصر في المشهد الافتتاحي، وأي مرحلة تانية بتاخد صور منتج بس.
@@ -6682,7 +6724,8 @@ function assignStages(items,opener,log,lines){
   var st=[[],[],[],[],[]],U=[],i,rm={problem:0,use:2,result:3,cta:4};
   var LN=(lines&&lines.length)?lines.map(function(t){return String(t==null?'':t)}):null;
   items.forEach(function(it,ix){
-    if(it.stage!=null&&it.stage!==''&&it.stage>=0&&it.stage<=4)st[+it.stage].push(ix);/* the stage chosen on the image wins */
+    var chosen=itemStageOf(it);
+    if(chosen!=null)st[chosen].push(ix);/* the stage chosen on the image wins (٠..٤، و'' يعني تلقائي) */
     else if(it.role&&rm[it.role]!=null)st[rm[it.role]].push(ix);
     else if(it.cut)st[1].push(ix);
     /* بند 81: الصورة اللي ليها سطر أو كلمة مفتاحية بتتحط في السطر بتاعها، مش بترتيب الرفع */
@@ -6756,6 +6799,51 @@ function fitStageFloors(edges,stages,total){
   e2[e2.length-1]=total;
   return {edges:e2,ok:!over,need:sumF};
 }
+/* نصيب مرحلة «المنتج» من زمن الفيديو (قرار المستخدم ٢٠ ديسمبر ٢٠٢٦): لا يقل عن ٦٠٪ من إجمالي المدة.
+   التوزيع القديم (16/18/24/24/18٪) كان بيدي المنتج ١٨٪ بس، والمشكلة والاستخدام أكتر منه.
+   الدالة بتاخد الحدود بعد fitStageFloors وبترجّع حدود جديدة: المنتج ٦٠٪ على الأقل، والباقي بيتوزّع
+   على المراحل التانية بنفس نسبها مع حد أدنى لقطة قصيرة لكل صورة. لو الوقت مش كفّي (كل مرحلة عندها
+   صور كتير والحد الأدنى بيزيد عن ٤٠٪)، المنتج بياخد الفاضل وبنرجّع ok=false عشان التقرير يحذّر. */
+var PRODUCT_SHARE_MIN=.60;
+function ensureProductShare(edges,stages,total){
+  var n=5;
+  if(!(total>0))return {edges:edges,changed:false,ok:true,share:0};
+  var prodDur=edges[2]-edges[1],need=total*PRODUCT_SHARE_MIN;
+  if(prodDur>=need-1e-9)return {edges:edges,changed:false,ok:true,share:prodDur/total};
+  var floors=[0,0,0,0,0],others=0,s;
+  for(s=0;s<n;s++){if(s===1)continue;floors[s]=(stages[s]&&stages[s].length)?stages[s].length*SHOT_MIN:0;others+=floors[s]}
+  var rest=total-need,ok=others<=rest+1e-9,dur=[],cur=[],curOther=0;
+  for(s=0;s<n;s++){cur[s]=edges[s+1]-edges[s];if(s!==1)curOther+=cur[s]}
+  for(s=0;s<n;s++)dur[s]=0;
+  if(ok){
+    dur[1]=need;
+    var used=0;
+    for(s=0;s<n;s++){if(s===1)continue;dur[s]=Math.max(floors[s],rest*(curOther>1e-9?cur[s]/curOther:.25));used+=dur[s]}
+    var k=used>1e-9?rest/used:1;
+    for(s=0;s<n;s++)if(s!==1)dur[s]=Math.max(floors[s],dur[s]*k);
+    used=0;for(s=0;s<n;s++)if(s!==1)used+=dur[s];
+    if(used>rest+1e-9){
+      ok=false;
+      var kk=(total-need)/used;
+      for(s=0;s<n;s++)if(s!==1)dur[s]=dur[s]*kk;
+      dur[1]=total;for(s=0;s<n;s++)if(s!==1)dur[1]-=dur[s];
+      if(dur[1]<SHOT_MIN)dur[1]=SHOT_MIN;
+    }
+  }else{
+    for(s=0;s<n;s++)if(s!==1)dur[s]=floors[s];
+    dur[1]=Math.max(SHOT_MIN,total-others);
+  }
+  /* المنتج لازم يظهر قبل PRODUCT_BY ثانية (قاعدة قديمة لسه شغالة): وقت المشكلة الزيادة بيتنقل للمنتج،
+     فالنصيب بيزيد مش بيقل. */
+  if(dur[0]>PRODUCT_BY&&total>PRODUCT_BY+SHOT_MIN){
+    dur[1]+=dur[0]-PRODUCT_BY;dur[0]=PRODUCT_BY;
+  }
+  var acc=0,e2=[0];
+  for(s=0;s<n;s++){acc+=dur[s];e2.push(s===n-1?total:acc)}
+  for(var i=1;i<e2.length;i++)if(e2[i]<=e2[i-1])e2[i]=e2[i-1]+1e-6;
+  e2[e2.length-1]=total;
+  return {edges:e2,changed:true,ok:ok,share:(e2[2]-e2[1])/total};
+}
 /* Cut one stage into shots of 1.0-1.8 s (the measured median of the reference videos is 1.0-1.8 s): the last narration pause inside [t0+1.0, t0+1.75], else a cut at 1.8 s. The very first shot of the video is shorter (SHOT_OPEN) so the opening is faster than the rest. 2.5 s stays a hard ceiling that a single short stage may still reach. A short tail joins the shot before it or splits with it. */
 function cutStage(a,b,beats,open){
   var edges=[a],t0=a;
@@ -6812,6 +6900,13 @@ function planShots(o){
   var fit=fitStageFloors(edges,stages,total);
   edges=fit.edges;
   if(!fit.ok)warn.push('الصور أكتر من الوقت: محتاجة '+(fit.need/total).toFixed(2)+'× طول الفيديو عشان كل صورة تاخد '+SHOT_MIN+' ث على الأقل');
+  /* قرار المستخدم ٢٠ ديسمبر ٢٠٢٦: مرحلة المنتج ٦٠٪ من الفيديو على الأقل */
+  var share=ensureProductShare(edges,stages,total);
+  if(share.changed){
+    edges=share.edges;
+    log.push('مرحلة '+STAGES[1]+' خدت '+Math.round(share.share*100)+'% من الفيديو ('+((edges[2]-edges[1]).toFixed(1))+' ث) — الحد الأدنى '+Math.round(PRODUCT_SHARE_MIN*100)+'%');
+    if(!share.ok)warn.push('مرحلة '+STAGES[1]+' خدت '+Math.round(share.share*100)+'% بس من الفيديو: باقي المراحل عندها صور كتير وكل صورة محتاجة '+SHOT_MIN+' ث على الأقل');
+  }
   var out=[],appear={},prevType=null,lastKindOfImg={},tbl=[];
   for(var s=0;s<5;s++){
     var L=stages[s];
@@ -8833,14 +8928,18 @@ function collageItems(items,shape){
   if(!collageAllowed(shape))return items.slice();
   var smallN=items.filter(function(it){return it&&it.c&&it.c.width<COLLAGE_SMALL}).length;
   /* صورة صغيرة واحدة ما تخليش الدفعة كلها ربعة: الربعة لما الدفعة كبيرة أو أغلب الصور صغيرة */
-  var per=(n>=COLLAGE_MANY||smallN*2>=n)?4:2;
-  if(per===4&&n<4)per=2;
-  var groups=Math.floor(n/per);if(!groups)return items;
+  /* الصور اللي ليها مرحلة صريحة (مشكلة/استخدام/نتيجة/دعوة) ما بتدخلش كولاج: الكولاج بيفقد المرحلة
+     فتتحسب منتج، وده كان بيخلي صورة المشكلة تظهر كمنتج في نص الفيديو (قرار المستخدم ٢٠ ديسمبر ٢٠٢٦). */
+  var pool=items.filter(function(it){return !it||itemStageOf(it)==null});
+  var pn=pool.length;if(pn<2)return items.slice();
+  var per=(pn>=COLLAGE_MANY||smallN*2>=pn)?4:2;
+  if(per===4&&pn<4)per=2;
+  var groups=Math.floor(pn/per);if(!groups)return items.slice();
   /* أول عرض لكل صورة يبقى الصورة كاملة لوحدها، والكولاج للتكرار بعد كده بس */
   var out=items.slice();
   for(var g=0;g<groups;g++){
-    var grp=items.slice(g*per,(g+1)*per);
-    out.push({id:'collage-'+(g+1),c:collageCanvas(grp),cut:false,fit:(grp[0]&&grp[0].fit)||'product',zoom:1,role:(grp[0]&&grp[0].role)||'',th:(grp[0]&&grp[0].th)||'',collage:true,src:grp.map(function(x){return x&&x.id})});
+    var grp=pool.slice(g*per,(g+1)*per);
+    out.push({id:'collage-'+(g+1),c:collageCanvas(grp),cut:false,fit:(grp[0]&&grp[0].fit)||'product',zoom:1,role:(grp[0]&&grp[0].role)||'',stage:(grp[0]&&grp[0].stage==null?'':grp[0].stage),th:(grp[0]&&grp[0].th)||'',collage:true,src:grp.map(function(x){return x&&x.id})});
   }
   return out;
 }

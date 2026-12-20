@@ -39,7 +39,7 @@ test('1: وصف الـbuyer بيتنقل للتحليل لو المحتوى ما
 /* ---------- 2) تغطية مرحلة الدعوة ---------- */
 const STAGES = ['المشكلة', 'المنتج', 'الاستخدام', 'النتيجة', 'الدعوة'];
 const assign = new Function('STAGES', 'normAr', 'kwScore',
-  'return ' + grab('assignStages'))(STAGES, t => String(t || '').toLowerCase(), () => 0);
+  grab('itemStageOf') + '\nreturn ' + grab('assignStages'))(STAGES, t => String(t || '').toLowerCase(), () => 0);
 
 test('2: مرحلة الدعوة بتاخد صورة النتيجة لو فاضية', () => {
   const st = assign([{ stage: 0 }, { stage: 1 }, { stage: 3 }], null, [], null);

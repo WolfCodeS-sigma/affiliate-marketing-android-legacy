@@ -68,7 +68,7 @@ test('2: extra الزاوية التانية مختلف فعلاً عن extra ا
 /* ---------- 3) صور المستخدم في مرحلة المنتج ---------- */
 const STAGES = ['المشكلة', 'المنتج', 'الاستخدام', 'النتيجة', 'الدعوة'];
 const assign = new Function('STAGES', 'normAr', 'kwScore',
-  'return ' + grab('assignStages'))(STAGES, t => String(t || '').toLowerCase(), () => 0);
+  grab('itemStageOf') + '\nreturn ' + grab('assignStages'))(STAGES, t => String(t || '').toLowerCase(), () => 0);
 
 test('3: الصور المرفوعة بتروح كلها لمرحلة المنتج، مش موزعة على المراحل الفاضية', () => {
   const st = assign([{}, {}, {}], null, [], ['أ', 'ب', 'ج', 'د', 'ه']);
