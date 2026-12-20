@@ -1686,7 +1686,7 @@ var STR_KEYS=['price_short','fb_reply','scene1','scene2','scene3','scene4','scen
 var SCHEMA=(function(){
   var p={reason:str(),price_summary:str()};
   STR_KEYS.forEach(function(k){p[k]=str()});
-  ['keywords','hooks','image_prompts'].forEach(function(k){p[k]={type:'ARRAY',items:str()}});
+  ['keywords','hooks','image_prompts','offer_badges'].forEach(function(k){p[k]={type:'ARRAY',items:str()}});
   /* image_lines: رقم السطر اللي كل صورة بتخدمه. الدور بيحدد المرحلة، والسطر بيحدد الكلام اللي الصورة بتشرحه. */
   p.image_lines={type:'ARRAY',items:str()};
   /* shot_words: كلمة مستقلة لكل مشهد، من موضوع كلامه ومختلفة عن نص الجملة، بتظهر كبيرة لوحدها. */
@@ -2024,6 +2024,7 @@ function buildPrompt(product,offers,s,aff,buyer,mode,ptp,rate,targetSecs,picked,
     '- السكريبت الصوتي (scene1..scene5 وtts1..tts5) والكابشنات الأربعة (fb/tt/ig/yt) والتعليق الأول (fb_pinned) كلهم لازم يذكروا **كل عرض بالاسم** زي ما هو مكتوب في «العروض المقروءة» فوق، ويحددوا حالة الاستخدام اللي يناسبه بوضوح: مين يشتري ده وليه، ومين يشتري التاني وليه، بسبب عملي مبني على الأرقام الموثقة (السعر، التقييم، عدد المواصفات، طريقة الاستخدام) — الهدف إن المشتري يعرف يختار صح فمفيش مرتجع.\n'+
     '- ممنوع الوصف العام زي «المنتجين كويسين» أو «الاختيار صعب» أو كلام من غير اسم، وممنوع فائز مطلق أو كلمة «الأفضل»، وممنوع ترتيب «الأول/التاني» كأنه ترتيب فوز.\n'+
     '- التوصية جملة واحدة قصيرة لكل عرض في كل نص، والاسم زي ما هو مكتوب في بيانات العرض من غير ترجمة ولا اختصار ولا تحويل.\n'+
+    '- offer_badges: شارة قصيرة جداً لكل عرض بالترتيب، من ٢ إلى ٤ كلمات بس بالشكل «اسم البراند أو المنتج — الاستخدام اللي يناسبه» (مثال: «فيلدا — للمواصفات والمتانة»، «الوطنية — للسعر والسعة»). ممنوع فيها أرقام سعر أو إيموجي أو جملة كاملة، وواحدة لكل عرض في نفس ترتيب العروض فوق.\n'+
     (condInfo&&condInfo.images&&condInfo.images.length?('  سلة صور كل عرض (الصور اللي المستخدم رفعها لكل منتج، والفيديو بيعرضها في صفوف منفصلة): '+condInfo.images.map(function(x){return 'العرض '+(x.index||'')+(x.label?(' («'+x.label+'»)'):'')+': '+(x.count||0)+' صورة'}).join(' · ')+'. اكتب كلام كل منتج بحيث يناسب صوره هو، وممنوع تحكي عن منتج وتستخدم صور منتج تاني.'):'')):'';
   var matPicked=condMode?{offer:{specs:(condInfo&&condInfo.specs)||[]}}:picked;
   var matLine=materialLine(offers,matPicked);
@@ -3390,7 +3391,7 @@ function analyze(){
       var rec={
         id:'c'+Date.now(),date:new Date().toISOString(),product:product,mode:mode,cond:condRun,platform:plat,link:analysisLink,notes:bl.notes.concat((!link&&analysisLink)?['مفيش رابط في خانة الشراء: التعليق والرد والردود اتبنوا من غير أي رابط. اللينك اللي فوق هو صفحة العرض اللي اتقرت للتحليل بس، مش رابط نشر.']:[]),
         reason:mode==='single'?String(r.reason||'').trim():(condRun?'توصية مشروطة حسب الاستخدام — مفيش فائز مطلق، وكل عرض ليه استخدام بيناسبه (السطور تحت).':((function(){var pk=cmpPickedRow();return pk?window.WOLF_COMPARE.reasonLine(Object.assign({},CMP.last,{row:pk}),pk.offer.storeName):''})())),reasonCats:(mode==='single'?[]:reasonSplit.cats),price:(mode!=='single'&&pickedOffer&&(pickedOffer.offer||{}).price!=null?String(pickedOffer.offer.price)+' جنيه':(r.price_summary||'')),priceShort:(mode!=='single'&&pickedOffer&&(pickedOffer.offer||{}).price!=null?String(pickedOffer.offer.price)+' جنيه':String(r.price_short||'').trim()),buyer:buyer,
-        keywords:arrN(r.keywords,5).filter(Boolean),hooks:arrN(r.hooks,3),hook:0,imgPrompts:arrN(r.image_prompts,3).filter(Boolean),shotWords:arrN(r.shot_words,5).map(function(x){var w=String(x==null?'':x).trim();return shotWordAllowed(w)?w:''}),shotWordsAlt:arrN(r.shot_words_alt,10).map(function(x){var w=String(x==null?'':x).trim();return shotWordAllowed(w)?w:''}),imgLines:arrN(r.image_lines,3).map(function(x){var n=Number(String(x).replace(/[^0-9]/g,''));return (n>=0&&n<=4)?n:null}),
+        keywords:arrN(r.keywords,5).filter(Boolean),hooks:arrN(r.hooks,3),offerBadges:arrN(r.offer_badges,3).map(function(x){return String(x==null?'':x).trim()}),hook:0,imgPrompts:arrN(r.image_prompts,3).filter(Boolean),shotWords:arrN(r.shot_words,5).map(function(x){var w=String(x==null?'':x).trim();return shotWordAllowed(w)?w:''}),shotWordsAlt:arrN(r.shot_words_alt,10).map(function(x){var w=String(x==null?'':x).trim();return shotWordAllowed(w)?w:''}),imgLines:arrN(r.image_lines,3).map(function(x){var n=Number(String(x).replace(/[^0-9]/g,''));return (n>=0&&n<=4)?n:null}),
         fb:caps[0],tt:caps[1],ig:caps[2],ytTitle:String(r.yt_title||'').trim(),ytDesc:caps[3],keyword:String(r.ig_keyword||'الرابط').trim(),offers:offers,noPrice:!!pcfg.noPrice,ptp:effPtype(mode),dp:effDplat(mode),productName:String(r.product_name||'').trim(),productDesc:P(r.product_desc,0),visualProductDesc:String(r.visual_product_desc||'').trim(),angle:String(r.marketing_angle||'').trim(),postTime:String(r.post_time||'').trim(),
         pin:pin,pinReply:pinReply,scenes:scenes,tts:tts,ov:ovAll,script:scenes.join('\n'),
         replies:replies
@@ -5086,10 +5087,10 @@ var OFFER_NONE='',activeOfferKey=OFFER_NONE;
 function offerKeyOf(row){var o=(row&&row.offer)||{};return String(o.store||'')+'|'+String(o.url||o.title||'')}
 function offerBaskets(){
   var rows=[];try{rows=cmpReadableRows().slice(0,CMP_COND_MAX)}catch(e){rows=[]}
-  var out=[{key:OFFER_NONE,label:'بدون عرض (عام)',short:'عام',rec:'',items:[]}];
+  var out=[{key:OFFER_NONE,label:'بدون عرض (عام)',short:'عام',rec:'',pos:0,items:[]}];
   rows.forEach(function(r,i){
     var o=r.offer||{},t=String(o.title||'').trim(),name=String(o.storeName||PLAT[o.store]||o.store||'عرض');
-    out.push({key:offerKeyOf(r),label:(i+1)+') '+name+' — '+(t.length>34?t.slice(0,34)+'…':t),short:name,rec:'',items:[]});
+    out.push({key:offerKeyOf(r),label:(i+1)+') '+name+' — '+(t.length>34?t.slice(0,34)+'…':t),short:name,rec:'',pos:i+1,items:[]});
   });
   /* توصية قصيرة لكل عرض من سطور التوصية اللي الموديل كتبها (CMP.cats) — للشارة في صف الفيديو */
   try{(CMP.cats||[]).forEach(function(line,i){if(out[i+1])out[i+1].rec=String(line||'').trim().slice(0,46)})}catch(e){}
@@ -7307,29 +7308,52 @@ function clipTextTo(ctx,text,maxW){
   while(t.length>1&&ctx.measureText(t+'…').width>maxW)t=t.slice(0,-1);
   return t+'…';
 }
+/* نص شارة الصف: ٢ إلى ٤ كلمات بس (قرار المستخدم ٢٠ ديسمبر ٢٠٢٦: «فيلدا — للمواصفات والمتانة»).
+   المصدر الأول: حقل offer_badges اللي الموديل بيكتبه في وضع التوصية المشروطة. لو مش موجود:
+   اسم المتجر المختصر + وسم قصير مشتق من سطر التوصية. مفيش أرقام سعر ولا جملة طويلة. */
+var ROW_BADGE_WORDS=4;
+var ROW_TAG_RULES=[
+  [/سعر|أرخص|ارخص|ميزاني|توفير|رخيص/, 'للسعر'],
+  [/مواصف/, 'للمواصفات'],
+  [/متان|جودة|خامة|قوة/, 'والمتانة'],
+  [/سعة|حجم|كبر|واسع/, 'والسعة'],
+  [/تقييم|سمعة|شعبية/, 'للتقييم'],
+  [/ضمان|خدمة|دعم/, 'للضمان'],
+  [/شاق|استخدام|تحمّل|تحمل/, 'للاستخدام الشاق']
+];
+function rowTagOf(rec){
+  var t=String(rec||''),out=[];
+  ROW_TAG_RULES.forEach(function(r){if(r[0].test(t)&&out.indexOf(r[1])<0)out.push(r[1])});
+  return out.slice(0,2).join(' ');
+}
+function shortBadgeText(text){
+  var t=String(text==null?'':text).replace(/[\r\n]+/g,' ').replace(/[0-9٠-٩]+/g,' ').replace(/\s+/g,' ').trim();
+  if(!t)return '';
+  var parts=t.split(' ').filter(Boolean);
+  if(parts.length>ROW_BADGE_WORDS)parts=parts.slice(0,ROW_BADGE_WORDS);
+  return parts.join(' ').replace(/[\s—\-]+$/,'').trim();
+}
+function badgeForOffer(row){
+  if(!row)return '';
+  var fromModel=shortBadgeText(row.badge);
+  if(fromModel)return fromModel;
+  var name=String(row.label||'').trim(),tag=shortBadgeText(rowTagOf(row.rec));
+  return shortBadgeText(name+(tag?(' — '+tag):''));
+}
+/* الشارة في الزاوية العلوية اليمين من الصف — بعيدة تماماً عن سنتر الشاشة (0.50H) المحجوز للكلمة الكبيرة */
 function drawRowBadge(ctx,W,H,row,mg,y,rh){
-  var name=String((row&&row.label)||''),rec=String((row&&row.rec)||'').trim();
-  var fs=Math.round(Math.min(W*.034,rh*.10)),fs2=Math.round(fs*.78);
-  var maxW=W-mg*2-fs*2;
+  var text=badgeForOffer(row);
+  if(!text)return;
+  var fs=Math.round(Math.min(W*.032,rh*.10)),maxW=(W-mg*2)*.72;
   ctx.save();
   ctx.font='800 '+fs+'px '+FONT;
-  var t1=clipTextTo(ctx,name,maxW);
-  var w1=ctx.measureText(t1).width;
-  ctx.font='600 '+fs2+'px '+FONT_TEXT;
-  var t2=rec?clipTextTo(ctx,rec,maxW):'';
-  var w2=t2?ctx.measureText(t2).width:0;
-  var bw=Math.min(maxW+fs*1.4,Math.max(w1,w2)+fs*1.4),bh=fs*1.5+(t2?fs2*1.5:0);
-  var bx=mg+fs*.5,by=y+rh-bh-fs*.5;
-  ctx.fillStyle='rgba(9,20,16,.80)';roundRectPath(ctx,bx,by,bw,bh,Math.min(bh/2,fs*.9));ctx.fill();
+  var t1=clipTextTo(ctx,text,maxW);
+  var tw=ctx.measureText(t1).width,bw=tw+fs*1.6,bh=fs*1.9;
+  var bx=W-mg-fs*.5-bw,by=y+fs*.5;
+  ctx.fillStyle='rgba(9,20,16,.80)';roundRectPath(ctx,bx,by,bw,bh,Math.min(bh/2,fs*.95));ctx.fill();
   ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='#fff';
-  ctx.font='800 '+fs+'px '+FONT;
-  if(window.WOLF_BIDI&&WOLF_BIDI.ok())WOLF_BIDI.draw(ctx,t1,bx+bw/2,by+fs*.85,{align:'center',fill:'#fff'});
-  else ctx.fillText(t1,bx+bw/2,by+fs*.85);
-  if(t2){
-    ctx.font='600 '+fs2+'px '+FONT_TEXT;ctx.fillStyle='rgba(255,255,255,.86)';
-    if(window.WOLF_BIDI&&WOLF_BIDI.ok())WOLF_BIDI.draw(ctx,t2,bx+bw/2,by+fs*1.5+fs2*.9,{align:'center',fill:'rgba(255,255,255,.86)'});
-    else ctx.fillText(t2,bx+bw/2,by+fs*1.5+fs2*.9);
-  }
+  if(window.WOLF_BIDI&&WOLF_BIDI.ok())WOLF_BIDI.draw(ctx,t1,bx+bw/2,by+bh/2,{align:'center',fill:'#fff'});
+  else ctx.fillText(t1,bx+bw/2,by+bh/2);
   ctx.restore();
 }
 function drawRows(ctx,W,H,t,xoff,alpha){
@@ -9160,7 +9184,9 @@ function getModel(voice,m,cfg){
   /* صفوف التوصية المشروطة (قرار المستخدم ٢٠ ديسمبر ٢٠٢٦): كل عرض مقروء في صف بصور سلته هو،
      وأقصى ٣ صفوف. الصفوف بتبني من IMGS نفسها مش من vItems، فالكولاج ما بيخلطش صور عرضين. */
   var rowList=offerBaskets().filter(function(b){return b.key!==OFFER_NONE&&b.items.length}).map(function(b){
-    return {key:b.key,label:b.short,rec:b.rec,items:b.items.map(function(ix){return IMGS[ix]}).filter(Boolean)};
+    return {key:b.key,label:b.short,rec:b.rec,pos:b.pos||0,
+      badge:String((((state.last&&state.last.offerBadges)||[])[(b.pos||1)-1])||''),
+      items:b.items.map(function(ix){return IMGS[ix]}).filter(Boolean)};
   }).slice(0,3);
   var shots=planShots({total:m.total,items:vItems,bounds:m.bounds,beats:beatsOut,opener:cfg.opener,seed:seed,firstMove:cfg.firstMove,lines:scriptLines()});
   var emoPicks=(function(){var out=[],on=false;try{on=store.get('aff_emojilib',0)===1}catch(e){}
