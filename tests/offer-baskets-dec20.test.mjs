@@ -125,8 +125,10 @@ test('#o-imgshape فيه وضع الصفوف المتراصة، وIMG_SHAPES و�
 
 test('setCmpProfile بيحوّل الشكل لصفوف في التوصية المشروطة ويرجع للتقسيم في المقارنة العادية', () => {
   const body = grab('setCmpProfile');
-  assert.match(body, /key==='compare_conditional'&&shp\.value==='split'\)\{shp\.value='rows'/);
-  assert.match(body, /key!=='compare_conditional'&&shp\.value==='rows'\)\{shp\.value='split'/);
+  /* أوضاع العروض (مشروطة + بصرية مفتوحة) = صفوف متراصة، والمقارنة العادية = تقسيم */
+  assert.match(body, /var offersMode=\(key==='compare_conditional'\|\|key==='compare_open'\);/);
+  assert.match(body, /offersMode&&shp\.value==='split'\)\{shp\.value='rows'/);
+  assert.match(body, /!offersMode&&shp\.value==='rows'\)\{shp\.value='split'/);
 });
 
 test('getModel بيبني صف لكل عرض من سلة صوره (أقصى ٣ صفوف)', () => {
