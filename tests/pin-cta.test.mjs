@@ -59,6 +59,6 @@ test('البرومبت بيمنع العبارة في التعليق المثب�
 
 test('الفلتر متطبق على التعليقات الأربعة وتعليق المنشور', () => {
   /* توجيه ١٧ ديسمبر ٢٠٢٦: فلتر الادعاء بالفحص بيتطبق على تعليقات المفروشات بس */
-  assert.match(html, /\['fb','tt','ig','yt'\]\.forEach\(function\(k\)\{pin\[k\]=stripPinCTA\(P\(isFurnPath\?stripInspectionClaims\(pin\[k\]\):pin\[k\],3\)\)\}\);/);
+  assert.match(html, /\['fb','tt','ig','yt'\]\.forEach\(function\(k\)\{pin\[k\]=stripPinCTA\(P\(stripSysCounters\(isFurnPath\?stripInspectionClaims\(pin\[k\]\):pin\[k\]\),3\)\)\}\);/);
   assert.match(html, /pinned:stripPinCTA\(P\(o\.post_pinned,3\)\)/);
 });
