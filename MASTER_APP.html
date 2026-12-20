@@ -1642,19 +1642,24 @@ function affiliateCtaLine(index){
   return AFFILIATE_LINK_CTAS[((i%n)+n)%n];
 }
 /* الرد على التعليق في مسار الأفلييت: جملة السعر/الخصم + الرابط + الإفصاح. من غير رابط = رد فاضي. */
-function affiliateReplyText(link,cta){
+function affiliateReplyText(link,cta,price){
   var url=String(link||'').trim();
   if(!url)return '';
   var line=String(cta||'').trim()||affiliateCtaLine();
-  return [line,url,AFF_DISCLOSURE].join('\n');
+  var pr=String(price==null?'':price).trim();
+  return [line,url].concat(pr?[pr]:[]).concat([AFF_DISCLOSURE]).join('\n');
 }
-/* وضع التوصية المشروطة: الرد فيه اسم كل عرض ورابطه في سطر مستقل + الإفصاح */
+/* وضع المقارنة: الرد فيه اسم كل عرض وسعره ورابط الأفلييت المختصر بتاعه في سطر مستقل + الإفصاح
+   (قرار المستخدم ٢٠ ديسمبر ٢٠٢٦: أسعار العروض + روابط الأفلييت لكل عرض + جملة الإفصاح). */
 function affiliateOffersReplyText(offers,cta){
   var lines=[],list=Array.isArray(offers)?offers:[];
   list.forEach(function(o){
-    var name=String((o&&o.name)||'').trim(),url=String((o&&o.link)||'').trim();
+    var name=String((o&&o.name)||'').trim(),title=String((o&&o.title)||'').trim(),url=String((o&&o.link)||'').trim();
+    var price=String((o&&o.price)==null?'':(o&&o.price)).trim();
     if(!url)return;
-    lines.push((name?name+': ':'')+url);
+    var who=[name,title].filter(Boolean).join(' — ');
+    var head=(who?who+(price?(' — '+price+' جنيه'):''):(price?price+' جنيه':''));
+    lines.push((head?head+': ':'')+url);
   });
   if(!lines.length)return '';
   var head=String(cta||'').trim()||affiliateCtaLine();
@@ -3311,14 +3316,10 @@ function analyze(){
       else if(isAffReply){
         /* وضع التوصية المشروطة: اسم كل عرض ورابطه في سطر مستقل + الإفصاح */
         if(prof&&prof.reply==='offers'){
-          var offerRows=[];
-          if(CMP.last&&CMP.last.rows)CMP.last.rows.forEach(function(row){
-            var of=row&&row.offer;if(!of)return;
-            var ln=String(of.affLink||'').trim();
-            if(ln)offerRows.push({name:String(of.storeName||of.store||''),link:ln});
-          });
-          pinReply=affiliateOffersReplyText(offerRows);
-        }else pinReply=affiliateReplyText(link);
+          /* أسعار العروض + روابط الأفلييت المختصرة لكل عرض + الإفصاح (قرار المستخدم ٢٠ ديسمبر ٢٠٢٦) */
+          pinReply=affiliateOffersReplyText(cmpReplyOffers());
+          if(!pinReply)pinReply=affiliateReplyText(link);
+        }else pinReply=affiliateReplyText(link,null,(pickedOffer&&(pickedOffer.offer||{}).price!=null)?String(pickedOffer.offer.price):'');
       }
       else pinReply=String(r.fb_reply||'').trim()?distinctReply(pin.fb,fill(r.fb_reply),link):'';
       var code=aff&&!isUrl?aff:(!aff&&mode!=='single'&&plat==='noon'&&noon.length?noon[0]:'');
@@ -3330,10 +3331,14 @@ function analyze(){
       var scenes=stripForeignList(arrN([r.scene1,r.scene2,r.scene3,r.scene4,r.scene5],5),latinAllow),tts=arrN([r.tts1,r.tts2,r.tts3,r.tts4,r.tts5],5);
       /* الحلقة: لو الخاتمة بتعيد سؤال البداية، جملة الربط بتتصلح مرة واحدة قبل ما النتيجة تتحفظ */
       var loopP=fixLoopTail(s,scenes,tts,r);
+      /* الردود المقترحة بتاخد رابط الأفلييت المختصر (مش رابط صفحة العرض الطويل) — قرار المستخدم ٢٠ ديسمبر ٢٠٢٦ */
+      var replyLink=link||(condRun?cmpFirstAffLink():'');
+      var replyLinkIsUrl=/^https?:\/\//i.test(replyLink);
       var replies=(r.replies||[]).map(function(x){
         var t=fill(x.reply);
-        if(linkIsUrl&&link&&t.indexOf(link)<0)t+='\n'+link;
-        if(!link)t=stripDisclosure(t);
+        if(replyLink&&replyLink!==link){t=stripExternalLinks(String(t||'').split('{{LINK}}').join(replyLink)).split('{{LINK}}').join(replyLink)}
+        if(replyLinkIsUrl&&replyLink&&t.indexOf(replyLink)<0)t+='\n'+replyLink;
+        if(!replyLink)t=stripDisclosure(t);
         return {question:x.question||'',reply:t};
       });
       /* المفروشات 3 هاشتاجات، والباقي 7 (قرار المستخدم ١٥ ديسمبر ٢٠٢٦، والرقم اتغير لـ7 في ١٨ ديسمبر) */
@@ -3447,6 +3452,8 @@ async function cmpRun(){
       offers.push(read.ok&&read.offer?read.offer:cmpFailOffer(links[i],read.error));
     }
     CMP.offers=offers;
+    /* استرجاع روابط الأفلييت المحفوظة لكل عرض قبل أي رسم (إعادة المقارنة ما بتمسحش شغل المستخدم) */
+    restoreOfferAffLinks(offers);
     var score=window.WOLF_COMPARE.scoreOffers(offers);
     CMP.last=score;
     /* النتيجة مربوطة بنص الخانة اللي اتعملت عليه بالحرف. */
@@ -3490,12 +3497,58 @@ function cmpAffRow(index,offer){
     '<input class="input" id="cmp-aff-'+index+'" data-cmp-aff="'+index+'" type="text" dir="ltr" style="text-align:left;margin-top:2px" placeholder="الصق رابط الأفلييت بتاع العرض ده" value="'+esc(val)+'">'+
     '<span style="display:block;margin-top:2px">رابط صفحة العرض للتحليل: '+esc(String((offer&&offer.url)||''))+'</span></div>';
 }
+/* روابط الأفلييت لكل عرض بتتحفظ بمفتاح العرض نفسه (المتجر + رابط الصفحة) عشان ما تضيعش
+   لو المستخدم أعاد المقارنة أو عدّل الخانة: قبل كده كانت عايشة على كائن الصف بس، وأول إعادة قراءة
+   كانت بتمسحها، فالرد على التعليق كان يطلع فاضي (تقرير المستخدم ٢٠ ديسمبر ٢٠٢٦). */
+var AFF_LINK_STORE='aff_offer_links';
+function affLinkKeyOf(offer){
+  var o=offer||{};
+  return String(o.store||'')+'|'+String(o.url||o.title||'');
+}
+function affLinkSaved(){
+  try{var m=store.get(AFF_LINK_STORE,{});return (m&&typeof m==='object')?m:{}}catch(e){return {}}
+}
+function saveOfferAffLink(offer,link){
+  var key=affLinkKeyOf(offer),url=String(link||'').trim();
+  if(!key)return;
+  var m=affLinkSaved();
+  if(url)m[key]=url;else delete m[key];
+  try{store.set(AFF_LINK_STORE,m)}catch(e){}
+}
+function restoreOfferAffLinks(offers){
+  var m=affLinkSaved(),list=Array.isArray(offers)?offers:[],hit=0;
+  list.forEach(function(o){
+    if(!o)return;
+    if(String(o.affLink||'').trim())return;
+    var saved=m[affLinkKeyOf(o)];
+    if(saved){o.affLink=String(saved).trim();hit++}
+  });
+  return hit;
+}
 function cmpSetAffLink(index,value){
   var row=CMP.last&&CMP.last.rows[index];
   if(!row||!row.offer)return;
   row.offer.affLink=String(value||'').trim();
   var src=CMP.offers&&CMP.offers[index];
   if(src&&src!==row.offer)src.affLink=row.offer.affLink;
+  saveOfferAffLink(row.offer,row.offer.affLink);
+}
+/* الرد على التعليق في وضع المقارنة: كل عرض مقروء له رابط أفلييت مختصر → اسم + عنوان + سعر + الرابط.
+   المصدر واحد للرد وللردود المقترحة، فمفيش مسار بيروح لرابط التحليل الطويل. */
+function cmpReplyOffers(){
+  var out=[];
+  cmpReadableRows().forEach(function(r){
+    var o=r.offer||{},link=String(o.affLink||'').trim();
+    if(!link)return;
+    var price=(o.price!=null&&isFinite(Number(o.price)))?String(o.price):'';
+    out.push({name:String(o.storeName||PLAT[o.store]||o.store||'').trim(),title:String(o.title||'').trim(),price:price,link:link});
+  });
+  return out;
+}
+/* أول رابط أفلييت متاح في وضع المقارنة (للردود المقترحة لما مفيش عرض مختار) */
+function cmpFirstAffLink(){
+  var list=cmpReplyOffers();
+  return list.length?String(list[0].link||'').trim():'';
 }
 function cmpPickedAffLink(){
   var row=cmpPickedRow();
