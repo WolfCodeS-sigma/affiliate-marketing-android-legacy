@@ -2042,6 +2042,8 @@ function buildPrompt(product,offers,s,aff,buyer,mode,ptp,rate,targetSecs,picked,
       capLoSh=Math.max(15,CAP_LEN.tt[0]-capPad),capHiSh=Math.max(capLoSh+5,CAP_LEN.tt[1]-capPad);
   var modeGuidance=isSingle?'وضع العمل الحالي: منتج فردي مباشر. حلّل منتجاً واحداً فقط مما كتبه المستخدم. ممنوع مقارنة المتاجر أو الأسعار أو البدائل، وممنوع جداول المقارنة أو اختيار صفقة. اعتبر التفاصيل وصفاً ومميزات للمنتج، واكتب المحتوى مباشرة حوله.':'وضع العمل الحالي: مقارنة العروض. قارن البيانات التي قدمها المستخدم فقط ولا تخترع أسعاراً أو تفاصيل. وفي وضع المقارنة حدّد «الفئة الأنسب» لكل منتج أو عرض في المدخلات في سطر قصير لكل واحد، بالأرقام الموثقة فقط (السعر، التقييم، عدد التقييمات، المواصفات): مثلاً «الأوفر لميزانية محدودة» و«الأعلى مواصفات للاستخدام الشاق». ممنوع أي فئة مش مدعومة برقم موثق.';
   var isFurn=ptp==='furniture';
+  /* وضع المقارنة (مش المفروشات): التعليق الأول بيكتب ملخص المقارنة الفعلي بنقاط مرقمة (قرار المستخدم ٢٠ ديسمبر ٢٠٢٦) */
+  var isComparePin=!isSingle&&!isFurn;
   /* الشريحة الفعلية للمفروشات: بتحدد فقرة الجملة (شرائح العرائس والأمهات والتصفية ممنوعة فيها). */
   var effProfile=profile||currentProfile(mode,ptp);
   var furnSegKey=(effProfile&&effProfile.path==='furniture')?effProfile.key:'furn_balanced';
@@ -2070,6 +2072,8 @@ function buildPrompt(product,offers,s,aff,buyer,mode,ptp,rate,targetSecs,picked,
   var pinTail=pinHasLink
     ? 'ممنوع فيه «التفاصيل في التعليقات»، وبدلها جملة قصيرة واحدة تطلب من القارئ يفتح الردود (Replies) على التعليق لأن الرابط هناك.'
     : 'ممنوع فيه «التفاصيل في التعليقات»، وممنوع أي إشارة لفتح الردود أو لكلمة «الرابط» أو «الردود»: مفيش رابط في المنشور، فاكتفي بملخص المنتج والنصيحة العملية.';
+  /* خاتمة التعليق الأول في وضع المقارنة بتتبع وجود الرابط فعلاً: مفيش رابط = مفيش إشارة للردود */
+  var pinClose=pinHasLink?'ومختوم بدعوة قصيرة واحدة لفتح الردود بالأسفل عشان الأسعار وروابط الشراء.':'ومن غير أي إشارة للردود أو للروابط (مفيش رابط في المنشور).';
   var replyTail=pinHasLink
     ? 'الرد على التعليق بيتبني في التطبيق: جملة السعر/الخصم + رابط الأفلييت + سطر الإفصاح، وممنوع تكتبه هنا.'
     : 'الرد على التعليق بيتبني في التطبيق من غير أي رابط (مفيش رابط في المنشور)، وممنوع تكتبه هنا.';
@@ -2126,7 +2130,9 @@ function buildPrompt(product,offers,s,aff,buyer,mode,ptp,rate,targetSecs,picked,
      في المفروشات: مفيش رد خالص، والمثبت يوجّه للرسائل الخاصة أو الواتساب وطلب الكتالوج. */
   (isFurn
     ? '- fb_pinned: تعليق مثبت فيه تفاصيل المنتج الأساسية، ويوجّه العميل للتواصل عبر رسائل الصفحة أو الواتساب المربوط بالصفحة وطلب الكتالوج الكامل والسعر في الخاص. ممنوع فيه أي إشارة لأي مكان تاني غير الرسائل الخاصة أو الواتساب، وممنوع «التفاصيل في التعليقات»، وممنوع أي رابط أو رقم سعر. وممنوع تكتب شروط العربون أو الشحن — التطبيق بيضيف قالب العربون والشحن تلقائياً في آخر التعليق الأول.\n'
-    : '- fb_pinned: التعليق الأول (المثبت) فيه ملخص سريع لقيمة المنتج أو نتيجة المقارنة في جملتين أو تلاتة، و**بدون أي رابط نهائياً** (ممنوع أي رابط أو علامة رابط أو عنوان موقع أو دومين). '+pinTail+'\n'+
+    : (isComparePin
+        ? '- fb_pinned: التعليق الأول (المثبت) في وضع المقارنة بيكتب الملخص الفعلي بنفسه، مش قالب عام: نقاط مرقمة قصيرة، سطر واحد لكل عرض بالشكل «1) اسم العرض زي ما هو مكتوب — حالة الاستخدام اللي يناسبه في سطر واحد». عرضين = نقطتين، وتلات عروض = تلات نقط، وكل نقطة لازم تبدأ برقمها وبعدها اسم العرض. ممنوع القالب المبهم زي «ملخص المقارنة متاح هنا لتعرفوا تختاروا الأنسب» أو «الاختيار صعب» أو «محتارين بين» أو أي كلام من غير اسم عرض، وممنوع تكرار أرقام الأسعار. وخالي تماماً من أي رابط (ممنوع رابط أو {{LINK}} أو دومين أو عنوان موقع)، '+pinClose+' '+pinTail+'\n'
+        : '- fb_pinned: التعليق الأول (المثبت) فيه ملخص سريع لقيمة المنتج أو نتيجة المقارنة في جملتين أو تلاتة، و**بدون أي رابط نهائياً** (ممنوع أي رابط أو علامة رابط أو عنوان موقع أو دومين). '+pinTail+'\n')+
       '- fb_reply: نص فارغ. '+replyTail+'\n')+
   '- tt_pinned: '+(isCode?'التعليق يحتوي كود الخصم {{LINK}} مع التوجيه للبايو.':'التعليق يلخّص التفاصيل ويوجه للرابط في البايو ولا يضع رابطاً مباشراً.')+'\n'+
   '- ig_pinned: تعليق مثبت يلخّص التفاصيل ويوجّه للرابط في البايو، بلا رابط مباشر، وبلا طلب كتابة كلمة؛ واكتب في ig_keyword كلمة واحدة مرتبطة بالمنتج فقط (حقل تقني ولا تضعها في الكابشن).\n'+
@@ -2196,6 +2202,49 @@ function stripSysCounters(text){
   /* الجملة كلها بتتشال، مش العبارة بس: «بتوفرلكم 18 مواصفات مقروءة» لو اتحذف منها العداد بس
      تفضل «بتوفرلكم» معلقة في الكابشن. الجملة دي أصلاً جملة عدّاد داخلي ملهاش مكان في نص منشور. */
   return dropSentences(t,SYS_COUNTER_RE);
+}
+
+/* التعليق الأول في وضع المقارنة (قرار المستخدم ٢٠ ديسمبر ٢٠٢٦): الموديل كان بيرجع قالب عام مبهم
+   «ملخص المقارنة متاح هنا لتعرفوا تختاروا الأنسب» بدل الملخص الفعلي. الفلتر ده بيضمن الشكل المطلوب:
+   نقاط مرقمة، سطر واحد لكل عرض باسمه وحالة استخدامه، من غير روابط، ومختوم بدعوة لفتح الردود. */
+var PIN_BLURB_RE=/(?:ملخص\s+المقارنة[^\n]{0,80}?(?:متاح|موجود|هنا))|(?:تختار(?:وا)?\s+الأنسب)|(?:الاختيار\s+صعب)|(?:محتار(?:ين|ة)?\s+بين)/;
+var PIN_NUM_RE=/^\s*(?:[1-9][0-9]?|[\u0661-\u0669][\u0660-\u0669]?)\s*[).:\-\u2013\u2014]\s*/;
+function cmpPinOffers(rows,badges){
+  return (rows||[]).filter(function(r){return r&&r.offer&&!r.offer.error}).map(function(r,i){
+    var o=r.offer||{},name=String(o.title||o.storeName||o.store||'').trim();
+    var badge=String((badges||[])[i]||'').trim(),use='';
+    if(badge){
+      var parts=badge.split(/\s*[\u2013\u2014-]\s*/);
+      if(parts.length>1)use=parts.slice(1).join(' — ').trim();
+      if(use&&use.indexOf(name)>=0)use='';
+      /* الشارة بتتشال من نصها أرقام (٢٠ ديسمبر ٢٠٢٦)، ولو فضل رقم هنا يبقى مش استخدام صالح */
+      if(/[0-9\u0660-\u0669]/.test(use))use='';
+    }
+    return {name:name,use:use};
+  }).filter(function(x){return x.name});
+}
+function cmpPinSummary(text,rows,badges,cta){
+  var t=String(text==null?'':text).trim();
+  if(t&&PIN_BLURB_RE.test(t))t=dropSentences(t,PIN_BLURB_RE).trim();
+  var offers=cmpPinOffers(rows,badges);
+  if(!offers.length)return t;
+  var src=t?t.split('\n').map(function(x){return x.trim()}).filter(Boolean):[];
+  var other=[],ctaLine='',picked={};
+  src.forEach(function(line){
+    if(/الردود/.test(line)){if(!ctaLine)ctaLine=line;return}
+    var hit=-1,i;
+    for(i=0;i<offers.length;i++)if(line.indexOf(offers[i].name)>=0){hit=i;break}
+    if(hit>=0&&PIN_NUM_RE.test(line)){if(picked[hit]==null)picked[hit]=line.replace(PIN_NUM_RE,'').trim();return}
+    other.push(line);
+  });
+  var lines=other.slice();
+  offers.forEach(function(o,i){
+    var body=(picked[i]!=null&&picked[i])?picked[i]:(o.use?(o.name+' — '+o.use):o.name);
+    lines.push((i+1)+') '+body);
+  });
+  var tail=ctaLine||String(cta||'').trim();
+  if(tail)lines.push(tail);
+  return lines.join('\n').trim();
 }
 /* مفيش رابط من المستخدم = مفيش عمولة = مفيش سطر إفصاح عن العمولة في أي نص منشور (قرار المستخدم ١٦ ديسمبر ٢٠٢٦) */
 /* منع أي ادعاء بفحص المنتج قبل الدفع في مسار المفروشات (قرار المستخدم ١٧ ديسمبر ٢٠٢٦).
@@ -3381,6 +3430,12 @@ function analyze(){
          (polish بيتنادى تاني جوه fixCapLength، فالسؤال ما يتكررش لأن الشرط هو وجود سؤال أصلاً) */
       var Pcap=function(t){return ensureCaptionQuestion(PcapRaw(stripSlotLabels(stripBait(stripDupClosing(stripSysCounters(t)))),padE))};
       ['fb','tt','ig','yt'].forEach(function(k){pin[k]=stripPinCTA(P(stripSysCounters(isFurnPath?stripInspectionClaims(pin[k]):pin[k]),3))});
+      /* التعليق الأول في وضع المقارنة: ملخص فعلي في نقاط مرقمة لكل عرض + دعوة لفتح الردود
+         (قرار المستخدم ٢٠ ديسمبر ٢٠٢٦). الكود بيضمن الشكل حتى لو الموديل رجّع قالب عام. */
+      if(mode!=='single'&&!isFurnPath){
+        var pinCta=(link||(condRun&&cmpFirstAffLink()))?(condRun?'الأسعار وروابط الشراء في الردود تحت.':'السعر ورابط الشراء في الرد تحت.'):'';
+        pin.fb=cmpPinSummary(pin.fb,cmpCondRows(),arrN(r.offer_badges,3),pinCta);
+      }
       /* المفروشات: قالب العربون والشحن بيتضاف تلقائياً بالتناوب في آخر التعليق الأول (بند ٢٥٨).
          القيمة (٥٠٠ جنيه) وشروط شركة الشحن جاية من القاموس نفسه، مش من الموديل. */
       if(effPtype(mode)==='furniture'){
