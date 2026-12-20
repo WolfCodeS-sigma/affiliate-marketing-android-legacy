@@ -108,8 +108,10 @@ test('البرومبت بياخد عدد صور كل عرض في وضع التو
     profile: { key: 'compare_conditional', path: 'compare', reply: 'offers', guidance: [] }
   });
   assert.match(p, /سلة صور كل عرض/);
-  assert.match(p, /العرض 1 \(«خلاط ٧٠٠»\): 4 صورة/);
-  assert.match(p, /العرض 2 \(«خلاط ٥٠٠»\): 2 صورة/);
+  /* عدّاد الصور اتشال من البرومبت (قرار المستخدم ٢٠ ديسمبر ٢٠٢٦): الترتيب والاسم بس */
+  assert.match(p, /العرض 1 \(«خلاط ٧٠٠»\)/);
+  assert.match(p, /العرض 2 \(«خلاط ٥٠٠»\)/);
+  assert.doesNotMatch(p, /4 صورة|2 صورة/);
   assert.match(p, /ممنوع تحكي عن منتج وتستخدم صور منتج تاني/);
 });
 

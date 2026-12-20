@@ -98,5 +98,5 @@ test('من غير «التفاصيل في التعليقات» الفلتر ما
 });
 
 test('مسار الكابشنات بيمر على الفلتر (Pcap)', () => {
-  assert.match(html, /stripBait\(stripDupClosing\(t\)\)/);
+  assert.match(html, /stripBait\(stripDupClosing\(stripSysCounters\(t\)\)\)/);
 });

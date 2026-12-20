@@ -76,7 +76,7 @@ test('فلتر الادعاء بيمسح الجملة ويسيب باقي الن
 test('الفلتر متوصل على مخرجات المفروشات كلها وبس على مسار المفروشات', () => {
   assert.match(html, /var isFurnPath=effPtype\(mode\)==='furniture';/);
   assert.match(html, /var PcapRaw=function\(t,em\)\{return polishText\(isFurnPath\?stripInspectionClaims\(t\):t,/);
-  assert.match(html, /\['fb','tt','ig','yt'\]\.forEach\(function\(k\)\{pin\[k\]=stripPinCTA\(P\(isFurnPath\?stripInspectionClaims\(pin\[k\]\):pin\[k\],3\)\)\}\);/);
+  assert.match(html, /\['fb','tt','ig','yt'\]\.forEach\(function\(k\)\{pin\[k\]=stripPinCTA\(P\(stripSysCounters\(isFurnPath\?stripInspectionClaims\(pin\[k\]\):pin\[k\]\),3\)\)\}\);/);
   assert.match(html, /var deposit=stripInspectionClaims\(rotatePick\(FURNITURE_DEPOSIT_TEMPLATES,'aff_deposit_idx'\)\);/);
   assert.match(html, /replies=replies\.map\(function\(x\)\{return \{question:x\.question,reply:P\(isFurnPath\?stripInspectionClaims\(x\.reply\):x\.reply,3\)\}\}\);/);
 });
