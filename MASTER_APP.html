@@ -421,6 +421,14 @@ details.card>summary::-webkit-details-marker{display:none}
               <button class="btn sm" id="single-images-open-studio" type="button" hidden>فتح الاستوديو ومراجعة الصور</button>
             </div>
           </div>
+          <div class="field" id="single-fetch-field" hidden>
+            <label class="label" for="single-link">رابط المنتج (أفلييت أو مباشر) لجلب البيانات والصور</label>
+            <input class="input" id="single-link" dir="ltr" style="text-align:left" placeholder="https://link.amazon… أو amzn.to/… أو رابط المنتج المباشر">
+            <div class="row" style="margin-top:6px">
+              <button class="btn sm" id="single-fetch" type="button">جلب البيانات والصور</button>
+              <span class="hint" id="single-fetch-status"></span>
+            </div>
+          </div>
           <div class="field" id="in-aff-field">
             <label class="label" id="in-aff-label" for="in-aff">رابط الأفلييت الجاهز للمنتج (أو كود خصم نون)</label>
             <textarea class="input" id="in-aff" rows="2" dir="ltr" style="text-align:left" placeholder="الصق رابط الأفلييت من لوحة التحكم، أو اكتب كود خصم نون"></textarea>
@@ -2910,6 +2918,7 @@ function syncProfileUI(mode,ptp){
   /* كروت المقارنة (٢–٤ منتجات) هي واجهة الإدخال في وضع المقارنة، وخانة النص بتبقى المصدر المستتر */
   var cards=$('#cmp-cards-field'),off=$('#offers-field');
   if(cards)cards.hidden=mode==='single';
+  var sff=$('#single-fetch-field');if(sff)sff.hidden=(mode!=='single');
   if(off)off.hidden=mode!=='single';
   if(mode!=='single'){try{cmpCardsRender();cmpCardsSync()}catch(e){}}
 }
@@ -3014,6 +3023,8 @@ $('#cmp-profile').addEventListener('click',function(event){var b=event.target.cl
   }
   var add=$('#cmp-card-add');
   if(add)add.addEventListener('click',function(){cmpCardAdd()});
+  var sf=$('#single-fetch');
+  if(sf)sf.addEventListener('click',function(){singleFetch()});
   try{cmpCardsRender()}catch(e){}
 })();
 $('#furn-seg').addEventListener('click',function(event){var b=event.target.closest('[data-furn-seg]');if(b)setFurnSeg(b.getAttribute('data-furn-seg'))});
@@ -3330,16 +3341,13 @@ function cmpCardTagNew(from,keys){
     })();
   });
 }
-function cmpCardPullImages(i){
-  var c=CMP_CARDS[i];if(!c)return Promise.resolve(0);
-  var key=String(c.key||'');
-  if(!key){c.status='اقرا بيانات المنتج الأول';cmpCardsRender();return Promise.resolve(0)}
-  var urls=(c.images||[]).slice(0,8);
-  if(!urls.length){c.status='مفيش صور على صفحة العرض';cmpCardsRender();return Promise.resolve(0)}
-  c.status='بنزّل صور المنتج…';cmpCardsRender();
-  var before=IMGS.length,files=[];
-  var chain=Promise.resolve();
-  urls.forEach(function(u,n){
+/* مسار واحد لتنزيل صور أي عرض (كارت مقارنة أو منتج فردي): نفس اللي بيعمله الرفع اليدوي بالظبط. */
+function offerPullImages(urls,keys){
+  var list=(Array.isArray(urls)?urls:[]).slice(0,8);
+  var keyList=(Array.isArray(keys)?keys:[keys]).map(function(x){return String(x||'')}).filter(Boolean);
+  if(!list.length||!keyList.length)return Promise.resolve(0);
+  var before=IMGS.length,files=[],chain=Promise.resolve();
+  list.forEach(function(u,n){
     chain=chain.then(function(){
       return fetch(u,{mode:'cors',credentials:'omit'}).then(function(r){
         if(!r||!r.ok)return null;
@@ -3347,15 +3355,55 @@ function cmpCardPullImages(i){
       }).then(function(b){
         if(!b||!/^image\//.test(b.type))return;
         var ext=(String(b.type).split('/')[1]||'jpg').replace('jpeg','jpg');
-        files.push(new File([b],'offer'+(i+1)+'-'+(n+1)+'.'+ext,{type:b.type}));
+        files.push(new File([b],'offer-'+(n+1)+'.'+ext,{type:b.type}));
       },function(){return null});
     });
   });
   return chain.then(function(){
-    if(!files.length){c.status='تعذر تنزيل صور المتجر — ارفعها يدوياً';cmpCardsRender();return 0}
+    if(!files.length)return 0;
     addFiles(files);
-    return cmpCardTagNew(before,[key,String(c.keyResolved||'')]);
-  }).then(function(n){
+    return cmpCardTagNew(before,keyList);
+  });
+}
+/* المنتج الفردي: نفس الجلب والتنزيل اللي في كارت المقارنة (قرار المستخدم ٢٠ ديسمبر ٢٠٢٦) */
+function singleFetch(){
+  var el=$('#single-link'),st=$('#single-fetch-status');
+  var url=String((el&&el.value)||'').trim();
+  if(!url){if(st)st.textContent='اكتب رابط المنتج الأول';return Promise.resolve(0)}
+  if(!window.WOLF_COMPARE||typeof window.WOLF_COMPARE.readProduct!=='function'){if(st)st.textContent='وحدة قراءة الصفحات مش محمّلة في النسخة دي';return Promise.resolve(0)}
+  if(st)st.textContent='بقرا الصفحة…';
+  return window.WOLF_COMPARE.readProduct(url,{}).then(function(r){
+    if(!r||!r.ok||!r.offer){if(st)st.textContent='تعذرت القراءة: '+((r&&r.error)||'الصفحة مش مقروءة');return 0}
+    var o=r.offer||{};
+    var ta=$('#in-offers');
+    if(ta&&!String(ta.value||'').trim()){
+      var bits=[];
+      if(o.title)bits.push(String(o.title).trim());
+      if(o.price!=null)bits.push(String(o.price)+' جنيه');
+      if(o.rating!=null)bits.push('تقييم '+o.rating+' من 5');
+      (Array.isArray(o.specs)?o.specs:[]).slice(0,6).forEach(function(sp){var n=String((sp&&sp.name)||'').trim(),v=String((sp&&sp.value)||'').trim();if(n&&v)bits.push(n+': '+v)});
+      ta.value=bits.filter(Boolean).join(' · ')+(bits.length?'\n':'')+url;
+      try{ta.dispatchEvent(new Event('input'))}catch(e){}
+    }
+    var keys=[offerKeyOf({offer:o}),offerKeyOf({offer:{store:o.store,url:String((r.page&&r.page.url)||r.readUrl||url)}})];
+    if(st)st.textContent='بنزّل صور المنتج…';
+    return offerPullImages(r.images,keys).then(function(n){
+      if(st)st.textContent=n?('اتنزلت '+n+' صورة في سلة العرض') : 'مفيش صور اتضافت — ارفعها يدوياً';
+      try{renderImgs()}catch(e){}
+      return n;
+    });
+  },function(e){if(st)st.textContent='تعذرت القراءة: '+((e&&e.message)||e);return 0});
+}
+function cmpCardPullImages(i){
+  var c=CMP_CARDS[i];if(!c)return Promise.resolve(0);
+  var key=String(c.key||'');
+  if(!key){c.status='اقرا بيانات المنتج الأول';cmpCardsRender();return Promise.resolve(0)}
+  var urls=(c.images||[]).slice(0,8);
+  if(!urls.length){c.status='مفيش صور على صفحة العرض';cmpCardsRender();return Promise.resolve(0)}
+  c.status='بنزّل صور المنتج…';cmpCardsRender();
+  return offerPullImages(urls,[key,String(c.keyResolved||'')]).then(function(n){
+    if(!n){c.status='تعذر تنزيل صور المتجر — ارفعها يدوياً';cmpCardsRender();return 0}
+
     c.status=n?('اتنزلت '+n+' صورة في سلة الكارت') : 'الصور مش اتضافت';
     cmpCardsSave();cmpCardsRender();
     try{renderImgs()}catch(e){}
