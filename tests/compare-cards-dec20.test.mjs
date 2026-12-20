@@ -72,14 +72,15 @@ test('زر الجلب بينزّل الصور فعلاً بعد قراءة ال�
   assert.match(body, /if\(c\.images\.length\)return cmpCardPullImages\(i\);/);
 });
 
-test('التنزيل: fetch للصور + addFiles + وسم الجديد بمفتاح السلة', () => {
-  const body = grab('cmpCardPullImages');
-  assert.match(body, /fetch\(u,\{mode:'cors',credentials:'omit'\}\)/);
-  assert.match(body, /files\.push\(new File\(\[b\]/);
-  assert.match(body, /addFiles\(files\);/);
-  /* مفتاحين: رابط المستخدم + الرابط النهائي بعد التحويل (بند ١ في 20g) */
-  assert.match(body, /return cmpCardTagNew\(before,\[key,String\(c\.keyResolved\|\|''\)\]\);/);
-  assert.match(body, /\.slice\(0,8\)/);
+test('التنزيل: مسار واحد للصور + addFiles + وسم الجديد بالمفتاحين', () => {
+  const card = grab('cmpCardPullImages');
+  assert.match(card, /return offerPullImages\(urls,\[key,String\(c\.keyResolved\|\|''\)\]\)/);
+  const shared = grab('offerPullImages');
+  assert.match(shared, /fetch\(u,\{mode:'cors',credentials:'omit'\}\)/);
+  assert.match(shared, /files\.push\(new File\(\[b\]/);
+  assert.match(shared, /addFiles\(files\);/);
+  assert.match(shared, /return cmpCardTagNew\(before,keyList\);/);
+  assert.match(shared, /\.slice\(0,8\)/);
 });
 
 test('الوسم بيشتغل على الصور الجديدة بس وبيرجّع عددها', async () => {
@@ -107,4 +108,26 @@ test('سلة كل كارت بتظهر في الاستوديو حتى قبل تش
 
 test('مفتاح السلة بيتحفظ مع الكارت بين الجلسات', () => {
   assert.match(html, /key:String\(c\.key\|\|''\)/);
+});
+
+/* ---------- 20g / Task 2: نفس المسار في المنتج الفردي ---------- */
+
+test('المنتج الفردي بقى فيه خانة رابط وزر جلب بنفس المسار', () => {
+  assert.match(html, /<div class="field" id="single-fetch-field" hidden>/);
+  assert.match(html, /<input class="input" id="single-link" dir="ltr"/);
+  assert.match(html, /<button class="btn sm" id="single-fetch" type="button">جلب البيانات والصور<\/button>/);
+  assert.match(html, /if\(sf\)sf\.addEventListener\('click',function\(\)\{singleFetch\(\)\}\);/);
+});
+
+test('singleFetch بيقرا ويحمّل بنفس مسار الكارت ويوسم بالمفتاحين', () => {
+  const body = grab('singleFetch');
+  assert.match(body, /window\.WOLF_COMPARE\.readProduct\(url,\{\}\)/);
+  assert.match(body, /var keys=\[offerKeyOf\(\{offer:o\}\),offerKeyOf\(\{offer:\{store:o\.store,url:String\(\(r\.page&&r\.page\.url\)\|\|r\.readUrl\|\|url\)\}\}\)\];/);
+  assert.match(body, /return offerPullImages\(r\.images,keys\)/);
+  assert.match(body, /اتنزلت '\+n\+' صورة في سلة العرض/);
+});
+
+test('خانة الجلب الفردي بتظهر في وضع المنتج الفردي بس', () => {
+  const body = grab('syncProfileUI');
+  assert.match(body, /var sff=\$\('#single-fetch-field'\);if\(sff\)sff\.hidden=\(mode!=='single'\);/);
 });
