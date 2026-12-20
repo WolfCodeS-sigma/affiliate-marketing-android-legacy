@@ -22,37 +22,49 @@ test('مجموعة النصائح موجودة في notices.json: سطر واح�
   /* الأسطر الخمسة اللي المستخدم كتبها بنفسه لازم تكون موجودة بالحرف */
   const asked = [
     'قارن بين السعر والمواصفات قبل الشراء، الأرخص مش دايماً الأنسب لاستخدامك 💡',
-    'استغل مواسم العروض الرسمية زي الجمعة البيضاء في أمازون والجمعة الصفراء في نون 🏷️',
+    'استغل مواسم العروض الرسمية زي الجمعة البيضاء في أمازون مصر 🏷️',
     'المواصفة الصح بتبان في الاستخدام اليومي، ركّز على الخامة والضمان مش الشكل بس 🔍',
     'لو بتشتري أونلاين لأول مرة، ميزة الدفع عند الاستلام بتديك أمان كامل قبل الدفع 🚚',
   ];
   for (const line of asked) assert.ok(tips.lines.includes(line), line);
 });
 
-test('الاختيار بيدخل سطر نصيحة واحد مع التحذيرات، ومش بيكرر آخر الجمل', () => {
+test('مفيش أي منصة غير أمازون مصر في بنك النصائح (قرار المستخدم ٢٠ ديسمبر ٢٠٢٦)', () => {
+  const other = /نون|جوميا|jumia|noon|تيمو|شي إن|علي إكسبريس|aliexpress|shein|temu/i;
+  for (const line of tips.lines) {
+    assert.equal(other.test(String(line)), false, 'سطر فيه منصة غير أمازون مصر: ' + line);
+  }
+});
+
+test('الاختيار بيدخل سطر نصيحة واحد بس، ومش بيكرر آخر الجمل', () => {
   assert.ok(C.NOTICE_GROUPS.includes('tips'), 'tips جوه مجموعات الكابشن');
   const first = C.pickNotices(notices, {}, {});
-  assert.equal(first.lines.length, 5, 'أربع تحذيرات + نصيحة (noreturn بتدخل بس لما العرض غير قابل للاسترجاع)');
+  /* قرار المستخدم ٢٠ ديسمبر ٢٠٢٦: سطر واحد بدل خمسة (noreturn بتدخل بس لما العرض غير قابل للاسترجاع) */
+  assert.equal(first.lines.length, 1, 'سطر نصيحة واحد');
   assert.ok(tips.lines.includes(first.picked.tips), 'السطر المختار من بنك النصائح');
   const second = C.pickNotices(notices, first.state, {});
   assert.notEqual(second.picked.tips, first.picked.tips, 'ما بيتكررش في المنشور اللي بعده');
+  /* بنوك التحذير الأربعة مبقاش بيتحقن منها سطر */
+  for (const key of ['unboxing', 'keepBox', 'defect', 'returns']) {
+    assert.equal(first.picked[key], undefined, 'مفيش سطر من ' + key);
+  }
+  assert.deepEqual(C.NOTICE_GROUPS_WARNINGS, ['unboxing', 'keepBox', 'defect', 'returns']);
 });
 
 test('الكابشن بتاع المقارنة بياخد سطر النصيحة (مسار مقارنة العروض)', () => {
   const offer = { title: 'خلاط', price: 999, store: 'amazon', storeName: 'أمازون', url: 'https://www.amazon.eg/dp/B0TEST' };
   const cap = C.buildCaption({ offer: offer, notices: notices, previous: {}, link: 'https://www.amazon.eg/dp/B0TEST' });
-  assert.equal(cap.noticeLines.length, 5, 'أربع تحذيرات + نصيحة (مفيش noreturn)');
-  assert.ok(cap.text.includes(cap.noticeLines[4]), 'النصيحة جوه نص الكابشن');
+  assert.equal(cap.noticeLines.length, 1, 'سطر نصيحة واحد (مفيش noreturn)');
+  assert.ok(cap.text.includes(cap.noticeLines[0]), 'النصيحة جوه نص الكابشن');
 });
 
 test('سطور النصيحة بتتضاف قبل الهاشتاجات زي باقي التنبيهات', () => {
   const src = /function noticeSuffix\(lines\)[\s\S]*?\nfunction addAppNotices\(caps,lines\)\{[\s\S]*?\n\}/.exec(html)[0];
   const api = new Function(src + '\nreturn {addAppNotices:addAppNotices};')();
-  const out = api.addAppNotices(['كابشن\n\n#a #b #c #d #e'], ['⚠️ تحذير', tips.lines[0]])[0];
+  const out = api.addAppNotices(['كابشن\n\n#a #b #c #d #e'], [tips.lines[0]])[0];
   const lines = out.split('\n').filter(Boolean);
   assert.equal(lines[lines.length - 1], '#a #b #c #d #e');
   assert.ok(out.indexOf(tips.lines[0]) < out.indexOf('#a #b #c #d #e'));
-  assert.ok(out.indexOf('⚠️ تحذير') < out.indexOf(tips.lines[0]), 'التحذيرات الأول وبعدها النصيحة');
 });
 
 /* ---------- المفروشات: ممنوعة تماماً ---------- */
