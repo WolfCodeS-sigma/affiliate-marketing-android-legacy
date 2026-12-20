@@ -74,7 +74,7 @@ test('١: سرعة النطق بتوصل لمحرك Android نفسه (speakingRa
 const STAGES = ['المشكلة', 'المنتج', 'الاستخدام', 'النتيجة', 'الدعوة'];
 function stageApi() {
   return new Function('STAGES', [
-    grab('isHookImage'), grab('isProductPhoto'), grab('hookOnlyStages'), grab('fillEmptyStages'),
+    grab('itemStageOf'), grab('isHookImage'), grab('isProductPhoto'), grab('hookOnlyStages'), grab('fillEmptyStages'),
   ].join('\n') + '\nreturn {isHookImage,isProductPhoto,hookOnlyStages,fillEmptyStages};')(STAGES);
 }
 
