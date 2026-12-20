@@ -28,7 +28,7 @@ const optVals = (id) => [...sel(id).matchAll(/<option value="([^"]+)"( selected)
 
 function basketApi(imgs, rows, cats) {
   const src = [
-    'var IMGS=__IMGS,PLAT={amazon:"أمازون مصر",noon:"نون",jumia:"جوميا"},CMP={cats:__CATS},CMP_COND_MAX=3,OFFER_NONE="",activeOfferKey="";',
+    'var IMGS=__IMGS,PLAT={amazon:"أمازون مصر",noon:"نون",jumia:"جوميا"},CMP={cats:__CATS},CMP_COND_MAX=4,OFFER_NONE="",activeOfferKey="";',
     'function cmpReadableRows(){return __ROWS}',
     'var __persisted=[];function scheduleImagePersistence(d){__persisted.push(d)}',
     grab('offerKeyOf'), grab('offerBaskets'), grab('offerImages'), grab('setImageOffer'),
@@ -131,11 +131,11 @@ test('setCmpProfile بيحوّل الشكل لصفوف في التوصية ال�
   assert.match(body, /!offersMode&&shp\.value==='rows'\)\{shp\.value='split'/);
 });
 
-test('getModel بيبني صف لكل عرض من سلة صوره (أقصى ٣ صفوف)', () => {
+test('getModel بيبني صف لكل عرض من سلة صوره (أقصى ٤ صفوف)', () => {
   const body = grab('getModel');
   assert.match(body, /var rowList=offerBaskets\(\)\.filter\(function\(b\)\{return b\.key!==OFFER_NONE&&b\.items\.length\}\)/);
   assert.match(body, /items:b\.items\.map\(function\(ix\)\{return IMGS\[ix\]\}\)/);
-  assert.match(body, /\.slice\(0,3\)/);
+  assert.match(body, /\.slice\(0,CMP_COND_MAX\)/);
   assert.match(body, /imgShape:\(\(\$\('#o-imgshape'\)\|\|\{\}\)\.value\)\|\|'card',rows:rowList/);
 });
 

@@ -30,7 +30,7 @@ function linkApi() {
     'var store=__store;',
     'var PLAT={amazon:"أمازون مصر",noon:"نون",jumia:"جوميا"};',
     'var CMP={last:null};',
-    'var CMP_COND_MAX=3;',
+    'var CMP_COND_MAX=4;',
     'function cmpFresh(){return !!CMP.last}',
     grab('cmpReadableRows'),
     grab('affLinkKeyOf'), grab('affLinkSaved'), grab('saveOfferAffLink'), grab('restoreOfferAffLinks'),

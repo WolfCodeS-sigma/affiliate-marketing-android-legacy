@@ -3342,7 +3342,8 @@ function cmpPickedRow(){
 }
 /* العروض المقروءة اللي ممكن يتبنى عليها محتوى (وضع التوصية المشروطة). نفس شرط الصلاحية
    بتاع cmpPickedRow: نتيجة قديمة مش مربوطة بنص الخانة الحالي مش بتتغذّى للبرومبت. */
-var CMP_COND_MAX=3;
+/* أقصى عدد عروض في المقارنة = ٤ (قرار المستخدم ٢٠ ديسمبر ٢٠٢٦: كروت ٢–٤) */
+var CMP_COND_MAX=4;
 function cmpReadableRows(){
   if(!cmpFresh()||!CMP.last||!CMP.last.rows)return [];
   return CMP.last.rows.filter(function(r){return r&&r.offer&&!r.offer.error});
@@ -9412,7 +9413,7 @@ function getModel(voice,m,cfg){
     return {key:b.key,label:b.short,rec:b.rec,pos:b.pos||0,
       badge:String((((state.last&&state.last.offerBadges)||[])[(b.pos||1)-1])||''),
       items:b.items.map(function(ix){return IMGS[ix]}).filter(Boolean)};
-  }).slice(0,3);
+  }).slice(0,CMP_COND_MAX);
   var shots=planShots({total:m.total,items:vItems,bounds:m.bounds,beats:beatsOut,opener:cfg.opener,seed:seed,firstMove:cfg.firstMove,lines:scriptLines()});
   var emoPicks=(function(){var out=[],on=false;try{on=store.get('aff_emojilib',0)===1}catch(e){}
     var texts=[$('#o-ov1').value.trim(),$('#o-ov2').value.trim(),$('#o-ov3').value.trim(),$('#o-ov4').value.trim(),$('#o-ov5').value.trim()];

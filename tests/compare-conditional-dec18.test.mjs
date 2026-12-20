@@ -98,9 +98,9 @@ test('بيانات كل العروض المقروءة بتوصل للبرومب�
   assert.equal(info.hasLink, true, 'فيه رابط أفلييت لعرض واحد على الأقل');
   assert.equal(info.specs.length, 3, 'مواصفات كل العروض بتتجمع لسطر الخامة');
 
-  /* أقصى ٣ عروض في وضع التوصية المشروطة */
+  /* أقصى ٤ عروض في أوضاع العروض المتعددة (كروت ٢–٤، ٢٠ ديسمبر ٢٠٢٦) */
   const many = build(rows.concat(rows.map((r, i) => ({ index: i + 2, offer: { ...r.offer, storeName: 'جوميا' } }))), true);
-  assert.equal(many.cmpCondRows().length, 3);
+  assert.equal(many.cmpCondRows().length, 4);
 
   /* نتيجة قديمة (مش مربوطة بنص الخانة) مش بتتغذى للبرومبت */
   const stale = build(rows, false);

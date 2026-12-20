@@ -97,7 +97,7 @@ test('INSTRUCTIONS بتحمل الهاشتاجات الخمسة الأساسية
 test('ARCHITECTURE بيوصف مسار التوليد بالدوال اللي في الكود فعلاً', () => {
   assert.match(arch, /condInfo/);
   assert.match(arch, /cmpCondInfo\(\)/);
-  assert.match(arch, /CMP_COND_MAX=3/);
+  assert.match(arch, /CMP_COND_MAX=4/);
   assert.match(arch, /appNoticeLines\(noPrice,notReturnable\)/);
   assert.match(arch, /ensureAffBaseTags\(text, max, seeds\)/);
   assert.match(arch, /splitReason\(text, options\)/);
@@ -106,7 +106,7 @@ test('ARCHITECTURE بيوصف مسار التوليد بالدوال اللي ف
   for (const name of ['cmpCondInfo', 'cmpCondOffersText', 'cmpNotReturnable', 'ensureAffBaseTags', 'seoKeywordGroup']) {
     assert.ok(html.includes('function ' + name + '('), 'missing ' + name);
   }
-  assert.ok(html.includes('var CMP_COND_MAX=3;'));
+  assert.ok(html.includes('var CMP_COND_MAX=4;'));
   assert.ok(html.includes('var TPL_PLAT_PRICE='));
 });
 
