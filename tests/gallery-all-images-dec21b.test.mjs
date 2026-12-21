@@ -62,7 +62,8 @@ test('٦ صور من رابط واحد: كلهم بيتوسموا وعدّاد �
 
 test('الوضع الفردي: الزر والعدّاد على كل صور الاستوديو (مصدر واحد للفيديو والكاروسيل)', () => {
   assert.match(html, /function gallerySingleImages\(\)\{\s*return \(IMGS\|\|\[\]\)\.filter\(Boolean\);\s*\}/);
-  assert.match(html, /if\(single\)single\.textContent=galleryCountTextOf\(gallerySingleImages\(\)\);/);
+  /* 21c: نص العدّاد بقى «نفس الـN صور اللي في الاستوديو» — نفس رقم عدّاد المعاينة فوق */
+  assert.match(html, /if\(single\)single\.textContent=gallerySingleCountText\(gallerySingleImages\(\)\);/);
   assert.match(html, /if\(sg\)sg\.addEventListener\('click',function\(\)\{saveImagesToGallery\(gallerySingleImages\(\),'single'\)\}\);/);
   /* الكارت بيفضل على سلة عرضه */
   assert.match(html, /saveImagesToGallery\(cardGalleryKeys\(\+\+?gl\.getAttribute\('data-card-gallery'\)\)/);
