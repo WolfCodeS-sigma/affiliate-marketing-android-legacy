@@ -1760,6 +1760,34 @@ function resClean(t,max){
   t=String(t==null?'':t).replace(/https?:\/\/\S+/gi,'').replace(/www\.\S+/gi,'').replace(/[<>`]/g,'').replace(/\s+/g,' ').trim();
   return t.length>max?t.slice(0,max).replace(/\s+\S*$/,'')+'…':t;
 }
+/* قفل صريح في الكود (٢١ ديسمبر ٢٠٢٦، دفعة 22a): البنود اللي المستخدم سمّاها «ثوابت مقفولة» ممنوع أي اقتراح
+   من الباحث يلمسها، والرفض بيحصل في الكود قبل ما الاقتراح يظهر في الواجهة أصلاً — مش سطر في البرومبت بس.
+   القفل على مستوى البند (رقم البند في مجموعته) وعلى مستوى النص (الهاشتاجات والسرعة والكلمة الكبيرة وقالب العربون). */
+var RS_LOCKED={
+  furniture:{3:'منع ذكر أي سعر في المفروشات (قرار المستخدم)',6:'الشحن والعربون (قالب ثابت في الكود)',7:'التواصل: رسائل الصفحة أو الواتساب فقط',11:'النبرة الاستشارية'},
+  general:{6:'عدد الهاشتاجات الثابت (٧ أفلييت / ٥ عام / ٣ مفروشات)'},
+  affiliate:{}
+};
+var RS_LOCK_PATTERNS=[
+  {re:/هاشتاج|hashtag/i,digit:true,why:'عدد الهاشتاجات ثابت (٧ أفلييت / ٥ عام / ٣ مفروشات)'},
+  {re:/الكلمة\s*الكبيرة|big\s*-?\s*word/i,why:'الكلمة الكبيرة 0.50H ثابتة'},
+  {re:/السرعة|سرعة\s*الفيديو|speed/i,why:'حدود السرعة ثابتة (0.1–2.0 يدوي، 0.8–1.7 تلقائي)'},
+  {re:/عربون|قالب\s*العربون|شركة\s*الشحن/i,why:'قالب العربون والشحن ثابت في الكود (FURNITURE_DEPOSIT_TEMPLATES)'}
+];
+/* بيرجّع سبب الرفض، أو نص فاضي لو الاقتراح مسموح. */
+function rsLockedWhy(x){
+  if(!x)return '';
+  var bank=String(x.set||''),item=Number(x.item)||0,text=String(x.text||'');
+  var lk=RS_LOCKED[bank];
+  if(lk&&lk[item])return lk[item];
+  for(var i=0;i<RS_LOCK_PATTERNS.length;i++){
+    var p=RS_LOCK_PATTERNS[i];
+    if(!p.re.test(text))continue;
+    if(p.digit&&!/\d/.test(text))continue;
+    return p.why;
+  }
+  return '';
+}
 var RS_QUERIES=[
   'Facebook algorithm update 2026 reach captions Reels engagement what changed',
   'تحديث خوارزمية فيسبوك 2026 الوصول الريلز الكابشن',
@@ -1865,21 +1893,21 @@ async function resRun(){
     var out=await gem(s,resPrompt(srcs),RS_SCHEMA);
     var r=resLoad(),now=Date.now(),have={};
     RS_SETS.forEach(function(k){r.accepted[k].forEach(function(x){have[k+'|'+x.text]=1})});
-    var pend=[];
+    var pend=[],blockedN=0;
     (out.suggestions||[]).forEach(function(x){
       if(pend.length>=RS_MAX_PENDING||!x||RS_SETS.indexOf(x.set)<0||!RS_OPS[x.op])return;
       var text=resClean(x.text,RS_MAX_TEXT),reason=resClean(x.reason,RS_MAX_REASON);
       if(text.length<8||have[x.set+'|'+text])return;
       var item=Number(x.item)||0,n=resBaseItems(x.set).length;
       if(x.op!=='add'&&(item<1||item>n))return;
-      if(x.set==='furniture'&&item===3)return; /* the no-price rule is the user's own and is never open to change */
+      if(rsLockedWhy({set:x.set,op:x.op,item:item,text:text})){blockedN++;return;}
       if(/اكتب\s*تم/.test(text))return;
       var ids=[];(x.sources||[]).forEach(function(i){i=Number(i);if(i>=1&&i<=srcs.length&&ids.indexOf(i-1)<0)ids.push(i-1)});
       if(!ids.length)return; /* no real source, no suggestion */
       pend.push({id:'r'+now.toString(36)+pend.length,set:x.set,op:x.op,item:x.op==='add'?0:item,text:text,reason:reason,src:ids.slice(0,3).map(function(i){return {title:srcs[i].title,url:srcs[i].url}})});
     });
     r.pending=pend;r.last=now;resSave(r);bump('research_run');
-    $('#rs-status').textContent=pend.length?('تم. '+pend.length+' اقتراح للمراجعة.'):'تم. لا يوجد جديد مدعوم بمصدر. لم يتغير شيء.';
+    $('#rs-status').textContent=(pend.length?('تم. '+pend.length+' اقتراح للمراجعة.'):'تم. لا يوجد جديد مدعوم بمصدر. لم يتغير شيء.')+(blockedN?(' اترفض '+blockedN+' اقتراح لأنه بيلمس قواعد مقفولة.'):'');
     renderResearch();
   }catch(e){
     logEvent('error',(e&&e.message)||e,'research');
@@ -1911,6 +1939,8 @@ document.addEventListener('click',function(e){
   var r=resLoad(),id;
   if(a.hasAttribute('data-rs-acc')){
     id=a.getAttribute('data-rs-acc');var x=r.pending.filter(function(p){return p.id===id})[0];if(!x)return;
+    /* حماية تانية عند القبول: اقتراح قديم أو مستورد بيلبس قاعدة مقفولة ما يتقبلش (دفعة 22a). */
+    if(rsLockedWhy(x)){toast('الاقتراح ده بيلمس قاعدة مقفولة عندك، فمش هينفع يتقبل.','err');return}
     if(r.accepted[x.set].length>=RS_MAX_ACCEPTED){toast('وصلت للحد الأقصى من التحديثات في هذه المجموعة. ألغِ واحداً أولاً.','err');return}
     if(resOverlayChars(r,'')+resLine(x).length>RS_MAX_OVERLAY_CHARS){toast('طول التحديثات المقبولة وصل للحد. ألغِ تحديثاً قديماً أولاً.','err');return}
     x.at=Date.now();r.accepted[x.set].push(x);r.pending=r.pending.filter(function(p){return p.id!==id});resSave(r);toast('تم قبول الاقتراح','ok');
