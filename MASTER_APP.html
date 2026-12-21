@@ -428,6 +428,11 @@ details.card>summary::-webkit-details-marker{display:none}
               <button class="btn sm" id="single-fetch" type="button">جلب البيانات والصور</button>
               <span class="hint" id="single-fetch-status"></span>
             </div>
+            <!-- حفظ صور المنتج المسحوبة من الرابط في معرض الهاتف لكاروسيل فيسبوك (قرار المستخدم ٢١ ديسمبر ٢٠٢٦) -->
+            <div class="row" style="margin-top:6px">
+              <button class="btn sm" id="single-gallery-save" type="button">حفظ الصور في الهاتف (للكاروسيل)</button>
+              <span class="hint" id="single-gallery-count">مفيش صور مسحوبة من الرابط لسه</span>
+            </div>
           </div>
           <div class="field" id="in-aff-field">
             <label class="label" id="in-aff-label" for="in-aff">رابط الأفلييت الجاهز للمنتج (أو كود خصم نون)</label>
@@ -3019,12 +3024,16 @@ $('#cmp-profile').addEventListener('click',function(event){var b=event.target.cl
       if(rm){cmpCardRemove(+rm.getAttribute('data-card-remove'));return}
       var ft=e.target.closest('[data-card-fetch]');
       if(ft){cmpCardFetch(+ft.getAttribute('data-card-fetch'));return}
+      var gl=e.target.closest('[data-card-gallery]');
+      if(gl){saveImagesToGallery(cardGalleryKeys(+gl.getAttribute('data-card-gallery')),'card'+(+gl.getAttribute('data-card-gallery')+1));return}
     });
   }
   var add=$('#cmp-card-add');
   if(add)add.addEventListener('click',function(){cmpCardAdd()});
   var sf=$('#single-fetch');
   if(sf)sf.addEventListener('click',function(){singleFetch()});
+  var sg=$('#single-gallery-save');
+  if(sg)sg.addEventListener('click',function(){saveImagesToGallery(singleGalleryKeys(),'single')});
   try{cmpCardsRender()}catch(e){}
 })();
 $('#furn-seg').addEventListener('click',function(event){var b=event.target.closest('[data-furn-seg]');if(b)setFurnSeg(b.getAttribute('data-furn-seg'))});
@@ -3304,7 +3313,10 @@ function cmpCardsRender(){
       '<div class="field"><label class="label">رابط المنتج / الأفلييت للتحليل</label>'+
         '<input class="input" dir="ltr" style="text-align:left" data-card-field="url" data-card="'+i+'" value="'+esc(c.url)+'" placeholder="https://link.amazon… أو amzn.to/… أو رابط المنتج المباشر">'+
         '<div class="row" style="margin-top:6px"><button class="btn sm" type="button" data-card-fetch="'+i+'">جلب البيانات والصور</button>'+
-        '<span class="hint" data-card-status="'+i+'">'+esc(c.status||'')+'</span></div></div>'+
+        '<span class="hint" data-card-status="'+i+'">'+esc(c.status||'')+'</span></div>'+
+        /* حفظ صور الكارت في معرض الهاتف + عدّاد الصور المسحوبة (قرار المستخدم ٢١ ديسمبر ٢٠٢٦) */
+        '<div class="row" style="margin-top:6px"><button class="btn sm" type="button" data-card-gallery="'+i+'">حفظ الصور في الهاتف (للكاروسيل)</button>'+
+        '<span class="hint" data-card-gallery-count="'+i+'">'+esc(galleryCountText(cardGalleryKeys(i)))+'</span></div></div>'+
       '<div class="field"><label class="label">اسم المنتج</label><input class="input" data-card-field="name" data-card="'+i+'" value="'+esc(c.name)+'"></div>'+
       '<div class="field"><label class="label">السعر والمواصفات</label><textarea class="input" rows="3" data-card-field="specs" data-card="'+i+'">'+esc(c.specs)+'</textarea></div>'+
       '<div class="field"><label class="label">رابط الأفلييت المختصر للنشر</label><input class="input" dir="ltr" style="text-align:left" data-card-field="aff" data-card="'+i+'" value="'+esc(c.aff)+'" placeholder="amzn.to/… أو رابط لوحة الأفلييت"><p class="hint" style="margin:2px 0 0">مستقل تماماً عن رابط التحليل — ده اللي بيتنشر في الرد.</p></div>'+
@@ -3365,6 +3377,62 @@ function offerPullImages(urls,keys){
     return cmpCardTagNew(before,keyList);
   });
 }
+/* ---------- حفظ صور المنتج المسحوبة في معرض الهاتف (كاروسيل فيسبوك) — قرار المستخدم ٢١ ديسمبر ٢٠٢٦ ----------
+   الصور بتتحفظ من الكانفس اللي في التطبيق نفسه (نفس الصورة اللي دخلت الاستوديو)، كل صورة في نداء
+   منفصل على WolfMediaSaver.saveImage مع yield بينهم، فمفيش بلوك للواجهة (slow/ui).
+   المفاتيح هي مفاتيح سلة العرض (offer/offerAlt) اللي الصور بتتوسم بيها وقت التنزيل. */
+var GALLERY_BASKET={single:null,cards:{}};
+function galleryKeysOf(basket){
+  if(!basket)return [];
+  var list=(Array.isArray(basket.keys)?basket.keys:[basket.keys]).map(function(x){return String(x||'')}).filter(Boolean);
+  return list;
+}
+function singleGalleryKeys(){return galleryKeysOf(GALLERY_BASKET.single)}
+function cardGalleryKeys(i){
+  var c=(typeof CMP_CARDS!=='undefined'&&CMP_CARDS)?CMP_CARDS[i]:null;
+  var saved=GALLERY_BASKET.cards[i];
+  if(saved&&galleryKeysOf(saved).length)return galleryKeysOf(saved);
+  return c?[String(c.key||''),String(c.keyResolved||'')].filter(Boolean):[];
+}
+function galleryBasketImages(keys){
+  var list=(Array.isArray(keys)?keys:[]).map(function(x){return String(x||'')}).filter(Boolean);
+  if(!list.length)return [];
+  return (IMGS||[]).filter(function(it){return it&&(list.indexOf(String(it.offer||''))>=0||list.indexOf(String(it.offerAlt||''))>=0)});
+}
+function galleryCountText(keys){
+  var n=galleryBasketImages(keys).length;
+  return n?('الصور المسحوبة: '+n+' — جاهزة للحفظ في المعرض'):'مفيش صور مسحوبة من الرابط لسه';
+}
+function updateGalleryCounts(){
+  var single=$('#single-gallery-count');
+  if(single)single.textContent=galleryCountText(singleGalleryKeys());
+  (typeof CMP_CARDS!=='undefined'&&CMP_CARDS?CMP_CARDS:[]).forEach(function(c,i){
+    var el=document.querySelector('[data-card-gallery-count="'+i+'"]');
+    if(el)el.textContent=galleryCountText(cardGalleryKeys(i));
+  });
+}
+/* حفظ الصور: كل صورة → JPEG (نفس كانفس الاستوديو) → WolfMediaSaver.saveImage → استنى الواجهة تتنفس */
+function saveImagesToGallery(keys,label){
+  var items=galleryBasketImages(keys);
+  if(!items.length){toast('مفيش صور محفوظة للعرض ده — اضغط «جلب البيانات والصور» الأول','err');return Promise.resolve(0)}
+  if(!(window.WolfMediaSaver&&typeof window.WolfMediaSaver.saveImage==='function')){toast('حفظ الصور في معرض الهاتف متاح داخل تطبيق أندرويد','err');return Promise.resolve(0)}
+  var stamp=Date.now(),saved=0,failed=0,i=0,tag=String(label||'offer').replace(/[^A-Za-z0-9-]/g,'');
+  toast('بنحفظ '+items.length+' صورة في معرض الهاتف…','');
+  function step(){
+    if(i>=items.length)return Promise.resolve();
+    var it=items[i++],data='';
+    try{data=String(it.c.toDataURL('image/jpeg',.92)||'');data=data.indexOf(',')>=0?data.slice(data.indexOf(',')+1):''}catch(e){data=''}
+    if(!data){failed++;try{logEvent('error','صورة '+(i)+' مش قابلة للتحويل لـJPEG','image-gallery')}catch(ignore){}return yieldToUi().then(step)}
+    return window.WolfMediaSaver.saveImage({fileName:'wolf-'+tag+'-'+stamp+'-'+i+'.jpg',mimeType:'image/jpeg',base64:data}).then(function(){saved++},function(e){
+      failed++;try{logEvent('error',(e&&e.message)||e,'image-gallery')}catch(ignore){}
+    }).then(yieldToUi).then(step);
+  }
+  return step().then(function(){
+    if(saved)toast('تم حفظ '+saved+' صورة في معرض الهاتف بنجاح','ok');
+    if(failed)toast('فشل حفظ '+failed+' صورة — جرّب تاني','err');
+    return saved;
+  });
+}
 /* المنتج الفردي: نفس الجلب والتنزيل اللي في كارت المقارنة (قرار المستخدم ٢٠ ديسمبر ٢٠٢٦) */
 function singleFetch(){
   var el=$('#single-link'),st=$('#single-fetch-status');
@@ -3387,9 +3455,11 @@ function singleFetch(){
     }
     var keys=[offerKeyOf({offer:o}),offerKeyOf({offer:{store:o.store,url:String((r.page&&r.page.url)||r.readUrl||url)}})];
     if(st)st.textContent='بنزّل صور المنتج…';
+    GALLERY_BASKET.single={keys:keys};
     return offerPullImages(r.images,keys).then(function(n){
       if(st)st.textContent=n?('اتنزلت '+n+' صورة في سلة العرض') : 'مفيش صور اتضافت — ارفعها يدوياً';
       try{renderImgs()}catch(e){}
+      updateGalleryCounts();
       return n;
     });
   },function(e){if(st)st.textContent='تعذرت القراءة: '+((e&&e.message)||e);return 0});
@@ -3434,8 +3504,9 @@ function cmpCardFetch(i){
        التحويل الأصلي أو بالرابط الكنسي، الصور بتلاقي سلها في الحالتين. */
     c.keyResolved=offerKeyOf({offer:{store:o.store,url:String((r.page&&r.page.url)||r.readUrl||url)}});
     c.status='اتقرأت'+(c.images.length?(' — '+c.images.length+' صورة على الصفحة'):'');
+    GALLERY_BASKET.cards[i]={keys:[c.key,c.keyResolved].filter(Boolean)};
     cmpCardsSync();cmpCardsRender();
-    if(c.images.length)return cmpCardPullImages(i);
+    if(c.images.length)return cmpCardPullImages(i).then(function(n){updateGalleryCounts();return n});
   },function(e){c.status='تعذرت القراءة: '+((e&&e.message)||e);cmpCardsRender()});
 }
 function cmpPickedRow(){
@@ -5791,7 +5862,7 @@ function renderImgs(){
   refreshBasketsUI();
   var gen=++imgsRenderGen;
   $('#im-count').textContent=IMGS.length?IMGS.length+' صورة':'';
-  if(!IMGS.length){L.innerHTML='<div class="empty">لم تُضف صوراً بعد. ارفع صور المنتج أو ولّد صوراً مساعدة.</div>';vEst();renderSingleImageStatus();scheduleImagePersistence();return}
+  if(!IMGS.length){L.innerHTML='<div class="empty">لم تُضف صوراً بعد. ارفع صور المنتج أو ولّد صوراً مساعدة.</div>';vEst();renderSingleImageStatus();scheduleImagePersistence();updateGalleryCounts();return}
   var items=IMGS.slice(),parts=[],i=0,total=items.length;
   function paint(){
     if(gen!==imgsRenderGen)return;
@@ -5799,7 +5870,7 @@ function renderImgs(){
     for(;i<stop;i++)parts.push(thumbHTML(items[i],i,total));
     if(i<total){yieldToUi().then(paint);return}
     L.innerHTML=parts.join('');
-    vEst();renderSingleImageStatus();scheduleImagePersistence();
+    vEst();renderSingleImageStatus();scheduleImagePersistence();updateGalleryCounts();
   }
   paint();
 }
