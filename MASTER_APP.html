@@ -431,7 +431,7 @@ details.card>summary::-webkit-details-marker{display:none}
             <!-- حفظ صور المنتج المسحوبة من الرابط في معرض الهاتف لكاروسيل فيسبوك (قرار المستخدم ٢١ ديسمبر ٢٠٢٦) -->
             <div class="row" style="margin-top:6px">
               <button class="btn sm" id="single-gallery-save" type="button">حفظ الصور في الهاتف (للكاروسيل)</button>
-              <span class="hint" id="single-gallery-count">مفيش صور مسحوبة من الرابط لسه</span>
+              <span class="hint" id="single-gallery-count">مفيش صور محمّلة لسه</span>
             </div>
           </div>
           <div class="field" id="in-aff-field">
@@ -3033,7 +3033,7 @@ $('#cmp-profile').addEventListener('click',function(event){var b=event.target.cl
   var sf=$('#single-fetch');
   if(sf)sf.addEventListener('click',function(){singleFetch()});
   var sg=$('#single-gallery-save');
-  if(sg)sg.addEventListener('click',function(){saveImagesToGallery(singleGalleryKeys(),'single')});
+  if(sg)sg.addEventListener('click',function(){saveImagesToGallery(gallerySingleImages(),'single')});
   try{cmpCardsRender()}catch(e){}
 })();
 $('#furn-seg').addEventListener('click',function(event){var b=event.target.closest('[data-furn-seg]');if(b)setFurnSeg(b.getAttribute('data-furn-seg'))});
@@ -3334,24 +3334,21 @@ function cmpCardRemove(i){
   if(CMP_CARDS.length<=CMP_CARDS_MIN){toast('المقارنة بتبدأ بمنتجين على الأقل','err');return}
   CMP_CARDS.splice(i,1);cmpCardsSync();cmpCardsRender();
 }
-/* تنزيل صور المنتج فعلياً من روابطها وتوسيمها بمفتاح سلة الكارت (قرار المستخدم ٢٠ ديسمبر ٢٠٢٦).
-   الصور بتنزل من جهاز المستخدم وقت الطلب، والوسم بعد ما addFiles تخلص — الصور الجديدة بس، مش القديمة. */
-function cmpCardTagNew(from,keys){
+/* تنزيل صور المنتج فعلياً من روابطها وتوسيمها بمفتاح سلة العرض (قرار المستخدم ٢٠ ديسمبر ٢٠٢٦).
+   الصور بتنزل من جهاز المستخدم وقت الطلب، والوسم بعد ما addFiles تخلص — الصور اللي اتضافت فعلاً بس.
+   (٢١ ديسمبر ٢٠٢٦، 21b: الوسم بقى على نتيجة addFiles نفسها، مش استنظار IMGS.length — الاستنظار ده كان
+   بيوسم أول صورة بس لما الدفعة فيها ٦ صور، فعدّاد المعرض كان بيقول ١.) */
+function tagOfferImages(items,keys){
   var list=(Array.isArray(keys)?keys:[keys]).map(function(x){return String(x||'')}).filter(Boolean);
-  var key=list[0]||'',alt=list[1]||'';
-  return new Promise(function(resolve){
-    var tries=0;
-    (function poll(){
-      tries++;
-      if(IMGS.length>from||tries>25){
-        var tagged=0;
-        for(var k=from;k<IMGS.length;k++){if(IMGS[k]){IMGS[k].offer=key;if(alt)IMGS[k].offerAlt=alt;tagged++}}
-        if(tagged){try{scheduleImagePersistence(0)}catch(e){}}
-        resolve(tagged);return;
-      }
-      setTimeout(poll,150);
-    })();
+  var key=list[0]||'',alt=list[1]||'',tagged=0;
+  (Array.isArray(items)?items:[]).forEach(function(it){
+    if(!it)return;
+    it.offer=key;
+    if(alt)it.offerAlt=alt;
+    tagged++;
   });
+  if(tagged){try{scheduleImagePersistence(0)}catch(e){}}
+  return tagged;
 }
 /* مسار واحد لتنزيل صور أي عرض (كارت مقارنة أو منتج فردي): نفس اللي بيعمله الرفع اليدوي بالظبط.
    على أندرويد الطلب بيمشي على WolfMediaSaver؟ لأ: على WOLF_COMPARE.downloadImage (CapacitorHttp)
@@ -3400,8 +3397,11 @@ function offerPullImages(urls,keys,opts){
   });
   return chain.then(function(){
     if(!files.length)return 0;
-    addFiles(files);
-    return cmpCardTagNew(before,keyList);
+    return Promise.resolve(addFiles(files)).then(function(res){
+      /* كل الصور اللي اتضافت في الدفعة دي بتتوسم بمفتاح العرض (مش أول صورة بس) */
+      var items=(res&&res.added&&res.added.length)?res.added:(IMGS.slice(before));
+      return tagOfferImages(items,keyList);
+    });
   });
 }
 /* ---------- حفظ صور المنتج المسحوبة في معرض الهاتف (كاروسيل فيسبوك) — قرار المستخدم ٢١ ديسمبر ٢٠٢٦ ----------
@@ -3426,21 +3426,27 @@ function galleryBasketImages(keys){
   if(!list.length)return [];
   return (IMGS||[]).filter(function(it){return it&&(list.indexOf(String(it.offer||''))>=0||list.indexOf(String(it.offerAlt||''))>=0)});
 }
-function galleryCountText(keys){
-  var n=galleryBasketImages(keys).length;
-  return n?('الصور المسحوبة: '+n+' — جاهزة للحفظ في المعرض'):'مفيش صور مسحوبة من الرابط لسه';
+/* الوضع الفردي: كل صور الاستوديو هي صور المنتج الحالي — مصدر واحد للفيديو ولحفظ الكاروسيل
+   (قرار المستخدم ٢١ ديسمبر ٢٠٢٦، 21b). التكرار بيتشال وقت الإضافة نفسها (addFiles). */
+function gallerySingleImages(){
+  return (IMGS||[]).filter(Boolean);
 }
+function galleryCountTextOf(list){
+  var n=(Array.isArray(list)?list:[]).length;
+  return n?('الصور المسحوبة: '+n+' — جاهزة للحفظ في المعرض'):'مفيش صور محمّلة لسه';
+}
+function galleryCountText(keys){return galleryCountTextOf(galleryBasketImages(keys))}
 function updateGalleryCounts(){
   var single=$('#single-gallery-count');
-  if(single)single.textContent=galleryCountText(singleGalleryKeys());
+  if(single)single.textContent=galleryCountTextOf(gallerySingleImages());
   (typeof CMP_CARDS!=='undefined'&&CMP_CARDS?CMP_CARDS:[]).forEach(function(c,i){
     var el=document.querySelector('[data-card-gallery-count="'+i+'"]');
     if(el)el.textContent=galleryCountText(cardGalleryKeys(i));
   });
 }
 /* حفظ الصور: كل صورة → JPEG (نفس كانفس الاستوديو) → WolfMediaSaver.saveImage → استنى الواجهة تتنفس */
-function saveImagesToGallery(keys,label){
-  var items=galleryBasketImages(keys);
+function saveImagesToGallery(listOrKeys,label){
+  var items=Array.isArray(listOrKeys)?listOrKeys.filter(Boolean):galleryBasketImages(listOrKeys);
   if(!items.length){toast('مفيش صور محفوظة للعرض ده — اضغط «جلب البيانات والصور» الأول','err');return Promise.resolve(0)}
   if(!(window.WolfMediaSaver&&typeof window.WolfMediaSaver.saveImage==='function')){toast('حفظ الصور في معرض الهاتف متاح داخل تطبيق أندرويد','err');return Promise.resolve(0)}
   var stamp=Date.now(),saved=0,failed=0,i=0,tag=String(label||'offer').replace(/[^A-Za-z0-9-]/g,'');
@@ -5817,12 +5823,14 @@ function addFiles(files){
   var list=all.filter(function(f){return !isHeicFile(f)&&f.size>0&&(/^image\//.test(f.type)||/\.(jpe?g|png|webp|gif|bmp|avif)$/i.test(f.name))});
   if(heic.length)toast(heic.length+' صورة بصيغة HEIC/HEIF مش مدعومة هنا. حوّلها لـJPG (آيفون: الإعدادات > الكاميرا > التنسيقات > الأكثر توافقاً) وارفعها تاني','err');
   if(empty.length)toast(empty.length+' ملف فاضي (0 بايت) مش هيتقرأ','err');
-  if(!list.length){if(!heic.length&&!empty.length)toast('اختر ملفات صور','err');diagEnd('addFiles',_d0);return}
+  if(!list.length){if(!heic.length&&!empty.length)toast('اختر ملفات صور','err');diagEnd('addFiles',_d0);return Promise.resolve({added:[],dupes:0,bad:[]})}
   /* ترتيب بأرقام اسم الملف فقط (1،2،10 مش 1،10،2). لو مفيش أرقام في الأسماء يفضل ترتيب الرفع زي ما هو. */
   if(list.some(function(f){return /\d/.test(f.name||'')}))list.sort(function(a,b){return natKey(a.name).localeCompare(natKey(b.name))});
-  var t0=performance.now(),n=0,dupes=0,lowQ=0,bad=[];
+  var t0=performance.now(),n=0,dupes=0,lowQ=0,bad=[],added=[];
   diagEnd('addFiles',_d0);
-  (async function(){
+  /* ٢١ ديسمبر ٢٠٢٦ (21b): بترجّع Promise بيتحل بعد ما كل الصور تخلص، وبالصور اللي اتضافت فعلاً —
+     عشان اللي بيوسم صور العرض (offer) يستنى الدفعة كلها، مش أول صورة بس. */
+  return (async function(){
     for(var fi=0;fi<list.length;fi++){
       var f=list[fi];
       try{
@@ -5842,7 +5850,7 @@ function addFiles(files){
         var th=thumbOf(cv);                                  /* خطوة ٣: تشفير المصغّرة لوحده */
         await yieldToUi();
         var ni=addCanvas(cv,null,null,th);
-        ni.hash=hh;ni.offer=activeOfferKey;setQuality(ni,qualityOf(cv,r.srcW,r.srcH));if(qualityWarn(ni))lowQ++;n++;
+        ni.hash=hh;ni.offer=activeOfferKey;setQuality(ni,qualityOf(cv,r.srcW,r.srcH));if(qualityWarn(ni))lowQ++;n++;added.push(ni);
       }catch(e){
         bad.push((f.name||'صورة')+' — '+((e&&e.message)||e));
         logEvent('error',((f.name?f.name+': ':'')+((e&&e.message)||e)),'image');
@@ -5854,6 +5862,7 @@ function addFiles(files){
     if(n)toast('تمت إضافة '+n+' صورة'+(dupes?(' وتخطّيت '+dupes+' صورة شبيهة جداً بصورة موجودة'):'')+(lowQ?(' · تنبيه: '+lowQ+' صورة مش حادة أو إضاءتها غريبة، التفاصيل في الاستوديو وتقرير التوقيت'):'')+(badTxt?(' · '+badTxt):''),'ok');
     else if(dupes)toast('تخطّيت '+dupes+' صورة شبيهة جداً بصور موجودة','');
     else if(badTxt)toast(badTxt,'err');
+    return {added:added,dupes:dupes,bad:bad,count:n};
   })();
 }
 var ROLES={problem:'المشكلة',use:'الاستخدام',use2:'الاستخدام',result:'النتيجة',cta:'الدعوة'};

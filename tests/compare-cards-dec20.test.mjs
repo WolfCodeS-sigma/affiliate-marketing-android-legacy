@@ -80,25 +80,33 @@ test('التنزيل: مسار واحد للصور + addFiles + وسم الجد�
   const shared = grab('offerPullImages');
   assert.match(shared, /fetch\(u,\{mode:'cors',credentials:'omit'\}\)/);
   assert.match(shared, /files\.push\(new File\(\[b\]/);
-  assert.match(shared, /addFiles\(files\);/);
-  assert.match(shared, /return cmpCardTagNew\(before,keyList\);/);
+  assert.match(shared, /addFiles\(files\)\)/);
+  /* ٢١ ديسمبر ٢٠٢٦ (21b): الوسم على نتيجة addFiles نفسها بعد ما الدفعة كلها تخلص */
+  assert.match(shared, /return Promise\.resolve\(addFiles\(files\)\)\.then\(function\(res\)\{/);
+  assert.match(shared, /return tagOfferImages\(items,keyList\);/);
   assert.match(shared, /\.slice\(0,8\)/);
 });
 
-test('الوسم بيشتغل على الصور الجديدة بس وبيرجّع عددها', async () => {
+test('الوسم بيشتغل على الصور اللي اتضافت فعلاً وبيرجّع عددها', async () => {
   const src = [
     'var IMGS=[{id:1},{id:2}];',
     'function scheduleImagePersistence(){return true}',
-    grab('cmpCardTagNew'),
+    grab('tagOfferImages'),
   ].join('\n');
-  const api = new Function(src + '\nreturn {cmpCardTagNew:cmpCardTagNew,IMGS:IMGS};')();
-  api.IMGS.push({id:3},{id:4});
-  const n = await api.cmpCardTagNew(2, 'amazon|https://amzn.to/3abc');
+  const api = new Function(src + '\nreturn {tagOfferImages:tagOfferImages,IMGS:IMGS};')();
+  const batch = [{id:3},{id:4}];
+  api.IMGS.push.apply(api.IMGS, batch);
+  const n = api.tagOfferImages(batch, 'amazon|https://amzn.to/3abc');
   assert.equal(n, 2);
   assert.equal(api.IMGS[2].offer, 'amazon|https://amzn.to/3abc');
   assert.equal(api.IMGS[3].offer, 'amazon|https://amzn.to/3abc');
   /* الصور القديمة ما اتلمستش */
   assert.equal(api.IMGS[0].offer, undefined);
+  /* مفتاح بديل (بعد التحويل) بيتوسم كمان */
+  const alt = [{id:5}];
+  api.tagOfferImages(alt, ['amazon|k1', 'amazon|k2']);
+  assert.equal(alt[0].offer, 'amazon|k1');
+  assert.equal(alt[0].offerAlt, 'amazon|k2');
 });
 
 test('سلة كل كارت بتظهر في الاستوديو حتى قبل تشغيل المقارنة', () => {

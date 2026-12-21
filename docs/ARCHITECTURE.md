@@ -81,7 +81,9 @@
 
 - **الغرض:** صور المنتج المسحوبة من رابط المتجر بتتحفظ في معرض الهاتف لبناء كاروسيل فيسبوك.
 - **الواجهة:** زر «حفظ الصور في الهاتف (للكاروسيل)» + عدّاد «الصور المسحوبة: N» تحت زر «جلب البيانات والصور» في الوضع الفردي (`#single-gallery-save` / `#single-gallery-count`)، ونفس الزوج في كل كارت مقارنة (`data-card-gallery` / `data-card-gallery-count`).
-- **مفاتيح السلة:** `GALLERY_BASKET` بيحفظ مفاتيح العرض (`c.key`/`c.keyResolved` للكارت، ومفاتيح `singleFetch`) بعد كل قراءة، و`galleryBasketImages(keys)` بيجمع صور `IMGS` اللي `it.offer` أو `it.offerAlt` بتطابقهم.
+- **الوضع الفردي (21b):** `gallerySingleImages()` = كل صور `IMGS` — صور الاستوديو هي مصدر واحد للفيديو ولحفظ الكاروسيل، والعدّاد والزر بيقروا منها مباشرة.
+- **مفاتيح السلة (المقارنة):** `GALLERY_BASKET` بيحفظ مفاتيح العرض (`c.key`/`c.keyResolved` للكارت) بعد كل قراءة، و`galleryBasketImages(keys)` بيجمع صور `IMGS` اللي `it.offer` أو `it.offerAlt` بتطابقهم.
+- **الوسم:** `addFiles` بترجّع `{added,dupes,bad,count}` بعد ما الدفعة كلها تخلص، و`tagOfferImages(items,keys)` بتوسم الصور اللي اتضافت فعلاً — مش أول صورة بس (ده كان سبب عدّاد «١ صورة» مع دفعة ٦ صور).
 - **الحفظ:** `saveImagesToGallery(keys,label)` بتحوّل كانفس كل صورة لـJPEG (جودة .92) وتبعتها في نداء منفصل على `WolfMediaSaver.saveImage({fileName,mimeType,base64})` مع `yieldToUi()` بين الصور (مفيش بلوك للواجهة). الرسالة النهائية: «تم حفظ N صورة في معرض الهاتف بنجاح»، وفشل صورة واحدة ما يوقفش الباقي وبيتسجل في السجل بـctx `image-gallery`.
 - **البلجن:** `saveImage` في `WolfMediaSaverPlugin` بيكتب في `MediaStore.Images` تحت `Pictures/WolfCodeS` بـ`IS_PENDING=1` ثم بينشر (`IS_PENDING=0`)، بيتأكد إن حجم اللي اتكتب = حجم MediaStore، وبيمسح الصورة الناقصة لو حصل خطأ. سقف الحمولة `MAX_IMAGE_BASE64` = ٨ ميجا Base64، والصيغ المسموحة JPEG/PNG/WebP.
 
