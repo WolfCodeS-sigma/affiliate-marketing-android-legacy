@@ -1901,6 +1901,50 @@ var RS_QUERIES=[
   'أفضل كلمات بحث مفروشات أطقم سرير مصر 2026 جوجل',
   'trending hashtags Egypt Facebook Reels home products gadgets furnishings 2026'
 ];
+/* المواسم التجارية المصرية (٢١ ديسمبر ٢٠٢٦، دفعة 22a): الجدول ده بيحدد صياغة استعلامات البحث بس،
+   ومفيش رقم أو تاريخ منه بيظهر للمستخدم. تواريخ رمضان والعيد تقديرية فلكياً لسنين ٢٠٢٦-٢٠٣٠
+   ومحتاجة مراجعة كل سنة، ولو التاريخ مش في الجدول البحث بيكمل بالمواسم الثابتة (شتا/صيف/جمعة بيضاء/مواسم أفراح). */
+var EG_SEASON_TABLE=[
+  {key:'ramadan',label:'رمضان',from:'2026-02-18',to:'2026-03-19'},
+  {key:'eid_fitr',label:'عيد الفطر',from:'2026-03-20',to:'2026-03-24'},
+  {key:'eid_adha',label:'عيد الأضحى',from:'2026-05-26',to:'2026-05-30'},
+  {key:'ramadan',label:'رمضان',from:'2027-02-08',to:'2027-03-09'},
+  {key:'eid_fitr',label:'عيد الفطر',from:'2027-03-10',to:'2027-03-14'},
+  {key:'eid_adha',label:'عيد الأضحى',from:'2027-05-16',to:'2027-05-20'},
+  {key:'ramadan',label:'رمضان',from:'2028-01-28',to:'2028-02-26'},
+  {key:'eid_fitr',label:'عيد الفطر',from:'2028-02-27',to:'2028-03-02'},
+  {key:'eid_adha',label:'عيد الأضحى',from:'2028-05-05',to:'2028-05-09'},
+  {key:'ramadan',label:'رمضان',from:'2029-01-16',to:'2029-02-14'},
+  {key:'eid_fitr',label:'عيد الفطر',from:'2029-02-15',to:'2029-02-19'},
+  {key:'eid_adha',label:'عيد الأضحى',from:'2029-04-24',to:'2029-04-28'},
+  {key:'ramadan',label:'رمضان',from:'2030-01-06',to:'2030-02-04'},
+  {key:'eid_fitr',label:'عيد الفطر',from:'2030-02-05',to:'2030-02-09'},
+  {key:'eid_adha',label:'عيد الأضحى',from:'2030-04-13',to:'2030-04-17'}
+];
+/* الموسم النشط النهاردة: الإسلامي الأول (رمضان/العيد)، وبعده الجمعة البيضاء، وبعده مواسم الأفراح، وبعده الشتا/الصيف. */
+function egSeasonNow(d){
+  var now=d?new Date(d):new Date(),iso=resDate(now.getTime());
+  for(var i=0;i<EG_SEASON_TABLE.length;i++){
+    var x=EG_SEASON_TABLE[i];
+    if(iso>=x.from&&iso<=x.to)return {key:x.key,label:x.label};
+  }
+  var m=now.getMonth()+1;
+  if(m===11)return {key:'white_friday',label:'الجمعة البيضاء'};
+  if(m>=6&&m<=9)return {key:'wedding',label:'موسم الأفراح'};
+  if(m===12||m<=2)return {key:'winter',label:'الشتا'};
+  if(m>=3&&m<=5)return {key:'spring',label:'الربيع'};
+  return {key:'autumn',label:'الخريف'};
+}
+/* استعلامات الباحث: الخمسة الثابتة + اتنين موسميين بالشهر والسنة، واحد لهوكات المفروشات وواحد لهوكات
+   الأدوات/المطبخ (أفلييت ومقارنة). */
+function rsQueries(d){
+  var now=d?new Date(d):new Date(),season=egSeasonNow(now);
+  var stamp=(now.getMonth()+1)+'/'+now.getFullYear(),sl=season?season.label:'الموسم الحالي';
+  return RS_QUERIES.concat([
+    'أفكار هوكات '+sl+' '+stamp+' مفروشات أطقم سرير وملايات مصر شكاوى العملاء وأسباب الشراء',
+    'أفكار هوكات '+sl+' '+stamp+' أدوات مطبخ وأجهزة منزلية مصر مشاكل العملاء وأسباب الشراء'
+  ]);
+}
 /* بحث صور المخزون من Pixabay — أول مصدر للصور الثابتة (قرار المستخدم).
    الترخيص: تجاري بدون ذكر مصدر، وممنوع إعادة توزيع الملف نفسه كملف.
    بيرجّع مصفوفة {url,width,height,tags,credit} وبيرمي خطأ برسالة عربية واضحة لو المفتاح مرفوض أو الحد خلص. */
@@ -1989,9 +2033,9 @@ async function resRun(){
   if(!s.key){toast('أضف مفتاح Gemini أولاً من الإعدادات','err');return}
   resBusy(true);$('#rs-status').textContent='جارٍ البحث في الإنترنت...';
   try{
-    var seen={},srcs=[];
-    for(var i=0;i<RS_QUERIES.length;i++){
-      var list=await tavilySearch(tkey,RS_QUERIES[i]).catch(function(e){if(isNetErr(e)){skipStep('بحث Tavily');return []}throw e});
+    var seen={},srcs=[],queries=rsQueries();
+    for(var i=0;i<queries.length;i++){
+      var list=await tavilySearch(tkey,queries[i]).catch(function(e){if(isNetErr(e)){skipStep('بحث Tavily');return []}throw e});
       list.forEach(function(x){if(!seen[x.url]&&srcs.length<14){seen[x.url]=1;srcs.push(x)}});
     }
     if(!srcs.length){$('#rs-status').textContent='لم يرجع البحث بنتائج حديثة. لم يتغير شيء.';return}
