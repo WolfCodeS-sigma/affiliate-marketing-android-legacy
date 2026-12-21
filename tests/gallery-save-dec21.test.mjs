@@ -39,8 +39,9 @@ test('كل كارت مقارنة فيه زر حفظ وعدّاد صور مسحو
   assert.ok(render.indexOf('data-card-gallery=') > render.indexOf('data-card-fetch='), 'الزر تحت زر الجلب');
 });
 
-test('الزر بينادي مسار الحفظ بمفاتيح سلة العرض (فردي وكارت)', () => {
-  assert.match(html, /if\(sg\)sg\.addEventListener\('click',function\(\)\{saveImagesToGallery\(singleGalleryKeys\(\),'single'\)\}\);/);
+test('الزر بينادي مسار الحفظ: الوضع الفردي بكل صور الاستوديو، والكارت بسلة عرضه', () => {
+  /* ٢١ ديسمبر ٢٠٢٦ (21b): الوضع الفردي بيحفظ كل صور الاستوديو (مصدر واحد للفيديو والكاروسيل) */
+  assert.match(html, /if\(sg\)sg\.addEventListener\('click',function\(\)\{saveImagesToGallery\(gallerySingleImages\(\),'single'\)\}\);/);
   assert.match(html, /var gl=e\.target\.closest\('\[data-card-gallery\]'\);/);
   assert.match(html, /if\(gl\)\{saveImagesToGallery\(cardGalleryKeys\(\+\+?gl\.getAttribute\('data-card-gallery'\)\)/);
 });
@@ -87,12 +88,14 @@ test('الصور بتتجمّع من سلة العرض بمفتاحها أو م�
   assert.equal(api([]).length, 0);
 });
 
-test('عدّاد الصور: نص واضح و«مفيش» لما السلة فاضية', () => {
+test('عدّاد الصور: نص واضح و«مفيش» لما مفيش صور', () => {
   const imgs = [{ offer: 'k1' }, { offer: 'k1' }, { offer: 'k2' }];
   const api = new Function('IMGS',
-    grab('galleryBasketImages') + '\n' + grab('galleryCountText') + '\nreturn galleryCountText;')(imgs);
-  assert.match(api(['k1']), /الصور المسحوبة: 2/);
-  assert.match(api(['k9']), /مفيش صور مسحوبة/);
+    grab('galleryBasketImages') + '\n' + grab('galleryCountTextOf') + '\n' + grab('galleryCountText') + '\nreturn {galleryCountText:galleryCountText,galleryCountTextOf:galleryCountTextOf};')(imgs);
+  assert.match(api.galleryCountText(['k1']), /الصور المسحوبة: 2/);
+  assert.match(api.galleryCountText(['k9']), /مفيش صور محمّلة/);
+  assert.match(api.galleryCountTextOf(imgs), /الصور المسحوبة: 3/);
+  assert.match(api.galleryCountTextOf([]), /مفيش صور محمّلة/);
 });
 
 test('من غير جسر أندرويد الحفظ بيقول إنه للموبايل بدل ما يفشل بصمت', () => {
