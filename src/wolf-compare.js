@@ -105,6 +105,107 @@ function logReadFailure(url, message, status) {
   } catch (e) { /* السجل مش حرج */ }
 }
 
+/* ---------- تنزيل صورة المنتج على أندرويد (قرار المستخدم ٢١ ديسمبر ٢٠٢٦) ----------
+   سبب الفشل في 25% من اللينكات: طلب الصورة كان بيمشي على fetch بتاع الـWebView، فشبكات صور
+   المتاجر بترفضه من غير Referer المتجر (وبترجع 403/429/503 أحياناً). هنا الطلب بيمشي على
+   CapacitorHttp (شبكة أندرويد الأصلية) مع:
+   - Referer = أصل صفحة المنتج من غير www (مثال أمازون مصر: https://amazon.eg)
+   - تتبّع تحويل الصورة لو رجّع 3xx بهيدر Location
+   - محاولة تانية واحدة على الحالات العابرة (0/408/429/5xx) */
+const IMAGE_TIMEOUT_MS = 20000;
+const IMAGE_RETRY_DELAY_MS = 350;
+
+function headerValue(headers, name) {
+  const h = headers || {};
+  const want = String(name || '').toLowerCase();
+  let found = '';
+  Object.keys(h).forEach(function (k) {
+    if (!found && String(k).toLowerCase() === want) found = String(h[k] == null ? '' : h[k]);
+  });
+  return found;
+}
+
+function mimeOfImage(headers) {
+  const ct = headerValue(headers, 'content-type').split(';')[0].trim().toLowerCase();
+  if (/^image\//.test(ct)) return ct;
+  return 'image/jpeg';
+}
+
+function delay(ms) {
+  return new Promise(function (resolve) { setTimeout(resolve, ms); });
+}
+
+function defaultImageHttp() {
+  if (!isNative()) return null;
+  return function (config) { return CapacitorHttp.get(config); };
+}
+
+/* بيرجّع {ok, status, attempts, base64, mimeType, bytes, url, error} — النداء نفسه بيتم على الشبكة الأصلية */
+async function downloadImage(url, options) {
+  const opts = options || {};
+  const http = opts.http || defaultImageHttp();
+  if (!http) return { ok: false, status: 0, attempts: 0, error: 'downloader-unavailable', base64: '', mimeType: '' };
+  const referer = opts.referer || core.storeReferer(opts.pageUrl || url);
+  const headers = Object.assign(
+    { 'Accept': 'image/avif,image/webp,image/apng,image/*,*/*;q=0.8' },
+    referer ? { 'Referer': referer } : {}
+  );
+  const maxAttempts = Math.max(1, Math.min(3, Number(opts.attempts) || 2));
+  let current = String(url || '');
+  let attempts = 0;
+  let hops = 0;
+  let lastStatus = 0;
+  let lastError = '';
+  while (attempts < maxAttempts) {
+    attempts++;
+    let res = null;
+    try {
+      res = await http({
+        url: current,
+        responseType: 'blob',
+        connectTimeout: IMAGE_TIMEOUT_MS,
+        readTimeout: IMAGE_TIMEOUT_MS,
+        headers: headers
+      });
+    } catch (e) {
+      lastStatus = 0;
+      lastError = (e && e.message) || String(e);
+      if (attempts < maxAttempts) { await delay(IMAGE_RETRY_DELAY_MS); continue; }
+      break;
+    }
+    const status = Number(res && res.status) || 0;
+    const hdrs = (res && res.headers) || {};
+    lastStatus = status;
+    /* تحويلة الصورة: بنمشي خطوة واحدة على Location بدل ما نعتبرها فشل */
+    if (status >= 300 && status < 400) {
+      const next = core.absoluteUrl(current, headerValue(hdrs, 'location'));
+      if (next && next !== current && hops < 2) { hops++; current = next; attempts--; continue; }
+    }
+    const data = res && typeof res.data === 'string' ? res.data : '';
+    if (status >= 200 && status < 300 && data) {
+      return {
+        ok: true, status: status, attempts: attempts, base64: data,
+        mimeType: mimeOfImage(hdrs), bytes: Math.round(data.length * 3 / 4), url: current
+      };
+    }
+    lastError = status ? ('HTTP ' + status) : 'empty-body';
+    if (attempts < maxAttempts && core.isTransientImageStatus(status)) { await delay(IMAGE_RETRY_DELAY_MS); continue; }
+    break;
+  }
+  return { ok: false, status: lastStatus, attempts: attempts, error: lastError, base64: '', mimeType: '', url: current };
+}
+
+/* فشل استخراج الصور بيتسجل بالسبب الحقيقي (0 matches أو حالة HTTP) — قرار المستخدم ٢١ ديسمبر ٢٠٢٦ */
+function logImageFailure(url, message, status) {
+  try {
+    if (typeof window === 'undefined' || typeof window.logEvent !== 'function') return;
+    const host = logHostOf(url);
+    const raw = String(message || '');
+    const why = raw.length > 160 ? raw.substring(0, 160) : raw;
+    window.logEvent('error', 'صور المنتج: ' + why, 'image-scrape ' + (status || 0) + ' ' + host);
+  } catch (e) { /* السجل مش حرج */ }
+}
+
 /* رابط مختصر (amzn.to / eg.amzn.to / a.co): بنتبّع التحويلات خطوة بخطوة لحد ١٠ خطوات، أو لحد ما
    نلاقي كود ASIN في العنوان أو في الصفحة نفسها. الناتج رابط قراءة نظيف لسحب البيانات بس،
    والرابط الأصلي اللي المستخدم كتبه بيفضل زي ما هو للنشر في الرد (قرار المستخدم ١٦ ديسمبر ٢٠٢٦). */
@@ -168,6 +269,8 @@ async function readUrl(url, options) {
   if (offer) offer.readUrl = readUrlUsed;
   /* صور المنتج عالية الجودة من الصفحة نفسها، عشان تتسحب لسلة صور الكارت من غير رفع يدوي */
   const images = core.imageUrlsFromHtml(page.text, page.url, (options || {}).maxImages || 12);
+  /* 0 matches: الصفحة اتحققت لكن مفيش صورة مطابقة لأي نمط — بنسجل ده بالسبب عشان يتشخص */
+  if (!images.length) logImageFailure(page.url || url, '0 matches in HTML (' + String(page.text || '').length + ' حرف)', page.status);
   return { url: url, readUrl: readUrlUsed, ok: true, offer: offer, page: page, images: images, softHops: soft.hops };
 }
 
@@ -188,5 +291,9 @@ window.WOLF_COMPARE = Object.assign({}, core, {
   MOBILE_UA: MOBILE_UA,
   DESKTOP_UA: DESKTOP_UA,
   loadNotices: loadNotices,
+  downloadImage: downloadImage,
   isNative: isNative
 });
+
+/* تصدير للاختبارات (نفس الدالة اللي على window.WOLF_COMPARE.downloadImage) */
+export { downloadImage };
