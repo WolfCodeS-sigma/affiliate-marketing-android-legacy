@@ -64,7 +64,7 @@ test('الجسر: التحويلات الناعمة وfetchPage بيمروا ع�
 
 test('مفتاح السلة بيستخدم الرابط النهائي كمان، والصور بتتحفظ بالمفتاحين', () => {
   assert.match(html, /c\.keyResolved=offerKeyOf\(\{offer:\{store:o\.store,url:String\(\(r\.page&&r\.page\.url\)\|\|r\.readUrl\|\|url\)\}\}\);/);
-  assert.match(html, /return offerPullImages\(urls,\[key,String\(c\.keyResolved\|\|''\)\]\)/);
-  assert.match(html, /function offerPullImages\(urls,keys\)\{/);
+  assert.match(html, /return offerPullImages\(urls,\[key,String\(c\.keyResolved\|\|''\)\],\{pageUrl:String\(c\.url\|\|''\)\}\)/);
+  assert.match(html, /function offerPullImages\(urls,keys,opts\)\{/);
   assert.match(html, /if\(out\[i\]\.key===k\|\|\(ka&&out\[i\]\.key===ka\)\)\{slot=out\[i\];break\}/);
 });

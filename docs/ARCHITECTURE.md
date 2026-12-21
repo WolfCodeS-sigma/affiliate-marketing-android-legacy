@@ -71,6 +71,12 @@
 - **مسار MediaRecorder:** الزمن بيتقرا من `AudioContext.currentTime` (`audioT0` عند بداية التشغيل) مش من `performance.now()`، فأي تعطّل في الرسم بيأخّر الفريم وما بيخليش الصورة تتأخر عن الصوت. مسار WebCodecs أصلاً بيرندر الفريم `i` عند `i/24` بنفس زمن عيّنات الصوت.
 - **السرعة:** `voiceAtSpeed` بيقسم `scenes.start/end` **و`ranges.time`** على معامل السرعة، وإلا التوقيت الحقيقي ما يطابقش الصوت المسرّع.
 
+## سحب صور المنتج (استخراج + تنزيل)
+
+- **الاستخراج** (`imageUrlsFromHtml` في `src/wolf-compare-core.js`): `data-a-dynamic-image`، `colorImages` (hiRes/large/mainUrl)، `imageGalleryData` (mainUrl)، `altImages`، `landingImage` + `data-old-hires`، `og:image`، `<img src>` اللي فيها `/images/I/`، `data-src`/`data-lazy-src`/`data-original`/`srcset`، وروابط CDN المباشرة لـ`f.nooncdn.com` و`*.jumia.is`. الروابط النسبية `//host/...` بتتظبط لـ`https://` (`normalizeImageUrl`)، واللاحقات بتتقرا للنسخة الكبيرة (`hiResImageUrl`)، والنتيجة بتتفلتر بـ`looksLikeImageUrl` (صور بس، مفيش أيقونات/SVG/data:).
+- **التنزيل على أندرويد** (`downloadImage` في `src/wolf-compare.js`): طلب على `CapacitorHttp` (`responseType: 'blob'`) مع `Referer` = أصل صفحة المنتج من غير www (`storeReferer`، مثال أمازون مصر: `https://amazon.eg`)، تتبّع تحويلة الصورة لو رجّع 3xx بـ`Location` (حد أقصى خطوتين)، ومحاولة تانية واحدة على الحالات العابرة (`isTransientImageStatus`: 0/408/425/429/5xx) بفاصل 350 مللي. الرد بيرجع `{ok,status,attempts,base64,mimeType,bytes,error}`.
+- **الوصل في التطبيق** (`offerPullImages`): على أندرويد بيمشي على `downloadImage` ويبني `File` من base64، وفي المتصفح بيفضل `fetch`. كل صورة تفشل بتتسجل في السجل بـ`image-scrape` مع دومين الصورة والسبب (`HTTP 403` مثلاً)، و`readUrl` بيسجل `0 matches in HTML` بحجم الصفحة لو الاستخراج رجع فاضي.
+
 ## حفظ صور المنتج في معرض الهاتف (٢١ ديسمبر ٢٠٢٦)
 
 - **الغرض:** صور المنتج المسحوبة من رابط المتجر بتتحفظ في معرض الهاتف لبناء كاروسيل فيسبوك.

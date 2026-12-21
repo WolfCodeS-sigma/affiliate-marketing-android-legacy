@@ -3353,22 +3353,49 @@ function cmpCardTagNew(from,keys){
     })();
   });
 }
-/* مسار واحد لتنزيل صور أي عرض (كارت مقارنة أو منتج فردي): نفس اللي بيعمله الرفع اليدوي بالظبط. */
-function offerPullImages(urls,keys){
+/* مسار واحد لتنزيل صور أي عرض (كارت مقارنة أو منتج فردي): نفس اللي بيعمله الرفع اليدوي بالظبط.
+   على أندرويد الطلب بيمشي على WolfMediaSaver؟ لأ: على WOLF_COMPARE.downloadImage (CapacitorHttp)
+   مع Referer المتجر وتتبّع تحويل الصورة ومحاولة تانية على الحالات العابرة (قرار ٢١ ديسمبر ٢٠٢٦).
+   في المتصفح العادي بيفضل fetch زي الأول. وكل صورة بتفشل بتتسجل بسببها الحقيقي (HTTP أو مش صورة). */
+function imageHostOf(u){try{return String(new URL(String(u||'')).hostname||'').replace(/^www\./i,'')}catch(e){return ''}}
+function base64Blob(b64,mime){
+  try{
+    var bin=atob(String(b64||'')),arr=new Uint8Array(bin.length);
+    for(var i=0;i<bin.length;i++)arr[i]=bin.charCodeAt(i);
+    return new Blob([arr],{type:String(mime||'image/jpeg')});
+  }catch(e){return null}
+}
+function offerPullImages(urls,keys,opts){
   var list=(Array.isArray(urls)?urls:[]).slice(0,8);
   var keyList=(Array.isArray(keys)?keys:[keys]).map(function(x){return String(x||'')}).filter(Boolean);
   if(!list.length||!keyList.length)return Promise.resolve(0);
+  var pageUrl=String((opts&&opts.pageUrl)||'');
   var before=IMGS.length,files=[],chain=Promise.resolve();
-  list.forEach(function(u,n){
-    chain=chain.then(function(){
-      return fetch(u,{mode:'cors',credentials:'omit'}).then(function(r){
-        if(!r||!r.ok)return null;
-        return r.blob();
-      }).then(function(b){
-        if(!b||!/^image\//.test(b.type))return;
+  function downloadOne(u,n){
+    var native=!!(window.WOLF_COMPARE&&typeof window.WOLF_COMPARE.downloadImage==='function'&&typeof window.WOLF_COMPARE.isNative==='function'&&window.WOLF_COMPARE.isNative());
+    if(native){
+      return window.WOLF_COMPARE.downloadImage(u,{pageUrl:pageUrl||u}).then(function(r){
+        if(!r||!r.ok)throw new Error((r&&r.error)||'download failed');
+        var b=base64Blob(r.base64,r.mimeType||'image/jpeg');
+        if(!b||!/^image\//.test(b.type))throw new Error('مش صورة');
         var ext=(String(b.type).split('/')[1]||'jpg').replace('jpeg','jpg');
         files.push(new File([b],'offer-'+(n+1)+'.'+ext,{type:b.type}));
-      },function(){return null});
+      });
+    }
+    return fetch(u,{mode:'cors',credentials:'omit'}).then(function(r){
+      if(!r||!r.ok)throw new Error('HTTP '+(r?r.status:0));
+      return r.blob();
+    }).then(function(b){
+      if(!b||!/^image\//.test(b.type))throw new Error('مش صورة');
+      var ext=(String(b.type).split('/')[1]||'jpg').replace('jpeg','jpg');
+      files.push(new File([b],'offer-'+(n+1)+'.'+ext,{type:b.type}));
+    });
+  }
+  list.forEach(function(u,n){
+    chain=chain.then(function(){
+      return downloadOne(u,n).catch(function(e){
+        try{logEvent('error','صورة '+(n+1)+' من '+list.length+' مش اتزلت: '+((e&&e.message)||e),'image-scrape '+imageHostOf(u))}catch(ignore){}
+      });
     });
   });
   return chain.then(function(){
@@ -3456,7 +3483,7 @@ function singleFetch(){
     var keys=[offerKeyOf({offer:o}),offerKeyOf({offer:{store:o.store,url:String((r.page&&r.page.url)||r.readUrl||url)}})];
     if(st)st.textContent='بنزّل صور المنتج…';
     GALLERY_BASKET.single={keys:keys};
-    return offerPullImages(r.images,keys).then(function(n){
+    return offerPullImages(r.images,keys,{pageUrl:String((r.page&&r.page.url)||r.readUrl||url)}).then(function(n){
       if(st)st.textContent=n?('اتنزلت '+n+' صورة في سلة العرض') : 'مفيش صور اتضافت — ارفعها يدوياً';
       try{renderImgs()}catch(e){}
       updateGalleryCounts();
@@ -3471,7 +3498,7 @@ function cmpCardPullImages(i){
   var urls=(c.images||[]).slice(0,8);
   if(!urls.length){c.status='مفيش صور على صفحة العرض';cmpCardsRender();return Promise.resolve(0)}
   c.status='بنزّل صور المنتج…';cmpCardsRender();
-  return offerPullImages(urls,[key,String(c.keyResolved||'')]).then(function(n){
+  return offerPullImages(urls,[key,String(c.keyResolved||'')],{pageUrl:String(c.url||'')}).then(function(n){
     if(!n){c.status='تعذر تنزيل صور المتجر — ارفعها يدوياً';cmpCardsRender();return 0}
 
     c.status=n?('اتنزلت '+n+' صورة في سلة الكارت') : 'الصور مش اتضافت';

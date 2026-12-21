@@ -75,7 +75,8 @@ test('زر الجلب بينزّل الصور فعلاً بعد قراءة ال�
 
 test('التنزيل: مسار واحد للصور + addFiles + وسم الجديد بالمفتاحين', () => {
   const card = grab('cmpCardPullImages');
-  assert.match(card, /return offerPullImages\(urls,\[key,String\(c\.keyResolved\|\|''\)\]\)/);
+  /* ٢١ ديسمبر ٢٠٢٦: بيمرّر رابط الصفحة كمان (Referer المتجر لتنزيل الصور) */
+  assert.match(card, /return offerPullImages\(urls,\[key,String\(c\.keyResolved\|\|''\)\],\{pageUrl:String\(c\.url\|\|''\)\}\)/);
   const shared = grab('offerPullImages');
   assert.match(shared, /fetch\(u,\{mode:'cors',credentials:'omit'\}\)/);
   assert.match(shared, /files\.push\(new File\(\[b\]/);
@@ -124,7 +125,7 @@ test('singleFetch بيقرا ويحمّل بنفس مسار الكارت ويو�
   const body = grab('singleFetch');
   assert.match(body, /window\.WOLF_COMPARE\.readProduct\(url,\{\}\)/);
   assert.match(body, /var keys=\[offerKeyOf\(\{offer:o\}\),offerKeyOf\(\{offer:\{store:o\.store,url:String\(\(r\.page&&r\.page\.url\)\|\|r\.readUrl\|\|url\)\}\}\)\];/);
-  assert.match(body, /return offerPullImages\(r\.images,keys\)/);
+  assert.match(body, /return offerPullImages\(r\.images,keys,\{pageUrl:String\(\(r\.page&&r\.page\.url\)\|\|r\.readUrl\|\|url\)\}\)/);
   assert.match(body, /اتنزلت '\+n\+' صورة في سلة العرض/);
 });
 

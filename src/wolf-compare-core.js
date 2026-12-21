@@ -858,14 +858,53 @@ export function redirectTargetFromHtml(html, base) {
 export function hiResImageUrl(url) {
   return String(url == null ? '' : url).replace(/\._[A-Za-z0-9_,]+_\.(jpe?g|png|webp)$/i, '.$1');
 }
+/* روابط الصور النسبية (//m.media-amazon.com/...) بتتظبط لـhttps:// قبل أي حاجة */
+export function normalizeImageUrl(url) {
+  const raw = String(url == null ? '' : url).trim();
+  if (!raw) return '';
+  if (raw.indexOf('//') === 0) return 'https:' + raw;
+  return raw;
+}
+
+/* رابط صورة فعلي: http(s) + امتداد صورة، أو دومين صور معروف للمتاجر التلاتة */
+export function looksLikeImageUrl(url) {
+  const u = String(url || '');
+  if (!/^https?:\/\//i.test(u)) return false;
+  if (/\.(jpe?g|png|webp|avif|gif)(\?|#|$)/i.test(u)) return true;
+  return /media-amazon\.com|images-amazon\.com|ssl-images-amazon\.com|nooncdn\.com|jumia\.is/i.test(u);
+}
+
+/* قيم الصور من بلوك JSON داخل الصفحة (colorImages / imageGalleryData / altImages).
+   بنقرا مفتاح واحد في كل مرة عشان لو البلوك مكسور نكمل على اللي بعده. */
+export function jsonBlockImageUrls(source, marker, keys, windowSize) {
+  const s = String(source || '');
+  const found = [];
+  const size = Math.max(200, Number(windowSize) || 40000);
+  let from = 0;
+  for (let guard = 0; guard < 6; guard++) {
+    const at = s.indexOf(marker, from);
+    if (at < 0) break;
+    const block = s.slice(at, at + size);
+    keys.forEach((key) => {
+      const re = new RegExp('["\']' + key + '["\']\\s*:\\s*["\']([^"\']+)["\']', 'gi');
+      let m;
+      while ((m = re.exec(block))) found.push(m[1]);
+    });
+    from = at + marker.length;
+  }
+  return found;
+}
+
 export function imageUrlsFromHtml(html, base, max) {
   const s = String(html || '');
   const out = [];
   const seen = {};
-  const push = (u) => {
-    const abs = absoluteUrl(base, decodeAmp(u));
+  const push = (u, anyImage) => {
+    const raw = normalizeImageUrl(decodeAmp(u));
+    const abs = absoluteUrl(base, raw) || raw;
     const v = hiResImageUrl(abs);
     if (!/^https?:/i.test(v)) return;
+    if (!anyImage && !looksLikeImageUrl(v)) return;
     if (seen[v]) return;
     seen[v] = 1;
     out.push(v);
@@ -875,10 +914,14 @@ export function imageUrlsFromHtml(html, base, max) {
   while ((m = dyn.exec(s))) {
     try {
       const map = JSON.parse(decodeAmp(m[1]));
-      if (map && typeof map === 'object') Object.keys(map).forEach(push);
+      if (map && typeof map === 'object') Object.keys(map).forEach((u) => push(u));
     } catch (e) { /* JSON مكسور: بنكمل على باقي المصادر */ }
   }
-  const hi = /["']hiRes["']\s*:\s*["']([^"']+)["']/gi;
+  /* colorImages (hiRes/large/mainUrl) وimageGalleryData (mainUrl) وaltImages — كلها JSON داخل الصفحة */
+  jsonBlockImageUrls(s, 'colorImages', ['hiRes', 'large', 'mainUrl', 'thumb'], 60000).forEach((u) => push(u));
+  jsonBlockImageUrls(s, 'imageGalleryData', ['mainUrl', 'large', 'hiRes', 'url'], 60000).forEach((u) => push(u));
+  jsonBlockImageUrls(s, 'altImages', ['large', 'hiRes', 'mainUrl'], 40000).forEach((u) => push(u));
+  const hi = /["'](?:hiRes|large|mainUrl)["']\s*:\s*["']([^"']+)["']/gi;
   while ((m = hi.exec(s))) push(m[1]);
   const landing = /<[^>]*id=["']landingImage["'][^>]*>/i.exec(s);
   if (landing) {
@@ -891,8 +934,33 @@ export function imageUrlsFromHtml(html, base, max) {
   if (og) push(og[1]);
   const thumbs = /<img[^>]+src=["']([^"']*\/images\/I\/[^"']+)["']/gi;
   while ((m = thumbs.exec(s))) push(m[1]);
+  /* صور مؤجلة التحميل (نون/جوميا): data-src وdata-lazy-src وsrcset */
+  const lazy = /<img[^>]+(?:data-src|data-lazy-src|data-original|srcset)=["']([^"']+)["']/gi;
+  while ((m = lazy.exec(s))) {
+    const first = String(m[1] || '').split(/[\s,]+/).filter(Boolean)[0] || '';
+    if (first) push(first, true);
+  }
+  /* روابط CDN مباشرة في الصفحة (نون وجوميا) */
+  const cdn = /(https?:)?\/\/(?:f\.nooncdn\.com|[a-z0-9-]+\.jumia\.is|eg\.jumia\.is)\/[^"'\s\\]+/gi;
+  while ((m = cdn.exec(s))) push(m[0], true);
   const cap = Math.max(1, Math.min(24, Number(max == null ? 12 : max) || 12));
   return out.slice(0, cap);
+}
+
+/* ريفرر المتجر لطلب الصور: أصل صفحة المنتج نفسه من غير www (مثال أمازون مصر: https://amazon.eg).
+   بعض شبكات صور المتاجر بترفض الطلب من غير ريفرر المتجر (قرار المستخدم ٢١ ديسمبر ٢٠٢٦). */
+export function storeReferer(url) {
+  try {
+    const u = new URL(String(url || ''));
+    if (u.protocol !== 'http:' && u.protocol !== 'https:') return '';
+    return u.protocol + '//' + u.host.replace(/^www\./i, '');
+  } catch (e) { return ''; }
+}
+
+/* حالات عابرة تستاهل محاولة تانية واحدة: انقطاع الشبكة (0) و429 و5xx و408 */
+export const IMAGE_TRANSIENT_STATUS = [0, 408, 425, 429, 500, 502, 503, 504];
+export function isTransientImageStatus(status) {
+  return IMAGE_TRANSIENT_STATUS.indexOf(Number(status)) >= 0;
 }
 
 export function storeOf(url) {
