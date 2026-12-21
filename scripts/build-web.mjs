@@ -71,6 +71,20 @@ await fs.writeFile(path.join(root,'www','assets','compare','notices.json'),notic
 console.log('notices: '+noticeGroups.map(k=>notices.groups[k].lines.length).join('/')+' lines in '+noticeGroups.length+' groups');
 if (notices.groups.noreturn) console.log('notices noreturn (مجموعة المستخدم): '+(notices.groups.noreturn.lines||[]).length+' lines');
 
+/* البنوك الموحّدة (دفعة 22a): ملف JSON بيتنسخ لـwww زي ما هو. البناء بيوقف لو ناقص أو تالف،
+   والتطبيق نفسه عنده fallback لبنوك الكود لو الملف مش اتقرأ على الجهاز. */
+const banksPath=path.join(root,'assets','instructions','banks.json');
+const banksRaw=await fs.readFile(banksPath,'utf8');
+const banksDoc=JSON.parse(banksRaw);
+if(!banksDoc||banksDoc.version!==1||!banksDoc.banks)throw new Error('assets/instructions/banks.json must be version 1 with a banks object');
+for(const key of ['ins','hooks','slots','hashtags','deposit']){
+  if(!banksDoc.banks[key])throw new Error('assets/instructions/banks.json is missing bank '+key);
+}
+if(!Array.isArray(banksDoc.banks.deposit)||!banksDoc.banks.deposit.length)throw new Error('assets/instructions/banks.json deposit bank is empty');
+await fs.mkdir(path.join(root,'www','assets','instructions'),{recursive:true});
+await fs.writeFile(path.join(root,'www','assets','instructions','banks.json'),banksRaw,'utf8');
+console.log('banks: '+Object.keys(banksDoc.banks.hooks||{}).map(k=>k+':'+banksDoc.banks.hooks[k].length).join(' '));
+
 /* Product sound library: CC0 files shipped inside the app (see assets/sfx/LICENSES.md). */
 await fs.mkdir(path.join(root,'www','assets','fonts'),{recursive:true});
 await fs.copyFile(path.join(root,'assets','fonts','wolf-emoji.ttf'),path.join(root,'www','assets','fonts','wolf-emoji.ttf'));
