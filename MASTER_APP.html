@@ -1855,6 +1855,10 @@ function rsLockedWhy(x){
   var item=Number(x.item)||0,text=String(x.text||'');
   var lk=RS_LOCKED[bank];
   if(lk&&lk[item])return lk[item];
+  /* منع السعر في أي بنك مفروشات (تعليمات أو هوكات) ومنع الاستجداء في أي بنك (دفعة 22b). */
+  var furn=bank==='ins_furniture'||bank==='furn_hooks';
+  if(furn&&/\d/.test(text)&&/سعر|جنيه|ج\.م|egp/i.test(text))return 'منع ذكر أي سعر في المفروشات (قرار المستخدم)';
+  if(/اكتب\s*(رقم|تم)|منشن|اعمل\s*تاج|شارك\s*البوست|سيب\s*تعليق/i.test(text))return 'عبارات التفاعل الإجباري ممنوعة';
   for(var i=0;i<RS_LOCK_PATTERNS.length;i++){
     var p=RS_LOCK_PATTERNS[i];
     if(!p.re.test(text))continue;
@@ -2073,7 +2077,19 @@ function rsHookBankItems(k){
   if(k==='cmp_hooks')return CMP_HOOKS.slice();
   return [];
 }
-function resPrompt(srcs){
+/* وصف الموسم النشط للباحث (٢١ ديسمبر ٢٠٢٦، دفعة 22b): تواريخ حقيقية من الجدول عشان الاقتراح الموسمي
+   يتقفل لوحده بعد آخره، بدل ما الموديل يخترع تواريخ. */
+function rsSeasonHint(d){
+  var now=d?new Date(d):new Date(),season=egSeasonNow(now),iso=resDate(now.getTime());
+  var row=null;
+  if(season)for(var i=0;i<EG_SEASON_TABLE.length;i++){var x=EG_SEASON_TABLE[i];if(x.key===season.key&&iso>=x.from&&iso<=x.to){row=x;break}}
+  if(row)return 'الموسم النشط الآن: '+row.label+' ('+row.from+' إلى '+row.to+')';
+  var next=null;
+  for(var j=0;j<EG_SEASON_TABLE.length;j++){if(EG_SEASON_TABLE[j].from>iso){next=EG_SEASON_TABLE[j];break}}
+  var tail=next?(' والموسم الجاي: '+next.label+' ('+next.from+' إلى '+next.to+')'):'';
+  return 'مفيش موسم إسلامي نشط الآن؛ الموسم التجاري الحالي: '+(season?season.label:'عام')+tail;
+}
+function resPrompt(srcs,d){
   var base=RS_SETS.map(function(k){
     if(k==='furn_hooks'){
       return 'مجموعة "furn_hooks" (هوكات المفروشات، إضافة بس — التعديل والحذف مرفوض):\n'+
@@ -2096,7 +2112,10 @@ function resPrompt(srcs){
   '- البنوك: ins_general و ins_affiliate و ins_furniture بنود تعليمات، و aff_hooks و cmp_hooks بنوك هوكات (تعديل وحذف بالرقم مسموح)، و furn_hooks إضافة هوكات بس.\n'+
   '- أي اقتراح على بنك هوكات لازم يكون فيه word = الكلمة الكبيرة (كلمة أو كلمتين) ونص الهوك جملة مصرية واحدة في text.\n'+
   '- لو الاقتراح مرتبط بموسم (رمضان، عيد الفطر، عيد الأضحى، الجمعة البيضاء، موسم الأفراح، الشتا) املأ season_name و from_date و to_date بصيغة YYYY-MM-DD. الاقتراح الموسمي بيتشال تلقائياً بعد to_date ويرجع البنك الأصلي.\n'+
-  '- لا أكثر من '+RS_MAX_PENDING+' اقتراحات إجمالاً. كل text جملة أو جملتان بالعربية الواضحة في حدود '+RS_MAX_TEXT+' حرفاً، بلا روابط. لو لا يوجد جديد مدعوم بمصدر، أرجع قائمة فارغة.\n'+
+  '- وزّع الاقتراحات بالشكل ده دايماً: من 2 لـ 3 اقتراحات على بنود التعليمات (ins_general أو ins_affiliate أو ins_furniture) من تحديثات السيو والخوارزمية اللي في المصادر، ومن 4 لـ 5 اقتراحات هوكات موسمية جديدة (op = add و item = 0) على furn_hooks و aff_hooks و cmp_hooks — واحد على الأقل لكل بنك من التلاتة. الهدف 8 اقتراحات، ومتقفش عند اقتراح تعليمات واحد.\n'+
+  '- نص الهوك في text باللهجة المصرية، جملة واحدة قصيرة من مشاكل السوق اللي في المصادر أو من الموسم نفسه، من غير أي لاحقة ولا شرطة ولا كلمة BigWord جواه. والكلمة الكبيرة في word: كلمة واحدة بس.\n'+
+  '- '+rsSeasonHint(d)+' — الهوكات الموسمية تاخد نفس التواريخ بالظبط في from_date و to_date، واسم الموسم في season_name، وممنوع تخترع تواريخ من عندك.\n'+
+  '- لا أكثر من '+RS_MAX_PENDING+' اقتراحات إجمالاً. كل text جملة أو جملتان بالعربية الواضحة في حدود '+RS_MAX_TEXT+' حرفاً، بلا روابط. لو المصادر فعلاً مفيهاش أي حاجة جديدة، أرجع قائمة فارغة.\n'+
   '- لا تكرّر ما هو موجود فعلاً في التعليمات.\n'+
   '- تحديث الكلمات والهاشتاجات: لو دلّت المصادر على كلمات بحث أو هاشتاجات أقوى حالياً، اقترحها كـ change على بند الكلمات المفتاحية (بند 1 في العامة، أو بند 7 في الأفلييت) أو بند الهاشتاجات (بند 6 في العامة). الهاشتاجات بالعدد المقفول: '+HASH_TAGS_AFF+' في الأفلييت، و'+HASH_TAGS_GENERAL+' في المنتج العام والخدمة، و'+HASH_TAGS_FURN+' في المفروشات، وبنفس النص في كل المنصات، واكتبها كلها في الاقتراح.\n\n'+
   'التعليمات الحالية:\n'+base+'\n\n<web_data>\n'+web+'\n</web_data>';
@@ -2110,6 +2129,12 @@ function rsNormalize(x,have,srcs){
   if(text.length<8||have[x.set+'|'+text])return null;
   if(/اكتب\s*تم/.test(text))return null;
   var isHook=String(x.set).indexOf('hooks')>-1,word=isHook?resClean(x.word,40):'';
+  /* الموديل ساعات بيرجّع «نص الهوك | BigWord: كلمة» في text: بنفصلهم بدل ما نرفض الاقتراح. */
+  if(isHook&&text.indexOf('|')>-1){
+    var parts=text.split('|'),tail=parts.slice(1).join(' ').replace(/big\s*-?\s*word/i,'').replace(/[:：]/g,' ').trim();
+    text=resClean(parts[0],RS_MAX_TEXT);
+    if(!word&&tail)word=resClean(tail.split(/[\s,،]+/)[0],40);
+  }
   if(isHook&&x.op!=='remove'&&word.length<2)return null;
   if(x.set==='furn_hooks'&&x.op!=='add')return null; /* خمس شرائح، فالإضافة بس */
   var item=Number(x.item)||0,n=rsBankItemCount(x.set);
@@ -2148,7 +2173,8 @@ async function resRun(){
       pend.push(rec);
     });
     r.pending=pend;r.last=now;resSave(r);bump('research_run');
-    $('#rs-status').textContent=(pend.length?('تم. '+pend.length+' اقتراح للمراجعة.'):'تم. لا يوجد جديد مدعوم بمصدر. لم يتغير شيء.')+(blockedN?(' اترفض '+blockedN+' اقتراح لأنه بيلمس قواعد مقفولة.'):'');
+    var hookN=pend.filter(function(p){return String(p.set).indexOf('hooks')>-1}).length;
+    $('#rs-status').textContent=(pend.length?('تم. '+pend.length+' اقتراح للمراجعة ('+(pend.length-hookN)+' تعليمات + '+hookN+' هوكات).'):'تم. لا يوجد جديد مدعوم بمصدر. لم يتغير شيء.')+(blockedN?(' اترفض '+blockedN+' اقتراح لأنه بيلمس قواعد مقفولة.'):'');
     renderResearch();
   }catch(e){
     logEvent('error',(e&&e.message)||e,'research');
