@@ -13,14 +13,18 @@ test('نص الفيديو من أول فريم هو جملة المشهد الأ
   /* تعريف جملة المشهد (ov) اتنقل فوق بلوك الشخصية في بند «وضع الشخصية حسب دور المشهد» (١٦ ديسمبر)،
      وسطر النص بقى بياخد منه بس. الاختبار بيجمع السطرين من مكانهم الجديد. */
   const ovLine = /var ov=\(M\.scenes&&M\.scenes\[sc\]!=null\)\?M\.scenes\[sc\]:\(M\.ov\[sc\]\|\|''\);/.exec(html);
-  const sel = /var capText=ov,capLocal=sl;/.exec(html);
+  const sel = /var capText=cueSet\?aText:ov,capLocal=sl;/.exec(html);
   assert.ok(ovLine && sel, 'سطر اختيار النص في renderFrame');
-  const cap = new Function('M', 'sc', 'sl', 't', ovLine[0] + '\n' + sel[0] + '\nreturn {capText:capText,capLocal:capLocal};');
+  /* cueSet/aText بيتحسبوا قبل السطر من خطة الصوت (٢١ ديسمبر ٢٠٢٦)، فبيتمرروا هنا كمدخلات:
+     من غير خطة صوت (cueSet=null) النص بيرجع لجملة المشهد زي الأول. */
+  const cap = new Function('M', 'sc', 'sl', 't', 'cueSet', 'aText', ovLine[0] + '\n' + sel[0] + '\nreturn {capText:capText,capLocal:capLocal};');
   const M = { scenes: ['جملة المشهد الأول', 's2', 's3', 's4', 's5'], ov: ['ملخص1', '', '', '', ''], hook: 'الهوك المنفصل' };
-  assert.equal(cap(M, 0, 0.4, 0.4).capText, 'جملة المشهد الأول', 'أول فريم = جملة المشهد الأول');
-  assert.equal(cap(M, 0, 0.4, 0.4).capLocal, 0.4, 'الأنيميشن بيبدأ من أول الفريم مش بعد ٣٫٢ ثانية');
-  assert.equal(cap(M, 2, 1.1, 9).capText, 's3');
-  assert.equal(cap({ ov: ['ملخص قديم'] }, 0, 0.5, 0.5).capText, 'ملخص قديم', 'حملة قديمة من غير scenes');
+  assert.equal(cap(M, 0, 0.4, 0.4, null, '').capText, 'جملة المشهد الأول', 'أول فريم = جملة المشهد الأول');
+  assert.equal(cap(M, 0, 0.4, 0.4, null, '').capLocal, 0.4, 'الأنيميشن بيبدأ من أول الفريم مش بعد ٣٫٢ ثانية');
+  assert.equal(cap(M, 2, 1.1, 9, null, '').capText, 's3');
+  assert.equal(cap({ ov: ['ملخص قديم'] }, 0, 0.5, 0.5, null, '').capText, 'ملخص قديم', 'حملة قديمة من غير scenes');
+  /* ومع خطة صوت، النص هو المشهد الصوتي نفسه مش اللقطة */
+  assert.equal(cap(M, 1, 0.2, 4.2, [{ text: 'سطر', start: 4, end: 6 }], 's3').capText, 's3', 'النص من المشهد الصوتي');
 });
 
 test('موديل الرسم بياخد جمل المشاهد باسم صريح', () => {

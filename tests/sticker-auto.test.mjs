@@ -143,7 +143,7 @@ test('الماسكوت: وضع حسب دور المشهد مفتوح افترا�
 test('الكلمة الكبيرة بتترسم بعد الشخصية والماسكوت (فوقهم)', () => {
   const drawChar = html.indexOf("if(M.character==='wolfphoto'){");
   const drawMascot = html.indexOf('(window.drawMascot||drawMascot)(B,p,mx,mY,ms,t,right);');
-  const bigWord = html.indexOf('var bwPlan=bigWordPlan(M.words,M.wordAlts,M.scenes,sc', drawMascot);
+  const bigWord = html.indexOf('var bwPlan=bigWordPlanForScene(M.words,M.wordAlts,M.scenes,aSc', drawMascot);
   assert.ok(drawChar > -1 && drawMascot > -1 && bigWord > -1);
   assert.ok(bigWord > drawChar, 'الكلمة بعد الشخصية');
   assert.ok(bigWord > drawMascot, 'الكلمة بعد الماسكوت');
