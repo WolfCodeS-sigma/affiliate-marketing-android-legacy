@@ -1725,12 +1725,37 @@ var RS_KEY='aff_research',RS_SETS=['general','affiliate','furniture'];
 var RS_LABEL={general:'العامة',affiliate:'الأفلييت',furniture:'المفروشات'};
 var RS_OPS={add:'إضافة',change:'تعديل',remove:'حذف'};
 var RS_MAX_TEXT=300,RS_MAX_REASON=200,RS_MAX_PENDING=8,RS_MAX_ACCEPTED=10,RS_MAX_OVERLAY_CHARS=2400;
+/* سجل المصادر (٢١ ديسمبر ٢٠٢٦، دفعة 22a): كل تحديث مقبول بياخد مصادره معاه، والسجل العام بيتحفظ في
+   نفس مفتاح aff_research عشان النسخة الاحتياطية تطلع كاملة. https بس، وبحد أقصى 60 مصدر. */
+var RS_MAX_SOURCES=60,RS_MAX_SRC_PER=3;
+function rsValidUrl(u){var x=String(u||'').trim();return /^https:\/\/[^\s]+$/i.test(x)?x:''}
+function rsSourcesNorm(list){
+  var out=[],seen={};
+  (Array.isArray(list)?list:[]).forEach(function(x){
+    var u=rsValidUrl(x&&x.url);if(!u||seen[u])return;seen[u]=1;
+    out.push({url:u,title:String((x&&x.title)||'').slice(0,120),at:Number(x&&x.at)||0,set:String((x&&x.set)||'')});
+  });
+  return out.length>RS_MAX_SOURCES?out.slice(out.length-RS_MAX_SOURCES):out;
+}
+function rsSourceAdd(r,x){
+  if(!r||typeof r!=='object')return 0;
+  r.sources=rsSourcesNorm(r.sources);
+  var seen={};r.sources.forEach(function(s){seen[s.url]=1});
+  var now=Date.now(),add=[];
+  (x&&Array.isArray(x.src)?x.src:[]).slice(0,RS_MAX_SRC_PER).forEach(function(s){
+    var u=rsValidUrl(s&&s.url);if(!u||seen[u])return;seen[u]=1;
+    add.push({url:u,title:String((s&&s.title)||'').slice(0,120),at:now,set:String((x&&x.set)||'')});
+  });
+  if(add.length)r.sources=r.sources.concat(add);
+  if(r.sources.length>RS_MAX_SOURCES)r.sources=r.sources.slice(r.sources.length-RS_MAX_SOURCES);
+  return add.length;
+}
 function resLoad(){
   var r=store.get(RS_KEY,null);if(!r||typeof r!=='object')r={};
   if(!r.accepted||typeof r.accepted!=='object')r.accepted={};
   RS_SETS.forEach(function(k){if(!Array.isArray(r.accepted[k]))r.accepted[k]=[]});
   if(!Array.isArray(r.pending))r.pending=[];
-  if(!Array.isArray(r.sources))r.sources=[];
+  r.sources=rsSourcesNorm(r.sources);
   return r;
 }
 function resSave(r){return store.set(RS_KEY,r)}
@@ -1943,7 +1968,7 @@ document.addEventListener('click',function(e){
     if(rsLockedWhy(x)){toast('الاقتراح ده بيلمس قاعدة مقفولة عندك، فمش هينفع يتقبل.','err');return}
     if(r.accepted[x.set].length>=RS_MAX_ACCEPTED){toast('وصلت للحد الأقصى من التحديثات في هذه المجموعة. ألغِ واحداً أولاً.','err');return}
     if(resOverlayChars(r,'')+resLine(x).length>RS_MAX_OVERLAY_CHARS){toast('طول التحديثات المقبولة وصل للحد. ألغِ تحديثاً قديماً أولاً.','err');return}
-    x.at=Date.now();r.accepted[x.set].push(x);r.pending=r.pending.filter(function(p){return p.id!==id});resSave(r);toast('تم قبول الاقتراح','ok');
+    x.at=Date.now();r.accepted[x.set].push(x);r.pending=r.pending.filter(function(p){return p.id!==id});rsSourceAdd(r,x);resSave(r);toast('تم قبول الاقتراح','ok');
   }else if(a.hasAttribute('data-rs-rej')){
     id=a.getAttribute('data-rs-rej');r.pending=r.pending.filter(function(p){return p.id!==id});resSave(r);toast('تم رفض الاقتراح');
   }else{
