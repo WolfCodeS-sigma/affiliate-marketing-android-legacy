@@ -25,6 +25,8 @@ function build(aff, general, furn) {
     'var RS_SETS=["ins_general","ins_affiliate","ins_furniture","furn_hooks","aff_hooks","cmp_hooks"];',
     'var RS_LEGACY={general:"ins_general",affiliate:"ins_affiliate",furniture:"ins_furniture"};',
     'var RS_LABEL={ins_general:"تعليمات عامة",ins_affiliate:"تعليمات الأفلييت",ins_furniture:"تعليمات المفروشات",furn_hooks:"هوكات المفروشات",aff_hooks:"هوكات الأفلييت",cmp_hooks:"هوكات المقارنة"};',
+    'var EG_SEASON_TABLE=[{key:"ramadan",label:"رمضان",from:"2027-02-08",to:"2027-03-09"}];',
+    grab('resDate'), grab('egSeasonNow'), grab('rsSeasonHint'),
     'var AFF_HOOKS=[{h:"هوك أفلييت",w:"أفلييت"}],CMP_HOOKS=[{h:"هوك مقارنة",w:"مقارنة"}],FURN_HOOKS={furn_balanced:[{h:"هوك مفروشات",w:"مفروشات"}],furn_brides:[],furn_mothers:[],furn_wholesale:[],furn_clearance:[]};',
     'var RS_MAX_PENDING=8,RS_MAX_TEXT=300;',
     'var INS_GENERAL=["h","1. seo"].join("\\n"),INS_AFFILIATE=["h","1. id"].join("\\n"),INS_FURNITURE=["h","1. brand"].join("\\n");',
