@@ -69,7 +69,8 @@ test('حالة الكروت محفوظة بين الجلسات', () => {
 test('زر الجلب بينزّل الصور فعلاً بعد قراءة البيانات', () => {
   const body = grab('cmpCardFetch');
   assert.match(body, /c\.key=offerKeyOf\(\{offer:o\}\);/);
-  assert.match(body, /if\(c\.images\.length\)return cmpCardPullImages\(i\);/);
+  /* ٢١ ديسمبر ٢٠٢٦: بعد التنزيل بيتحدّث عدّاد صور المعرض كمان */
+  assert.match(body, /if\(c\.images\.length\)return cmpCardPullImages\(i\)\.then\(function\(n\)\{updateGalleryCounts\(\);return n\}\);/);
 });
 
 test('التنزيل: مسار واحد للصور + addFiles + وسم الجديد بالمفتاحين', () => {

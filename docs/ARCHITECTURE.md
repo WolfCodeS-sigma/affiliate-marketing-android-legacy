@@ -71,6 +71,14 @@
 - **مسار MediaRecorder:** الزمن بيتقرا من `AudioContext.currentTime` (`audioT0` عند بداية التشغيل) مش من `performance.now()`، فأي تعطّل في الرسم بيأخّر الفريم وما بيخليش الصورة تتأخر عن الصوت. مسار WebCodecs أصلاً بيرندر الفريم `i` عند `i/24` بنفس زمن عيّنات الصوت.
 - **السرعة:** `voiceAtSpeed` بيقسم `scenes.start/end` **و`ranges.time`** على معامل السرعة، وإلا التوقيت الحقيقي ما يطابقش الصوت المسرّع.
 
+## حفظ صور المنتج في معرض الهاتف (٢١ ديسمبر ٢٠٢٦)
+
+- **الغرض:** صور المنتج المسحوبة من رابط المتجر بتتحفظ في معرض الهاتف لبناء كاروسيل فيسبوك.
+- **الواجهة:** زر «حفظ الصور في الهاتف (للكاروسيل)» + عدّاد «الصور المسحوبة: N» تحت زر «جلب البيانات والصور» في الوضع الفردي (`#single-gallery-save` / `#single-gallery-count`)، ونفس الزوج في كل كارت مقارنة (`data-card-gallery` / `data-card-gallery-count`).
+- **مفاتيح السلة:** `GALLERY_BASKET` بيحفظ مفاتيح العرض (`c.key`/`c.keyResolved` للكارت، ومفاتيح `singleFetch`) بعد كل قراءة، و`galleryBasketImages(keys)` بيجمع صور `IMGS` اللي `it.offer` أو `it.offerAlt` بتطابقهم.
+- **الحفظ:** `saveImagesToGallery(keys,label)` بتحوّل كانفس كل صورة لـJPEG (جودة .92) وتبعتها في نداء منفصل على `WolfMediaSaver.saveImage({fileName,mimeType,base64})` مع `yieldToUi()` بين الصور (مفيش بلوك للواجهة). الرسالة النهائية: «تم حفظ N صورة في معرض الهاتف بنجاح»، وفشل صورة واحدة ما يوقفش الباقي وبيتسجل في السجل بـctx `image-gallery`.
+- **البلجن:** `saveImage` في `WolfMediaSaverPlugin` بيكتب في `MediaStore.Images` تحت `Pictures/WolfCodeS` بـ`IS_PENDING=1` ثم بينشر (`IS_PENDING=0`)، بيتأكد إن حجم اللي اتكتب = حجم MediaStore، وبيمسح الصورة الناقصة لو حصل خطأ. سقف الحمولة `MAX_IMAGE_BASE64` = ٨ ميجا Base64، والصيغ المسموحة JPEG/PNG/WebP.
+
 ## مسار طلبات Gemini
 
 - `gem()` بيبني سلسلة: النموذج المختار في الإعدادات الأول، وبعده `GEM_FALLBACK_MODELS` (سلسلة بحد أقصى ٣ موديلات).

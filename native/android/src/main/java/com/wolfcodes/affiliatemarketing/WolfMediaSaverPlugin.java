@@ -44,6 +44,8 @@ import java.util.concurrent.atomic.AtomicBoolean;
 @CapacitorPlugin(name = "WolfMediaSaver")
 public class WolfMediaSaverPlugin extends Plugin {
     private static final int MAX_CHUNK_BASE64 = 512 * 1024;
+    /* صورة واحدة في كل نداء: الويب بيقسّم الصور ويستنى بينهم، فمفيش حمولة كبيرة على الجسر ولا بلوك للواجهة */
+    private static final int MAX_IMAGE_BASE64 = 8 * 1024 * 1024;
     private final ConcurrentHashMap<String, SaveSession> sessions = new ConcurrentHashMap<>();
 
     private static final class SaveSession {
@@ -754,6 +756,96 @@ public class WolfMediaSaverPlugin extends Plugin {
             try { getContext().getContentResolver().delete(session.uri, null, null); } catch (Exception ignored) {}
         }
         call.resolve();
+    }
+
+    /* حفظ صورة المنتج في معرض الهاتف (MediaStore.Images) لكاروسيل فيسبوك — قرار المستخدم ٢١ ديسمبر ٢٠٢٦.
+       نفس آلية MediaStore المستخدمة في حفظ الفيديو، بس على مسار الصور: Pictures/WolfCodeS. */
+    @PluginMethod
+    public void saveImage(PluginCall call) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+            call.reject("MediaStore RELATIVE_PATH requires Android 10 or newer");
+            return;
+        }
+        String encoded = call.getString("base64");
+        String mimeType = call.getString("mimeType", "image/jpeg");
+        if (encoded == null || encoded.isEmpty()) {
+            call.reject("base64 is required");
+            return;
+        }
+        if (encoded.length() > MAX_IMAGE_BASE64) {
+            call.reject("Image exceeds the safe transfer size");
+            return;
+        }
+        String extension;
+        if ("image/jpeg".equals(mimeType)) extension = ".jpg";
+        else if ("image/png".equals(mimeType)) extension = ".png";
+        else if ("image/webp".equals(mimeType)) extension = ".webp";
+        else {
+            call.reject("Only JPEG, PNG and WebP images can be saved");
+            return;
+        }
+        String requestedName = call.getString("fileName", "wolf-image");
+        String baseName = requestedName == null ? "wolf-image" : requestedName.replaceAll("[^A-Za-z0-9._-]", "_");
+        baseName = baseName.replaceAll("\\.(jpg|jpeg|png|webp)$", "");
+        if (baseName.isEmpty()) baseName = "wolf-image";
+        String finalName = baseName + extension;
+
+        Uri itemUri = null;
+        try {
+            byte[] bytes = Base64.decode(encoded, Base64.NO_WRAP);
+            if (bytes.length == 0) throw new IOException("The image payload is empty");
+
+            ContentValues values = new ContentValues();
+            values.put(MediaStore.MediaColumns.DISPLAY_NAME, finalName);
+            values.put(MediaStore.MediaColumns.DATE_ADDED, System.currentTimeMillis() / 1000L);
+            values.put(MediaStore.MediaColumns.DATE_MODIFIED, System.currentTimeMillis() / 1000L);
+            values.put(MediaStore.MediaColumns.MIME_TYPE, mimeType);
+            values.put(MediaStore.MediaColumns.RELATIVE_PATH,
+                    Environment.DIRECTORY_PICTURES + "/WolfCodeS");
+            values.put(MediaStore.MediaColumns.IS_PENDING, 1);
+
+            itemUri = getContext().getContentResolver().insert(
+                    MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values);
+            if (itemUri == null) throw new IllegalStateException("MediaStore did not create an image entry");
+
+            try (OutputStream stream = getContext().getContentResolver().openOutputStream(itemUri, "w")) {
+                if (stream == null) throw new IOException("Could not open the MediaStore image stream");
+                stream.write(bytes);
+                stream.flush();
+            }
+
+            ContentValues publish = new ContentValues();
+            publish.put(MediaStore.MediaColumns.IS_PENDING, 0);
+            publish.put(MediaStore.MediaColumns.DATE_MODIFIED, System.currentTimeMillis() / 1000L);
+            int changed = getContext().getContentResolver().update(itemUri, publish, null, null);
+            if (changed < 1) throw new IllegalStateException("MediaStore could not publish the image");
+            getContext().getContentResolver().notifyChange(itemUri, null);
+
+            long publishedSize;
+            try (Cursor cursor = getContext().getContentResolver().query(
+                    itemUri,
+                    new String[] {MediaStore.MediaColumns.SIZE},
+                    null, null, null)) {
+                if (cursor == null || !cursor.moveToFirst()) {
+                    throw new IllegalStateException("MediaStore did not return the image row");
+                }
+                publishedSize = cursor.getLong(cursor.getColumnIndexOrThrow(MediaStore.MediaColumns.SIZE));
+            }
+            if (publishedSize != bytes.length) {
+                throw new IllegalStateException("The published image size does not match the payload");
+            }
+
+            JSObject result = new JSObject();
+            result.put("uri", itemUri.toString());
+            result.put("fileName", finalName);
+            result.put("relativePath", "Pictures/WolfCodeS/" + finalName);
+            result.put("mimeType", mimeType);
+            result.put("bytesWritten", bytes.length);
+            call.resolve(result);
+        } catch (Exception e) {
+            deleteQuietly(itemUri);
+            call.reject("Could not save the image to the phone gallery", e);
+        }
     }
 
     @PluginMethod
