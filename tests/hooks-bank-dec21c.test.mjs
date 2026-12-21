@@ -28,6 +28,8 @@ const api = new Function([
   html.match(/var FURN_HOOKS=\(function\(\)\{[\s\S]*?\}\)\(\);\n/)[0],
   html.match(/var AFF_HOOKS=hookPairs\('[^\n]*\n/)[0],
   html.match(/var CMP_HOOKS=hookPairs\('[^\n]*\n/)[0],
+  'function resLoad(){return {accepted:{}}}',
+  grab('resDate'), grab('rsActiveNow'), grab('rsBankOverrides'), grab('withHookOverrides'),
   grab('hookPairs'), grab('hookBankFor'), grab('pickBankHooks'), grab('markHooksUsed'), grab('applyHookBank'),
 ].join('\n') + '\nreturn {FURN_HOOKS,AFF_HOOKS,CMP_HOOKS,HOOK_RECENT,hookBankFor,pickBankHooks,markHooksUsed,applyHookBank,store};')();
 

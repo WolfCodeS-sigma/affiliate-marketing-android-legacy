@@ -20,7 +20,8 @@ function grab(name) {
 }
 
 const api = new Function([
-  'var RS_KEY="aff_research",RS_SETS=["general","affiliate","furniture"];',
+  'var RS_KEY="aff_research",RS_SETS=["ins_general","ins_affiliate","ins_furniture","furn_hooks","aff_hooks","cmp_hooks"];',
+  'var RS_LEGACY={general:"ins_general",affiliate:"ins_affiliate",furniture:"ins_furniture"};',
   'var store={data:{},get:function(k,d){return this.data[k]==null?d:JSON.parse(JSON.stringify(this.data[k]))},set:function(k,v){this.data[k]=JSON.parse(JSON.stringify(v));return true}};',
   html.match(/var RS_MAX_SOURCES=\d+,RS_MAX_SRC_PER=\d+;\n/)[0],
   grab('rsValidUrl'), grab('rsSourcesNorm'), grab('rsSourceAdd'), grab('resLoad'),
@@ -35,7 +36,7 @@ test('https بس: الروابط غير الآمنة أو الفاضية بتت�
 
 test('القبول بيسجّل المصادر: ٣ كحد أقصى لكل تحديث، والمكرر بيتشال', () => {
   const r = api.resLoad();
-  const x = { set: 'general', src: [
+  const x = { set: 'ins_general', src: [
     { url: 'https://a.example/1', title: 'A' },
     { url: 'https://b.example/2', title: 'B' },
     { url: 'https://a.example/1', title: 'A dup' },
@@ -44,26 +45,26 @@ test('القبول بيسجّل المصادر: ٣ كحد أقصى لكل تحد
   ] };
   assert.equal(api.rsSourceAdd(r, x), 2, 'اتنين https جداد بس (a وb) قبل حد الثلاثة');
   assert.deepEqual(r.sources.map((s) => s.url), ['https://a.example/1', 'https://b.example/2']);
-  assert.equal(r.sources[0].set, 'general');
+  assert.equal(r.sources[0].set, 'ins_general');
   assert.ok(r.sources[0].at > 0, 'كل مصدر معاه وقت التسجيل');
 });
 
 test('نفس المصدر مش بيتسجل مرتين لو اتقبل تحديثين منه', () => {
   const r = api.resLoad();
-  api.rsSourceAdd(r, { set: 'affiliate', src: [{ url: 'https://same.example/x' }] });
-  api.rsSourceAdd(r, { set: 'affiliate', src: [{ url: 'https://same.example/x' }] });
+  api.rsSourceAdd(r, { set: 'ins_affiliate', src: [{ url: 'https://same.example/x' }] });
+  api.rsSourceAdd(r, { set: 'ins_affiliate', src: [{ url: 'https://same.example/x' }] });
   assert.equal(r.sources.length, 1);
 });
 
 test('السجل بيتقصّر على ٦٠ مصدر (الأحدث بيفضل)', () => {
   const r = api.resLoad();
-  for (let i = 0; i < 70; i++) api.rsSourceAdd(r, { set: 'general', src: [{ url: 'https://s.example/' + i }] });
+  for (let i = 0; i < 70; i++) api.rsSourceAdd(r, { set: 'ins_general', src: [{ url: 'https://s.example/' + i }] });
   assert.equal(r.sources.length, 60);
   assert.equal(r.sources[59].url, 'https://s.example/69');
 });
 
 test('resLoad بينضّف السجل المحفوظ وبيحفظه صح (round-trip)', () => {
-  api.store.data.aff_research = { accepted: { general: [], affiliate: [], furniture: [] }, pending: [], sources: [{ url: 'http://bad.example' }, { url: 'https://ok.example/z', title: 'Z' }] };
+  api.store.data.aff_research = { accepted: { ins_general: [], ins_affiliate: [], ins_furniture: [] }, pending: [], sources: [{ url: 'http://bad.example' }, { url: 'https://ok.example/z', title: 'Z' }] };
   const r = api.resLoad();
   assert.deepEqual(r.sources.map((s) => s.url), ['https://ok.example/z']);
   api.store.set('aff_research', r);

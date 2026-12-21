@@ -1726,8 +1726,11 @@ var SCHEMA=(function(){
 /* ---------- الباحث الدوري ----------
    Findings live in their own layer (aff_research). The base instruction sets above are never edited.
    Only suggestions the user accepted reach the generation prompt, as a short dated block after the base sets. */
-var RS_KEY='aff_research',RS_SETS=['general','affiliate','furniture'];
-var RS_LABEL={general:'العامة',affiliate:'الأفلييت',furniture:'المفروشات'};
+/* البنوك الستة (٢١ ديسمبر ٢٠٢٦، دفعة 22a، المهمة ٢-٣): البحث بقى بيقترح على بنوك الهوكات كمان،
+   مش على مجموعات التعليمات التلاتة بس. الأسماء القديمة بتتحوّل تلقائياً في resLoad. */
+var RS_KEY='aff_research',RS_SETS=['ins_general','ins_affiliate','ins_furniture','furn_hooks','aff_hooks','cmp_hooks'];
+var RS_LEGACY={general:'ins_general',affiliate:'ins_affiliate',furniture:'ins_furniture'};
+var RS_LABEL={ins_general:'تعليمات عامة',ins_affiliate:'تعليمات الأفلييت',ins_furniture:'تعليمات المفروشات',furn_hooks:'هوكات المفروشات',aff_hooks:'هوكات الأفلييت',cmp_hooks:'هوكات المقارنة'};
 var RS_OPS={add:'إضافة',change:'تعديل',remove:'حذف'};
 var RS_MAX_TEXT=300,RS_MAX_REASON=200,RS_MAX_PENDING=8,RS_MAX_ACCEPTED=10,RS_MAX_OVERLAY_CHARS=2400;
 /* سجل المصادر (٢١ ديسمبر ٢٠٢٦، دفعة 22a): كل تحديث مقبول بياخد مصادره معاه، والسجل العام بيتحفظ في
@@ -1758,6 +1761,14 @@ function rsSourceAdd(r,x){
 function resLoad(){
   var r=store.get(RS_KEY,null);if(!r||typeof r!=='object')r={};
   if(!r.accepted||typeof r.accepted!=='object')r.accepted={};
+  /* ترحيل أسماء البنوك القديمة (general/affiliate/furniture) للمرة الوحيدة */
+  Object.keys(RS_LEGACY).forEach(function(old){
+    if(!Array.isArray(r.accepted[old]))return;
+    var to=RS_LEGACY[old],cur=Array.isArray(r.accepted[to])?r.accepted[to]:[],have={};
+    cur.forEach(function(x){if(x&&x.id)have[x.id]=1});
+    r.accepted[to]=cur.concat(r.accepted[old].filter(function(x){return x&&!have[x.id]}).map(function(x){x.set=to;return x}));
+    delete r.accepted[old];
+  });
   RS_SETS.forEach(function(k){if(!Array.isArray(r.accepted[k]))r.accepted[k]=[]});
   if(!Array.isArray(r.pending))r.pending=[];
   r.sources=rsSourcesNorm(r.sources);
@@ -1765,25 +1776,58 @@ function resLoad(){
 }
 function resSave(r){return store.set(RS_KEY,r)}
 function resBaseItems(set){
-  var t=set==='furniture'?INS_FURNITURE:set==='affiliate'?INS_AFFILIATE:INS_GENERAL;
+  var k=set==='ins_general'?'general':set==='ins_affiliate'?'affiliate':set==='ins_furniture'?'furniture':set;
+  var t=k==='furniture'?INS_FURNITURE:k==='affiliate'?INS_AFFILIATE:INS_GENERAL;
   return t.split('\n').slice(1);
+}
+/* عدد بنود أي بنك (للهوكات: طول البنك، وللمفروشات: صفر لأنها إضافة بس). */
+function rsBankItemCount(k){
+  if(k==='furn_hooks')return 0;
+  if(k==='aff_hooks')return AFF_HOOKS.length;
+  if(k==='cmp_hooks')return CMP_HOOKS.length;
+  return resBaseItems(k).length;
+}
+/* تحديث نشط النهاردة: الموسمي بيتشال لوحده بعد to_date (أو قبل from_date) من غير أي تدخل من المستخدم. */
+function rsActiveNow(x,iso){
+  if(!x)return false;
+  var day=iso||resDate(Date.now());
+  if(x.from_date&&day<x.from_date)return false;
+  if(x.to_date&&day>x.to_date)return false;
+  return true;
+}
+function rsBankOverrides(key,d){
+  var r=resLoad(),iso=resDate(d?new Date(d).getTime():Date.now()),out=[];
+  (r.accepted[key]||[]).forEach(function(x){if(rsActiveNow(x,iso))out.push(x)});
+  return out;
+}
+function withHookOverrides(key,list,d){
+  var ovs=rsBankOverrides(key,d),arr=(list||[]).slice();
+  if(!ovs.length)return arr;
+  ovs.forEach(function(x){
+    if(x.op==='add')arr.push({h:x.text,w:x.word||''});
+    else if(x.op==='change'&&x.item>=1&&x.item<=arr.length)arr[x.item-1]={h:x.text,w:x.word||arr[x.item-1].w};
+    else if(x.op==='remove'&&x.item>=1&&x.item<=arr.length)arr[x.item-1]=null;
+  });
+  return arr.filter(function(v){return !!v});
 }
 function resDate(ts){var d=new Date(ts);return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2)}
 function resLine(x){
-  var base=(x.op==='add'||!x.item)?'':' بخصوص البند '+x.item+' من تعليمات '+RS_LABEL[x.set]+':';
+  var lab=RS_LABEL[x.set]||x.set,isHook=String(x.set||'').indexOf('hooks')>-1;
+  var base=isHook?((x.word&&x.op!=='remove')?' («'+x.word+'»)':''):((x.op==='add'||!x.item)?'':' بخصوص البند '+x.item+' من تعليمات '+lab+':');
   var pre=x.op==='add'?'إضافة: ':x.op==='change'?'تعديل'+base+' ':'تخفيف أو إلغاء'+base+' ';
-  return '- '+pre+x.text;
+  var season=x.season_name?(' ['+x.season_name+']'):'';
+  return '- '+pre+x.text+season;
 }
 function resOverlay(ptp){
-  var r=resLoad(),sets=['general'];if(ptp==='furniture'||ptp==='affiliate')sets.push(ptp);
+  var sets=['ins_general'];if(ptp==='furniture'||ptp==='affiliate')sets.push('ins_'+ptp);
   var lines=[],latest=0;
-  sets.forEach(function(k){r.accepted[k].forEach(function(x){lines.push(resLine(x));if(x.at>latest)latest=x.at})});
+  sets.forEach(function(k){rsBankOverrides(k).forEach(function(x){lines.push(resLine(x));if(x.at>latest)latest=x.at})});
   if(!lines.length)return '';
   var out='\n\nتحديثات من أبحاث دورية وافق عليها المستخدم (آخر تحديث '+resDate(latest)+'). هي أحدث من البنود أعلاه فتُطبَّق عند التعارض، إلا قواعد المستخدم الصريحة: لا سعر في المفروشات، لا روابط في كابشن فيسبوك وتيك توك وإنستغرام، لا عبارات تفاعل إجباري، ولا ادعاء بتجربة شخصية للمنتج.\n'+lines.join('\n');
   return out.slice(0,RS_MAX_OVERLAY_CHARS+400);
 }
 function resOverlayChars(r,excludeId){
-  var n=0;RS_SETS.forEach(function(k){r.accepted[k].forEach(function(x){if(x.id!==excludeId)n+=resLine(x).length+1})});return n;
+  var n=0,iso=resDate(Date.now());RS_SETS.forEach(function(k){r.accepted[k].forEach(function(x){if(x.id!==excludeId&&rsActiveNow(x,iso))n+=resLine(x).length+1})});return n;
 }
 /* Suggestion text comes from a model that read web pages, so it is cleaned in code: no links, no markup, capped. */
 function resClean(t,max){
@@ -1794,9 +1838,9 @@ function resClean(t,max){
    من الباحث يلمسها، والرفض بيحصل في الكود قبل ما الاقتراح يظهر في الواجهة أصلاً — مش سطر في البرومبت بس.
    القفل على مستوى البند (رقم البند في مجموعته) وعلى مستوى النص (الهاشتاجات والسرعة والكلمة الكبيرة وقالب العربون). */
 var RS_LOCKED={
-  furniture:{3:'منع ذكر أي سعر في المفروشات (قرار المستخدم)',6:'الشحن والعربون (قالب ثابت في الكود)',7:'التواصل: رسائل الصفحة أو الواتساب فقط',11:'النبرة الاستشارية'},
-  general:{6:'عدد الهاشتاجات الثابت (٧ أفلييت / ٥ عام / ٣ مفروشات)'},
-  affiliate:{}
+  ins_furniture:{3:'منع ذكر أي سعر في المفروشات (قرار المستخدم)',6:'الشحن والعربون (قالب ثابت في الكود)',7:'التواصل: رسائل الصفحة أو الواتساب فقط',11:'النبرة الاستشارية'},
+  ins_general:{6:'عدد الهاشتاجات الثابت (٧ أفلييت / ٥ عام / ٣ مفروشات)'},
+  ins_affiliate:{}
 };
 var RS_LOCK_PATTERNS=[
   {re:/هاشتاج|hashtag/i,digit:true,why:'عدد الهاشتاجات ثابت (٧ أفلييت / ٥ عام / ٣ مفروشات)'},
@@ -1807,7 +1851,8 @@ var RS_LOCK_PATTERNS=[
 /* بيرجّع سبب الرفض، أو نص فاضي لو الاقتراح مسموح. */
 function rsLockedWhy(x){
   if(!x)return '';
-  var bank=String(x.set||''),item=Number(x.item)||0,text=String(x.text||'');
+  var bank=String(x.set||'');bank=RS_LEGACY[bank]||bank;
+  var item=Number(x.item)||0,text=String(x.text||'');
   var lk=RS_LOCKED[bank];
   if(lk&&lk[item])return lk[item];
   for(var i=0;i<RS_LOCK_PATTERNS.length;i++){
@@ -2009,11 +2054,38 @@ function resExplain(e){
 var RS_SCHEMA=(function(){
   return {type:'OBJECT',properties:{suggestions:{type:'ARRAY',items:{type:'OBJECT',properties:{
     set:{type:'STRING',enum:RS_SETS},op:{type:'STRING',enum:['add','change','remove']},
-    item:{type:'INTEGER'},text:{type:'STRING'},reason:{type:'STRING'},sources:{type:'ARRAY',items:{type:'INTEGER'}}},
+    item:{type:'INTEGER'},text:{type:'STRING'},word:{type:'STRING'},reason:{type:'STRING'},
+    season_name:{type:'STRING'},from_date:{type:'STRING'},to_date:{type:'STRING'},
+    sources:{type:'ARRAY',items:{type:'INTEGER'}}},
     required:['set','op','item','text','reason','sources']}}},required:['suggestions']};
 })();
+/* موسم الاقتراح: لازم تاريخين صالحين YYYY-MM-DD وبالترتيب، وإلا الموسم بيتشال والاقتراح بيفضل دائم. */
+function rsSeasonOf(x){
+  var out={name:'',from:'',to:''};
+  if(!x)return out;
+  var name=String(x.season_name||'').trim().slice(0,40),from=String(x.from_date||'').trim(),to=String(x.to_date||'').trim();
+  var re=/^\d{4}-\d{2}-\d{2}$/;
+  if(!name||!re.test(from)||!re.test(to)||to<from)return out;
+  return {name:name,from:from,to:to};
+}
+function rsHookBankItems(k){
+  if(k==='aff_hooks')return AFF_HOOKS.slice();
+  if(k==='cmp_hooks')return CMP_HOOKS.slice();
+  return [];
+}
 function resPrompt(srcs){
-  var base=RS_SETS.map(function(k){return 'مجموعة "'+k+'":\n'+resBaseItems(k).join('\n')}).join('\n\n');
+  var base=RS_SETS.map(function(k){
+    if(k==='furn_hooks'){
+      return 'مجموعة "furn_hooks" (هوكات المفروشات، إضافة بس — التعديل والحذف مرفوض):\n'+
+        ['furn_balanced','furn_brides','furn_mothers','furn_wholesale','furn_clearance'].map(function(seg){
+          return '['+seg+']\n'+(FURN_HOOKS[seg]||[]).map(function(h,i){return (i+1)+') '+h.h+' | '+h.w}).join('\n');
+        }).join('\n');
+    }
+    if(k==='aff_hooks'||k==='cmp_hooks'){
+      return 'مجموعة "'+k+'" ('+RS_LABEL[k]+'):\n'+rsHookBankItems(k).map(function(h,i){return (i+1)+') '+h.h+' | '+h.w}).join('\n');
+    }
+    return 'مجموعة "'+k+'" ('+RS_LABEL[k]+'):\n'+resBaseItems(k).join('\n');
+  }).join('\n\n');
   var web=srcs.map(function(x,i){return '[S'+(i+1)+'] '+x.title+' | '+x.url+'\n'+x.content}).join('\n\n');
   return 'أنت باحث سيو وخوارزميات فيسبوك فقط. مهمتك مقارنة نتائج بحث حديثة بتعليمات تطبيق لكتابة محتوى تسويقي بالعربية المصرية، واقتراح تعديلات محددة عليها.\n'+
   'قواعد صارمة:\n'+
@@ -2021,10 +2093,33 @@ function resPrompt(srcs){
   '- اقترح فقط ما تدعمه مصادر ظاهرة في النتائج، واذكر أرقام المصادر في sources (رقم S فقط). لا تخترع تحديثات ولا أرقاماً.\n'+
   '- لا تقترح تغييراً على قواعد المستخدم الصريحة: لا سعر في المفروشات، لا روابط في كابشن فيسبوك وتيك توك وإنستغرام، لا عبارات تفاعل إجباري، لا ادعاء بتجربة شخصية للمنتج، هوية الصفحات، الجمهور.\n'+
   '- add = بند جديد (item = 0). change = تعديل بند موجود (item = رقمه داخل مجموعته). remove = بند لم يعد مفيداً (item = رقمه) مع السبب.\n'+
+  '- البنوك: ins_general و ins_affiliate و ins_furniture بنود تعليمات، و aff_hooks و cmp_hooks بنوك هوكات (تعديل وحذف بالرقم مسموح)، و furn_hooks إضافة هوكات بس.\n'+
+  '- أي اقتراح على بنك هوكات لازم يكون فيه word = الكلمة الكبيرة (كلمة أو كلمتين) ونص الهوك جملة مصرية واحدة في text.\n'+
+  '- لو الاقتراح مرتبط بموسم (رمضان، عيد الفطر، عيد الأضحى، الجمعة البيضاء، موسم الأفراح، الشتا) املأ season_name و from_date و to_date بصيغة YYYY-MM-DD. الاقتراح الموسمي بيتشال تلقائياً بعد to_date ويرجع البنك الأصلي.\n'+
   '- لا أكثر من '+RS_MAX_PENDING+' اقتراحات إجمالاً. كل text جملة أو جملتان بالعربية الواضحة في حدود '+RS_MAX_TEXT+' حرفاً، بلا روابط. لو لا يوجد جديد مدعوم بمصدر، أرجع قائمة فارغة.\n'+
   '- لا تكرّر ما هو موجود فعلاً في التعليمات.\n'+
   '- تحديث الكلمات والهاشتاجات: لو دلّت المصادر على كلمات بحث أو هاشتاجات أقوى حالياً، اقترحها كـ change على بند الكلمات المفتاحية (بند 1 في العامة، أو بند 7 في الأفلييت) أو بند الهاشتاجات (بند 6 في العامة). الهاشتاجات بالعدد المقفول: '+HASH_TAGS_AFF+' في الأفلييت، و'+HASH_TAGS_GENERAL+' في المنتج العام والخدمة، و'+HASH_TAGS_FURN+' في المفروشات، وبنفس النص في كل المنصات، واكتبها كلها في الاقتراح.\n\n'+
   'التعليمات الحالية:\n'+base+'\n\n<web_data>\n'+web+'\n</web_data>';
+}
+/* فلتر الاقتراح الواحد (دفعة 22a): بيرجّع سجل جاهز للحفظ، أو null لو مرفوض، أو {locked:true} لو بيلمس قاعدة مقفولة.
+   مكانه هنا عشان يتختبر لوحده بدل ما يكون جوه resRun. */
+function rsNormalize(x,have,srcs){
+  if(!x||RS_SETS.indexOf(x.set)<0||!RS_OPS[x.op])return null;
+  have=have||{};srcs=srcs||[];
+  var text=resClean(x.text,RS_MAX_TEXT),reason=resClean(x.reason,RS_MAX_REASON);
+  if(text.length<8||have[x.set+'|'+text])return null;
+  if(/اكتب\s*تم/.test(text))return null;
+  var isHook=String(x.set).indexOf('hooks')>-1,word=isHook?resClean(x.word,40):'';
+  if(isHook&&x.op!=='remove'&&word.length<2)return null;
+  if(x.set==='furn_hooks'&&x.op!=='add')return null; /* خمس شرائح، فالإضافة بس */
+  var item=Number(x.item)||0,n=rsBankItemCount(x.set);
+  if(x.op!=='add'&&(item<1||item>n))return null;
+  if(rsLockedWhy({set:x.set,op:x.op,item:item,text:text}))return {locked:true};
+  var ids=[];(x.sources||[]).forEach(function(i){i=Number(i);if(i>=1&&i<=srcs.length&&ids.indexOf(i-1)<0)ids.push(i-1)});
+  if(!ids.length)return null; /* مفيش مصدر حقيقي، مفيش اقتراح */
+  var season=rsSeasonOf(x);
+  return {set:x.set,op:x.op,item:x.op==='add'?0:item,text:text,word:word,season_name:season.name,from_date:season.from,to_date:season.to,reason:reason,
+    src:ids.slice(0,3).map(function(i){return {title:srcs[i].title,url:srcs[i].url}})};
 }
 function resBusy(on){var b=$('#rs-run');if(b){b.disabled=!!on;}}
 async function resRun(){
@@ -2045,16 +2140,12 @@ async function resRun(){
     RS_SETS.forEach(function(k){r.accepted[k].forEach(function(x){have[k+'|'+x.text]=1})});
     var pend=[],blockedN=0;
     (out.suggestions||[]).forEach(function(x){
-      if(pend.length>=RS_MAX_PENDING||!x||RS_SETS.indexOf(x.set)<0||!RS_OPS[x.op])return;
-      var text=resClean(x.text,RS_MAX_TEXT),reason=resClean(x.reason,RS_MAX_REASON);
-      if(text.length<8||have[x.set+'|'+text])return;
-      var item=Number(x.item)||0,n=resBaseItems(x.set).length;
-      if(x.op!=='add'&&(item<1||item>n))return;
-      if(rsLockedWhy({set:x.set,op:x.op,item:item,text:text})){blockedN++;return;}
-      if(/اكتب\s*تم/.test(text))return;
-      var ids=[];(x.sources||[]).forEach(function(i){i=Number(i);if(i>=1&&i<=srcs.length&&ids.indexOf(i-1)<0)ids.push(i-1)});
-      if(!ids.length)return; /* no real source, no suggestion */
-      pend.push({id:'r'+now.toString(36)+pend.length,set:x.set,op:x.op,item:x.op==='add'?0:item,text:text,reason:reason,src:ids.slice(0,3).map(function(i){return {title:srcs[i].title,url:srcs[i].url}})});
+      if(pend.length>=RS_MAX_PENDING)return;
+      var rec=rsNormalize(x,have,srcs);
+      if(!rec)return;
+      if(rec.locked){blockedN++;return}
+      rec.id='r'+now.toString(36)+pend.length;
+      pend.push(rec);
     });
     r.pending=pend;r.last=now;resSave(r);bump('research_run');
     $('#rs-status').textContent=(pend.length?('تم. '+pend.length+' اقتراح للمراجعة.'):'تم. لا يوجد جديد مدعوم بمصدر. لم يتغير شيء.')+(blockedN?(' اترفض '+blockedN+' اقتراح لأنه بيلمس قواعد مقفولة.'):'');
@@ -2066,8 +2157,11 @@ async function resRun(){
 }
 function resSrcHtml(x){return (x.src||[]).map(function(u){var h='';try{h=new URL(u.url).hostname}catch(e){}return '<a href="'+esc(u.url)+'" target="_blank" rel="noopener noreferrer">'+esc(h||u.url)+'</a>'}).join(' · ')}
 function resItemHtml(x,btns){
-  var tgt=x.op==='add'?'':' · البند '+x.item+': '+esc((resBaseItems(x.set)[x.item-1]||'').replace(/^\d+\.\s*/,'').slice(0,70));
-  return '<div class="log"><div class="meta"><span class="chip tiny">'+RS_LABEL[x.set]+'</span><span class="chip tiny warm">'+RS_OPS[x.op]+'</span><span>'+tgt+'</span></div><div class="tip">'+esc(x.text)+'</div>'+
+  var isHook=String(x.set||'').indexOf('hooks')>-1;
+  var tgt=x.op==='add'?'':' · البند '+x.item+': '+esc((isHook?'':(resBaseItems(x.set)[x.item-1]||'')).replace(/^\d+\.\s*/,'').slice(0,70));
+  var seasonChip=x.season_name?('<span class="chip tiny warm">'+esc(x.season_name)+(x.to_date?(' · لحد '+esc(x.to_date)):'')+'</span>'):'';
+  var wordTxt=isHook&&x.word?(' <b>('+esc(x.word)+')</b>'):'';
+  return '<div class="log"><div class="meta"><span class="chip tiny">'+esc(RS_LABEL[x.set]||x.set)+'</span><span class="chip tiny warm">'+RS_OPS[x.op]+'</span>'+seasonChip+'<span>'+tgt+'</span></div><div class="tip">'+esc(x.text)+wordTxt+'</div>'+
     (x.reason?'<div class="small-note">السبب: '+esc(x.reason)+'</div>':'')+'<div class="small-note">المصادر: '+resSrcHtml(x)+'</div><div class="row" style="margin-top:6px">'+btns+'</div></div>';
 }
 function renderResearch(){
@@ -2119,12 +2213,16 @@ function rsImportJson(txt){
     list.forEach(function(x){
       if(!x||!RS_OPS[x.op]){skipped++;return}
       var text=resClean(x.text,RS_MAX_TEXT);if(!text||text.length<8){skipped++;return}
+      var isHook=String(k).indexOf('hooks')>-1,word=isHook?resClean(x.word,40):'';
+      if(isHook&&x.op!=='remove'&&word.length<2){skipped++;return}
+      if(k==='furn_hooks'&&x.op!=='add'){skipped++;return}
       var item=x.op==='add'?0:Number(x.item)||0;
-      if(x.op!=='add'&&(item<1||item>resBaseItems(k).length)){skipped++;return}
+      if(x.op!=='add'&&(item<1||item>rsBankItemCount(k))){skipped++;return}
       if(rsLockedWhy({set:k,op:x.op,item:item,text:text})){skipped++;return}
       if(r.accepted[k].some(function(y){return y&&y.text===text})){skipped++;return}
       if(r.accepted[k].length>=RS_MAX_ACCEPTED){skipped++;return}
-      var rec={id:'i'+now.toString(36)+added,set:k,op:x.op,item:item,text:text,reason:resClean(x.reason,RS_MAX_REASON),src:(Array.isArray(x.src)?x.src.slice(0,RS_MAX_SRC_PER):[]),at:Number(x.at)||now};
+      var season=rsSeasonOf(x);
+      var rec={id:'i'+now.toString(36)+added,set:k,op:x.op,item:item,text:text,word:word,season_name:season.name,from_date:season.from,to_date:season.to,reason:resClean(x.reason,RS_MAX_REASON),src:(Array.isArray(x.src)?x.src.slice(0,RS_MAX_SRC_PER):[]),at:Number(x.at)||now};
       r.accepted[k].push(rec);rsSourceAdd(r,rec);added++;
     });
   });
@@ -3345,12 +3443,13 @@ var FURN_HOOKS=(function(){var o={};Object.keys(FURN_HOOKS_SRC).forEach(function
 var AFF_HOOKS=hookPairs('وجع ضهرك من الوقفة في المطبخ؟ المشكلة مش فيكي، في الأدوات.|ضهرك||الأدراج مكركبة ومش لاقية حاجة؟ ده حل بسيط للفوضى.|كركبة||بتضيعي ساعة في تقطيع الخضار كل يوم؟ فيه طريقة أسرع.|أسرع||الدهون اللزقة على البوتاجاز تعبتك؟ جرّبي الحل ده.|الدهون||بتفركي في الحلة المحروقة ساعات؟ في حاجة تريحك من ده.|فرك||ريحة التوم والبصل في إيدك مش بتروح؟ الحل أسهل من كده.|الريحة||السنك مليان صحون ومفيش وقت؟ ده هيوفرلك مجهود كبير.|مجهود||الأرضية بتتمسح وتتوسخ تاني بعد دقايق؟ في طريقة أذكى.|أذكى||تنضيف الحمام كل مرة بيتعبك؟ الأداة دي بتخلصه أسرع.|الحمام||الغبار بيرجع بعد ساعات من التنضيف؟ شوفي الفرق ده.|الغبار||القطعة الصغيرة دي غيرت شغلي في المطبخ تماماً.|صغيرة||لو كنت أعرف الاختراع ده من زمان، كنت وفرت وقت كتير.|اختراع||حاجة بسيطة في المطبخ، بس فرقها كبير أوي.|بسيطة||شوفي الأداة اللي بتشتغل لوحدها وانتي بتعملي حاجة تانية.|لوحدها||ماكنتش متخيلة إن حاجة صغيرة كده تنضف الأوساخ دي.|مستحيل||جربت الحاجة اللي الكل بيتكلم عنها، والنتيجة فاجأتني.|نتيجة||اكتشفت حيلة في المطبخ بتخلي الشغل أخف بكتير.|حيلة||الأداة دي شكلها عادي، بس استخدامها هيخليكي تسألي: كنت فين؟|عادي||في بيتك حاجة بتتعمل بطريقة غلط من سنين؟ شوفي الأسهل.|غلط||اللي بيشتغل في المطبخ كتير لازم يعرف الحاجة دي.|لازم||غلطتين بنعملهم كل يوم في البيت وبيكلفونا كتير.|غلطتين||لو بتعاني من الزيت اللي بيطرطش، يبقى الحل ده ليك.|الزيت||أدوات المطبخ الرخيصة بتبوظ بعد أسبوع وتدفعك مرتين، شوف البديل.|مرتين||الإسفنجة اللي بتستخدميها كل يوم ممكن تكون مشكلة، شوفي ليه.|الإسفنجة||بتحفظي الأكل غلط؟ كده بتخسري فلوس من غير ما تحسي.|بتخسري||متشتريش أي أداة قبل ما تعرفي العلامات دي.|العلامات||السكاكين بتتقل بسرعة عندك؟ غالباً بتعملي الغلطة دي.|السكاكين||لو الأدوات بتبوظ بسرعة معاكي، السبب ممكن يكون بسيط.|بتبوظ||خلي بالك: الطريقة دي في التنضيف بتضيع مجهودك على الفاضي.|انتبه||لو بتتعبي في تنضيف الفرن، الحل ده ليكي.|الفرن||المطبخ صغير ومفيش مكان؟ الحل في الحيطة مش في الرف.|الحيطة||استغلي الفراغ جوه الدولاب بقطعة بسيطة وشوفي الفرق.|الدولاب||الحمام الصغير ممكن يشيل كل حاجتك لو نظمتيه صح.|تنظيم||ركن فاضي في مطبخك مستني منك استغلال ذكي.|ركن||الأطباق فوق بعض ومفيش مكان؟ في ترتيب أسهل من كده.|ترتيب||ظهر الباب مساحة ضايعة، حوّليها لمكان تخزين مفيد.|الباب||هدومك مكوّمة في الدولاب؟ الطريقة دي هتسع أكتر.|سعة||بهارات وزجاجات وعلب مبعترة؟ نظميهم من غير ما تبني حاجة.|مبعترة||شقة صغيرة؟ الأفكار دي هتخليكي تحسي إنها أوسع بكتير.|أوسع||تحت الحوض مساحة مهملة، شوفي إزاي تستغليها صح.|الحوض');
 var CMP_HOOKS=hookPairs('قبل ما تشتري أي منتج، شوف الفرق ده الأول.|الفرق||ليه تدفع أكتر لما في بديل بيعمل نفس الشغل؟|بديل||المنتجين شكلهم واحد، بس واحد بس اللي يستاهل.|يستاهل||الأرخص مش دايماً الأوفر. شوف الحسبة دي قبل ما تقرر.|الأوفر||محتارة بين نوعين؟ هقولك أنهي فيهم يناسب بيتك المصري.|محتارة||الطريقة التقليدية ولا الأداة الذكية؟ جربتهم الاتنين وده الفرق.|الذكية||مش لازم تشتري الأغلى عشان تاخد شغل نضيف.|الأغلى||قبل ما تكرر نفس الغلطة، قارن بين الاتنين دول.|قارن||جربت الاتنين على نفس الموقف، والنتيجة كانت واضحة جداً.|واضحة||الجودة والعملية مع بعض؟ ده اللي لقيته في البديل ده.|الاتنين');
 function hookBankFor(ptp,mode){
-  if(mode!=='single')return {key:'compare',list:CMP_HOOKS};
+  /* تحديثات الهوكات المقبولة (وموسمها النشط) بتتطبّق هنا، والموسمي المنتهي بيتشال لوحده (دفعة 22a). */
+  if(mode!=='single')return {key:'compare',list:withHookOverrides('cmp_hooks',CMP_HOOKS)};
   if(ptp==='furniture'){
     var seg=(typeof modeProfileFurniture==='string'&&MODE_PROFILES[modeProfileFurniture]&&MODE_PROFILES[modeProfileFurniture].path==='furniture')?modeProfileFurniture:'furn_balanced';
-    return {key:'furn_'+seg,list:FURN_HOOKS[seg]||FURN_HOOKS.furn_balanced};
+    return {key:'furn_'+seg,list:withHookOverrides('furn_hooks',FURN_HOOKS[seg]||FURN_HOOKS.furn_balanced)};
   }
-  if(ptp==='affiliate')return {key:'aff',list:AFF_HOOKS};
+  if(ptp==='affiliate')return {key:'aff',list:withHookOverrides('aff_hooks',AFF_HOOKS)};
   return null;
 }
 function pickBankHooks(bank,count,rng){
