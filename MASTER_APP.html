@@ -999,7 +999,12 @@ details.card>summary::-webkit-details-marker{display:none}
         <div class="stack" id="rs-pending" style="gap:8px;margin-top:8px"></div>
         <h3 style="margin:14px 0 6px;font-size:15px">التحديثات المقبولة</h3>
         <div class="stack" id="rs-accepted" style="gap:8px"></div>
-        <div class="row" style="margin-top:10px"><button class="btn danger" id="rs-revert" type="button"><span class="ico" data-i="trash"></span> <span id="rs-revert-t">رجوع للتعليمات الأصلية</span></button></div>
+        <div class="row" style="margin-top:10px"><button class="btn danger" id="rs-revert" type="button"><span class="ico" data-i="trash"></span> <span id="rs-revert-t">رجوع للتعليمات الأصلية</span></button><button class="btn" id="rs-export" type="button">تصدير نسخة التحديثات</button><button class="btn" id="rs-import" type="button">استيراد</button></div>
+        <div id="rs-io" class="stack" style="display:none;gap:8px;margin-top:8px">
+          <textarea class="input tts-box" id="rs-io-box" rows="6" dir="ltr" placeholder="نسخة التحديثات (JSON)" style="width:100%;font-size:12px"></textarea>
+          <div class="row"><button class="btn primary" id="rs-io-save" type="button">تأكيد الاستيراد</button><button class="btn" id="rs-io-close" type="button">إغلاق</button></div>
+          <p class="small-note" id="rs-io-note"></p>
+        </div>
       </div>
 
       <div class="card">
@@ -1976,6 +1981,37 @@ document.addEventListener('click',function(e){
   }
   renderResearch();
 });
+/* نسخة احتياطية للتحديثات المقبولة (٢١ ديسمبر ٢٠٢٦، دفعة 22a): تصدير نص JSON واسترجاعه في أي وقت.
+   الاستيراد بيمرّ على نفس فلاتر الاقتراح (تنضيف النص، حدود المجموعة، القفل، السقوف) عشان النسخة القديمة
+   أو المعدّلة بالإيد ما تدخّلش حاجة ممنوعة. */
+var RS_BACKUP_VERSION=1;
+function rsExportJson(){
+  var r=resLoad(),accepted={};
+  RS_SETS.forEach(function(k){accepted[k]=Array.isArray(r.accepted[k])?r.accepted[k]:[]});
+  return JSON.stringify({app:'wolf-code-s',kind:'aff_research',version:RS_BACKUP_VERSION,exported:resDate(Date.now()),accepted:accepted,sources:r.sources},null,1);
+}
+function rsImportJson(txt){
+  var d;try{d=JSON.parse(String(txt==null?'':txt))}catch(e){return {ok:false,error:'النص مش JSON صالح.'}}
+  if(!d||d.kind!=='aff_research'||!d.accepted||typeof d.accepted!=='object')return {ok:false,error:'النسخة دي مش نسخة تحديثات من التطبيق.'};
+  var r=resLoad(),added=0,skipped=0,now=Date.now();
+  RS_SETS.forEach(function(k){
+    var list=Array.isArray(d.accepted[k])?d.accepted[k]:[];
+    list.forEach(function(x){
+      if(!x||!RS_OPS[x.op]){skipped++;return}
+      var text=resClean(x.text,RS_MAX_TEXT);if(!text||text.length<8){skipped++;return}
+      var item=x.op==='add'?0:Number(x.item)||0;
+      if(x.op!=='add'&&(item<1||item>resBaseItems(k).length)){skipped++;return}
+      if(rsLockedWhy({set:k,op:x.op,item:item,text:text})){skipped++;return}
+      if(r.accepted[k].some(function(y){return y&&y.text===text})){skipped++;return}
+      if(r.accepted[k].length>=RS_MAX_ACCEPTED){skipped++;return}
+      var rec={id:'i'+now.toString(36)+added,set:k,op:x.op,item:item,text:text,reason:resClean(x.reason,RS_MAX_REASON),src:(Array.isArray(x.src)?x.src.slice(0,RS_MAX_SRC_PER):[]),at:Number(x.at)||now};
+      r.accepted[k].push(rec);rsSourceAdd(r,rec);added++;
+    });
+  });
+  if(Array.isArray(d.sources))d.sources.forEach(function(x){rsSourceAdd(r,{src:[x],set:x&&x.set})});
+  resSave(r);renderResearch();
+  return {ok:true,added:added,skipped:skipped};
+}
 /* A reminder, not a background job: the app cannot run while closed, so it checks on open. */
 var RS_REMIND_DAYS=7;
 function resReminder(){
@@ -1995,6 +2031,27 @@ function resInit(){
     rsRevertArm=0;$('#rs-revert-t').textContent='رجوع للتعليمات الأصلية';
     var r=resLoad();RS_SETS.forEach(function(k){r.accepted[k]=[]});resSave(r);renderResearch();toast('رجعت التعليمات للأصل','ok');
   });
+  var io=$('#rs-io'),iobox=$('#rs-io-box'),ionote=$('#rs-io-note');
+  var exb=$('#rs-export'),imb=$('#rs-import');
+  if(exb&&io&&iobox)exb.addEventListener('click',function(){
+    iobox.value=rsExportJson();io.style.display='';
+    if(ionote)ionote.textContent='انسخ النص ده واحفظه في أي مكان آمن. للاسترجاع: الصقه في نفس الخانة واضغط «تأكيد الاستيراد».';
+    try{iobox.focus();iobox.select()}catch(e){}
+  });
+  if(imb&&io&&iobox)imb.addEventListener('click',function(){
+    io.style.display='';iobox.value='';
+    if(ionote)ionote.textContent='الصق نسخة التحديثات هنا وبعدها اضغط «تأكيد الاستيراد».';
+    try{iobox.focus()}catch(e){}
+  });
+  var iosave=$('#rs-io-save');
+  if(iosave)iosave.addEventListener('click',function(){
+    var res=rsImportJson(iobox?iobox.value:'');
+    if(!res.ok){if(ionote)ionote.textContent=res.error;toast(res.error,'err');return}
+    var msg='اتضاف '+res.added+' تحديث'+(res.skipped?('، واتجاهل '+res.skipped+' (مكرر أو مقفول أو غير صالح)'):'')+'.';
+    if(ionote)ionote.textContent=msg;toast('تم استيراد نسخة التحديثات','ok');
+  });
+  var ioclose=$('#rs-io-close');
+  if(ioclose)ioclose.addEventListener('click',function(){if(io)io.style.display='none'});
   renderResearch();resReminder();
 }
 /* Instruction sets (merged from the user's three sets, hybrid: differences kept, duplicates dropped). Priority at run time: the set for the chosen product type wins on conflict; gaps are filled from the general set. */
