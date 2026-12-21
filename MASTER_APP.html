@@ -4468,6 +4468,12 @@ function voiceAtSpeed(source,buffer,rate){
     ['start','end'].forEach(function(key){
       if(adjusted[key]!=null&&Number.isFinite(Number(adjusted[key])))adjusted[key]=Math.max(0,Number(adjusted[key])/speed);
     });
+    /* توقيتات الكلمات من محرك النطق بتتقسم على نفس معامل السرعة، وإلا الشرح ما يتزامنش مع الصوت المسرّع */
+    if(Array.isArray(adjusted.ranges))adjusted.ranges=adjusted.ranges.map(function(mark){
+      var copy=Object.assign({},mark);
+      if(copy.time!=null&&Number.isFinite(Number(copy.time)))copy.time=Math.max(0,Number(copy.time)/speed);
+      return copy;
+    });
     return adjusted;
   }):source.scenes;
   return {buf:buffer,raw:buffer,scenes:scenes,dur:buffer.duration/speed,rate:speed};
@@ -7838,42 +7844,143 @@ function captionSegmentsFitted(ctx,text,size,maxW,bidi){
   SEG_FIT_CACHE[key]=merged;
   return merged;
 }
+/* ---------- توقيت الشروحات على ساعة الصوت (قرار المستخدم ٢١ ديسمبر ٢٠٢٦) ----------
+   المشكلة: نوافذ السطور كانت بتتقسم على عدد الكلمات بالساوي، فالجزء اللي فيه وقفات (، . ؟ !)
+   أو كلمات طويلة بيتقرأ أبطأ من اللي ملوش وقفات، والسطر كان بيظهر قبل كلامه أو بعده.
+   الحل من ناحيتين:
+   ١) توقيت حقيقي من محرك النطق: WolfNativeTts بيرجّع ranges من onRangeStart لكل كلمة،
+      فبناخد توقيت الكلمة من الصوت نفسه ونحسب منه بداية كل سطر.
+   ٢) لو التوقيتات مش متاحة (المحرك المحلي أو تسجيل الميكروفون أو ملف صوت خارجي): وزن نطقي
+      لكل سطر = وزن حروفه (حروف + حروف مد + حركات) + وزن وقفة لعلامة الترقيم اللي في آخره.
+   والتوزيع بيتظبط على مدة المشهد الصوتي النهائية بعد أي تمديد زمني (voiceAtSpeed). */
+var PAUSE_WEIGHT={'،':.35,'.':.6,'؟':.6,'?':.6,'!':.6,':':.3,'؛':.4,'…':.6,'\n':.5};
+var WORD_BASE=.6,WORD_LETTER=.35,LONG_VOWEL_BONUS=.5,HARAKA_BONUS=.25;
+function speechWeight(text){
+  var s=String(text==null?'':text),words=s.split(/\s+/).filter(Boolean);
+  if(!words.length)return 0;
+  var w=0;
+  words.forEach(function(raw){
+    var word=String(raw);
+    var harakat=(word.match(/[\u064B-\u0652\u0670]/g)||[]).length;
+    var bare=word.replace(/[\u064B-\u0652\u0670\u0640]/g,'');
+    var longs=(bare.match(/[اوياأإآى]/g)||[]).length;
+    var letters=(bare.match(/[\u0621-\u064Aa-zA-Z0-9]/g)||[]).length;
+    w+=WORD_BASE+WORD_LETTER*Math.max(1,letters)+LONG_VOWEL_BONUS*longs+HARAKA_BONUS*harakat;
+  });
+  var tail=s.replace(/\s+$/,'').slice(-1);
+  w+=PAUSE_WEIGHT[tail]||0;
+  return w>0?w:1;
+}
 function captionWindows(segs,dur){
   dur=Number(dur)||0;
   if(!segs||!segs.length||dur<=0)return [];
-  var counts=segs.map(function(x){return Math.max(1,String(x||'').trim().split(/\s+/).filter(Boolean).length)});
-  var total=counts.reduce(function(a,b){return a+b},0),t=0,out=[];
+  var weights=segs.map(function(x){return Math.max(.001,speechWeight(x))});
+  var total=weights.reduce(function(a,b){return a+b},0),t=0,out=[];
   segs.forEach(function(x,i){
-    var w=dur*counts[i]/total;
+    var w=dur*weights[i]/total;
     out.push({text:x,start:t,end:t+w});
     t+=w;
   });
   out[out.length-1].end=dur;
   return out;
 }
-/* بدايات السطور على المسار الزمني للفيديو (لصوت الكتابة): نفس تقسيم العرض اللي بيتعرض بيه النص،
-   فالنقرة بتقع على أول كل سطر فعلي. من غير DOM (اختبارات) بيرجع للتقسيم بعدد الكلمات. */
-function captionCues(bounds,scenes,total){
-  var stops=[0].concat(Array.isArray(bounds)?bounds:[]),out=[],ctx=null,size=0,maxW=0,bidi=null;
-  if(typeof document!=='undefined'&&document.createElement){
-    try{
-      var dsz=(typeof dims==='function')?dims($('#o-ratio').value):[1080,1920];
-      var W=dsz[0];
-      size=W*CAPTION.size;
-      /* نفس عرض الرسم بالظبط: عرض المربع الآمن في وضع المنصة، و78% في العادي */
-      var box=(typeof safeArea==='function')?safeArea(W,dsz[1],(typeof platformSel==='function'?platformSel():'auto')):null;
-      maxW=box?Math.min(W*CAP_MAX_W_FRAC,box.right-box.left):W*CAP_MAX_W_FRAC;
-      var cv=document.createElement('canvas');ctx=cv.getContext('2d');
-      ctx.font='800 '+Math.round(size)+'px '+FONT_TEXT;
-      bidi=(window.WOLF_BIDI&&WOLF_BIDI.ok())?WOLF_BIDI:null;
-    }catch(e){ctx=null}
+/* توقيت كل كلمة من ranges محرك النطق (ثواني من بداية المقطع الصوتي للمشهد).
+   بيرجع null لو التوقيتات ناقصة أكتر من النص، عشان ما نبناش خطة على تخمين. */
+function wordTimesFromRanges(text,ranges){
+  var words=String(text==null?'':text).split(/\s+/).filter(Boolean);
+  if(words.length<2||!Array.isArray(ranges)||ranges.length<2)return null;
+  var pos=[],cursor=0;
+  words.forEach(function(w){pos.push(cursor);cursor+=w.length+1});
+  function wordAt(ch){var k=words.length-1;for(;k>0;k--)if(ch>=pos[k])return k;return 0}
+  var starts=[],i;
+  for(i=0;i<words.length;i++)starts.push(-1);
+  ranges.forEach(function(mark){
+    var t=Number(mark&&mark.time);
+    if(!isFinite(t)||t<0)return;
+    var k=wordAt(Number(mark.start)||0);
+    if(starts[k]<0||t<starts[k])starts[k]=t;
+  });
+  var known=starts.filter(function(x){return x>=0}).length;
+  if(known<Math.max(2,Math.ceil(words.length*.5)))return null;
+  /* الكلمات اللي مالهاش توقيت بتتقدّر بالتناسب بين أقرب توقيتين معروفين */
+  var prev=-1;
+  for(i=0;i<starts.length;i++){
+    if(starts[i]>=0){prev=i;continue}
+    var next=-1,j;
+    for(j=i+1;j<starts.length;j++){if(starts[j]>=0){next=j;break}}
+    if(prev<0&&next<0)starts[i]=0;
+    else if(prev<0)starts[i]=Math.max(0,starts[next]-(next-i)*.25);
+    else if(next<0)starts[i]=starts[prev]+(i-prev)*.25;
+    else starts[i]=starts[prev]+(starts[next]-starts[prev])*(i-prev)/(next-prev);
   }
+  return starts;
+}
+/* نوافذ السطور من توقيت الكلمات الحقيقي (مطلق على مسار الفيديو) */
+function cueWindowsFromWords(segs,wordStarts,sceneStart,sceneEnd){
+  var out=[],idx=0,i;
+  if(!segs||!segs.length||!wordStarts||!wordStarts.length)return [];
+  for(i=0;i<segs.length;i++){
+    var n=Math.max(1,String(segs[i]||'').split(/\s+/).filter(Boolean).length);
+    var first=Math.min(idx,wordStarts.length-1);
+    var start=sceneStart+Math.max(0,wordStarts[first]);
+    idx+=n;
+    var end=(idx<wordStarts.length)?(sceneStart+Math.max(0,wordStarts[idx])):sceneEnd;
+    out.push({text:segs[i],start:start,end:Math.max(start+.05,end)});
+  }
+  return out;
+}
+/* خطة الشروحات لكل مشهد: بدايات ونهايات مطلقة بالثواني على مسار الفيديو.
+   fit اختياري: تقسيم السطور بعرض الخط الحقيقي (في التطبيق)؛ من غيره تقسيم بعدد الكلمات (اختبارات). */
+function captionPlan(scenes,tts,bounds,total,voice,fit){
+  var stops=[0].concat(Array.isArray(bounds)?bounds:[]),out=[];
   for(var i=0;i<stops.length;i++){
     var st=stops[i],en=(stops[i+1]!=null)?stops[i+1]:total;
-    var segs=ctx?captionSegmentsFitted(ctx,(scenes||[])[i]||'',size,maxW,bidi):captionSegments((scenes||[])[i]||'');
-    var wins=captionWindows(segs,Math.max(.1,en-st));
-    wins.forEach(function(w){out.push(st+w.start)});
+    var disp=String((scenes||[])[i]==null?'':(scenes||[])[i]);
+    var segs=fit?fit(disp):captionSegments(disp);
+    var dur=Math.max(.1,en-st),plan=null;
+    /* بداية الكلام في المشهد: بداية مقطعه الصوتي نفسه (أول مشهد بعد صمت البداية مثلاً)،
+       وإلا حد المشهد من bounds */
+    var origin=st;
+    try{
+      var vs=voice&&voice.scenes&&voice.scenes[i];
+      if(vs&&Number.isFinite(Number(vs.start)))origin=Math.max(st,Number(vs.start));
+    }catch(eOrigin){}
+    try{
+      var marks=(voice&&voice.scenes&&voice.scenes[i]&&voice.scenes[i].ranges)||null;
+      var ttsText=String((tts||[])[i]==null?disp:(tts||[])[i]);
+      if(marks&&marks.length){
+        var tw=wordTimesFromRanges(ttsText,marks);
+        var ttsWords=ttsText.split(/\s+/).filter(Boolean).length,dispWords=disp.split(/\s+/).filter(Boolean).length;
+        if(tw&&ttsWords===dispWords)plan=cueWindowsFromWords(segs,tw,origin,en);
+      }
+    }catch(e){plan=null}
+    if(!plan||!plan.length){
+      plan=captionWindows(segs,dur).map(function(w){return {text:w.text,start:st+w.start,end:st+w.end}});
+    }
+    out.push(plan);
   }
+  return out;
+}
+/* بدايات السطور على المسار الزمني للفيديو (لصوت الكتابة): نفس تقسيم العرض اللي بيتعرض بيه النص،
+   فالنقرة بتقع على أول كل سطر فعلي. من غير DOM (اختبارات) بيرجع للتقسيم بعدد الكلمات. */
+/* مُجهّز تقسيم السطور بعرض الخط الحقيقي (كانفس) — نفس مقاس الرسم بالظبط.
+   من غيره (اختبارات Node من غير DOM) التقسيم بعدد الكلمات. */
+function captionFitter(){
+  if(typeof document==='undefined'||!document.createElement)return null;
+  try{
+    var dsz=(typeof dims==='function')?dims($('#o-ratio').value):[1080,1920];
+    var W=dsz[0],size=W*CAPTION.size;
+    var box=(typeof safeArea==='function')?safeArea(W,dsz[1],(typeof platformSel==='function'?platformSel():'auto')):null;
+    var maxW=box?Math.min(W*CAP_MAX_W_FRAC,box.right-box.left):W*CAP_MAX_W_FRAC;
+    var cv=document.createElement('canvas'),ctx=cv.getContext('2d');
+    ctx.font='800 '+Math.round(size)+'px '+FONT_TEXT;
+    var bidi=(window.WOLF_BIDI&&WOLF_BIDI.ok())?WOLF_BIDI:null;
+    return function(text){return captionSegmentsFitted(ctx,text,size,maxW,bidi)};
+  }catch(e){return null}
+}
+function captionCues(bounds,scenes,total){
+  var out=[],plan=captionPlan(scenes,null,bounds,total,null,captionFitter());
+  plan.forEach(function(wins){wins.forEach(function(w){out.push(w.start)})});
   return out;
 }
 function captionIndexAt(wins,local){
@@ -8316,6 +8423,20 @@ function bigWordPlan(words,alts,scenes,sc,dur){
   }
   return out;
 }
+/* تبديل الكلمة الكبيرة على حد سطر شرح حقيقي (قرار المستخدم ٢١ ديسمبر ٢٠٢٦):
+   الكلمة التانية بتبدأ مع أول سطر جديد بعد نص المشهد، مش على نص المدة بالظبط. */
+function bigWordPlanForScene(words,alts,scenes,sc,dur,cueWins){
+  var plan=bigWordPlan(words,alts,scenes,sc,dur);
+  dur=Number(dur)||0;
+  if(plan.length<2||!cueWins||cueWins.length<2||dur<=0)return plan;
+  var sceneStart=cueWins[0].start,half=sceneStart+dur/2,cut=null;
+  for(var i=1;i<cueWins.length;i++){if(cueWins[i].start>=half){cut=cueWins[i].start-sceneStart;break}}
+  if(cut==null||cut<=0||cut>=dur)return plan;
+  plan[0].end=cut;
+  plan[1].start=cut;
+  plan[1].end=dur;
+  return plan;
+}
 function bigWordAt(plan,sloc){
   if(!plan||!plan.length)return null;
   for(var i=0;i<plan.length;i++){if(sloc<plan[i].end||i===plan.length-1)return plan[i]}
@@ -8454,6 +8575,16 @@ function renderFrame(ctx,W,H,t,M,characterRenderer){
   var b1=stops[1]||M.total*0.2,b2=stops[Math.min(3,stops.length-1)]||stops[stops.length-1]||M.total*0.68;
   /* ٣) المشهد الحالي من حدود اللقطات الفعلية (نفس اللحظة اللي الصورة بتتغيّر فيها)، مش من توقيت الصوت */
   var segs=stageSegments(M),seg=stageAt(segs,t),sc=Math.min(seg.stage,Math.max(0,(M.ov||[]).length-1)),sT=seg.start,sl=t-sT;
+  /* ---------- ساعة الصوت هي المرجع (قرار المستخدم ٢١ ديسمبر ٢٠٢٦) ----------
+     المشهد اللي بيتنطق دلوقتي من حدود الصوت (M.bounds)، مش من حدود اللقطة. الصورة بتفضل بتتبع
+     اللقطات زي ما هي، لكن النص والكلمة الكبيرة بيتحركوا مع الصوت نفسه، فمهما تعطّل فريم
+     (slow/ui) الفريم اللي بعده بيرسم السطر المطابق للّحظة الصوتية الحقيقية. */
+  var aStops=[0].concat(Array.isArray(M.bounds)?M.bounds:[]);
+  var aSc=0;while(aSc<aStops.length-1&&t>=aStops[aSc+1])aSc++;
+  aSc=Math.min(aSc,Math.max(0,(M.ov||[]).length-1));
+  var aStart=aStops[aSc]||0,aEnd=(aStops[aSc+1]!=null)?aStops[aSc+1]:M.total,aDur=Math.max(.1,aEnd-aStart);
+  var cueSet=(M.cues&&M.cues[aSc]&&M.cues[aSc].length)?M.cues[aSc]:null;
+  var aText=(cueSet&&(M.scenes||[])[aSc]!=null)?String((M.scenes||[])[aSc]):'';
   /* شارات وأسهم */
   function pop(at,out){var l=t-at;if(l<0||t>out)return 0;return easeBack(l/.35)*clampN((out-t)/.25,0,1)}
   var lb=M.lib;
@@ -8637,8 +8768,8 @@ function renderFrame(ctx,W,H,t,M,characterRenderer){
   /* كتلة النص الواحدة: نفس الستايل ونفس المكان للهوك وأول جملة ونص كل مشهد */
   /* مفيش هوك منفصل في أول ٣٫٢ ثانية: المشهد الأول هو الهوك الفيروسي أصلاً (قرار المستخدم ١٥ ديسمبر ٢٠٢٦)،
      فالفيديو بيبدأ بجملة المشهد الأول مباشرة ومن غير سؤالين هوك ورا بعض. النص من M.scenes (جملة كاملة). */
-  var capText=ov,capLocal=sl;
-  /* سطر واحد في المرة: النص بيتقسم لجمل قصيرة وكل جملة بتظهر لوحدها بمدة نسبية لعدد كلماتها */
+  var capText=cueSet?aText:ov,capLocal=sl;
+  /* سطر واحد في المرة: النص بيتقسم لجمل قصيرة وكل جملة بتظهر لوحدها، ومدة كل سطر من ساعة الصوت */
   CAP_SAFE=safeArea(W,H,M.platform);
   /* مستطيل الكابشن بيتخفي في أي فجوة صمت جوه المشهد، محسوبة من عيّنات الصوت (بند ٢٥٤) */
   CAP_PILL_ON=inSilence(M&&M.silences,t)?false:null;
@@ -8647,16 +8778,19 @@ function renderFrame(ctx,W,H,t,M,characterRenderer){
   var capSize=W*CAPTION.size*(pst?pst.size:1);
   var capMaxW=(CAP_SAFE?Math.min(W*CAP_MAX_W_FRAC,CAP_SAFE.right-CAP_SAFE.left):W*CAP_MAX_W_FRAC);
   var capBidi=(window.WOLF_BIDI&&WOLF_BIDI.ok())?WOLF_BIDI:null;
-  var capSegs=(function(){ctx.save();ctx.font='800 '+Math.round(capSize)+'px '+FONT_TEXT;var r=captionSegmentsFitted(ctx,capText,capSize,capMaxW,capBidi);ctx.restore();return r})();
   /* ٤) توزيع الشرح على المشهد الصوتي كله (من حد لحد من bounds)، مش على اللقطة:
      اللقطة جزء من المشهد، فحساب النوافذ على مدة اللقطة كان بيعيد النص من أوله مع كل لقطة
-     وبيسيب آخر جزء معلّق على الشاشة (تجمّد الكلمة) رغم إن الصوت مكمّل. */
+     وبيسيب آخر جزء معلّق على الشاشة (تجمّد الكلمة) رغم إن الصوت مكمّل.
+     ٢١ ديسمبر ٢٠٢٦: النوافذ بقت من خطة الصوت (M.cues) — توقيت حقيقي من محرك النطق لو متاح،
+     وإلا توزيع موزون على مدة المشهد الصوتي — والاختيار بالزمن المطلق مش بزمن اللقطة. */
+  var capSegs=cueSet?null:(function(){ctx.save();ctx.font='800 '+Math.round(capSize)+'px '+FONT_TEXT;var r=captionSegmentsFitted(ctx,capText,capSize,capMaxW,capBidi);ctx.restore();return r})();
   var stageEnd=seg.end,stageDur=Math.max(.1,stageEnd-sT);
-  var capWins=captionWindows(capSegs,stageDur);
-  var capI=captionIndexAt(capWins,sl),capSeg=capWins.length?capWins[capI].text:capText;
-  var capSegLocal=capWins.length?Math.max(0,sl-capWins[capI].start):capLocal;
+  var capWins=cueSet||captionWindows(capSegs,aDur);
+  var capClock=cueSet?t:(t-aStart);
+  var capI=captionIndexAt(capWins,capClock),capSeg=capWins.length?capWins[capI].text:capText;
+  var capSegLocal=capWins.length?Math.max(0,capClock-capWins[capI].start):capLocal;
   /* ٣) مدة الجزء بتتبعت للرسم، فكل كلماته بتكتمل قبل ما الجزء يتبدّل */
-  if(capSeg)(window.kinetic||kinetic)(ctx,W,H,capSeg,capSegLocal,H*CAPTION.y,capSize,CAPTION.fill,CAPTION.stroke,false,capWins.length?(capWins[capI].end-capWins[capI].start):stageDur);
+  if(capSeg)(window.kinetic||kinetic)(ctx,W,H,capSeg,capSegLocal,H*CAPTION.y,capSize,CAPTION.fill,CAPTION.stroke,false,capWins.length?(capWins[capI].end-capWins[capI].start):aDur);
   CAP_SAFE=null;CAP_PILL_ON=null;
   if(lb.ul&&capText)drawUnderline(ctx,CAP_BOX,clampN((capLocal-.9)/.5,0,1));
   /* إيموجي المكتبة: واحد بالكتير في المشهد، فوق الكابشن على اليمين. */
@@ -8678,10 +8812,12 @@ function renderFrame(ctx,W,H,t,M,characterRenderer){
      ومفيش كلمة بتتكرر أكتر من مرتين في المشهد. كلمات النظام والمذكورة حرفياً في جملة المشهد بتتشال في bigWordList. */
   /* ٥) خطة الكلمة الكبيرة على مدة المشهد الصوتي كله ومن أول فريم (sl=0)، وتبديلها على حدود
      المشاهد الصوتية الفعلية (bounds) — مش على اللقطات، عشان ما تتأخرش ولا تتقطع في نص المشهد. */
-  var bwPlan=bigWordPlan(M.words,M.wordAlts,M.scenes,sc,stageDur);
-  var bwCur=bigWordAt(bwPlan,sl),bigWord=bwCur?bwCur.w:'';
+  /* الكلمة الكبيرة كمان على ساعة الصوت: المشهد اللي بيتنطق، ومدة المشهد الصوتي،
+     والتبديل على حد سطر شرح حقيقي (قرار المستخدم ٢١ ديسمبر ٢٠٢٦). */
+  var bwPlan=bigWordPlanForScene(M.words,M.wordAlts,M.scenes,aSc,aDur,capWins);
+  var bwCur=bigWordAt(bwPlan,t-aStart),bigWord=bwCur?bwCur.w:'';
   if(bigWord){
-    var wa=bigWordAlpha(bwCur,sl);
+    var wa=bigWordAlpha(bwCur,t-aStart);
     if(wa>0){
       /* الحجم ثابت من غير تصغير تلقائي ومن غير قص (قرار المستخدم 5 ديسمبر 1:24 م).
          الرقم النهائي لسه مستني قياس من تحليل فيديوهات ذا سول — التحليل المحفوظ (research/45-تحليل-فيديوهات-ذا-سول.md) فيه مدة اللقطات بس، مفيهوش نسبة ارتفاع الكلمة. */
@@ -9537,12 +9673,16 @@ function getModel(voice,m,cfg){
     return out})();
   /* نفس الخمس خانات، بس باسم صريح: دي جمل المشاهد اللي بتتكتب على الشاشة (المشهد الأول = الهوك) */
   var sceneArr=[$('#o-ov1').value.trim(),$('#o-ov2').value.trim(),$('#o-ov3').value.trim(),$('#o-ov4').value.trim(),$('#o-ov5').value.trim()];
+  /* نص محرك النطق (المُشكَّل): توقيتاته (ranges) هي المرجع لتوقيت الشرح (قرار ٢١ ديسمبر ٢٠٢٦) */
+  var ttsArr=[$('#o-tts1'),$('#o-tts2'),$('#o-tts3'),$('#o-tts4'),$('#o-tts5')].map(function(el){return el?String(el.value||''):''});
   /* فواصل الصمت من عيّنات الصوت الفعلية (بند ٢٥٤): بتستخدمها خلفية الكابشن عشان تختفي في الصمت */
   var silences=voiceSilenceWindows(voice&&voice.buf,m.lead);
   return {shots:shots,log:shots.log||[],hits:beatsOut?beatsOut.map(function(b){return b.peak}):[],firstLine:cfg.firstLine||'',silences:silences,check:checkPlan(shots,m.total,vItems.length,vItems),seed:seed,items:vItems,total:m.total,bounds:m.bounds,bg:$('#o-bg').value,pal:$('#o-pal').value,ptp:effPtype('single'),hook:$('#o-hook').value.trim(),
     ov:sceneArr,scenes:sceneArr,
     /* بدايات السطور على المسار الزمني: بيستخدمها صوت الكتابة */
-    captionCues:captionCues((function(){var sg=stageSegments({shots:shots,total:m.total});return sg.map(function(x){return x.start})})(),(function(){var sg=stageSegments({shots:shots,total:m.total});return sg.map(function(x){return sceneArr[x.stage]})})(),m.total),price:$('#o-price').value.trim(),
+    captionCues:captionCues((function(){var sg=stageSegments({shots:shots,total:m.total});return sg.map(function(x){return x.start})})(),(function(){var sg=stageSegments({shots:shots,total:m.total});return sg.map(function(x){return sceneArr[x.stage]})})(),m.total),
+    /* خطة الشروحات على ساعة الصوت: توقيت حقيقي من محرك النطق، وإلا توزيع موزون على مدة المشهد الصوتي */
+    cues:captionPlan(sceneArr,ttsArr,m.bounds,m.total,voice,captionFitter()),tts:ttsArr,price:$('#o-price').value.trim(),
     words:(state.last&&Array.isArray(state.last.shotWords))?state.last.shotWords:[],wordAlts:(state.last&&Array.isArray(state.last.shotWordsAlt))?state.last.shotWordsAlt:[],
     ctaMode:state.last&&state.last.link?'link':'message',emoji:emoPicks,
     character:({wolf3d:'wolf3d',wolfphoto:'wolfphoto',none:'none',cartoon:'cartoon'})[$('#o-character').value]||'none',psound:SND.sel||'none',
@@ -9772,18 +9912,24 @@ function makeVideo(cfg){
     return new Promise(function(res,rej){
       rec.onerror=function(e){rej(e.error||new Error('MediaRecorder'))};
       rec.onstop=function(){res(new Blob(chunks,{type:rec.mimeType||mt||'video/webm'}))};
-      var total=mdl.total,start,frames=0,slow=0;
+      var total=mdl.total,start,frames=0,slow=0,audioT0=0;
       rec.start(500);srcNode.start();start=performance.now();
+      /* ساعة الصوت هي الأساس (قرار المستخدم ٢١ ديسمبر ٢٠٢٦): الزمن بيتقرا من AudioContext اللي
+         بيشغّل نفس المزيج الصوتي المسجّل، مش من ساعة الشاشة. أي تعطّل في الرسم (slow/ui) بيأخّر
+         الفريم لكن الفريم اللي بعده بيترسم على اللحظة الصوتية الصح، فالصورة ما تتأخرش عن الكلام. */
+      try{audioT0=ac.currentTime}catch(e){audioT0=0}
       /* Exactly 24 fps: one frame is pushed to the recorder every 1/24 s on an absolute timeline (no drift), at frame-aligned times. */
       var FPS=24,frameMs=1000/FPS,fn=0,lastN=-1;
       (function loop(){
         if(V.cancel){try{srcNode.stop()}catch(e){}try{rec.stop()}catch(e){}return}
-        var now=performance.now(),n=Math.max(fn,Math.round((now-start)/frameMs)),t=n/FPS;
+        var now=performance.now(),clock=0;
+        try{clock=Math.max(0,ac.currentTime-audioT0)}catch(e){clock=(now-start)/1000}
+        var n=Math.max(fn,Math.round(clock*FPS)),t=Math.max(fn/FPS,Math.min(clock,total));
         try{renderFrameTimed(ctx,W,H,Math.min(t,total),mdl,V.wolfVideoRenderer);if(typeof paced!=='undefined'&&paced)vtrack.requestFrame()}catch(e){rej(e);try{rec.stop()}catch(x){}return}
-        frames++;fn=n+1;
+        frames++;fn=Math.max(fn+1,n+1);
         if(frames%6===0)vProg(Math.min(1,t/total),'جارٍ التسجيل '+fmtSec(t)+' / '+fmtSec(total)+' · أبقِ التبويب ظاهراً');
         if(t>=total){setTimeout(function(){try{rec.stop()}catch(e){}},200);return}
-        raf=setTimeout(loop,Math.max(0,start+fn*frameMs-performance.now()-1));
+        raf=setTimeout(loop,Math.max(0,(fn/FPS-clock)*1000-1));
       })();
     }).then(function(blob){return blob});
     });

@@ -135,7 +135,8 @@ test('٣: حتى في الافتتاحية، صورة المشكلة في أول
 
 test('٤: نوافذ الشرح بتتحسب على مدة المشهد الصوتي مش اللقطة (مفيش إعادة من الأول كل لقطة)', () => {
   const api = new Function('var SEG_MAX_WORDS=7;function clampN(x,a,b){return x<a?a:(x>b?b:x)}'
-    + grab('captionSegments') + grab('captionWindows') + grab('captionIndexAt')
+    + html.match(/var PAUSE_WEIGHT=\{[^\n]*\n/)[0] + html.match(/var WORD_BASE=[^\n]*\n/)[0]
+    + grab('speechWeight') + grab('captionSegments') + grab('captionWindows') + grab('captionIndexAt')
     + '\nreturn {captionSegments,captionWindows,captionIndexAt};')();
   const segs = api.captionSegments('الفوطة بتنشف بسرعة. لامتصاص عالي. كرتونة كاملة');
   const stage = api.captionWindows(segs, 6);
@@ -149,7 +150,7 @@ test('٤: نوافذ الشرح بتتحسب على مدة المشهد الصو
   /* ومفيش فجوة بين النوافذ (الصوت مستمر والنص مستمر) */
   for (let i = 1; i < stage.length; i++) assert.ok(Math.abs(stage[i].start - stage[i - 1].end) < 1e-9);
   assert.match(html, /var stageEnd=seg\.end,stageDur=Math\.max\(\.1,stageEnd-sT\);/);
-  assert.match(html, /var capWins=captionWindows\(capSegs,stageDur\);/);
+  assert.match(html, /var capWins=cueSet\|\|captionWindows\(capSegs,aDur\);/);
 });
 
 test('٤ب: خلفية الكبسولة ما بتترسمش والنص فاضي أو لسه ما ظهرش', () => {
@@ -175,8 +176,8 @@ test('٥: الكلمة الكبيرة من 0.0 وبتتبدل على حدود ا
   assert.equal(api.bigWordAt(plan, 2.9).w, 'كلمة1');
   assert.equal(api.bigWordAt(plan, 3.2).w, 'كلمة2', 'التبديل جوه المشهد مش مع اللقطة');
   assert.equal(api.bigWordAlpha(plan[0], 0), 1, 'أول فريم فيه الكلمة كاملة');
-  assert.match(html, /var bwPlan=bigWordPlan\(M\.words,M\.wordAlts,M\.scenes,sc,stageDur\);/);
-  assert.match(html, /var bwCur=bigWordAt\(bwPlan,sl\),bigWord=bwCur\?bwCur\.w:'';/);
+  assert.match(html, /var bwPlan=bigWordPlanForScene\(M\.words,M\.wordAlts,M\.scenes,aSc,aDur,capWins\);/);
+  assert.match(html, /var bwCur=bigWordAt\(bwPlan,t-aStart\),bigWord=bwCur\?bwCur\.w:'';/);
 });
 
 /* ---------- ٦) نهاية الفيديو والحلقة ---------- */

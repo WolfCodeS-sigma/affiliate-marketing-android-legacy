@@ -73,8 +73,11 @@ test('٣: renderFrame بيمرّر مدة الجزء للرسم وبياخد ا�
   const rf = grab('renderFrame');
   assert.match(rf, /var segs=stageSegments\(M\),seg=stageAt\(segs,t\),sc=Math\.min\(seg\.stage,Math\.max\(0,\(M\.ov\|\|\[\]\)\.length-1\)\),sT=seg\.start,sl=t-sT;/);
   assert.match(rf, /var stageEnd=seg\.end,stageDur=Math\.max\(\.1,stageEnd-sT\);/);
-  assert.match(rf, /false,capWins\.length\?\(capWins\[capI\]\.end-capWins\[capI\]\.start\):stageDur\);/);
-  /* الكلمة الكبيرة على نفس الحدود */
-  assert.match(rf, /var bwPlan=bigWordPlan\(M\.words,M\.wordAlts,M\.scenes,sc,stageDur\);/);
-  assert.match(rf, /var bwCur=bigWordAt\(bwPlan,sl\),bigWord=bwCur\?bwCur\.w:'';/);
+  assert.match(rf, /false,capWins\.length\?\(capWins\[capI\]\.end-capWins\[capI\]\.start\):aDur\);/);
+  /* ٢١ ديسمبر ٢٠٢٦: النص والكلمة الكبيرة على ساعة الصوت (المشهد الصوتي ومدة المشهد الصوتي)،
+     والصورة لسه بتتبع اللقطات */
+  assert.match(rf, /var aStops=\[0\]\.concat\(Array\.isArray\(M\.bounds\)\?M\.bounds:\[\]\);/);
+  assert.match(rf, /var cueSet=\(M\.cues&&M\.cues\[aSc\]&&M\.cues\[aSc\]\.length\)\?M\.cues\[aSc\]:null;/);
+  assert.match(rf, /var bwPlan=bigWordPlanForScene\(M\.words,M\.wordAlts,M\.scenes,aSc,aDur,capWins\);/);
+  assert.match(rf, /var bwCur=bigWordAt\(bwPlan,t-aStart\),bigWord=bwCur\?bwCur\.w:'';/);
 });

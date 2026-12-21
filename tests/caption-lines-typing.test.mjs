@@ -21,8 +21,11 @@ const api = new Function([
   html.match(/var SAFE_PLAT=\{[^\n]*\n/)[0],
   html.match(/var SAFE_BOTTOM_PX=[^\n]*\n/)[0],
   'function clampN(x,a,b){return x<a?a:(x>b?b:x)}',
+  html.match(/var PAUSE_WEIGHT=\{[^\n]*\n/)[0],
+  html.match(/var WORD_BASE=[^\n]*\n/)[0],
+  grab('speechWeight'), grab('wordTimesFromRanges'), grab('cueWindowsFromWords'), grab('captionPlan'), grab('captionFitter'),
   grab('captionSegments'), grab('captionWindows'), grab('captionIndexAt'), grab('captionCues'), grab('safeArea'),
-].join('\n') + '\nreturn {captionSegments,captionWindows,captionIndexAt,captionCues,safeArea,SEG_MAX_WORDS};')();
+].join('\n') + '\nreturn {captionSegments,captionWindows,captionIndexAt,captionCues,safeArea,SEG_MAX_WORDS,speechWeight,captionPlan};')();
 
 const SCENE = 'عمركم حسيتوا إن غسيل البطاطين بياخد أسبوع كامل ومفيش مكان تنشفوا فيه؟ والبطانية بتفضل ريحتها وحشة لحد ما الشتا تخلص. جرّبوا مرة وهتحسوا بالفرق';
 
@@ -100,14 +103,16 @@ test('وضع المنصة: المربع الموحّد x 120..780 و y 288..1248
 
 test('الرسم بيرسم سطر واحد بس في المرة الواحدة', () => {
   /* التقسيم بقى بيراعي عرض السطر الحقيقي: كل جزء لازم يتقاس سطر واحد على مقاس النص */
-  assert.match(html, /var capSegs=\(function\(\)\{ctx\.save\(\);ctx\.font='800 '\+Math\.round\(capSize\)\+'px '\+FONT_TEXT;var r=captionSegmentsFitted\(ctx,capText,capSize,capMaxW,capBidi\);ctx\.restore\(\);return r\}\)\(\);/);
+  assert.match(html, /var capSegs=cueSet\?null:\(function\(\)\{ctx\.save\(\);ctx\.font='800 '\+Math\.round\(capSize\)\+'px '\+FONT_TEXT;var r=captionSegmentsFitted\(ctx,capText,capSize,capMaxW,capBidi\);ctx\.restore\(\);return r\}\)\(\);/);
   /* ٤) النوافذ على مدة المشهد الصوتي كله، والفهرس على الزمن جوه المشهد (مش اللقطة) */
   /* ٣) حدود المشهد من اللقطات الفعلية (stageSegments)، مش من توقيت الصوت */
   assert.match(html, /var segs=stageSegments\(M\),seg=stageAt\(segs,t\),sc=Math\.min\(seg\.stage,Math\.max\(0,\(M\.ov\|\|\[\]\)\.length-1\)\),sT=seg\.start,sl=t-sT;/);
   assert.match(html, /var stageEnd=seg\.end,stageDur=Math\.max\(\.1,stageEnd-sT\);/);
-  assert.match(html, /var capWins=captionWindows\(capSegs,stageDur\);/);
-  assert.match(html, /var capI=captionIndexAt\(capWins,sl\),capSeg=capWins\.length\?capWins\[capI\]\.text:capText;/);
-  assert.match(html, /\(window\.kinetic\|\|kinetic\)\(ctx,W,H,capSeg,capSegLocal,H\*CAPTION\.y,capSize,CAPTION\.fill,CAPTION\.stroke,false,capWins\.length\?\(capWins\[capI\]\.end-capWins\[capI\]\.start\):stageDur\);/);
+  /* ٢١ ديسمبر ٢٠٢٦: النوافذ من خطة الصوت (cueSet) وإلا توزيع موزون على مدة المشهد الصوتي،
+     والفهرس بالزمن المطلق على ساعة الصوت */
+  assert.match(html, /var capWins=cueSet\|\|captionWindows\(capSegs,aDur\);/);
+  assert.match(html, /var capI=captionIndexAt\(capWins,capClock\),capSeg=capWins\.length\?capWins\[capI\]\.text:capText;/);
+  assert.match(html, /\(window\.kinetic\|\|kinetic\)\(ctx,W,H,capSeg,capSegLocal,H\*CAPTION\.y,capSize,CAPTION\.fill,CAPTION\.stroke,false,capWins\.length\?\(capWins\[capI\]\.end-capWins\[capI\]\.start\):aDur\);/);
   /* النص بيتظبط على المنطقة الآمنة قبل الرسم وبيرجع زي ما كان بعده */
   assert.match(html, /CAP_SAFE=safeArea\(W,H,M\.platform\);/);
   assert.match(html, /CAP_SAFE=null;/);
