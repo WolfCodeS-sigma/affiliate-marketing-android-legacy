@@ -85,7 +85,7 @@ test('setImageOffer: بيكتب مفتاح العرض ويحفظ فوراً', ()
 test('الصور بتحمل مفتاح العرض في الحفظ والاسترجاع', () => {
   assert.match(html, /rows\.push\(\{id:it\.id\|\|\('img-'\+index\),position:index,role:it\.role\|\|'',stage:\(it\.stage==null\?'':it\.stage\),offer:\(it\.offer\|\|''\)/);
   assert.match(html, /var ni=\{id:row\.id,c:c,orig:orig,role:row\.role\|\|'',stage:\(row\.stage==null\?'':row\.stage\),offer:\(row\.offer\|\|''\)/);
-  assert.match(html, /ni\.hash=hh;ni\.offer=activeOfferKey;/);
+  assert.match(html, /ni\.hash=hh;ni\.blob=prep\.blob\|\|null;ni\.offer=activeOfferKey;/);
 });
 
 test('اختيار السلة بيظهر في الاستوديو ويتحكم في سلة الصور الجديدة', () => {

@@ -78,9 +78,9 @@ test('a 6000x4000 photo is decoded straight to MAXPX with one createImageBitmap 
   const { decodeImageToCanvas } = harness({ bitmap });
   const out = await decodeImageToCanvas(blobOf(jpegBytes(6000, 4000)), 'IMG_1.jpg');
   assert.equal(calls.length, 1, 'exactly one decode');
-  assert.deepEqual(calls[0], { resizeWidth: MAXPX, resizeHeight: 800, resizeQuality: 'high' });
+  assert.deepEqual(calls[0], { resizeWidth: MAXPX, resizeHeight: Math.round(4000 * MAXPX / 6000), resizeQuality: 'high' });
   assert.equal(out.canvas.width, MAXPX);
-  assert.equal(out.canvas.height, 800);
+  assert.equal(out.canvas.height, Math.round(4000 * MAXPX / 6000));
   assert.equal(out.srcW, 6000);
   assert.equal(out.srcH, 4000);
   assert.equal(out.via, 'bitmap-scaled');

@@ -43,7 +43,9 @@ test('ARCHITECTURE بيوصف تقسيم الواجهة زي ما هو في ال
   assert.match(arch, /yieldToUi/);
   assert.match(arch, /imgsRenderGen/);
   assert.match(arch, /thumbHTML/);
-  assert.ok((grab('addFiles').match(/await yieldToUi\(\)/g) || []).length >= 5);
+  assert.ok((grab('addFiles').match(/await yieldToUi\(\)/g) || []).length >= 3);
+  assert.match(arch, /prepareImageFile/);
+  assert.match(arch, /IMG_MAX_SIDE=1280/);
   assert.match(grab('renderImgs'), /imgsRenderGen/);
 });
 

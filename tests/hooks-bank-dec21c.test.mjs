@@ -105,25 +105,25 @@ test('الاختيار بيتجنّب آخر ١٠ هوكات مستخدمة (و�
   assert.ok(api.store.get('aff_hook_recent', {})['big'].length <= api.HOOK_RECENT);
 });
 
-test('applyHookBank بتحط ٣ هوكات وكلماتها الكبيرة على الحملة', () => {
-  const rec = { ptp: 'affiliate' };
+/* ٢٤ ديسمبر ٢٠٢٦ (بند ٣): البنوك مابقتش بتحل مكان هوكات الموديل — بقت أمثلة أسلوبية في البرومبت بس */
+test('applyHookBank مابتحقنش جمل البنك في الحملة، وهوكات الموديل بتفضل زي ما هي', () => {
+  const modelHooks = ['هوك المنتج الأول', 'هوك المنتج التاني', 'هوك المنتج التالت'];
+  const rec = { ptp: 'affiliate', hooks: modelHooks.slice() };
   api.applyHookBank(rec, 'single');
-  assert.equal(rec.hooks.length, 3);
-  assert.equal(rec.hookWords.length, 3);
-  assert.equal(rec.hookBank, 'aff');
+  assert.deepEqual(rec.hooks, modelHooks, 'هوكات الموديل ما اتلمستش');
+  assert.equal(rec.hookWords, undefined, 'مفيش كلمات بنك بتتحقن في الحملة');
+  assert.equal(rec.hookBank, 'aff', 'بنك الأمثلة الأسلوبية بيتسجل للتوثيق');
   assert.equal(rec.hook, 0);
-  assert.equal(rec.hooks[0], api.AFF_HOOKS.filter((x) => x.h === rec.hooks[0])[0].h);
 });
 
-test('الهوك المختار بيبني المشهد الأول والكلمة الكبيرة في الاستوديو', () => {
+test('النص على الشاشة بقى on_screen_hook من الموديل، والفويس أوفر voiceover_hook', () => {
   const fn = grab('applyHookToStudio');
-  assert.match(fn, /var oh=\$\('#o-hook'\);if\(oh\)oh\.value=h;/);
-  assert.match(fn, /var o1=\$\('#o-ov1'\);if\(o1\)o1\.value=h;/);
-  assert.match(fn, /r\.shotWords\[0\]=w;/);
-  assert.match(fn, /r\.scenes\[0\]=h;r\.script=r\.scenes\.join\('\\n'\);/);
-  /* بيتربط في اختيار الهوك وفي تجهيز الاستوديو */
-  assert.match(html, /if\(Array\.isArray\(state\.last\.hookWords\)&&state\.last\.hookWords\.length\)\{applyHookToStudio\(state\.last,\+t\.value\);prefillStudio\(state\.last\)\}/);
-  assert.match(html, /if\(Array\.isArray\(r\.hookWords\)&&r\.hookWords\.length\)applyHookToStudio\(r,r\.hook\|\|0\);/);
-  /* والبنك بيطبق وقت بناء الحملة */
+  assert.match(fn, /var onScreen=String\(r\.onScreenHook\|\|''\)\.trim\(\)/);
+  assert.match(fn, /var vh=String\(r\.voiceoverHook\|\|''\)\.trim\(\)/);
+  assert.match(fn, /var o1=\$\('#o-ov1'\);if\(o1\)o1\.value=shown/);
+  assert.match(fn, /var t1=\$\('#o-tts1'\);if\(t1\)t1\.value=vh/);
+  assert.match(fn, /r\.scenes\[0\]=shown;r\.script=r\.scenes\.join\('\\n'\);/);
+  assert.equal(/hookWords/.test(fn), false, 'مفيش كلمات بنك بتتحقن في الاستوديو');
+  assert.match(html, /if\(String\(r\.onScreenHook\|\|''\)\.trim\(\)\|\|String\(r\.voiceoverHook\|\|''\)\.trim\(\)\)applyHookToStudio\(r,r\.hook\|\|0\)/);
   assert.match(html, /try\{applyHookBank\(rec,mode\)\}catch\(e\)\{\}/);
 });

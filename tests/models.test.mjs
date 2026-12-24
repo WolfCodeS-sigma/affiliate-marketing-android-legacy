@@ -114,7 +114,7 @@ test('HEIC is rejected up front and a failed read names the file', () => {
   assert.match(add, /var heic=all\.filter\(isHeicFile\)/);
   assert.match(add, /HEIC\/HEIF مش مدعومة/);
   assert.match(add, /ملف فاضي \(0 بايت\)/);
-  assert.match(add, /decodeImageToCanvas\(f,\(f\.name\|\|'ملف'\)/);
+  assert.match(add, /prepareImageFile\(f,\(f\.name\|\|'ملف'\)/);
   assert.match(add, /bad\.push\(/);
 });
 

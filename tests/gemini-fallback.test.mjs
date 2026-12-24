@@ -131,7 +131,7 @@ test('a 503 that clears on the fast retry never leaves the chosen model', async 
 });
 
 test('the chosen model gets 18 seconds and the fallbacks keep 90', () => {
-  assert.equal(Number(html.match(/var GEM_PRIMARY_TIMEOUT_MS=(\d+)/)[1]), 18000);
+  assert.equal(Number(html.match(/var GEM_PRIMARY_TIMEOUT_MS=(\d+)/)[1]), 30000);
   assert.equal(Number(html.match(/var GEM_FAST_RETRY_MS=(\d+)/)[1]), 1500);
   assert.equal(Number(html.match(/var GEM_REQUEST_TIMEOUT_MS=(\d+)/)[1]), 90000);
   const gem = grab('gem');

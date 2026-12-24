@@ -557,13 +557,12 @@ details.card>summary::-webkit-details-marker{display:none}
 
       <div class="card" id="c-img">
         <div class="step-h"><span class="step-n">2</span><h2>صور المنتج</h2><span class="chip" id="im-count">0 صورة</span></div>
-        <p class="sub">ارفع أي عدد من الصور. رتّبها بالأسهم: الأولى للمشكلة، الأوسط للمنتج، الأخيرة للنتيجة. تُقسَّم مدة الصوت على الصور بالتساوي.</p>
-        <div class="guide" aria-label="ترتيب رفع الصور حسب خارطة الفيديو القصير" style="margin-top:0">
-          <div class="g-bar"><span class="g1" style="flex:5">5 ث</span><span class="g2" style="flex:15">15 ث</span><span class="g3" style="flex:10">10 ث</span></div>
+        <p class="sub">ارفع أي عدد من الصور. النظام بيزامن الصور مع مشاهد الصوت: كل صورة بتاخد مرحلتها (مشكلة / استخدام / منتج / نتيجة) وكلمة السطر اللي بتربطها بالكلام، والمدة بتتقسم على الصور من طول الصوت نفسه — مفيش أرقام ثابتة لكل مرحلة.</p>
+        <div class="guide" aria-label="إزاي الصور بتتوزع على الفيديو" style="margin-top:0">
           <div class="g-grid">
-            <div class="g-item"><b class="g1">الصورة 1</b><strong>المشكلة والخطاف</strong><small>أول 5 ثوانٍ</small></div>
-            <div class="g-item"><b class="g2">الصور الوسطى</b><strong>المنتج كحل</strong><small>15 ثانية</small></div>
-            <div class="g-item"><b class="g3">الصورة الأخيرة</b><strong>النتيجة والدعوة للشراء</strong><small>آخر 10 ثوانٍ</small></div>
+            <div class="g-item"><b class="g1">المرحلة</b><strong>مشكلة / استخدام / منتج / نتيجة</strong><small>من قائمة «المرحلة» تحت كل صورة (وفاضية = تلقائي)</small></div>
+            <div class="g-item"><b class="g2">التوقيت</b><strong>من الصوت</strong><small>كل صورة بتظهر مع السطر اللي مربوطة بيه، والمدة بتتقسم على عدد الصور</small></div>
+            <div class="g-item"><b class="g3">وضع المقارنة</b><strong>سلة صور لكل عرض</strong><small>الصفوف بتتقسم ٢ / ٣ / ٤ حسب عدد العروض</small></div>
           </div>
         </div>
         <div class="field" id="im-basket-wrap" style="margin-top:12px" hidden>
@@ -1335,6 +1334,16 @@ function doInstall(){
   if(deferred){deferred.prompt();deferred.userChoice.then(function(){deferred=null});}
   else{showTab('setup');setTimeout(function(){var c=$('#install-card');if(c&&c.scrollIntoView)c.scrollIntoView({behavior:'smooth'})},50);toast('اتبع خطوات التثبيت اليدوية لجهازك')}
 }
+/* ٢٤ ديسمبر ٢٠٢٦ (بند ٥): زر «تثبيت التطبيق على الهاتف» مخصص للمتصفح بس.
+   جوه الـAPK التطبيق مثبت أصلًا، فالزر (وكارت خطوات التثبيت) بيتخفي نهائيًا في بيئة أندرويد الأصلية. */
+function isNativeApp(){
+  try{return !!(window.Capacitor&&typeof window.Capacitor.isNativePlatform==='function'&&window.Capacitor.isNativePlatform()===true)}catch(e){return false}
+}
+function hideInstallOnNative(){
+  if(!isNativeApp())return false;
+  ['#btn-install','#install-card','#s-install'].forEach(function(sel){var el=$(sel);if(el)el.hidden=true});
+  return true;
+}
 function netChip(){var c=$('#net-chip');if(!c)return;var on=navigator.onLine!==false;c.textContent=on?'متصل · الأدوات تعمل أوفلاين':'أوفلاين · كل الأدوات تعمل';c.className='chip tiny'+(on?'':' warm')}
 /* الوضع الهجين: أي خطوة محتاجة إنترنت وبتفشل بتتخطى وتتسجل، وباقي التطبيق بيكمل شغل. */
 var SKIPPED=[];/* {label,time,why} لكل خطوة اتخطت */
@@ -1712,6 +1721,10 @@ var STR_KEYS=['price_short','fb_reply','scene1','scene2','scene3','scene4','scen
 var SCHEMA=(function(){
   var p={reason:str(),price_summary:str()};
   STR_KEYS.forEach(function(k){p[k]=str()});
+  /* بند ٣ (٢٤ ديسمبر ٢٠٢٦): الهوك المزدوج من نفس الرد — نص الشاشة (٤–٧ كلمات) ونص الفويس أوفر،
+     الاتنين من نفس المنتج الحالي ونفس الفكرة. */
+  p.on_screen_hook=str();
+  p.voiceover_hook=str();
   ['keywords','hooks','image_prompts','offer_badges'].forEach(function(k){p[k]={type:'ARRAY',items:str()}});
   /* image_lines: رقم السطر اللي كل صورة بتخدمه. الدور بيحدد المرحلة، والسطر بيحدد الكلام اللي الصورة بتشرحه. */
   p.image_lines={type:'ARRAY',items:str()};
@@ -2538,6 +2551,23 @@ function buildPrompt(product,offers,s,aff,buyer,mode,ptp,rate,targetSecs,picked,
       .split('من 350 إلى 400 كلمة').join('من '+capLoFb+' إلى '+capHiFb+' كلمة');
   }
   if(secT>0)promptOut=promptOut.replace('من 25 إلى 30 ثانية تقريباً (نحو 77 إلى 92 كلمة)','من '+wLo+' إلى '+wHi+' كلمة تقريباً ('+WPS+' كلمة في الثانية على سرعة '+rateN.toFixed(1)+'×)');
+  /* ---------- بند ٣ (٢٤ ديسمبر ٢٠٢٦): محرك الهوكات الذكية المتغيرة ----------
+     البنوك هنا أمثلة أسلوبية بس (ممنوع نسخها)، والزاوية بتدور بالتتابع، والافتتاحيات المكررة ممنوعة. */
+  var hookAngle=hookAngleNext();
+  var hookBank=hookBankFor(ptp,mode);
+  var hookExamples=hookBank?pickBankHooks(hookBank,6):[];
+  if(hookBank&&hookExamples.length)markHooksUsed(hookBank,hookExamples);
+  var hookBanned=hookRecentOpenings(HOOK_RECENT_CAMPAIGNS);
+  promptOut+='\n\nمحرك الهوك (إلزامي — أهم مطلوب في الرد ده):\n'+
+    '- زاوية الهوك المطلوبة في التوليد ده: «'+hookAngle.label+'». '+hookAngle.rule+'\n'+
+    '- on_screen_hook: النص اللي بيتكتب على الشاشة في المشهد الأول، من '+HOOK_ONSCREEN_MIN+' لـ'+HOOK_ONSCREEN_MAX+' كلمات بالظبط، قصير وخاطف، ممنوع إيموجي وممنوع علامات ترقيم زايدة.\n'+
+    '- voiceover_hook: نفس الفكرة بالظبط بصيغة تتقال بالصوت في أول جملة من tts1 (جملة مصرية طبيعية، تقدر تكون سؤال).\n'+
+    '- on_screen_hook و voiceover_hook لازم يعبّروا عن نفس المنتج ونفس الفكرة بنسبة 100%: ممنوع واحد يقول حاجة والتاني يقول حاجة تانية.\n'+
+    '- الهوك لازم يكون مستخرج من أقوى ميزة أو مشكلة حقيقية في المنتج الحالي حصراً. أي جملة تنفع لأي منتج تاني مرفوضة.\n'+
+    '- ممنوع تكرار نفس الافتتاحية اللي اتقالت في آخر '+HOOK_RECENT_CAMPAIGNS+' حملات: '+(hookBanned.length?hookBanned.join(' | '):'مفيش حملات محفوظة')+'.\n'+
+    '- ممنوع أي استجداء تفاعل في الهوك (اكتب/منشن/شير/لايك/تم).\n'+
+    (hookExamples.length?('- أمثلة أسلوبية من بنك '+hookBank.key+' للمحاكاة في الأسلوب فقط: ممنوع نسخ أي جملة منها حرفياً، وممنوع استخدامها لمنتج مختلف، والجملة اللي هتكتبها لازم تكون عن المنتج الحالي نفسه:\n'+hookExamples.map(function(x){return '  • '+x.h}).join('\n')+'\n'):'')+
+    '- الهوكات التلاتة في hooks لازم يكونوا من تلات زوايا مختلفة، وكلهم من نفس المنتج.\n';
   return promptOut;;
 }
 /* فلاتر ما بعد التوليد: كلها كود، مش بتعتمد على رد النموذج */
@@ -2885,8 +2915,10 @@ var GEM_JITTER_MS=500;          /* jitter عشوائي إضافي أقل من ر
 var GEM_ATTEMPTS_PER_MODEL=1;   /* المحاولة الأولى + إعادة واحدة على نفس النموذج */
 var GEM_REQUEST_TIMEOUT_MS=90000;  /* سقف الطلب الواحد: موديلات flash-lite بترد في ثواني، و90 ث كانت بتخلي الطلب المعلّق ياخد دقيقة ونص (لوج 9 ديسمبر: 94/95/102 ث) */
 /* ١٨ ديسمبر ٢٠٢٦ (لوج ٢٠:١٦:٢٥): المحاولة الوحيدة على النموذج الأساسي كانت بتاخد المهلة كلها (98715ms) على رد 503
-   قبل ما يوصل للنموذج البديل. مهلة النموذج الأساسي بقت 18 ثانية، وإعادة واحدة سريعة 1.5 ثانية على 503، وبعدها تحويل فوري. */
-var GEM_PRIMARY_TIMEOUT_MS=18000;   /* أقصى مهلة للمحاولة على النموذج الأساسي (المختار في الإعدادات) */
+   قبل ما يوصل للنموذج البديل. مهلة النموذج الأساسي بقت 18 ثانية، وإعادة واحدة سريعة 1.5 ثانية على 503، وبعدها تحويل فوري.
+   ٢٤ ديسمبر ٢٠٢٦ (بند ٦): المستخدم طلب مهلة 30 ثانية للنموذج الأساسي ثم تحويل فوري صامت للنموذج البديل،
+   فالمهلة بقت 30 ثانية (بدل 18) — التحويل نفسه فوري وصامت للمستخدم زي ما هو. */
+var GEM_PRIMARY_TIMEOUT_MS=30000;   /* أقصى مهلة للمحاولة على النموذج الأساسي (المختار في الإعدادات) */
 var GEM_FAST_RETRY_MS=1500;        /* بداية التباعد الأسّي للإعادة السريعة على 503 */
 var GEM_FAST_ATTEMPTS=1;           /* إعادة سريعة واحدة على النموذج الأساسي قبل التحويل للنموذج البديل */
 var GEM_CALL_BUDGET_MS=120000;      /* سقف المكالمة كلها (طابور + طلب + إعادة): طلب كامل 60 ث + فرصة للنموذج البديل، ومش أكتر */
@@ -3283,8 +3315,14 @@ function syncProfileUI(mode,ptp){
   if(off)off.hidden=mode!=='single';
   if(mode!=='single'){try{cmpCardsRender();cmpCardsSync()}catch(e){}}
 }
+var lastPathPtype=null;
 function setPtype(t){
+  var prev=ptype;
   ptype=PTYPES[t]?t:'general';store.set('aff_ptype',ptype);
+  /* بند ٢ (٢٤ ديسمبر ٢٠٢٦): التبديل بين مسار المفروشات ومسار الأفلييت بيصفّر الحملة السابقة كلها
+     (العنوان، الوصف، الهوك، السكريبت، الصور، الكابشن، التعليقات) قبل بناء البيانات الجديدة. */
+  if(lastPathPtype&&prev!==ptype&&isPathSwitch(prev,ptype)){try{resetCampaignState('path-switch')}catch(e){}}
+  lastPathPtype=ptype;
   $$('#ptype button').forEach(function(b){b.setAttribute('aria-pressed',b.getAttribute('data-ptype')===ptype?'true':'false')});
   var h=$('#ptype-hint');if(h)h.textContent='النوع المختار: '+PTYPES[ptype]+'. التعليمات الخاصة بالنوع ليها الأولوية، والناقص بيتكمل من التعليمات العامة.';
   /* المفروشات بتتباع بالتواصل المباشر، فخانة الرابط/الكود بتختفي (قرار المستخدم ١٥ ديسمبر ٢٠٢٦) */
@@ -3359,7 +3397,9 @@ function stickerFurnitureLock(ptp){
 function setDplat(d){
   dplat=DPLATS[d]?d:'own';store.set('aff_dplat',dplat);
   $$('#dplat button').forEach(function(b){b.setAttribute('aria-pressed',b.getAttribute('data-dplat')===dplat?'true':'false')});
-  var h=$('#dplat-hint');if(h)h.textContent='المنصة: '+DPLATS[dplat]+'. '+({amazon:'من غير سعر في النص، وإفصاح العمولة جنب الرابط.',noon:'من غير سعر ولا شحن ولا ضمان في النص.',jumia:'السعر والضمان ومحتويات العلبة مسموحين ومطلوبين لو معروفين.',own:'السعر والعرض والتوصيل مسموحين، والأكشن واتساب.'}[dplat]||'');
+  /* ٢٤ ديسمبر ٢٠٢٦: الاختيار ده بيحدد مصدر المنتج وطريقة الشراء (أفلييت منصة خارجية مقابل بيع مباشر)،
+     والسطر التوضيحي بقى يقول ده بالنص فوق تفاصيل كل منصة. */
+  var h=$('#dplat-hint');if(h)h.textContent='المنصة: '+DPLATS[dplat]+'. الاختيار ده بيحدد مصدر المنتج وطريقة الشراء: أمازون/نون/جوميا = منتج من منصة خارجية ولينك أفلييت بيتنشر في الرد على التعليق، وصفحتك/واتساب = بيع مباشر من غير لينك منصة والأكشن على واتساب. '+({amazon:'من غير سعر في النص، وإفصاح العمولة جنب الرابط.',noon:'من غير سعر ولا شحن ولا ضمان في النص.',jumia:'السعر والضمان ومحتويات العلبة مسموحين ومطلوبين لو معروفين.',own:'السعر والعرض والتوصيل مسموحين، والأكشن واتساب.'}[dplat]||'');
 }
 $('#dplat').addEventListener('click',function(event){var b=event.target.closest('[data-dplat]');if(b)setDplat(b.getAttribute('data-dplat'))});
 $('#tplat').addEventListener('click',function(event){var b=event.target.closest('[data-tplat]');if(b)setTplat(b.getAttribute('data-tplat'))});
@@ -3468,6 +3508,55 @@ var FURN_HOOKS_SRC={
 var FURN_HOOKS=(function(){var o={};Object.keys(FURN_HOOKS_SRC).forEach(function(k){o[k]=hookPairs(FURN_HOOKS_SRC[k])});return o})();
 var AFF_HOOKS=hookPairs('وجع ضهرك من الوقفة في المطبخ؟ المشكلة مش فيكي، في الأدوات.|ضهرك||الأدراج مكركبة ومش لاقية حاجة؟ ده حل بسيط للفوضى.|كركبة||بتضيعي ساعة في تقطيع الخضار كل يوم؟ فيه طريقة أسرع.|أسرع||الدهون اللزقة على البوتاجاز تعبتك؟ جرّبي الحل ده.|الدهون||بتفركي في الحلة المحروقة ساعات؟ في حاجة تريحك من ده.|فرك||ريحة التوم والبصل في إيدك مش بتروح؟ الحل أسهل من كده.|الريحة||السنك مليان صحون ومفيش وقت؟ ده هيوفرلك مجهود كبير.|مجهود||الأرضية بتتمسح وتتوسخ تاني بعد دقايق؟ في طريقة أذكى.|أذكى||تنضيف الحمام كل مرة بيتعبك؟ الأداة دي بتخلصه أسرع.|الحمام||الغبار بيرجع بعد ساعات من التنضيف؟ شوفي الفرق ده.|الغبار||القطعة الصغيرة دي غيرت شغلي في المطبخ تماماً.|صغيرة||لو كنت أعرف الاختراع ده من زمان، كنت وفرت وقت كتير.|اختراع||حاجة بسيطة في المطبخ، بس فرقها كبير أوي.|بسيطة||شوفي الأداة اللي بتشتغل لوحدها وانتي بتعملي حاجة تانية.|لوحدها||ماكنتش متخيلة إن حاجة صغيرة كده تنضف الأوساخ دي.|مستحيل||جربت الحاجة اللي الكل بيتكلم عنها، والنتيجة فاجأتني.|نتيجة||اكتشفت حيلة في المطبخ بتخلي الشغل أخف بكتير.|حيلة||الأداة دي شكلها عادي، بس استخدامها هيخليكي تسألي: كنت فين؟|عادي||في بيتك حاجة بتتعمل بطريقة غلط من سنين؟ شوفي الأسهل.|غلط||اللي بيشتغل في المطبخ كتير لازم يعرف الحاجة دي.|لازم||غلطتين بنعملهم كل يوم في البيت وبيكلفونا كتير.|غلطتين||لو بتعاني من الزيت اللي بيطرطش، يبقى الحل ده ليك.|الزيت||أدوات المطبخ الرخيصة بتبوظ بعد أسبوع وتدفعك مرتين، شوف البديل.|مرتين||الإسفنجة اللي بتستخدميها كل يوم ممكن تكون مشكلة، شوفي ليه.|الإسفنجة||بتحفظي الأكل غلط؟ كده بتخسري فلوس من غير ما تحسي.|بتخسري||متشتريش أي أداة قبل ما تعرفي العلامات دي.|العلامات||السكاكين بتتقل بسرعة عندك؟ غالباً بتعملي الغلطة دي.|السكاكين||لو الأدوات بتبوظ بسرعة معاكي، السبب ممكن يكون بسيط.|بتبوظ||خلي بالك: الطريقة دي في التنضيف بتضيع مجهودك على الفاضي.|انتبه||لو بتتعبي في تنضيف الفرن، الحل ده ليكي.|الفرن||المطبخ صغير ومفيش مكان؟ الحل في الحيطة مش في الرف.|الحيطة||استغلي الفراغ جوه الدولاب بقطعة بسيطة وشوفي الفرق.|الدولاب||الحمام الصغير ممكن يشيل كل حاجتك لو نظمتيه صح.|تنظيم||ركن فاضي في مطبخك مستني منك استغلال ذكي.|ركن||الأطباق فوق بعض ومفيش مكان؟ في ترتيب أسهل من كده.|ترتيب||ظهر الباب مساحة ضايعة، حوّليها لمكان تخزين مفيد.|الباب||هدومك مكوّمة في الدولاب؟ الطريقة دي هتسع أكتر.|سعة||بهارات وزجاجات وعلب مبعترة؟ نظميهم من غير ما تبني حاجة.|مبعترة||شقة صغيرة؟ الأفكار دي هتخليكي تحسي إنها أوسع بكتير.|أوسع||تحت الحوض مساحة مهملة، شوفي إزاي تستغليها صح.|الحوض');
 var CMP_HOOKS=hookPairs('قبل ما تشتري أي منتج، شوف الفرق ده الأول.|الفرق||ليه تدفع أكتر لما في بديل بيعمل نفس الشغل؟|بديل||المنتجين شكلهم واحد، بس واحد بس اللي يستاهل.|يستاهل||الأرخص مش دايماً الأوفر. شوف الحسبة دي قبل ما تقرر.|الأوفر||محتارة بين نوعين؟ هقولك أنهي فيهم يناسب بيتك المصري.|محتارة||الطريقة التقليدية ولا الأداة الذكية؟ جربتهم الاتنين وده الفرق.|الذكية||مش لازم تشتري الأغلى عشان تاخد شغل نضيف.|الأغلى||قبل ما تكرر نفس الغلطة، قارن بين الاتنين دول.|قارن||جربت الاتنين على نفس الموقف، والنتيجة كانت واضحة جداً.|واضحة||الجودة والعملية مع بعض؟ ده اللي لقيته في البديل ده.|الاتنين');
+/* ---------- ٢٤ ديسمبر ٢٠٢٦ (بند ٣): محرك الهوكات الذكية المتغيرة ----------
+   المشكلة المثبتة: خانة «المشهد 1 - النص على الشاشة (الهوك)» كانت بتسحب جملة جاهزة من banks.json
+   لمنتج تاني خالص (هوك السكاكين وتحت الحوض على ماكينة إزالة الوبر)، بينما النص المُشكّل للصوت
+   بيقرأ هوك مختلف من الموديل. الحل الجذري:
+   ١) البنوك بقت أمثلة أسلوبية في الـSystem Prompt بس، ومفيش أي نسخ حرفي منها في الواجهة.
+   ٢) الموديل مطالب يولّد on_screen_hook (٤–٧ كلمات) و voiceover_hook في نفس الرد ومن نفس المنتج.
+   ٣) ٨ زوايا بيع بيدور عليها المحرك بالتتابع (Seeded Rotation) في كل توليد.
+   ٤) آخر ٥ حملات محفوظة بتدخل البرومبت كافتتاحيات ممنوعة. */
+var HOOK_ANGLES=[
+  {id:'pain',label:'هوك كشف المشكلة اليومية المحرجة',rule:'ابدأ من مشكلة يومية محرجة أو مزعجة بتحصل فعلاً في البيت، واسأل عنها بشكل مباشر.'},
+  {id:'before_after',label:'هوك المقارنة قبل وبعد',rule:'ابدأ بفرق واضح بين الفوضى أو الحالة القديمة والنتيجة بعد الاستخدام، في فرق ثواني.'},
+  {id:'save_money',label:'هوك التحذير وتوفير الفلوس',rule:'ابدأ بتحذير من إن اللي بيتباع أو بيتعمل غلط بيكلّف فلوس، من غير ذكر أي رقم سعر.'},
+  {id:'curiosity',label:'هوك الفضول والنتيجة الفورية',rule:'ابدأ بجملة فضول عن نتيجة فورية بتحصل من قطعة أو حركة بسيطة.'},
+  {id:'real',label:'هوك الواقعية والتجربة العملية',rule:'ابدأ من واقع البيت المصري والتجربة العملية اليومية، بلهجة صادقة مش إعلانية.'},
+  {id:'segment',label:'هوك استهداف شريحة محددة',rule:'ابدأ بتوجيه مباشر لشريحة محددة (عرايس، أمهات، تجار، شقة صغيرة…) حسب المنتج نفسه.'},
+  {id:'time_effort',label:'هوك التوفير في الوقت والمجهود',rule:'ابدأ بكمية الوقت أو المجهود المهدور كل يوم، من غير مبالغة.'},
+  {id:'quality',label:'هوك الجودة والتقفيل',rule:'ابدأ من الخامة أو التقفيل أو التفصيلة اللي بتبان من أول نظرة.'}
+];
+var HOOK_ANGLE_KEY='aff_hook_angle',HOOK_RECENT_CAMPAIGNS=5,HOOK_ONSCREEN_MAX=7,HOOK_ONSCREEN_MIN=4;
+var LAST_HOOK_ANGLE=null;
+/* الدوران المتتابع: كل توليد بياخد الزاوية اللي بعدها، فالزاوية بتتغير في كل مرة بشكل مضمون */
+function hookAngleNext(){
+  var n=Number(store.get(HOOK_ANGLE_KEY,0))||0;
+  var a=HOOK_ANGLES[n%HOOK_ANGLES.length];
+  store.set(HOOK_ANGLE_KEY,(n+1)%HOOK_ANGLES.length);
+  LAST_HOOK_ANGLE=a;
+  return a;
+}
+/* افتتاحيات آخر ٥ حملات محفوظة في السجل — ممنوع تتكرر */
+function hookRecentOpenings(limit){
+  var n=Number(limit)||HOOK_RECENT_CAMPAIGNS,out=[];
+  try{
+    var h=store.get('aff_history',[]);
+    for(var i=0;i<h.length&&out.length<n;i++){
+      var r=h[i]||{};
+      var t=String(r.onScreenHook||(r.hooks&&r.hooks[r.hook||0])||(r.scenes&&r.scenes[0])||'').replace(/\s+/g,' ').trim();
+      if(t)out.push(t.slice(0,90));
+    }
+  }catch(e){}
+  return out;
+}
+/* النص على الشاشة: ٤–٧ كلمات. الزيادة بتتقص عند آخر كلمة كاملة، والعلامات الزايدة بتتشال. */
+function cleanOnScreenHook(t){
+  var s=String(t==null?'':t).replace(/[\u2600-\u27BF\uFE0F\u2190-\u21FF\u2B00-\u2BFF]/g,'').replace(/[\uD800-\uDBFF][\uDC00-\uDFFF]/g,'').replace(/[\u200B-\u200F\u2060]/g,'').replace(/\s+/g,' ').trim();
+  if(!s)return '';
+  var w=s.split(' ').filter(Boolean);
+  if(w.length>HOOK_ONSCREEN_MAX)w=w.slice(0,HOOK_ONSCREEN_MAX);
+  return w.join(' ').replace(/^[،,.؛:!?-]+|[،,.؛:!?-]+$/g,'').trim();
+}
 function hookBankFor(ptp,mode){
   /* تحديثات الهوكات المقبولة (وموسمها النشط) بتتطبّق هنا، والموسمي المنتهي بيتشال لوحده (دفعة 22a). */
   if(mode!=='single')return {key:'compare',list:withHookOverrides('cmp_hooks',CMP_HOOKS)};
@@ -3503,34 +3592,37 @@ function markHooksUsed(bank,picks){
 }
 /* بنك الهوكات بيحل مكان هوكات الموديل للفرعين اللي ليهم بنك (مفروشات/أفلييت) والمقارنة،
    والعام/الخدمة بيفضلوا على هوكات الموديل. */
+/* بند ٣ (٢٤ ديسمبر ٢٠٢٦): البنوك مابقتش بتحقن جمل جاهزة في الحملة. الدالة بتسجّل بنك الأمثلة
+   الأسلوبية اللي البرومبت استخدمه للتوثيق بس، وهوكات الموديل بتفضل هي هوكات المنتج نفسه. */
 function applyHookBank(rec,mode){
   if(!rec)return rec;
   var bank=hookBankFor(rec.ptp,mode);
-  if(!bank)return rec;
-  var picks=pickBankHooks(bank,3);
-  if(!picks.length)return rec;
-  rec.hooks=picks.map(function(p){return p.h});
-  rec.hookWords=picks.map(function(p){return p.w});
-  rec.hookBank=bank.key;
+  rec.hookBank=bank?bank.key:'';
   rec.hook=0;
-  markHooksUsed(bank,picks);
   return rec;
 }
-/* الهوك المختار بيبني المشهد الأول: النص على الشاشة + خانة الهوك + الكلمة الكبيرة بتاعته */
+/* الهوك المختار بيبني المشهد الأول: النص على الشاشة + خانة الهوك + النص المُشكّل للصوت.
+   بند ٣: النص على الشاشة بقى on_screen_hook اللي الموديل كتبه من المنتج الحالي (٤–٧ كلمات)،
+   والفويس أوفر بقى voiceover_hook من نفس الرد، فالاتنين بيعبّروا عن نفس المنتج ونفس الفكرة. */
 function applyHookToStudio(r,index){
   if(!r)return;
   var i=Math.max(0,Number(index)||0);
-  var h=String(((r.hooks||[])[i])||'').trim();
-  if(!h)return;
-  var oh=$('#o-hook');if(oh)oh.value=h;
-  var o1=$('#o-ov1');if(o1)o1.value=h;
-  var w=String(((r.hookWords||[])[i])||'').trim();
-  if(w&&shotWordAllowed(w)){
-    if(!Array.isArray(r.shotWords))r.shotWords=['','','','',''];
-    r.shotWords[0]=w;
+  var picked=String(((r.hooks||[])[i])||'').trim();
+  var onScreen=String(r.onScreenHook||'').trim();
+  /* اختيار هوك تاني من التلاتة بيغيّر النص على الشاشة لنص الهوك المختار (نص الموديل نفسه، مش بنك) */
+  var shown=(i>0&&picked)?picked:(onScreen||picked);
+  if(!shown)return;
+  var oh=$('#o-hook');if(oh)oh.value=shown;
+  var o1=$('#o-ov1');if(o1)o1.value=shown;
+  /* النص المُشكّل للصوت: voiceover_hook هو أول جملة في tts1 */
+  var vh=String(r.voiceoverHook||'').trim();
+  if(vh){
+    r.tts=(Array.isArray(r.tts)?r.tts.slice():['','','','','']);
+    r.tts[0]=vh;
+    var t1=$('#o-tts1');if(t1)t1.value=vh;
   }
   r.scenes=(Array.isArray(r.scenes)?r.scenes.slice():['','','','','']);
-  r.scenes[0]=h;r.script=r.scenes.join('\n');
+  r.scenes[0]=shown;r.script=r.scenes.join('\n');
   store.set('aff_last',r);
   try{syncHistory()}catch(e){}
 }
@@ -3558,8 +3650,8 @@ function prefillStudio(r){
   [0,1,2,3,4].forEach(function(i){$('#o-ov'+(i+1)).value=stripForeignWords((r.scenes&&r.scenes[i])||(r.ov&&r.ov[i])||'',latinAllow2)});
   /* النسخة المُشكَّلة اللي محرك النطق بيقراها — معروضة في نفس التاب وجاهزة للتعديل (البند أ٤) */
   [0,1,2,3,4].forEach(function(i){var t=$('#o-tts'+(i+1));if(t)t.value=(r.tts&&r.tts[i])||''});
-  /* حملة من بنك الهوكات: الهوك المختار بيبني المشهد الأول والكلمة الكبيرة بتاعته */
-  if(Array.isArray(r.hookWords)&&r.hookWords.length)applyHookToStudio(r,r.hook||0);
+  /* الحملة الجديدة: الهوك والنص على الشاشة من on_screen_hook/voiceover_hook بتاع الموديل */
+  if(String(r.onScreenHook||'').trim()||String(r.voiceoverHook||'').trim())applyHookToStudio(r,r.hook||0);
   $('#o-price').value=r.priceShort||'';
   vEst();
 }
@@ -3632,6 +3724,8 @@ function resetOperation(reason){
     var res=$('#results');if(res){res.hidden=true;res.innerHTML=''}
     var thumbs=$('#single-image-thumbs');if(thumbs)thumbs.innerHTML='';
     imageGen++;clearTimeout(imagePersistTimer);
+    /* بند ١-٢ (٢٤ ديسمبر ٢٠٢٦): أي object URL لصورة بيتفك عند بدء حملة جديدة، والصور بتتفرّغ من الذاكرة. */
+    try{IMGS.forEach(releaseImgItem);revokeImgUrls()}catch(e){}
     IMGS.length=0;try{renderImgs()}catch(e){}
     /* مسح الصور من التخزين بعد أي حفظ كان شغال: لو الحفظ بدأ قبل التصفير كان بيرجّع الصور
        تاني بعد المسح، فكانت الصور ترجع في أول تحميل بعد التصفير. */
@@ -3668,6 +3762,54 @@ function initReset(){
   var now=$('#v-reset-now');if(now)now.addEventListener('click',function(){resetOperation()});
   var later=$('#v-reset-later');if(later)later.addEventListener('click',function(){hideResetPrompt();armResetPromptLater()});
   checkPendingReset();
+}
+/* ---------- ٢٤ ديسمبر ٢٠٢٦ (بند ٢): عزل الحالة بين المنتجات والمسارات ----------
+   المشكلة المثبتة: عند بدء تحليل منتج جديد أو التبديل بين مسار «المفروشات» ومسار «الأفلييت»،
+   بيانات وحقول المنتج السابق (العنوان، الوصف، الهوك، السكريبت، الصور، الكابشن، والتعليقات)
+   كانت بتفضل عالقة في الذاكرة (Stale State) فتتداخل القواعد والهوكات بين المنتجين.
+   الدالة دي بتصفّرها كلها قبل بناء البيانات الجديدة. opts.images=false بيسيب الصور زي ما هي
+   (بيتستعمل في وضع المقارنة: صور المتجر بتنزل في سلة كل عرض قبل التحليل، فمسحها بيضيّع صور المنتج). */
+function resetCampaignState(reason,opts){
+  opts=opts||{};
+  var out={reason:String(reason||'manual'),images:false};
+  try{
+    state.last=null;state.busy=false;
+    try{localStorage.removeItem('aff_last')}catch(e){}
+    /* الهوك والسكريبت والصوت والنص على الشاشة */
+    for(var i=1;i<=5;i++){
+      var ov=$('#o-ov'+i);if(ov)ov.value='';
+      var tt=$('#o-tts'+i);if(tt)tt.value='';
+    }
+    ['o-hook','o-price','o-colors'].forEach(function(id){var el=document.getElementById(id);if(el)el.value=''});
+    /* العنوان والوصف والكابشن والتعليقات: كلها في نتيجة التحليل */
+    var res=$('#results');if(res){res.hidden=true;res.innerHTML=''}
+    var thumbs=$('#single-image-thumbs');if(thumbs)thumbs.innerHTML='';
+    var sInfo=$('#single-image-info');if(sInfo)sInfo.textContent='';
+    /* صوت المنتج السابق والفيديو المرندر */
+    try{VOICE.engine=null;VOICE.mic=null;VOICE.external=null;VOICE.src='engine'}catch(e){}
+    try{V.blob=null;V.url='';V.ext='webm'}catch(e){}
+    var vst=$('#v-stage');if(vst){vst.hidden=true;vst.innerHTML=''}
+    var vact=$('#v-actions');if(vact)vact.hidden=true;
+    var vs=$('#v-status');if(vs)vs.textContent='';
+    var est=$('#v-est');if(est)est.textContent='أضف صوتاً وصوراً لتظهر المدة المتوقعة.';
+    try{updateVoiceUI()}catch(e){}
+    /* الصور */
+    if(opts.images!==false){
+      imageGen++;clearTimeout(imagePersistTimer);
+      try{IMGS.forEach(releaseImgItem);revokeImgUrls()}catch(e){}
+      IMGS.length=0;
+      try{imagePersistChain=imagePersistChain.then(function(){return clearStoredImages()}).catch(function(){})}catch(e){}
+      try{renderImgs()}catch(e){}
+      out.images=true;
+    }
+    store.set(STK,{});
+    if(reason!=='silent')logEvent('info','تصفير حالة الحملة السابقة قبل بناء الجديدة ('+out.reason+(out.images?' · مع الصور':' · من غير الصور')+')','campaign-reset');
+  }catch(e){logEvent('error',(e&&e.message)||e,'campaign-reset')}
+  return out;
+}
+/* التبديل اللي بيعتبر مسار مختلف فعلاً (المفروشات مقابل الأفلييت) */
+function isPathSwitch(a,b){
+  return (a==='furniture'&&b==='affiliate')||(a==='affiliate'&&b==='furniture');
 }
 /* التطبيق اتقفل من الريكانتس: العملية بتموت والصفحة بتحمّل من جديد، فالعلامة دي بتتكشف
    أول تحميل في عملية جديدة. الرجوع من الخلفية في نفس الجلسة مش بيمسح حاجة. */
@@ -4133,6 +4275,12 @@ function analyze(){
      المفروشات بس هي اللي ممنوعة من السعر. الأفلييت والعام والخدمة بيعرضوا السعر اللي المستخدم كتبه، فردي أو مقارنة. */
   var pcfg={noPrice:effPtype(mode)==='furniture'};
   var noticesP=noticesForRun(mode,pcfg.noPrice,cmpNotReturnable(pickedOffer,condRun));
+  /* بند ٢ (٢٤ ديسمبر ٢٠٢٦): عزل الحالة — لو ده منتج مختلف عن اللي في الذاكرة، كل بيانات
+     الحملة السابقة بتتصفّر قبل بناء الجديدة. الصور مش بتتمسح هنا لأن صور المتجر بتنزل في سلة
+     كل عرض قبل التحليل في وضع المقارنة (مسار 20f/20g). */
+  var prevKey=String(((state.last&&(state.last.product_name||state.last.product))||'')).replace(/\s+/g,' ').trim();
+  var nextKey=String(product||'').replace(/\s+/g,' ').trim();
+  if(prevKey&&nextKey&&prevKey!==nextKey)resetCampaignState('new-product',{images:false});
   state.busy=true;GEM_OP.deadline=performance.now()+GEM_OP_BUDGET_MS;var b=$('#btn-analyze');b.disabled=true;b.querySelector('.ico').innerHTML='<span class="spin"></span>';
   $('#btn-analyze-t').textContent=mode==='single'?'جارٍ تحليل المنتج الفردي سيكولوجياً...':'جارٍ تحليل دوافع الشراء ومقارنة العروض...';
   gem(s,buyerPrompt(product,offers,pickedOffer),BUYER_SCHEMA,{image:visionImage()}).then(function(buyer){
@@ -4281,13 +4429,19 @@ function analyze(){
       var rec={
         id:'c'+Date.now(),date:new Date().toISOString(),product:product,mode:mode,cond:condRun,platform:plat,link:analysisLink,notes:bl.notes.concat((!link&&analysisLink)?['مفيش رابط في خانة الشراء: التعليق والرد والردود اتبنوا من غير أي رابط. اللينك اللي فوق هو صفحة العرض اللي اتقرت للتحليل بس، مش رابط نشر.']:[]),
         reason:mode==='single'?String(r.reason||'').trim():(condRun?((prof&&prof.key==='compare_open')?'مقارنة بصرية مفتوحة — مفيش فائز، الاختيار للمشاهد (السطور تحت).':'توصية مشروطة حسب الاستخدام — مفيش فائز مطلق، وكل عرض ليه استخدام بيناسبه (السطور تحت).'):((function(){var pk=cmpPickedRow();return pk?window.WOLF_COMPARE.reasonLine(Object.assign({},CMP.last,{row:pk}),pk.offer.storeName):''})())),reasonCats:(mode==='single'?[]:reasonSplit.cats),price:(mode!=='single'&&pickedOffer&&(pickedOffer.offer||{}).price!=null?String(pickedOffer.offer.price)+' جنيه':(r.price_summary||'')),priceShort:(mode!=='single'&&pickedOffer&&(pickedOffer.offer||{}).price!=null?String(pickedOffer.offer.price)+' جنيه':String(r.price_short||'').trim()),buyer:buyer,
-        keywords:arrN(r.keywords,5).filter(Boolean),hooks:arrN(r.hooks,3),offerBadges:arrN(r.offer_badges,3).map(function(x){return String(x==null?'':x).trim()}),hook:0,imgPrompts:arrN(r.image_prompts,3).filter(Boolean),shotWords:arrN(r.shot_words,5).map(function(x){var w=String(x==null?'':x).trim();return shotWordAllowed(w)?w:''}),shotWordsAlt:arrN(r.shot_words_alt,10).map(function(x){var w=String(x==null?'':x).trim();return shotWordAllowed(w)?w:''}),imgLines:arrN(r.image_lines,3).map(function(x){var n=Number(String(x).replace(/[^0-9]/g,''));return (n>=0&&n<=4)?n:null}),
+        keywords:arrN(r.keywords,5).filter(Boolean),hooks:arrN(r.hooks,3),
+        /* بند ٣ (٢٤ ديسمبر ٢٠٢٦): الهوك المزدوج من نفس الرد — النص على الشاشة ٤–٧ كلمات، والفويس أوفر نفس الفكرة */
+        onScreenHook:cleanOnScreenHook(r.on_screen_hook),voiceoverHook:String(r.voiceover_hook||'').trim(),hookAngle:(LAST_HOOK_ANGLE?LAST_HOOK_ANGLE.id:''),
+        offerBadges:arrN(r.offer_badges,3).map(function(x){return String(x==null?'':x).trim()}),hook:0,imgPrompts:arrN(r.image_prompts,3).filter(Boolean),shotWords:arrN(r.shot_words,5).map(function(x){var w=String(x==null?'':x).trim();return shotWordAllowed(w)?w:''}),shotWordsAlt:arrN(r.shot_words_alt,10).map(function(x){var w=String(x==null?'':x).trim();return shotWordAllowed(w)?w:''}),imgLines:arrN(r.image_lines,3).map(function(x){var n=Number(String(x).replace(/[^0-9]/g,''));return (n>=0&&n<=4)?n:null}),
         fb:caps[0],tt:caps[1],ig:caps[2],ytTitle:String(r.yt_title||'').trim(),ytDesc:caps[3],keyword:String(r.ig_keyword||'الرابط').trim(),offers:offers,noPrice:!!pcfg.noPrice,ptp:effPtype(mode),dp:effDplat(mode),productName:String(r.product_name||'').trim(),productDesc:P(r.product_desc,0),visualProductDesc:String(r.visual_product_desc||'').trim(),angle:String(r.marketing_angle||'').trim(),postTime:String(r.post_time||'').trim(),
         pin:pin,pinReply:pinReply,scenes:scenes,tts:tts,ov:ovAll,script:scenes.join('\n'),
         replies:replies
       };
-      /* بنك الهوكات (21c): ٣ هوكات من بنك الفرع/الشريحة، وكل هوك معاه الكلمة الكبيرة بتاعته */
+      /* بند ٣ (٢٤ ديسمبر ٢٠٢٦): بنك الأمثلة الأسلوبية بيتسجّل للتوثيق بس — مفيش نسخ جمل جاهزة في الحملة */
       try{applyHookBank(rec,mode)}catch(e){}
+      /* لو الموديل مارجّعش on_screen_hook، بناخد هوكه الأول بعد التنضيف بدل ما نسيب الخانة فاضية */
+      if(!rec.onScreenHook&&rec.hooks&&rec.hooks.length)rec.onScreenHook=cleanOnScreenHook(rec.hooks[0]);
+      if(!rec.voiceoverHook&&rec.tts&&rec.tts.length)rec.voiceoverHook=String(rec.tts[0]||'').trim();
       /* جدول المقارنة بيقرا سطور الفئات من CMP.cats، فبيتعرض فيها وبيرجع يتعاد رسمه بعد التحليل */
       try{CMP.cats=(mode==='single'?[]:reasonSplit.cats.slice())}catch(e){}
       state.last=rec;store.set('aff_last',rec);
@@ -4858,7 +5012,7 @@ document.addEventListener('change',function(e){
   state.last.hook=+t.value;store.set('aff_last',state.last);syncHistory();
   $$('.hook').forEach(function(h,i){h.setAttribute('data-on',i===+t.value?'1':'0')});
   $('#o-hook').value=(state.last.hooks||[])[+t.value]||'';
-  if(Array.isArray(state.last.hookWords)&&state.last.hookWords.length){applyHookToStudio(state.last,+t.value);prefillStudio(state.last)}
+  if(String(state.last.onScreenHook||'').trim()){applyHookToStudio(state.last,+t.value)}
 });
 function syncHistory(){
   var h=store.get('aff_history',[]);
@@ -5995,7 +6149,23 @@ function onStudioShow(){
 }
 
 /* ---------- الصور: رفع غير محدود + ترتيب + تفريغ خلفية أوفلاين + صور مساعدة ---------- */
-var IMGS=[],MAXPX=1200,imageGen=0;
+/* ٢٤ ديسمبر ٢٠٢٦ (بند ١): الصور بتتصغّر لـ1280px وتتضغط JPEG 0.82 فور اختيارها وقبل ما تدخل الـState.
+   MAXPX بقى 1280 (كان 1200) — سقف المستخدم نفسه. */
+var IMGS=[],MAXPX=1280,imageGen=0;
+var IMG_MAX_SIDE=1280,IMG_JPEG_Q=0.82,IMG_THUMB_Q=0.8;
+/* سجل كل object URL لصورة: بيتفك عند حذف الصورة أو بدء حملة جديدة (بند ١-٢). */
+var IMG_OBJ_URLS=[];
+function newImgUrl(blob){var u=URL.createObjectURL(blob);IMG_OBJ_URLS.push(u);return u}
+function revokeImgUrl(u){if(!u)return;try{URL.revokeObjectURL(u)}catch(e){};var i=IMG_OBJ_URLS.indexOf(u);if(i>=0)IMG_OBJ_URLS.splice(i,1)}
+function revokeImgUrls(){IMG_OBJ_URLS.forEach(function(u){try{URL.revokeObjectURL(u)}catch(e){}});IMG_OBJ_URLS=[]}
+/* تحرير موارد الصورة لما تتشال من القائمة */
+function releaseImgItem(it){
+  if(!it)return;
+  if(it.srcUrl)revokeImgUrl(it.srcUrl);
+  it.srcUrl='';it.blob=null;
+  try{if(it.bmp&&it.bmp.close)it.bmp.close()}catch(e){}
+  it.bmp=null;
+}
 /* ---------- سلة صور مستقلة لكل عرض (قرار المستخدم ٢٠ ديسمبر ٢٠٢٦) ----------
    كل صورة بتحمل مفتاح العرض اللي هي تبعته في it.offer ('' = بدون عرض/عام).
    السلال بتتبني من العروض المقروءة في جدول المقارنة بالترتيب (عرض ١، ٢، ٣)، والصور اللي مفتاحها
@@ -6062,7 +6232,7 @@ function persistImageSnapshot(snapshot){
   return (async function(){
     for(var index=0;index<snapshot.length;index++){
       var it=snapshot[index];
-      var blob=await canvasToImageBlob(it.c);await yieldToUi();
+      var blob=it.blob||await canvasToImageBlob(it.c);await yieldToUi();
       var originalBlob=it.orig?await canvasToImageBlob(it.orig):null;
       rows.push({id:it.id||('img-'+index),position:index,role:it.role||'',stage:(it.stage==null?'':it.stage),offer:(it.offer||''),kw:(it.kw||''),line:(it.line==null?null:Number(it.line)),gen:!!it.gen,enh:!!it.enh,sharp:(it.sharp==null?null:it.sharp),bright:(it.bright==null?null:it.bright),w0:it.w0||0,h0:it.h0||0,fit:it.fit||'product',zoom:(it.zoom||1),cut:!!it.cut,blob:blob,originalBlob:originalBlob});
       await yieldToUi();
@@ -6276,6 +6446,141 @@ function depthWhy(it){
 function imageLine(it,i){
   return 'الصورة '+(i+1)+': '+sharpWord(it.sharp)+' (وضوح '+Math.round(it.sharp||0)+') · '+lightWord(it.bright)+' (إضاءة '+Math.round(it.bright||0)+' من 255) · العمق '+depthWhy(it);
 }
+/* ---------- ٢٤ ديسمبر ٢٠٢٦ (بند ١): ضغط وتصغير الصور برّه الخيط الرئيسي ----------
+   السجل المثبت: slow/ui «مهمة طويلة 2658ms · أطول عملية مقاسة: addFiles». السبب الجذري إن فك ترميز
+   الصور وتحويلها كان بيتم بالكامل جوه الـmain thread، فالصور الكبيرة بتاكل الذاكرة والواجهة بتتجمد
+   والـWebView بينهار. الحل: worker منفصل بـOffscreenCanvas بيعمل الفك + التصغير (أقصى ضلع 1280px)
+   + الضغط (JPEG 0.82) + الهاش + المصغّرة + قياس الجودة، والـmain thread بيستلم صورة جاهزة مضغوطة
+   وما بيعملش غير رسمة واحدة على الكانفس. لو المتصفح مش داعم، بيرجع للمسار المجزّأ القديم. */
+function wolfImageWorker(){
+  var Q=0.82,TQ=0.8,TS=160;
+  function thumbDataUrl(off){
+    return off.convertToBlob({type:'image/jpeg',quality:TQ}).then(function(bl){
+      return new Promise(function(res,rej){var fr=new FileReader();fr.onload=function(){res(String(fr.result||''))};fr.onerror=function(){rej(fr.error||new Error('thumb'))};fr.readAsDataURL(bl)});
+    });
+  }
+  function hashOf(bmp){
+    var c=new OffscreenCanvas(9,8),g=c.getContext('2d');g.drawImage(bmp,0,0,9,8);
+    var d=g.getImageData(0,0,9,8).data,h='',x,y;
+    function L(i){return d[i]*.3+d[i+1]*.59+d[i+2]*.11}
+    for(y=0;y<8;y++)for(x=0;x<8;x++)h+=L((y*9+x)*4)>L((y*9+x+1)*4)?'1':'0';
+    return h;
+  }
+  function qualityOf(bmp,W,H){
+    var sc=Math.min(1,96/Math.max(W,H)),w=Math.max(3,Math.round(W*sc)),h=Math.max(3,Math.round(H*sc));
+    var c=new OffscreenCanvas(w,h),g=c.getContext('2d',{willReadFrequently:true});g.drawImage(bmp,0,0,w,h);
+    var d;try{d=g.getImageData(0,0,w,h).data}catch(e){return {sharp:null,bright:null,w:W,h:H}}
+    var gray=new Float32Array(w*h),sum=0,i,px,x,y,i0;
+    for(i=0,px=0;i<d.length;i+=4,px++){var L=d[i]*.3+d[i+1]*.59+d[i+2]*.11;gray[px]=L;sum+=L}
+    var n=0,acc=0;
+    for(y=1;y<h-1;y++)for(x=1;x<w-1;x++){i0=y*w+x;var lap=4*gray[i0]-gray[i0-1]-gray[i0+1]-gray[i0-w]-gray[i0+w];acc+=lap*lap;n++}
+    return {sharp:n?acc/n:0,bright:sum/(w*h),w:W,h:H};
+  }
+  self.onmessage=function(ev){
+    var d=ev.data||{},id=d.id;
+    function fail(m){self.postMessage({id:id,error:String(m||'فشل تجهيز الصورة')})}
+    if(typeof createImageBitmap!=='function'||typeof OffscreenCanvas!=='function'){fail('worker-unsupported');return}
+    var opts={};
+    if(d.tw&&d.th)opts={resizeWidth:d.tw,resizeHeight:d.th,resizeQuality:'high'};
+    createImageBitmap(d.blob,opts).then(function(bmp){
+      var W=d.tw||bmp.width,H=d.th||bmp.height;
+      var cv=new OffscreenCanvas(W,H),g=cv.getContext('2d');
+      g.drawImage(bmp,0,0,W,H);
+      var hash=hashOf(bmp),q=qualityOf(bmp,W,H);
+      var ts=Math.min(1,TS/Math.max(W,H));
+      var tc=new OffscreenCanvas(Math.max(1,Math.round(W*ts)),Math.max(1,Math.round(H*ts)));
+      tc.getContext('2d').drawImage(bmp,0,0,tc.width,tc.height);
+      /* المصدر اللي فيه شفافية (PNG/WebP alpha) بيفضل PNG: تحويله لـJPEG بيمسح الشفافية وبيحرق الخلفية
+         السودة جوه الصورة، وده بيكسر تفريغ الخلفية وصور المنتج المفرغة. */
+      var type=d.alpha?'image/png':'image/jpeg';
+      return Promise.all([cv.convertToBlob(d.alpha?{type:'image/png'}:{type:type,quality:Q}),thumbDataUrl(tc)]).then(function(rs){
+        self.postMessage({id:id,bitmap:bmp,blob:rs[0],thumb:rs[1],hash:hash,quality:q,w:W,h:H},[bmp]);
+      });
+    }).catch(function(e){fail((e&&e.message)||e)});
+  };
+}
+var IMG_WORKER_SRC='('+wolfImageWorker.toString()+')()';
+var imgWorker=null,imgWorkerOff=false,imgWorkerSeq=0,imgWorkerJobs={},imgWorkerFails=0;
+var IMG_WORKER_TIMEOUT_MS=20000;
+function imgWorkerGet(){
+  if(imgWorker)return imgWorker;
+  if(imgWorkerOff)return null;
+  try{
+    if(typeof Worker!=='function'||typeof OffscreenCanvas!=='function'||typeof createImageBitmap!=='function'){imgWorkerOff=true;return null}
+    var url=newImgUrl(new Blob([IMG_WORKER_SRC],{type:'text/javascript'}));
+    imgWorker=new Worker(url);
+    /* الـURL بيتفك بعد ما الـworker ياخد نسخته من المصدر */
+    setTimeout(function(){revokeImgUrl(url)},30000);
+    imgWorker.onmessage=function(ev){
+      var d=ev.data||{},job=imgWorkerJobs[d.id];
+      if(!job)return;delete imgWorkerJobs[d.id];
+      if(d.error)job.reject(new Error(d.error));else job.resolve(d);
+    };
+    imgWorker.onerror=function(){
+      imgWorkerOff=true;imgWorker=null;
+      Object.keys(imgWorkerJobs).forEach(function(k){try{imgWorkerJobs[k].reject(new Error('worker-error'))}catch(e){}});
+      imgWorkerJobs={};
+    };
+    return imgWorker;
+  }catch(e){imgWorkerOff=true;imgWorker=null;return null}
+}
+/* هل المصدر فيه شفافية؟ (PNG color type 4/6، أو WebP VP8X بعلم alpha) */
+function imageHasAlpha(b){
+  try{
+    if(b[0]===0x89&&b[1]===0x50&&b[2]===0x4e&&b[3]===0x47){var ct=b[25];return ct===4||ct===6}
+    if(b[0]===0x52&&b[1]===0x49&&b[2]===0x46&&b[3]===0x46&&b[8]===0x57&&b[9]===0x45&&b[10]===0x42&&b[11]===0x50){
+      var four=String.fromCharCode(b[12],b[13],b[14],b[15]);
+      if(four==='VP8X')return !!(b[20]&0x10);
+      return false;
+    }
+  }catch(e){}
+  return false;
+}
+/* مقاس التصغير من هيدر الصورة بس (أول ٦٤ كيلوبايت) — من غير ما الملف كله يتقرأ في الذاكرة */
+function imgTargetSize(blob){
+  return blob.slice(0,65536).arrayBuffer().then(function(buf){
+    var b=new Uint8Array(buf),d=imageDimsFromHeader(b),alpha=imageHasAlpha(b);
+    if(!d)return {tw:0,th:0,alpha:alpha};
+    var m=Math.max(d.w,d.h);
+    if(m<=IMG_MAX_SIDE)return {tw:0,th:0,alpha:alpha};
+    var sc=IMG_MAX_SIDE/m;
+    return {tw:Math.max(1,Math.round(d.w*sc)),th:Math.max(1,Math.round(d.h*sc)),alpha:alpha};
+  },function(){return {tw:0,th:0,alpha:false}});
+}
+/* الصورة بتترجع جاهزة: كانفس مضغوطة + هاش + مصغّرة + قياس جودة + بلوب 0.82 (للتخزين والإرسال) */
+function prepareImageFile(f,label){
+  function fallback(){
+    return decodeImageToCanvas(f,label).then(function(r){
+      var cv=r.canvas;
+      return {canvas:cv,hash:imgHash(cv),thumb:thumbOf(cv),quality:qualityOf(cv,r.srcW,r.srcH),blob:null,via:'main'};
+    });
+  }
+  var w=imgWorkerGet();
+  if(!w)return fallback();
+  return imgTargetSize(f).then(function(sz){
+    return new Promise(function(resolve,reject){
+      var id='w'+(++imgWorkerSeq);
+      /* حارس زمني: لو الـworker ما ردش في IMG_WORKER_TIMEOUT_MS بنفكّ المهمة وبنرجع للمسار المجزّأ.
+         بعد فشلين ورا بعض الـworker بيتقفل باقي الجلسة، فمفيش انتظار متكرر على جهاز مش داعمه. */
+      var to=setTimeout(function(){
+        delete imgWorkerJobs[id];
+        imgWorkerFails++;
+        if(imgWorkerFails>=2){imgWorkerOff=true;imgWorker=null}
+        reject(new Error('worker-timeout'));
+      },IMG_WORKER_TIMEOUT_MS);
+      imgWorkerJobs[id]={resolve:function(v){clearTimeout(to);imgWorkerFails=0;resolve(v)},reject:function(e){clearTimeout(to);reject(e)}};
+      try{w.postMessage({id:id,blob:f,tw:sz.tw,th:sz.th,alpha:sz.alpha})}catch(e){clearTimeout(to);delete imgWorkerJobs[id];reject(e)}
+    });
+  }).then(function(res){
+    var cv=mkCanvas(res.w,res.h);
+    cv.getContext('2d').drawImage(res.bitmap,0,0,res.w,res.h);
+    try{if(res.bitmap&&res.bitmap.close)res.bitmap.close()}catch(e){}
+    return {canvas:cv,hash:res.hash,thumb:res.thumb,quality:res.quality,blob:res.blob||null,via:'worker'};
+  }).catch(function(e){
+    logEvent('warn','معالجة الصورة في الـworker فشلت ('+((e&&e.message)||e)+') — المسار المجزّأ القديم','image-worker');
+    return fallback();
+  });
+}
 /* ١٨ ديسمبر ٢٠٢٦ (سجل slow/ui: 1064ms و743ms): كل صورة كانت بتتعالج في مهمة واحدة على الـmain thread
    (فك ترميز + هاش + مقارنة تكرار + مصغّرة JPEG + قياس جودة)، فالشاشة بتتجمّد مع كل صورة. المعالجة اتقسمت
    لخطوات صغيرة بينها yieldToUi() (setTimeout 0)، والقائمة بتتبني على دفعات ٤ صور. */
@@ -6298,10 +6603,9 @@ function addFiles(files){
     for(var fi=0;fi<list.length;fi++){
       var f=list[fi];
       try{
-        var r=await decodeImageToCanvas(f,(f.name||'ملف')+': الملف تالف أو صيغته غير مدعومة');
-        await yieldToUi();                                  /* خطوة ١: فك الترميز خلص */
-        var cv=r.canvas,hh=imgHash(cv);
-        await yieldToUi();                                  /* خطوة ٢: الهاش */
+        var prep=await prepareImageFile(f,(f.name||'ملف')+': الملف تالف أو صيغته غير مدعومة');
+        await yieldToUi();                                  /* خطوة ١: الصورة اتفكت واتصغّرت واتضغطت برّه الخيط الرئيسي */
+        var cv=prep.canvas,hh=prep.hash;
         var dup=false;
         for(var xi=0;xi<IMGS.length;xi++){
           var x=IMGS[xi];
@@ -6311,10 +6615,8 @@ function addFiles(files){
         }
         if(dup){dupes++;continue}
         await yieldToUi();
-        var th=thumbOf(cv);                                  /* خطوة ٣: تشفير المصغّرة لوحده */
-        await yieldToUi();
-        var ni=addCanvas(cv,null,null,th);
-        ni.hash=hh;ni.offer=activeOfferKey;setQuality(ni,qualityOf(cv,r.srcW,r.srcH));if(qualityWarn(ni))lowQ++;n++;added.push(ni);
+        var ni=addCanvas(cv,null,null,prep.thumb);
+        ni.hash=hh;ni.blob=prep.blob||null;ni.offer=activeOfferKey;setQuality(ni,prep.quality);if(qualityWarn(ni))lowQ++;n++;added.push(ni);
       }catch(e){
         bad.push((f.name||'صورة')+' — '+((e&&e.message)||e));
         logEvent('error',((f.name?f.name+': ':'')+((e&&e.message)||e)),'image');
@@ -6393,7 +6695,7 @@ $('#im-list').addEventListener('click',function(e){
   var i=+b.getAttribute('data-i'),a=b.getAttribute('data-act'),it=IMGS[i];if(!it)return;
   if(a==='l'&&i>0){IMGS.splice(i-1,0,IMGS.splice(i,1)[0])}
   else if(a==='r'&&i<IMGS.length-1){IMGS.splice(i+1,0,IMGS.splice(i,1)[0])}
-  else if(a==='del'){IMGS.splice(i,1)}
+  else if(a==='del'){releaseImgItem(it);IMGS.splice(i,1)}
   else if(a==='zin'||a==='zout'){var dz=(a==='zin'?.1:-.1);it.zoom=Math.round(clampN((Number(it.zoom)||1)+dz,.8,1.6)*10)/10;scheduleImagePersistence()}
   else if(a==='cut'){if(it.cut&&it.orig){it.c=it.orig;it.orig=null;it.cut=false;it.th=thumbOf(it.c)}else{bgOpen(it);return}}
   renderImgs();
@@ -6422,7 +6724,7 @@ $('#im-drop').addEventListener('click',function(e){if(e.target.tagName!=='INPUT'
 ['dragenter','dragover'].forEach(function(n){$('#im-drop').addEventListener(n,function(e){e.preventDefault();this.classList.add('on')})});
 ['dragleave','drop'].forEach(function(n){$('#im-drop').addEventListener(n,function(e){e.preventDefault();this.classList.remove('on')})});
 $('#im-drop').addEventListener('drop',function(e){if(e.dataTransfer)addFiles(e.dataTransfer.files)});
-$('#im-clear').addEventListener('click',function(){if(!IMGS.length)return;if(confirm('حذف كل الصور من الاستوديو ومن التخزين المحلي؟')){IMGS=[];renderImgs();clearStoredImages()}});
+$('#im-clear').addEventListener('click',function(){if(!IMGS.length)return;if(confirm('حذف كل الصور من الاستوديو ومن التخزين المحلي؟')){IMGS.forEach(releaseImgItem);revokeImgUrls();IMGS=[];renderImgs();clearStoredImages()}});
 
 function imgError(e){
   var m=(e&&e.message)||'',st=parseInt((m.match(/(\d{3})/)||[])[1]||0,10);
@@ -6909,6 +7211,9 @@ var IMG_ROLES=[
    `خدمة الصور ما ردتش خلال 30 ثانية`). الخدمات المجانية بتستنى على طابور مشترك، و٣٠ ثانية
    كانت بتقطع طلبات سليمة وهي لسه في الدور. */
 var IMG_BUSY={},LINE_OF_ROLE={problem:0,use:2,use2:2,result:3},IMG_GEN_TIMEOUT_MS=60000;
+/* بند ٤ (٢٤ ديسمبر ٢٠٢٦): قيد المرجع البصري — نص المستخدم حرفياً، بيتحط في كل برومبت توليد صورة
+   عشان المنتج في الصورة المولّدة يفضل هو نفسه مش منتج تاني. */
+var IMG_REFERENCE_RULE='Preserve the exact shape, color, texture, proportions, and design details of the reference product image without altering the product itself; only place it in a realistic Egyptian home usage scenario (or show the daily problem it solves / the clean result after using it).';
 /* صورة النتيجة = صورة واحدة فيها «قبل» (صورة المشكلة) و«بعد» (صورة المنتج الحقيقية) ولقطة قريبة لتفصيلة المنتج.
    بتتركب محلياً على مقاس الفيديو 9:16، من غير أي خدمة صور ومن غير أي طلب شبكة. */
 function composePanel(g,src,x,y,w,h,zoom){
@@ -7021,6 +7326,8 @@ function genRoleImage(id){
   return prompts.then(function(ps){
     var pr=String((ps[role.idx]||ps[0]||''))+role.extra;
     if(!String(pr).trim())throw new Error('مفيش وصف صورة للسطر ده');
+    /* بند ٤ (٢٤ ديسمبر ٢٠٢٦): قيد المرجع البصري في كل طلب توليد */
+    pr=pr+', '+IMG_REFERENCE_RULE;
     /* المنتج نفسه لازم يبقى في الوصف: من غيره الموديل بيرسم مشهد عام (عيلة في عربية بدل بطاطين). */
     var brief=imageProductBrief(r);
     if(!brief)throw new Error('اسم المنتج مش معروف — التحليل لازم يطلع اسم المنتج قبل توليد صور الفيديو');
@@ -11047,6 +11354,7 @@ window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();def
 window.addEventListener('appinstalled',function(){toast('تم تثبيت التطبيق','ok');$('#btn-install').hidden=true});
 $('#btn-install').addEventListener('click',doInstall);$('#s-install').addEventListener('click',doInstall);
 try{if(window.matchMedia('(display-mode: standalone)').matches)$('#btn-install').hidden=true}catch(e){}
+try{hideInstallOnNative()}catch(e){}
 window.addEventListener('online',function(){netChip();clearSkips();/* النت رجع: كل الخدمات اللي اتشالت أو كانت في تهدئة ترجع تحاول */imgDown={};imgCool={};imgFails={};if(imgQueue.length)imgPump()});window.addEventListener('offline',netChip);
 
 /* ---------- قاموس تصحيح النطق الشخصي ---------- */

@@ -56,6 +56,19 @@ const SRC = [
   html.match(/var modeProfileCompare=[^\n]*\n/)[0],
   html.match(/var modeProfileFurniture=[^\n]*\n/)[0],
   grab('currentProfile'), grab('profileGuidance'),
+  /* ٢٤ ديسمبر ٢٠٢٦ (بند ٣): محرك الهوكات — زوايا البيع، الدوران، الافتتاحيات الممنوعة، وأمثلة البنوك */
+  grabVar('HOOK_ANGLES'),
+  html.match(/var HOOK_ANGLE_KEY=[^\n]*\n/)[0],
+  html.match(/var LAST_HOOK_ANGLE=[^\n]*\n/)[0],
+  html.match(/var HOOK_RECENT=[^\n]*\n/)[0],
+  html.match(/var FURN_HOOKS_SRC=\{[\s\S]*?\n\};\n/)[0],
+  html.match(/var FURN_HOOKS=\(function\(\)\{[\s\S]*?\}\)\(\);\n/)[0],
+  html.match(/var AFF_HOOKS=hookPairs\('[^\n]*\n/)[0],
+  html.match(/var CMP_HOOKS=hookPairs\('[^\n]*\n/)[0],
+  'function resLoad(){return {accepted:{}}}',
+  grab('resDate'), grab('rsActiveNow'), grab('rsBankOverrides'), grab('withHookOverrides'),
+  grab('hookPairs'), grab('hookBankFor'), grab('pickBankHooks'), grab('markHooksUsed'),
+  grab('hookAngleNext'), grab('hookRecentOpenings'), grab('cleanOnScreenHook'),
   grab('insBlock'), grab('tplBlock'), grab('hardRules'), grab('platBlock'), grab('buildPrompt'),
 ].join('\n');
 

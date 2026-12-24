@@ -22,13 +22,35 @@ function grab(name) {
 test('addFiles بيسيب الواجهة تتنفس بين كل خطوة من خطوات الصورة', () => {
   const add = grab('addFiles');
   const yields = add.match(/await yieldToUi\(\)/g) || [];
-  assert.ok(yields.length >= 5, 'each stage needs its own yield, found ' + yields.length);
-  assert.match(add, /var r=await decodeImageToCanvas\(f,\(f\.name\|\|'ملف'\)/, 'decode first');
-  assert.match(add, /await yieldToUi\(\);\s*\/\* خطوة ١/, 'a yield right after decoding');
-  assert.match(add, /var th=thumbOf\(cv\);/, 'the JPEG thumbnail is built in its own step');
-  assert.match(add, /var ni=addCanvas\(cv,null,null,th\)/, 'addCanvas receives the ready thumbnail');
+  assert.ok(yields.length >= 3, 'each stage needs its own yield, found ' + yields.length);
+  assert.match(add, /var prep=await prepareImageFile\(f,\(f\.name\|\|'ملف'\)/, 'the compressed copy comes first');
+  assert.match(add, /await yieldToUi\(\);\s*\/\* خطوة ١/, 'a yield right after the image is prepared');
+  assert.match(add, /var ni=addCanvas\(cv,null,null,prep\.thumb\)/, 'addCanvas receives the ready thumbnail');
   assert.match(add, /if\(\(xi&3\)===3\)await yieldToUi\(\)/, 'the duplicate comparison yields too');
   assert.equal(/return p\.then/.test(add), false, 'the old single-chain reducer is gone');
+});
+
+/* ٢٤ ديسمبر ٢٠٢٦ (بند ١): الفك والتصغير والضغط برّه الخيط الرئيسي في worker بـOffscreenCanvas */
+test('الصور بتتفك وتتصغّر وتتضغط في worker قبل ما تدخل الـState', () => {
+  const prep = grab('prepareImageFile');
+  assert.match(prep, /var w=imgWorkerGet\(\)/);
+  assert.match(prep, /w\.postMessage\(\{id:id,blob:f,tw:sz\.tw,th:sz\.th,alpha:sz\.alpha\}\)/);
+  assert.match(prep, /return fallback\(\)/, 'the chunked main-thread path stays as a fallback');
+  const wk = grab('wolfImageWorker');
+  assert.match(wk, /new OffscreenCanvas\(W,H\)/);
+  assert.match(wk, /\{type:type,quality:Q\}/, 'JPEG at the requested quality');
+  assert.match(wk, /var Q=0\.82/, 'the worker compresses at 0.82');
+  assert.match(wk, /self\.postMessage\(\{id:id,bitmap:bmp/, 'the bitmap is transferred back, not re-decoded');
+  assert.match(html, /var IMG_MAX_SIDE=1280,IMG_JPEG_Q=0\.82/, 'the resize cap and the quality are the ones he asked for');
+  assert.match(html, /var IMGS=\[\],MAXPX=1280/, 'the stored canvas cap matches the 1280 limit');
+});
+
+test('object URLs بتتفك عند حذف صورة أو بدء حملة جديدة', () => {
+  assert.match(html, /var IMG_OBJ_URLS=\[\]/);
+  assert.match(grab('revokeImgUrls'), /URL\.revokeObjectURL/);
+  assert.match(html, /else if\(a==='del'\)\{releaseImgItem\(it\);IMGS\.splice\(i,1\)\}/);
+  assert.match(grab('resetOperation'), /IMGS\.forEach\(releaseImgItem\);revokeImgUrls\(\)/);
+  assert.match(grab('releaseImgItem'), /if\(it\.srcUrl\)revokeImgUrl\(it\.srcUrl\)/);
 });
 
 test('addCanvas بياخد مصغّرة جاهزة بدل ما يشفّرها جوه المهمة الطويلة', () => {
